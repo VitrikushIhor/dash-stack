@@ -1,0 +1,78 @@
+import { BadRequestException } from '@common/exceptions/domain.exception';
+import { z } from 'zod';
+import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
+import { parseSingleChoiceDraft } from './single-choice-draft.schema';
+import { parseLearningDocument } from './learning-document.schema';
+import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { validateLearningTestContentLimits } from '../../domain/tests/validate-learning-test-content-limits';
+
+const MAX_GROUPS = 20;
+const MAX_QUESTIONS = 100;
+
+const groupSchema = z
+  .object({
+    groupId: z.string().refine((id) => id.trim().length > 0),
+    title: z.string(),
+    instruction: z.unknown(),
+    material: z.unknown(),
+    questions: z.array(z.unknown()).max(MAX_QUESTIONS),
+  })
+  .strict();
+
+const testDraftSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    title: z.string(),
+    description: z.string(),
+    groups: z.array(groupSchema).max(MAX_GROUPS),
+  })
+  .strict();
+
+export function parseLearningTestDraft(input: unknown): LearningTestDraftContent {
+  const parsed = testDraftSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_TEST_DRAFT);
+  }
+
+  const questionIds = new Set<string>();
+  const groupIds = new Set<string>();
+  let questionCount = 0;
+
+  const groups = parsed.data.groups.map((group) => {
+    if (groupIds.has(group.groupId)) {
+      throw new BadRequestException(LEARNING_ERRORS.DUPLICATE_GROUP_ID);
+    }
+    groupIds.add(group.groupId);
+
+    questionCount += group.questions.length;
+    if (questionCount > MAX_QUESTIONS) {
+      throw new BadRequestException(LEARNING_ERRORS.QUESTIONS_LIMIT_EXCEEDED);
+    }
+
+    const questions = group.questions.map((inputQuestion) => {
+      const question = parseSingleChoiceDraft(inputQuestion);
+      if (questionIds.has(question.questionId)) {
+        throw new BadRequestException(LEARNING_ERRORS.DUPLICATE_QUESTION_ID);
+      }
+      questionIds.add(question.questionId);
+      return question;
+    });
+
+    return {
+      groupId: group.groupId,
+      title: group.title,
+      instruction: parseLearningDocument(group.instruction),
+      material: parseLearningDocument(group.material),
+      questions,
+    };
+  });
+
+  const draft: LearningTestDraftContent = {
+    schemaVersion: parsed.data.schemaVersion,
+    title: parsed.data.title,
+    description: parsed.data.description,
+    groups,
+  };
+  validateLearningTestContentLimits(draft);
+  return draft;
+}
