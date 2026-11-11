@@ -10,6 +10,7 @@ import {
 import type { ChangedLearningTestVisibility } from '../../application/ports/learning-test-visibility.repository.port';
 import type { OpenedLearningTest } from '../../application/dto/opened-learning-test';
 import type { LearningTestPlayerContent } from '../../application/dto/learning-test-player-content';
+import type { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
 import { LearningJsonScalar } from './learning-json.scalar';
 
 export const LearningTestVisibilityGraphqlEnum = LEARNING_TEST_VISIBILITY;
@@ -60,6 +61,38 @@ export class LearningTestOpeningTicketGraphqlDto {
   ticket!: string;
 }
 
+@ObjectType('LearningTestSubmissionTicket')
+export class LearningTestSubmissionTicketGraphqlDto {
+  @Field()
+  ticket!: string;
+}
+
+@ObjectType('SubmittedLearningTest')
+export class SubmittedLearningTestGraphqlDto implements Awaited<
+  ReturnType<SubmitLearningTestUseCase['execute']>
+> {
+  @Field(() => ID)
+  attemptId!: string;
+
+  @Field(() => String, { nullable: true })
+  resultCapability!: string | null;
+
+  @Field(() => GraphQLISODateTime)
+  submittedAt!: Date;
+
+  @Field(() => GraphQLISODateTime)
+  expiresAt!: Date;
+
+  @Field(() => LearningJsonScalar)
+  content!: LearningTestPlayerContent;
+
+  @Field(() => LearningJsonScalar)
+  score!: Awaited<ReturnType<SubmitLearningTestUseCase['execute']>>['score'];
+
+  @Field(() => LearningJsonScalar)
+  questions!: Awaited<ReturnType<SubmitLearningTestUseCase['execute']>>['questions'];
+}
+
 @ObjectType('LearningTestAuthoringTicket')
 export class LearningTestAuthoringTicketGraphqlDto {
   @Field()
@@ -71,7 +104,7 @@ export class OpenedLearningTestGraphqlDto implements OpenedLearningTest {
   @Field(() => ID)
   openingId!: string;
 
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   openingCapability!: string | null;
 
   @Field(() => GraphQLISODateTime)

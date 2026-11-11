@@ -1,0 +1,68 @@
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { InternalErrorException } from '@common/exceptions/domain.exception';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { QUESTION_TYPE } from '../../../domain/enums/question-type';
+
+const evaluationSchema = z
+  .object({
+    score: z
+      .object({
+        earnedPoints: z.number().int().nonnegative(),
+        maxPoints: z.number().int().positive(),
+        percentage: z.number().int().min(0).max(100),
+      })
+      .strict(),
+    questions: z.array(
+      z
+        .object({
+          questionId: z.string().min(1),
+          kind: z.literal(QUESTION_TYPE.SINGLE_CHOICE),
+          selectedOptionId: z.string().nullable(),
+          correctOptionId: z.string().min(1),
+          isCorrect: z.boolean(),
+          earnedPoints: z.union([z.literal(0), z.literal(1)]),
+          maxPoints: z.literal(1),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export function parseStoredLearningAttemptEvaluation(input: unknown) {
+  const parsed = evaluationSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LEARNING_ATTEMPT);
+  }
+  return {
+    score: parsed.data.score,
+    questions: parsed.data.questions.map((question) => {
+      if (question.selectedOptionId === undefined || question.earnedPoints === undefined) {
+        throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LEARNING_ATTEMPT);
+      }
+      return {
+        ...question,
+        selectedOptionId: question.selectedOptionId,
+        earnedPoints: question.earnedPoints,
+      };
+    }),
+  };
+}
+
+export function toPrismaJson(value: unknown): Prisma.InputJsonValue {
+  if (value === null) return null;
+  if (typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (Array.isArray(value)) return value.map(toPrismaJson);
+  if (typeof value === 'object') {
+    if (Object.prototype.toString.call(value) !== '[object Object]') {
+      throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LEARNING_ATTEMPT);
+    }
+    const entries: [string, Prisma.InputJsonValue][] = [];
+    for (const [key, nested] of Object.entries(value)) {
+      entries.push([key, toPrismaJson(nested)]);
+    }
+    return Object.fromEntries(entries);
+  }
+  throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LEARNING_ATTEMPT);
+}

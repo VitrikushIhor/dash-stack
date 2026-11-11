@@ -17,7 +17,7 @@ const claimsSchema = z
     keyVersion: z.string().min(1).max(32),
     principalKind: z.enum(['USER', 'GUEST']),
     principalId: z.string().min(1).max(256),
-    operationName: z.enum(['OPEN_TEST', 'PUBLISH_TEST', 'CHANGE_TEST_VISIBILITY']),
+    operationName: z.enum(['OPEN_TEST', 'PUBLISH_TEST', 'CHANGE_TEST_VISIBILITY', 'SUBMIT_TEST']),
     resourceId: z.string().min(1).max(256),
     nonce: z.string().min(16).max(128),
     payloadHash: z.string().regex(/^[a-f0-9]{64}$/),

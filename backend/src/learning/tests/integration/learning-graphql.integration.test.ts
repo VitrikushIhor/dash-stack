@@ -28,6 +28,9 @@ import { PublishLearningTestUseCase } from '../../application/use-cases/publish-
 import { ChangeLearningTestVisibilityUseCase } from '../../application/use-cases/change-learning-test-visibility.use-case';
 import { IssueLearningTestOpeningTicketUseCase } from '../../application/use-cases/issue-learning-test-opening-ticket.use-case';
 import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
+import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
+import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
+import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
 import { LearningJsonScalar } from '../../presentation/graphql/learning-json.scalar';
 import { LearningTestResolver } from '../../presentation/graphql/learning-test.resolver';
 
@@ -64,6 +67,13 @@ describe('Learning GraphQL operations', () => {
     IssueLearningTestOpeningTicketUseCase['execute']
   > = jest.fn();
   const openTestExecute: jest.MockedFunction<OpenLearningTestUseCase['execute']> = jest.fn();
+  const issueSubmissionTicketExecute: jest.MockedFunction<
+    IssueLearningTestSubmissionTicketUseCase['execute']
+  > = jest.fn();
+  const submitTestExecute: jest.MockedFunction<SubmitLearningTestUseCase['execute']> = jest.fn();
+  const getResultExecute: jest.MockedFunction<GetLearningTestResultUseCase['execute']> = jest.fn();
+  const latestResultExecute: jest.MockedFunction<GetLearningTestResultUseCase['latest']> =
+    jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningTestAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -110,6 +120,15 @@ describe('Learning GraphQL operations', () => {
           useValue: { execute: issueOpeningTicketExecute },
         },
         { provide: OpenLearningTestUseCase, useValue: { execute: openTestExecute } },
+        {
+          provide: IssueLearningTestSubmissionTicketUseCase,
+          useValue: { execute: issueSubmissionTicketExecute },
+        },
+        { provide: SubmitLearningTestUseCase, useValue: { execute: submitTestExecute } },
+        {
+          provide: GetLearningTestResultUseCase,
+          useValue: { execute: getResultExecute, latest: latestResultExecute },
+        },
       ],
     }).compile();
 
@@ -145,6 +164,119 @@ describe('Learning GraphQL operations', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     tracker += 1;
+  });
+
+  it('should_issue_a_submission_ticket_and_forward_the_whole_answer_snapshot', async () => {
+    issueSubmissionTicketExecute.mockReturnValue({ ticket: 'submit-ticket' });
+    const answers = [{ questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' }];
+
+    const response = await execute(
+      'mutation SubmitTicket($answers: LearningJSON!) { issueLearningTestSubmissionTicket(openingId: "opening-1", answers: $answers) { ticket } }',
+      { answers },
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: { issueLearningTestSubmissionTicket: { ticket: 'submit-ticket' } },
+    });
+    expect(issueSubmissionTicketExecute).toHaveBeenCalledWith({
+      openingId: 'opening-1',
+      answers,
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_read_a_guest_result_using_the_page_capability', async () => {
+    getResultExecute.mockResolvedValue({
+      attemptId: 'attempt-1',
+      resultCapability: 'secret',
+      submittedAt: new Date('2026-11-11T10:00:00Z'),
+      expiresAt: new Date('2026-11-12T10:00:00Z'),
+      content: { schemaVersion: 1, title: 'Test', description: '', groups: [] },
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [],
+    });
+
+    const response = await execute(
+      'mutation { learningTestResult(attemptId: "attempt-1", resultCapability: "secret") { attemptId score } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        learningTestResult: {
+          attemptId: 'attempt-1',
+          score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+        },
+      },
+    });
+    expect(getResultExecute).toHaveBeenCalledWith({
+      attemptId: 'attempt-1',
+      resultCapability: 'secret',
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_forward_submission_without_requiring_authentication', async () => {
+    const submittedAt = new Date('2026-11-11T10:00:00Z');
+    submitTestExecute.mockResolvedValue({
+      attemptId: 'attempt-2',
+      resultCapability: 'result-secret',
+      submittedAt,
+      expiresAt: new Date('2026-11-12T10:00:00Z'),
+      content: { schemaVersion: 1, title: 'Test', description: '', groups: [] },
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [],
+    });
+    const answers = [{ questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' }];
+
+    const response = await execute(
+      'mutation Submit($answers: LearningJSON!) { submitLearningTest(openingId: "opening-2", ticket: "ticket", openingCapability: "opening-secret", answers: $answers) { attemptId resultCapability score } }',
+      { answers },
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        submitLearningTest: {
+          attemptId: 'attempt-2',
+          resultCapability: 'result-secret',
+          score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+        },
+      },
+    });
+    expect(submitTestExecute).toHaveBeenCalledWith({
+      openingId: 'opening-2',
+      ticket: 'ticket',
+      openingCapability: 'opening-secret',
+      answers,
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_return_the_latest_result_only_for_the_authenticated_user', async () => {
+    latestResultExecute.mockResolvedValue(null);
+
+    const response = await execute(
+      'query { latestLearningTestResult(testId: "test-1") { attemptId } }',
+    );
+    const guestResponse = await execute(
+      'query { latestLearningTestResult(testId: "test-1") { attemptId } }',
+      undefined,
+      false,
+    );
+
+    expect(response.payload).toEqual({ data: { latestLearningTestResult: null } });
+    expect(latestResultExecute).toHaveBeenCalledWith({
+      testId: 'test-1',
+      actorUserId: authenticatedUser.id,
+    });
+    expect(guestResponse.status).toBe(200);
+    expect(JSON.stringify(guestResponse.payload)).toContain('UNAUTHORIZED');
   });
 
   async function execute(query: string, variables?: Record<string, unknown>, authenticated = true) {

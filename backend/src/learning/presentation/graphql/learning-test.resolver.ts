@@ -14,6 +14,9 @@ import { PublishLearningTestUseCase } from '../../application/use-cases/publish-
 import { ChangeLearningTestVisibilityUseCase } from '../../application/use-cases/change-learning-test-visibility.use-case';
 import { IssueLearningTestOpeningTicketUseCase } from '../../application/use-cases/issue-learning-test-opening-ticket.use-case';
 import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
+import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
+import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
+import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
 import {
   CreatedLearningTestGraphqlDto,
   LearningTestAuthoringTicketGraphqlDto,
@@ -24,6 +27,8 @@ import {
   LearningTestVisibilityGraphqlEnum,
   LearningTestOpeningTicketGraphqlDto,
   OpenedLearningTestGraphqlDto,
+  LearningTestSubmissionTicketGraphqlDto,
+  SubmittedLearningTestGraphqlDto,
 } from './learning-test.graphql.dto';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningJsonScalar } from './learning-json.scalar';
@@ -60,6 +65,9 @@ export class LearningTestResolver {
     private readonly changeLearningTestVisibilityUseCase: ChangeLearningTestVisibilityUseCase,
     private readonly issueLearningTestOpeningTicketUseCase: IssueLearningTestOpeningTicketUseCase,
     private readonly openLearningTestUseCase: OpenLearningTestUseCase,
+    private readonly issueLearningTestSubmissionTicketUseCase: IssueLearningTestSubmissionTicketUseCase,
+    private readonly submitLearningTestUseCase: SubmitLearningTestUseCase,
+    private readonly getLearningTestResultUseCase: GetLearningTestResultUseCase,
   ) {}
 
   @Mutation(() => CreatedLearningTestGraphqlDto)
@@ -198,5 +206,66 @@ export class LearningTestResolver {
       actorUserId: context.req.user?.id,
       excludeFromViewCount: KNOWN_BOT_USER_AGENT.test(userAgent) || isPrefetchRequest(context),
     });
+  }
+
+  @Mutation(() => LearningTestSubmissionTicketGraphqlDto)
+  @UseGuards(GqlOptionalJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  issueLearningTestSubmissionTicket(
+    @Args('openingId', { type: () => ID }) openingId: string,
+    @Args('answers', { type: () => LearningJsonScalar }) answers: unknown,
+    @Context() context: LearningGraphqlContext,
+  ): LearningTestSubmissionTicketGraphqlDto {
+    return this.issueLearningTestSubmissionTicketUseCase.execute({
+      openingId,
+      answers,
+      actorUserId: context.req.user?.id,
+    });
+  }
+
+  @Mutation(() => SubmittedLearningTestGraphqlDto)
+  @UseGuards(GqlOptionalJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  submitLearningTest(
+    @Args('openingId', { type: () => ID }) openingId: string,
+    @Args('ticket') ticket: string,
+    @Args('answers', { type: () => LearningJsonScalar }) answers: unknown,
+    @Args('openingCapability', { type: () => String, nullable: true })
+    openingCapability: string | undefined,
+    @Context() context: LearningGraphqlContext,
+  ): ReturnType<SubmitLearningTestUseCase['execute']> {
+    return this.submitLearningTestUseCase.execute({
+      openingId,
+      ticket,
+      answers,
+      openingCapability,
+      actorUserId: context.req.user?.id,
+    });
+  }
+
+  @Mutation(() => SubmittedLearningTestGraphqlDto)
+  @UseGuards(GqlOptionalJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  learningTestResult(
+    @Args('attemptId', { type: () => ID }) attemptId: string,
+    @Args('resultCapability', { type: () => String, nullable: true })
+    resultCapability: string | undefined,
+    @Context() context: LearningGraphqlContext,
+  ): ReturnType<GetLearningTestResultUseCase['execute']> {
+    return this.getLearningTestResultUseCase.execute({
+      attemptId,
+      resultCapability,
+      actorUserId: context.req.user?.id,
+    });
+  }
+
+  @Query(() => SubmittedLearningTestGraphqlDto, { nullable: true })
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  latestLearningTestResult(
+    @Args('testId', { type: () => ID }) testId: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): ReturnType<GetLearningTestResultUseCase['latest']> {
+    return this.getLearningTestResultUseCase.latest({ testId, actorUserId: context.req.user.id });
   }
 }

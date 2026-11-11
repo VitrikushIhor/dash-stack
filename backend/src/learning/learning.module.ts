@@ -9,6 +9,11 @@ import { PublishLearningTestUseCase } from './application/use-cases/publish-lear
 import { ChangeLearningTestVisibilityUseCase } from './application/use-cases/change-learning-test-visibility.use-case';
 import { IssueLearningTestOpeningTicketUseCase } from './application/use-cases/issue-learning-test-opening-ticket.use-case';
 import { OpenLearningTestUseCase } from './application/use-cases/open-learning-test.use-case';
+import { IssueLearningTestSubmissionTicketUseCase } from './application/use-cases/issue-learning-test-submission-ticket.use-case';
+import { SubmitLearningTestUseCase } from './application/use-cases/submit-learning-test.use-case';
+import { PrismaLearningTestSubmissionRepository } from './infrastructure/persistence/prisma-learning-test-submission.repository';
+import { PrismaLearningTestResultReader } from './infrastructure/persistence/prisma-learning-test-result.reader';
+import { GetLearningTestResultUseCase } from './application/use-cases/get-learning-test-result.use-case';
 import { PrismaLearningTestCreationRepository } from './infrastructure/persistence/prisma-learning-test-creation.repository';
 import { PrismaLearningTestDraftReader } from './infrastructure/persistence/prisma-learning-test-draft.reader';
 import { PrismaLearningTestDraftRepository } from './infrastructure/persistence/prisma-learning-test-draft.repository';
@@ -27,6 +32,18 @@ import { LearningTestResolver } from './presentation/graphql/learning-test.resol
     PrismaLearningTestDraftRepository,
     PrismaLearningTestPublicationRepository,
     PrismaLearningTestVisibilityRepository,
+    {
+      provide: PrismaLearningTestSubmissionRepository,
+      useFactory: (prisma: PrismaService, tickets: LearningOperationTicketService) =>
+        new PrismaLearningTestSubmissionRepository(prisma, tickets),
+      inject: [PrismaService, LearningOperationTicketService],
+    },
+    {
+      provide: PrismaLearningTestResultReader,
+      useFactory: (prisma: PrismaService, tickets: LearningOperationTicketService) =>
+        new PrismaLearningTestResultReader(prisma, tickets),
+      inject: [PrismaService, LearningOperationTicketService],
+    },
     {
       provide: PrismaLearningTestOpeningRepository,
       useFactory: (prisma: PrismaService, tickets: LearningOperationTicketService) =>
@@ -90,6 +107,26 @@ import { LearningTestResolver } from './presentation/graphql/learning-test.resol
       ) => new OpenLearningTestUseCase(ticketPort, repository),
       inject: [LearningOperationTicketService, PrismaLearningTestOpeningRepository],
     },
+    {
+      provide: IssueLearningTestSubmissionTicketUseCase,
+      useFactory: (tickets: LearningOperationTicketService) =>
+        new IssueLearningTestSubmissionTicketUseCase(tickets),
+      inject: [LearningOperationTicketService],
+    },
+    {
+      provide: SubmitLearningTestUseCase,
+      useFactory: (
+        tickets: LearningOperationTicketService,
+        repository: PrismaLearningTestSubmissionRepository,
+      ) => new SubmitLearningTestUseCase(tickets, repository),
+      inject: [LearningOperationTicketService, PrismaLearningTestSubmissionRepository],
+    },
+    {
+      provide: GetLearningTestResultUseCase,
+      useFactory: (reader: PrismaLearningTestResultReader) =>
+        new GetLearningTestResultUseCase(reader),
+      inject: [PrismaLearningTestResultReader],
+    },
   ],
   exports: [
     CreateLearningTestUseCase,
@@ -99,6 +136,9 @@ import { LearningTestResolver } from './presentation/graphql/learning-test.resol
     ChangeLearningTestVisibilityUseCase,
     IssueLearningTestOpeningTicketUseCase,
     OpenLearningTestUseCase,
+    IssueLearningTestSubmissionTicketUseCase,
+    SubmitLearningTestUseCase,
+    GetLearningTestResultUseCase,
   ],
 })
 export class LearningModule {}
