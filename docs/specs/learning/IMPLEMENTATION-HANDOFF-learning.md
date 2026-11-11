@@ -1,6 +1,6 @@
 # Learning — implementation handoff
 
-Updated: 2026-10-13. Status: first schema/dependency increment implemented and verified against an isolated PostgreSQL database; no application database was used.
+Updated: 2026-11-11. Status: first schema/dependency increment is implemented and verified against an isolated PostgreSQL database; learner opening transport and persistence are implemented, with PostgreSQL integration verification completed. No application database was used.
 
 ## Product baseline
 
@@ -39,6 +39,14 @@ A verified environment mismatch must be resolved before installing the proposed 
 
 Recommendation: use an approved supported Node 22 patch satisfying the resolved dependency graph, then validate the actual lockfile/install and code generation. Do not suppress engine checks or silently change the user's runtime/CI. Dockerfiles currently use the floating `node:22-alpine` tag, which does not establish the local or CI patch version. Frontend installation/environment changes are outside the first backend change set.
 
+## Implementation update (2026-11-10)
+
+The backend now exposes guest/authenticated opening-ticket issuance and `openLearningTest`. Tickets use a versioned HMAC key ring from `LEARNING_OPERATION_SIGNING_KEYS` and `LEARNING_OPERATION_ACTIVE_KEY_VERSION`; production bootstrap validates both. The ticket issuance and open operations use GraphQL-aware throttling (10 ticket requests and 30 open requests per minute per request tracker). Existing authenticated author operations retain their explicit JWT guards.
+
+Opening locks the test lineage and test in the same order used by authoring mutations, rechecks publication, current visibility and active moderation restrictions, and rejects direct access to topic-embedded tests. The transaction binds one immutable test version, opening capability hash for guests, and minimal 12-hour receipt; opening binding expires after 24 hours. A same-ticket retry returns the pinned content and same capability without incrementing views again. Expired tickets cannot create a new opening. Known crawler user agents and the owner's author preview do not increment the page-open counter. The GraphQL player response is projected through the existing answer-key-free allowlist.
+
+The GraphQL transport and ticket/security unit tests pass. The opening PostgreSQL integration suite passed against a temporary local PostgreSQL 15 container using generated isolated schemas. It covers same-ticket and concurrent replay, view counting, prefetch exclusion, owner preview, access denials, answer-key exclusion and expired-ticket behavior. No application database or migration was used for this slice.
+
 ## Remaining engineering work
 
 | Area                    | Work to complete within implementation                                                                 | Required evidence                                                                               |
@@ -55,6 +63,14 @@ Remaining numerical defensive limits in schema-proposal section 14 are engineeri
 
 ## Evidence and first usable outcome
 
-The [PostgreSQL report](proposals/POSTGRES-VERIFICATION.md) records earlier isolated checks and their limits. It is historical evidence, not a new run from this documentation reconciliation. Current SQL/model artifacts were not modified in this pass. No Learning runtime, browser flow, new dependency build or deployment is claimed complete.
+The [PostgreSQL report](proposals/POSTGRES-VERIFICATION.md) records earlier isolated checks and their limits. It is historical evidence, not a new run from this documentation reconciliation. Current SQL/model artifacts were not modified in this pass. The Learning backend now implements authoring, publication, visibility, and opening flows; learner submission, browser flows, and deployment remain incomplete.
 
 The first usable outcome remains: create a standalone single-choice test, explicitly save and publish it, open it as a learner, submit the whole test and receive its result. Then add remaining question types, topics/copies/images and platform moderation under the same invariants. The complete v1 still includes those later increments.
+
+## Review corrections (2026-11-11)
+
+GraphQL uses the production CSRF guard and transport-aware domain/HTTP/Prisma/unexpected-error filters; unexpected error details and stack traces are not returned. The Learning module explicitly constructs the opening repository with its ticket adapter. Opening checks the target test lineage restriction, while the root lineage remains the concurrency lock.
+
+Publication now requires a signed publication ticket bound to the owner, test and expected draft revision. Visibility changes require a signed visibility ticket bound to owner, test, target visibility and expected access revision. Obtain them through `issueLearningTestPublicationTicket` and `issueLearningTestVisibilityTicket`; repeat the original mutation with the same ticket after an uncertain response. `learningTestDraft.accessRevision` supplies the editor's concurrency token. A retry returns its original receipt without reapplying a visibility change; the returned revision describes that original operation, so reload the draft before a subsequent edit. Both operations check current access before replay, retain minimal receipts for 12 hours and reject expired admission without a receipt. No database schema changes are required.
+
+Signing-key validation is composed at application bootstrap rather than imported by the common auth validator. Publication score limits are computed in domain scoring; receipt parsing is separate from content persistence mapping. Regression coverage includes module DI, GraphQL global security/error handling, independent throttling, copy restrictions, concurrent publication replay and stale visibility changes.
