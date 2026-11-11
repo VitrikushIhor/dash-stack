@@ -1,0 +1,34 @@
+import type { LearningAuthoringTicketPort } from '../ports/learning-authoring-ticket.port';
+import { validateLearningAuthoringOperation } from '../validation/learning-authoring-operation';
+import { PublishLearningTestCommand } from '../commands/publish-learning-test.command';
+import {
+  LearningTestPublicationRepositoryPort,
+  PublishedLearningTest,
+} from '../ports/learning-test-publication.repository.port';
+
+export class PublishLearningTestUseCase {
+  constructor(
+    private readonly repository: LearningTestPublicationRepositoryPort,
+    private readonly tickets: LearningAuthoringTicketPort,
+  ) {}
+
+  async execute(command: PublishLearningTestCommand): Promise<PublishedLearningTest> {
+    const operation = {
+      operationName: 'PUBLISH_TEST',
+      testId: command.testId,
+      revision: command.expectedRevision,
+    } as const;
+    validateLearningAuthoringOperation(operation, command.actorUserId);
+    const claims = this.tickets.verifyAuthoringTicket(
+      command.ticket,
+      operation,
+      command.actorUserId,
+    );
+    return this.repository.publishOwnedTest({
+      claims,
+      testId: command.testId,
+      actorUserId: command.actorUserId,
+      expectedRevision: command.expectedRevision,
+    });
+  }
+}

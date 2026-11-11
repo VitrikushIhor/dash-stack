@@ -2,7 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { PrismaClientExceptionFilter } from 'nestjs-prisma';
+import { GraphqlAwarePrismaClientExceptionFilter } from './common/filters/graphql-aware-prisma-client-exception.filter';
 import { AppModule } from './app.module';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -50,7 +50,7 @@ async function bootstrap() {
 
   app.useGlobalFilters(
     new UnexpectedExceptionFilter(),
-    new PrismaClientExceptionFilter(httpAdapter),
+    new GraphqlAwarePrismaClientExceptionFilter(httpAdapter),
     new DomainExceptionFilter(),
     new HttpExceptionFilter(),
   );

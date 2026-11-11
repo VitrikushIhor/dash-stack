@@ -20,6 +20,7 @@ describe('GetLearningTestDraftUseCase', () => {
     const draft: LearningTestDraftView = {
       testId: 'test-1',
       revision: 3,
+      accessRevision: 0,
       content: {
         schemaVersion: 1,
         title: 'Future forms',

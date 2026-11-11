@@ -1,3 +1,5 @@
+import type { GqlContextType } from '@nestjs/graphql';
+import { GraphQLError } from 'graphql';
 import { ExceptionFilter, Catch, ArgumentsHost, HttpStatus, Logger } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { DomainException, DomainErrorCode } from '../exceptions/domain.exception';
@@ -21,6 +23,13 @@ export class DomainExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(DomainExceptionFilter.name);
 
   catch(exception: DomainException, host: ArgumentsHost) {
+    if (host.getType<GqlContextType>() === 'graphql') {
+      const status = getDomainExceptionHttpStatus(exception.code);
+      this.logger.error(`Domain request rejected with status ${status} and code ${exception.code}`);
+      return new GraphQLError(status >= 500 ? 'Internal server error' : exception.message, {
+        extensions: { code: exception.code },
+      });
+    }
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();

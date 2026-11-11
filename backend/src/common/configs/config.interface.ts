@@ -5,6 +5,7 @@ export interface Config {
   security: SecurityConfig;
   email: EmailConfig;
   storage: StorageConfig;
+  learning: LearningConfig;
 }
 
 export interface NestConfig {
@@ -47,4 +48,9 @@ export interface StorageConfig {
   accessKeyId: string;
   secretAccessKey: string;
   cloudfrontDomain: string;
+}
+
+export interface LearningConfig {
+  operationSigningKeys?: string;
+  operationActiveKeyVersion?: string;
 }

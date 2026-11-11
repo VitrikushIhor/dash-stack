@@ -3,18 +3,9 @@ import type { LearningTestDraftReaderPort } from '../../application/ports/learni
 import { PrismaService } from 'nestjs-prisma';
 import type { LearningTestDraftView } from '../../application/dto/learning-test-draft-view';
 import { Prisma } from '@prisma/client';
-import {
-  BadRequestException,
-  ForbiddenException,
-  InternalErrorException,
-  NotFoundException,
-} from '@common/exceptions/domain.exception';
+import { ForbiddenException, NotFoundException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-
-import { z } from 'zod';
-import { parseLearningTestDraft } from '../../application/validation/learning-test-draft.schema';
-
-const configurationSchema = z.object({ options: z.array(z.unknown()) }).strict();
+import { toLearningTestDraftContentFromPersistence } from './mappers/learning-test-content.persistence-mapper';
 
 @Injectable()
 export class PrismaLearningTestDraftReader implements LearningTestDraftReaderPort {
@@ -30,6 +21,7 @@ export class PrismaLearningTestDraftReader implements LearningTestDraftReaderPor
           where: { id: input.testId },
           select: {
             ownerUserId: true,
+            accessRevision: true,
             deletedAt: true,
             lineageId: true,
             topicId: true,
@@ -117,39 +109,18 @@ export class PrismaLearningTestDraftReader implements LearningTestDraftReaderPor
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
         }
 
-        try {
-          const content = parseLearningTestDraft({
-            schemaVersion: draft.schemaVersion,
-            title: draft.title,
-            description: draft.description,
-            groups: draft.groups.map((group) => ({
-              groupId: group.groupKey,
-              title: group.title,
-              instruction: group.instruction,
-              material: group.material,
-              questions: group.questions.map((question) => {
-                const configuration = configurationSchema.safeParse(question.configuration);
-                if (!configuration.success) {
-                  throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_TEST_DRAFT);
-                }
-                return {
-                  questionId: question.questionKey,
-                  kind: question.kind,
-                  prompt: question.prompt,
-                  options: configuration.data.options,
-                  solution: question.solution,
-                  explanation: question.explanation,
-                };
-              }),
-            })),
-          });
-          return { testId: draft.testId, revision: draft.revision, content };
-        } catch (error: unknown) {
-          if (error instanceof BadRequestException) {
-            throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_TEST_DRAFT);
-          }
-          throw error;
-        }
+        const content = toLearningTestDraftContentFromPersistence({
+          schemaVersion: draft.schemaVersion,
+          title: draft.title,
+          description: draft.description,
+          groups: draft.groups,
+        });
+        return {
+          testId: draft.testId,
+          revision: draft.revision,
+          accessRevision: test.accessRevision,
+          content,
+        };
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,

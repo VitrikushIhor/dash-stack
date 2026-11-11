@@ -1,4 +1,6 @@
 export const LEARNING_ERRORS = {
+  LEARNING_TEST_ACCESS_REVISION_CONFLICT:
+    'Access revision changed; reload before changing visibility',
   NOT_FOUND: 'Learning not found',
   INVALID_ANSWER: 'Learning answer is invalid',
   INCONSISTENT_QUESTION: 'Learning question is inconsistent',
@@ -61,4 +63,22 @@ export const LEARNING_ERRORS = {
   LEARNING_TEST_DRAFT_REVISION_CONFLICT: 'Draft revision changed; reload before saving',
   TEST_IS_RESTRICTED: 'Learning test is restricted',
   TOPIC_IS_RESTRICTED: 'Learning topic is restricted',
+  TEST_ID_IS_REQUIRED: 'Test ID is required',
+  INVALID_TEST_ID: 'Test ID is invalid',
+  ACTOR_USER_ID_IS_REQUIRED: 'Actor user ID is required',
+  TEST_MUST_BE_PUBLISHED_IN_TOPIC: 'Test must be published in a topic',
+  INVALID_TEST_VISIBILITY: 'Invalid learning test visibility',
+  EMBEDDED_TEST_VISIBILITY_MANAGED_BY_TOPIC: 'Embedded test visibility is managed by its topic',
+  INVALID_OPERATION_TICKET: 'Learning operation ticket is invalid or expired',
+  OPERATION_TICKET_PAYLOAD_CONFLICT:
+    'Learning operation ticket was reused with a different payload',
+  OPERATION_TICKETS_UNAVAILABLE: 'Learning operation tickets are unavailable',
+  LEARNING_TEST_NOT_OPENABLE: 'Learning test is not available for opening',
+  LEARNING_OPENING_EXPIRED: 'Learning test opening has expired',
+  LEARNING_RECEIPT_EXPIRED: 'Learning operation receipt has expired',
+  INVALID_STORED_TEST_VERSION: 'Invalid stored learning test version',
+  INVALID_STORED_LEARNING_RECEIPT: 'Invalid stored learning operation receipt',
+  LEARNING_TOPIC_NOT_FOUND: 'Learning topic not found',
+  LEARNING_TEST_NOT_FOUND: 'Learning test not found',
+  LEARNING_TEST_AUTHOR_MISMATCH: 'Learning test author mismatch',
 } as const;

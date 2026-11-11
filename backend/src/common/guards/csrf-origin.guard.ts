@@ -1,3 +1,4 @@
+import { GqlExecutionContext, type GqlContextType } from '@nestjs/graphql';
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
@@ -24,7 +25,10 @@ export class CsrfOriginGuard implements CanActivate {
   constructor(private readonly configService: ConfigService) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<Request>();
+    const request =
+      context.getType<GqlContextType>() === 'graphql'
+        ? GqlExecutionContext.create(context).getContext<{ req: Request }>().req
+        : context.switchToHttp().getRequest<Request>();
     if (SAFE_METHODS.has(request.method)) return true;
 
     const allowedOrigins = this.configService.get<{ origins: string[] }>('cors')?.origins ?? [];

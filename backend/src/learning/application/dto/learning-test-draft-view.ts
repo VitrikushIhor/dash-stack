@@ -3,5 +3,6 @@ import { type LearningTestDraftContent } from '../../domain/tests/learning-test-
 export type LearningTestDraftView = {
   readonly testId: string;
   readonly revision: number;
+  readonly accessRevision: number;
   readonly content: LearningTestDraftContent;
 };

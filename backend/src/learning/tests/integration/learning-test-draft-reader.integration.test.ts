@@ -145,6 +145,7 @@ describe('Learning test draft reader PostgreSQL', () => {
     const result = await reader.getOwnedDraft({ testId, actorUserId: ownerId });
 
     expect(result).toEqual({
+      accessRevision: 0,
       testId,
       revision: 1,
       content: content(),

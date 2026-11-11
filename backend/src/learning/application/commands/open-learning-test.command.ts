@@ -1,0 +1,7 @@
+import type { LearningOperationTicketClaims } from '../ports/learning-operation-ticket.port';
+
+export type OpenLearningTestCommand = {
+  readonly claims: LearningOperationTicketClaims;
+  readonly actorUserId?: string;
+  readonly excludeFromViewCount: boolean;
+};
