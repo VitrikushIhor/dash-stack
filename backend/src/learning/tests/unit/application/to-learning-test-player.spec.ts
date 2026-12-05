@@ -3,6 +3,8 @@ import type { LearningDocument } from '../../../domain/documents/learning-docume
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import type { PublishedSingleChoiceContent } from '../../../domain/questions/single-choice.types';
 import type { PublishedLearningTestContent } from '../../../domain/tests/learning-test-content.types';
+import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
+import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';
 
 function document(text: string): LearningDocument {
   return {
@@ -128,5 +130,41 @@ describe('toLearningTestPlayer', () => {
     const result = toLearningTestPlayer(input);
 
     expect(result).toEqual(expected);
+  });
+
+  it('should_not_expose_accepted_text_answers_or_explanations_to_the_player', () => {
+    const textDraft = parseLearningTestDraft({
+      schemaVersion: 1,
+      title: 'Text test',
+      description: '',
+      groups: [
+        {
+          groupId: 'g-text',
+          title: '',
+          instruction: document(''),
+          material: document(''),
+          questions: [
+            {
+              questionId: 'q-text',
+              kind: QUESTION_TYPE.TEXT,
+              prompt: document('Write the answer'),
+              configuration: {},
+              solution: { acceptedAnswers: ['private answer'] },
+              explanation: document('private explanation'),
+            },
+          ],
+        },
+      ],
+    });
+
+    const result = toLearningTestPlayer(publishLearningTestContent(textDraft));
+
+    expect(result.groups[0]?.questions[0]).toEqual({
+      questionId: 'q-text',
+      kind: QUESTION_TYPE.TEXT,
+      prompt: document('Write the answer'),
+    });
+    expect(JSON.stringify(result)).not.toContain('private answer');
+    expect(JSON.stringify(result)).not.toContain('private explanation');
   });
 });

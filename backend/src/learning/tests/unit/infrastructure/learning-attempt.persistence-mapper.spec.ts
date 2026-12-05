@@ -1,6 +1,11 @@
 import { runInNewContext } from 'node:vm';
 import { InternalErrorException } from '../../../../common/exceptions/domain.exception';
-import { toPrismaJson } from '../../../infrastructure/persistence/mappers/learning-attempt.persistence-mapper';
+import {
+  parseStoredLearningAttemptEvaluation,
+  toPrismaJson,
+} from '../../../infrastructure/persistence/mappers/learning-attempt.persistence-mapper';
+import { QUESTION_TYPE } from '../../../domain/enums/question-type';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 
 describe('toPrismaJson', () => {
   it('should_accept_plain_json_objects_from_a_different_runtime_realm', () => {
@@ -20,5 +25,65 @@ describe('toPrismaJson', () => {
 
     expect(JSON.stringify(result)).toBe('{"__proto__":{"polluted":true}}');
     expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+  });
+});
+
+describe('parseStoredLearningAttemptEvaluation', () => {
+  it('should_read_a_stored_text_answer_result_without_changing_the_snapshot', () => {
+    const evaluation = {
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [
+        {
+          questionId: 'q-text',
+          kind: QUESTION_TYPE.TEXT,
+          text: '  DO NOT  ',
+          acceptedAnswers: ['do not', "don't"],
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+        },
+      ],
+    };
+
+    expect(parseStoredLearningAttemptEvaluation(evaluation)).toEqual(evaluation);
+  });
+
+  it('should_round_trip_an_unanswered_text_result', () => {
+    const evaluation = {
+      score: { earnedPoints: 0, maxPoints: 1, percentage: 0 },
+      questions: [
+        {
+          questionId: 'q-text',
+          kind: QUESTION_TYPE.TEXT,
+          text: null,
+          acceptedAnswers: ['answer'],
+          isCorrect: false,
+          earnedPoints: 0,
+          maxPoints: 1,
+        },
+      ],
+    };
+
+    expect(parseStoredLearningAttemptEvaluation(toPrismaJson(evaluation))).toEqual(evaluation);
+  });
+
+  it('should_reject_a_stored_text_result_that_leaks_unknown_fields', () => {
+    expect(() =>
+      parseStoredLearningAttemptEvaluation({
+        score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+        questions: [
+          {
+            questionId: 'q-text',
+            kind: QUESTION_TYPE.TEXT,
+            text: 'response',
+            acceptedAnswers: ['answer'],
+            isCorrect: true,
+            earnedPoints: 1,
+            maxPoints: 1,
+            internalKey: 'private',
+          },
+        ],
+      }),
+    ).toThrow(LEARNING_ERRORS.INVALID_STORED_LEARNING_ATTEMPT);
   });
 });

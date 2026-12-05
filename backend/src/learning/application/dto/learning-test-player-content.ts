@@ -1,5 +1,8 @@
 import { LearningDocument } from '../../domain/documents/learning-document.types';
 import { SingleChoiceContent } from '../../domain/questions/single-choice.types';
+import { TextQuestionContent } from '../../domain/questions/text-answer.types';
+
+export type LearningTestPlayerQuestion = SingleChoiceContent | TextQuestionContent;
 
 export type LearningTestPlayerContent = {
   readonly schemaVersion: 1;
@@ -13,5 +16,5 @@ export type LearningTestPlayerGroup = {
   readonly title: string;
   readonly instruction: LearningDocument;
   readonly material: LearningDocument;
-  readonly questions: SingleChoiceContent[];
+  readonly questions: LearningTestPlayerQuestion[];
 };

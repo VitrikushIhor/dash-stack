@@ -177,15 +177,16 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
           position,
           kind: question.kind,
           prompt: question.prompt,
-          configuration: {
-            options: question.options.map((option) => ({
-              optionId: option.optionId,
-              label: option.label,
-            })),
-          },
-          solution: {
-            correctOptionId: question.solution.correctOptionId,
-          },
+          configuration:
+            question.kind === 'SINGLE_CHOICE'
+              ? {
+                  options: question.options.map((option) => ({
+                    optionId: option.optionId,
+                    label: option.label,
+                  })),
+                }
+              : question.configuration,
+          solution: question.solution,
           explanation: question.explanation,
         })),
       );

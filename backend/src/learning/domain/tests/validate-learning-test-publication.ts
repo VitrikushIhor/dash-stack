@@ -1,8 +1,10 @@
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../constant/learning-errors';
 import { validateSingleChoicePublication } from '../questions/validate-single-choice-publication';
+import { validateTextQuestionPublication } from '../questions/validate-text-question-publication';
 import type { LearningTestDraftContent } from './learning-test-content.types';
 import { validateLearningTestContentLimits } from './validate-learning-test-content-limits';
+import { QUESTION_TYPE } from '../enums/question-type';
 
 export function validateLearningTestPublication(draft: LearningTestDraftContent): void {
   validateLearningTestContentLimits(draft);
@@ -16,7 +18,14 @@ export function validateLearningTestPublication(draft: LearningTestDraftContent)
 
   for (const group of draft.groups) {
     for (const question of group.questions) {
-      validateSingleChoicePublication(question);
+      switch (question.kind) {
+        case QUESTION_TYPE.SINGLE_CHOICE:
+          validateSingleChoicePublication(question);
+          break;
+        case QUESTION_TYPE.TEXT:
+          validateTextQuestionPublication(question);
+          break;
+      }
     }
   }
 }

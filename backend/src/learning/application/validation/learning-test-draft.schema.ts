@@ -5,6 +5,8 @@ import { parseSingleChoiceDraft } from './single-choice-draft.schema';
 import { parseLearningDocument } from './learning-document.schema';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { validateLearningTestContentLimits } from '../../domain/tests/validate-learning-test-content-limits';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { parseTextQuestionDraft } from './text-question-draft.schema';
 
 const MAX_GROUPS = 20;
 const MAX_QUESTIONS = 100;
@@ -50,7 +52,11 @@ export function parseLearningTestDraft(input: unknown): LearningTestDraftContent
     }
 
     const questions = group.questions.map((inputQuestion) => {
-      const question = parseSingleChoiceDraft(inputQuestion);
+      const inputRecord = z.record(z.string(), z.unknown()).safeParse(inputQuestion);
+      const question =
+        inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.TEXT
+          ? parseTextQuestionDraft(inputQuestion)
+          : parseSingleChoiceDraft(inputQuestion);
       if (questionIds.has(question.questionId)) {
         throw new BadRequestException(LEARNING_ERRORS.DUPLICATE_QUESTION_ID);
       }

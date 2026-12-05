@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { InternalErrorException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
+import type { LearningQuestionResult } from '../../../domain/questions/learning-question-answer.types';
 
 const evaluationSchema = z
   .object({
@@ -14,17 +15,30 @@ const evaluationSchema = z
       })
       .strict(),
     questions: z.array(
-      z
-        .object({
-          questionId: z.string().min(1),
-          kind: z.literal(QUESTION_TYPE.SINGLE_CHOICE),
-          selectedOptionId: z.string().nullable(),
-          correctOptionId: z.string().min(1),
-          isCorrect: z.boolean(),
-          earnedPoints: z.union([z.literal(0), z.literal(1)]),
-          maxPoints: z.literal(1),
-        })
-        .strict(),
+      z.discriminatedUnion('kind', [
+        z
+          .object({
+            questionId: z.string().min(1),
+            kind: z.literal(QUESTION_TYPE.SINGLE_CHOICE),
+            selectedOptionId: z.string().nullable(),
+            correctOptionId: z.string().min(1),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+          })
+          .strict(),
+        z
+          .object({
+            questionId: z.string().min(1),
+            kind: z.literal(QUESTION_TYPE.TEXT),
+            text: z.string().nullable(),
+            acceptedAnswers: z.array(z.string()),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+          })
+          .strict(),
+      ]),
     ),
   })
   .strict();
@@ -36,14 +50,32 @@ export function parseStoredLearningAttemptEvaluation(input: unknown) {
   }
   return {
     score: parsed.data.score,
-    questions: parsed.data.questions.map((question) => {
-      if (question.selectedOptionId === undefined || question.earnedPoints === undefined) {
+    questions: parsed.data.questions.map((question): LearningQuestionResult => {
+      if (question.kind === QUESTION_TYPE.SINGLE_CHOICE) {
+        if (question.selectedOptionId === undefined || question.earnedPoints === undefined) {
+          throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LEARNING_ATTEMPT);
+        }
+        return {
+          questionId: question.questionId,
+          kind: question.kind,
+          selectedOptionId: question.selectedOptionId,
+          correctOptionId: question.correctOptionId,
+          isCorrect: question.isCorrect,
+          earnedPoints: question.earnedPoints,
+          maxPoints: question.maxPoints,
+        };
+      }
+      if (question.text === undefined || question.earnedPoints === undefined) {
         throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LEARNING_ATTEMPT);
       }
       return {
-        ...question,
-        selectedOptionId: question.selectedOptionId,
+        questionId: question.questionId,
+        kind: question.kind,
+        text: question.text,
+        acceptedAnswers: question.acceptedAnswers,
+        isCorrect: question.isCorrect,
         earnedPoints: question.earnedPoints,
+        maxPoints: question.maxPoints,
       };
     }),
   };

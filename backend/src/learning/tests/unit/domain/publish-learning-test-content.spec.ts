@@ -2,6 +2,10 @@ import { BadRequestException } from '../../../../common/exceptions/domain.except
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';
 import type { LearningTestDraftContent } from '../../../domain/tests/learning-test-content.types';
+import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { validateTextQuestionPublication } from '../../../domain/questions/validate-text-question-publication';
+import type { TextQuestionDraftContent } from '../../../domain/questions/text-answer.types';
 
 function document(text = '') {
   return {
@@ -111,4 +115,129 @@ describe('publishLearningTestContent', () => {
 
     expect(publishLearningTestContent(withMetadata)).toEqual(input);
   });
+
+  it('should_publish_text_question_and_preserve_author_entered_alternatives', () => {
+    const input = textDraft(['Will', 'be going to']);
+
+    const result = publishLearningTestContent(input);
+
+    expect(result.groups[0]?.questions[0]).toMatchObject({
+      kind: QUESTION_TYPE.TEXT,
+      configuration: {},
+      solution: { acceptedAnswers: ['Will', 'be going to'] },
+    });
+  });
+
+  it('should_reject_publication_when_text_answer_alternatives_exceed_the_limit', () => {
+    const validDraft = textDraft(['answer']);
+    const group = validDraft.groups[0];
+    const question = group?.questions[0];
+    if (!question || question.kind !== QUESTION_TYPE.TEXT) {
+      throw new Error('Expected a text question fixture');
+    }
+    const overLimitDraft = {
+      ...validDraft,
+      groups: [
+        {
+          ...group,
+          questions: [
+            {
+              ...question,
+              solution: {
+                acceptedAnswers: Array.from({ length: 21 }, (_, index) => `answer ${index}`),
+              },
+            },
+          ],
+        },
+      ],
+    } satisfies LearningTestDraftContent;
+
+    expect(() => publishLearningTestContent(overLimitDraft)).toThrow(
+      LEARNING_ERRORS.TOO_MANY_TEXT_ACCEPTED_ANSWERS,
+    );
+  });
+
+  it.each([
+    {
+      field: 'prompt',
+      question: textQuestion('x'.repeat(10_001), 'Explanation', ['answer']),
+      error: LEARNING_ERRORS.PROMPT_TEXT_LIMIT_EXCEEDED,
+    },
+    {
+      field: 'explanation',
+      question: textQuestion('Write an answer', 'x'.repeat(10_001), ['answer']),
+      error: LEARNING_ERRORS.EXPLANATION_TEXT_LIMIT_EXCEEDED,
+    },
+  ])('should_enforce_text_question_$field_limits', ({ question, error }) => {
+    expect(() => validateTextQuestionPublication(question)).toThrow(error);
+  });
+
+  it.each([
+    {
+      reason: 'no_accepted_answer',
+      acceptedAnswers: [],
+      error: LEARNING_ERRORS.TEXT_ANSWER_CANNOT_BE_EMPTY,
+    },
+    {
+      reason: 'blank_accepted_answer',
+      acceptedAnswers: ['  '],
+      error: LEARNING_ERRORS.TEXT_ACCEPTED_ANSWER_CANNOT_BE_EMPTY,
+    },
+    {
+      reason: 'normalized_duplicates',
+      acceptedAnswers: ['Will', ' will '],
+      error: LEARNING_ERRORS.TEXT_ACCEPTED_ANSWERS_MUST_BE_UNIQUE,
+    },
+    {
+      reason: 'canonical_duplicates',
+      acceptedAnswers: ['é', 'e\u0301'],
+      error: LEARNING_ERRORS.TEXT_ACCEPTED_ANSWERS_MUST_BE_UNIQUE,
+    },
+  ])('should_reject_text_publication_when_$reason', ({ acceptedAnswers, error }) => {
+    expect(() => publishLearningTestContent(textDraft(acceptedAnswers))).toThrow(
+      BadRequestException,
+    );
+    expect(() => publishLearningTestContent(textDraft(acceptedAnswers))).toThrow(error);
+  });
 });
+
+function textDraft(acceptedAnswers: readonly string[]): LearningTestDraftContent {
+  return parseLearningTestDraft({
+    schemaVersion: 1,
+    title: 'Text test',
+    description: '',
+    groups: [
+      {
+        groupId: 'g-text',
+        title: '',
+        instruction: document(),
+        material: document(),
+        questions: [
+          {
+            questionId: 'q-text',
+            kind: QUESTION_TYPE.TEXT,
+            prompt: document('Write an answer'),
+            configuration: {},
+            solution: { acceptedAnswers: [...acceptedAnswers] },
+            explanation: document('Explanation'),
+          },
+        ],
+      },
+    ],
+  });
+}
+
+function textQuestion(
+  prompt: string,
+  explanation: string,
+  acceptedAnswers: readonly string[],
+): TextQuestionDraftContent {
+  return {
+    questionId: 'q-text',
+    kind: QUESTION_TYPE.TEXT,
+    prompt: document(prompt),
+    configuration: {},
+    solution: { acceptedAnswers },
+    explanation: document(explanation),
+  };
+}

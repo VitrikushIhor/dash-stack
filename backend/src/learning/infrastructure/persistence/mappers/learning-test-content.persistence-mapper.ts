@@ -7,6 +7,7 @@ import type {
 } from '../../../domain/tests/learning-test-content.types';
 import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
 import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';
+import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 
 const persistedTestContentSchema = z
   .object({
@@ -39,7 +40,9 @@ const persistedTestContentSchema = z
   .strict();
 
 const persistedTestVersionSchema = persistedTestContentSchema.extend({ id: z.string().min(1) });
-const persistedConfigurationSchema = z.object({ options: z.array(z.unknown()) }).strict();
+const persistedSingleChoiceConfigurationSchema = z
+  .object({ options: z.array(z.unknown()) })
+  .strict();
 
 export type PersistedLearningTestVersion = {
   readonly id: string;
@@ -66,19 +69,26 @@ export function toLearningTestDraftContentFromPersistence(
         instruction: group.instruction,
         material: group.material,
         questions: group.questions.map((question) => {
-          const configuration = persistedConfigurationSchema.safeParse(question.configuration);
-          if (!configuration.success) {
-            throw new InternalErrorException(invalidStoredContentError);
-          }
-
-          return {
+          const common = {
             questionId: question.questionKey,
             kind: question.kind,
             prompt: question.prompt,
-            options: configuration.data.options,
             solution: question.solution,
             explanation: question.explanation,
           };
+          if (question.kind === QUESTION_TYPE.TEXT) {
+            return { ...common, configuration: question.configuration };
+          }
+          if (question.kind === QUESTION_TYPE.SINGLE_CHOICE) {
+            const configuration = persistedSingleChoiceConfigurationSchema.safeParse(
+              question.configuration,
+            );
+            if (!configuration.success) {
+              throw new InternalErrorException(invalidStoredContentError);
+            }
+            return { ...common, options: configuration.data.options };
+          }
+          throw new InternalErrorException(invalidStoredContentError);
         }),
       })),
     });
