@@ -8,7 +8,7 @@ import {
   type LearningSubmissionOperation,
   useSubmitLearningTestMutation,
 } from '../api/mutations/use-submit-learning-test-mutation'
-import type { LearningResult } from './learning-content'
+import type { LearningAnswerValue, LearningResult } from './learning-content'
 import {
   isLearningAccessDenied,
   isLearningOperationTerminal,
@@ -65,7 +65,9 @@ export function useLearningSubmission({
     },
   })
 
-  const submit = async (answers: Readonly<Record<string, string>>) => {
+  const submit = async (
+    answers: Readonly<Record<string, LearningAnswerValue>>
+  ) => {
     if (
       !opened ||
       busyRef.current ||
@@ -104,21 +106,30 @@ export function useLearningSubmission({
     }
     setIsIssuingTicket(true)
     const snapshot: LearningAnswer[] = opened.content.groups.flatMap((group) =>
-      group.questions.map((question): LearningAnswer =>
-        question.kind === 'TEXT'
-          ? {
-              questionId: question.questionId,
-              kind: 'TEXT',
-              text: readAnswerValue(answers, question.questionId),
-            }
-          : {
-              questionId: question.questionId,
-              kind: 'SINGLE_CHOICE',
-              selectedOptionId: hasAnswerValue(answers, question.questionId)
-                ? (answers[question.questionId] ?? null)
-                : null,
-            }
-      )
+      group.questions.map((question): LearningAnswer => {
+        const answer = answers[question.questionId]
+        if (question.kind === 'TEXT')
+          return {
+            questionId: question.questionId,
+            kind: 'TEXT',
+            text: readAnswerValue(answers, question.questionId),
+          }
+        if (question.kind === 'MULTIPLE_CHOICE')
+          return {
+            questionId: question.questionId,
+            kind: 'MULTIPLE_CHOICE',
+            selectedOptionIds: Array.isArray(answer) ? [...answer] : [],
+          }
+        return {
+          questionId: question.questionId,
+          kind: 'SINGLE_CHOICE',
+          selectedOptionId:
+            hasAnswerValue(answers, question.questionId) &&
+            typeof answer === 'string'
+              ? answer
+              : null,
+        }
+      })
     )
     try {
       const { ticket } = await ticketMutation.mutateAsync({

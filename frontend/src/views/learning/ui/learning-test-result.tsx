@@ -59,6 +59,20 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                     (option) => option.optionId === answer.correctOptionId
                   )
                 : undefined
+            const selectedMultipleOptions =
+              question.kind === 'MULTIPLE_CHOICE' &&
+              answer?.kind === 'MULTIPLE_CHOICE'
+                ? question.options.filter((option) =>
+                    answer.selectedOptionIds.includes(option.optionId)
+                  )
+                : []
+            const correctMultipleOptions =
+              question.kind === 'MULTIPLE_CHOICE' &&
+              answer?.kind === 'MULTIPLE_CHOICE'
+                ? question.options.filter((option) =>
+                    answer.correctOptionIds.includes(option.optionId)
+                  )
+                : []
             return (
               <article
                 key={question.questionId}
@@ -105,6 +119,31 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                       {correctOption
                         ? textFromDocument(correctOption.label)
                         : 'Unavailable'}
+                    </p>
+                  </>
+                ) : question.kind === 'MULTIPLE_CHOICE' &&
+                  answer?.kind === 'MULTIPLE_CHOICE' ? (
+                  <>
+                    <p
+                      className={
+                        answer.isCorrect
+                          ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
+                          : 'text-destructive whitespace-pre-wrap'
+                      }
+                    >
+                      Your answers:{' '}
+                      {selectedMultipleOptions.length > 0
+                        ? selectedMultipleOptions
+                            .map((option) => textFromDocument(option.label))
+                            .join(' · ')
+                        : 'No answer'}{' '}
+                      · {answer.isCorrect ? 'Correct' : 'Incorrect'}
+                    </p>
+                    <p className='whitespace-pre-wrap'>
+                      Correct answers:{' '}
+                      {correctMultipleOptions
+                        .map((option) => textFromDocument(option.label))
+                        .join(' · ') || 'Unavailable'}
                     </p>
                   </>
                 ) : (

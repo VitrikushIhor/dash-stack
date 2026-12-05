@@ -19,8 +19,10 @@ The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exa
 ## Current implementation notes
 
 - The single-choice backend and frontend vertical flow is merged to `dev`.
-- The TEXT backend increment is in progress on `feat/learning-text-answer`: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Unit tests, TypeScript and ESLint pass. PostgreSQL integration verification remains pending because `LEARNING_TEST_DATABASE_URL` is not configured in this checkout.
-- TEXT authoring and learner UI, then the remaining question kinds, topics/copies/media, moderation, discovery and release verification are still outstanding. A backend-only TEXT increment does not make the question type usable end to end.
+- TEXT backend work is under review in PR #46 (`feat/learning-text-answer`), and its frontend is under review in PR #47 (`feat/learning-text-answer-frontend`), based on #46. PostgreSQL integration verification remains pending because `LEARNING_TEST_DATABASE_URL` is not configured in this checkout.
+- The MULTIPLE_CHOICE backend is under review in PR #48 (`feat/learning-multiple-choice`), based on #46. Its SonarCloud nested-ternary finding was fixed in commit `0f7f53d4`; the PR's GitHub Lint PR workflow ended in `startup_failure` before creating a job, and GitHub does not allow that run to be retried. Added a direct draft parser limit test in commit `3301f797` (43 focused schema tests pass, type-check and changed-file ESLint pass).
+- The MULTIPLE_CHOICE frontend is under review in PR #49 (`feat/learning-multiple-choice-frontend`), stacked on #47 and requiring backend PR #48 for the integrated flow. Current local evidence is 228 frontend test files / 1,028 passing tests, successful TypeScript, lint, FSD and formatting checks, and a successful production build. Two unrelated test timeouts seen during a concurrent validation run both passed in isolation, and the serial full-suite rerun passed. Existing lint warnings remain in shared image-upload/kanban components; Knip reports existing unused exports/types. Browser QA has not run. Independent review and QA reported no blockers; their schema-boundary suggestions were implemented with focused tests.
+- Mixed gaps, matching, topics/copies/media, moderation, discovery and full release verification remain outstanding. A backend-only or question-kind-only increment does not complete the Learning v1 scope.
 
 These notes describe delivered or in-progress slices and do not mark a plan phase complete until its full exit evidence is met.
 
@@ -128,4 +130,4 @@ The specification's decision register is canonical. O-09 product choices are res
 
 ## Current evidence
 
-These documents record planning only. No Learning schema, dependency, role, endpoint, migration, storage integration, or UI has been implemented by this documentation change. Existing repository checks, if run, validate the existing applications rather than the future feature.
+This plan tracks review-ready increments as well as later work. Open PRs and local checks are evidence for those increments only; they do not establish full v1 completion or release readiness. Record pending database integration and browser scenarios explicitly, and update this section when each increment is merged or new verification runs.

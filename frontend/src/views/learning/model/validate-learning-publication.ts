@@ -55,19 +55,21 @@ export function validatePublishableContent(content: LearningDraft): string[] {
       if (new Set(normalized).size !== normalized.length)
         issues.push(`${label}: accepted answers must be unique.`)
     } else {
+      const options =
+        question.kind === 'MULTIPLE_CHOICE'
+          ? question.configuration.options
+          : question.options
       if (
-        question.options.some(
+        options.some(
           (option) => graphemes(textFromDocument(option.label)) > 1_000
         )
       )
         issues.push(`${label}: option text must be 1000 characters or fewer.`)
-      if (question.options.length < 2 || question.options.length > 10) {
+      if (options.length < 2 || options.length > 10) {
         issues.push(`${label}: add between 2 and 10 options.`)
       }
-      const labels = question.options.map((option) =>
-        textFromDocument(option.label).trim()
-      )
-      if (labels.some((option) => !option))
+      const labels = options.map((option) => textFromDocument(option.label))
+      if (labels.some((option) => !option.trim()))
         issues.push(`${label}: every option needs text.`)
       if (
         new Set(
@@ -78,9 +80,19 @@ export function validatePublishableContent(content: LearningDraft): string[] {
       ) {
         issues.push(`${label}: option text must be unique.`)
       }
-      if (
+      if (question.kind === 'MULTIPLE_CHOICE') {
+        const correctIds = question.solution.correctOptionIds
+        if (
+          correctIds.length === 0 ||
+          correctIds.some(
+            (id) => !options.some((option) => option.optionId === id)
+          )
+        ) {
+          issues.push(`${label}: choose at least one correct option.`)
+        }
+      } else if (
         !question.solution.correctOptionId ||
-        !question.options.some(
+        !options.some(
           (option) => option.optionId === question.solution.correctOptionId
         )
       ) {

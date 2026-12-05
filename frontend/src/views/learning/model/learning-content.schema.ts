@@ -27,6 +27,32 @@ const learningOptionSchema = z
   })
   .strict()
 
+const learningOptionsSchema = z
+  .array(learningOptionSchema)
+  .max(10)
+  .superRefine((options, context) => {
+    if (
+      new Set(options.map((option) => option.optionId)).size !== options.length
+    )
+      context.addIssue({
+        code: 'custom',
+        message: 'Option IDs must be unique.',
+      })
+  })
+
+const multipleChoicePlayerOptionsSchema = learningOptionsSchema.min(2)
+
+const optionIdsSchema = z
+  .array(z.string().min(1))
+  .max(10)
+  .superRefine((optionIds, context) => {
+    if (new Set(optionIds).size !== optionIds.length)
+      context.addIssue({
+        code: 'custom',
+        message: 'Option IDs must be unique.',
+      })
+  })
+
 const textAlternativeSchema = z.string().superRefine((answer, context) => {
   if (!isPersistableTextAnswer(answer)) {
     context.addIssue({
@@ -47,7 +73,7 @@ const singleChoiceQuestionSchema = z
     questionId: z.string().min(1),
     kind: z.literal('SINGLE_CHOICE'),
     prompt: documentSchema,
-    options: z.array(learningOptionSchema).max(10),
+    options: learningOptionsSchema,
     solution: z
       .object({ correctOptionId: z.string().min(1).nullable() })
       .strict(),
@@ -72,8 +98,22 @@ const textQuestionSchema = z
   })
   .strict()
 
+const multipleChoiceQuestionSchema = z
+  .object({
+    questionId: z.string().min(1),
+    kind: z.literal('MULTIPLE_CHOICE'),
+    prompt: documentSchema,
+    configuration: z.object({ options: learningOptionsSchema }).strict(),
+    solution: z
+      .object({ correctOptionIds: z.array(z.string().min(1)) })
+      .strict(),
+    explanation: documentSchema,
+  })
+  .strict()
+
 export const learningQuestionSchema = z.discriminatedUnion('kind', [
   singleChoiceQuestionSchema,
+  multipleChoiceQuestionSchema,
   textQuestionSchema,
 ])
 
@@ -112,6 +152,23 @@ export const learningDraftSchema = z
     }
     for (const question of questions) {
       if (question.kind === 'TEXT') continue
+      if (question.kind === 'MULTIPLE_CHOICE') {
+        const options = question.configuration.options
+        const optionIds = new Set(options.map((option) => option.optionId))
+        if (
+          optionIds.size !== options.length ||
+          new Set(question.solution.correctOptionIds).size !==
+            question.solution.correctOptionIds.length ||
+          question.solution.correctOptionIds.some((id) => !optionIds.has(id))
+        ) {
+          context.addIssue({
+            code: 'custom',
+            message:
+              'Options and correct option IDs must be unique and solutions must reference existing options.',
+          })
+        }
+        continue
+      }
       const optionIds = new Set(
         question.options.map((option) => option.optionId)
       )
@@ -152,7 +209,7 @@ export const playerContentSchema = z
                   questionId: z.string(),
                   kind: z.literal('SINGLE_CHOICE'),
                   prompt: documentSchema,
-                  options: z.array(learningOptionSchema),
+                  options: learningOptionsSchema,
                 })
                 .strict(),
               z
@@ -160,6 +217,14 @@ export const playerContentSchema = z
                   questionId: z.string(),
                   kind: z.literal('TEXT'),
                   prompt: documentSchema,
+                })
+                .strict(),
+              z
+                .object({
+                  questionId: z.string(),
+                  kind: z.literal('MULTIPLE_CHOICE'),
+                  prompt: documentSchema,
+                  options: multipleChoicePlayerOptionsSchema,
                 })
                 .strict(),
             ])
@@ -213,10 +278,74 @@ export const learningResultSchema = z
             explanation: documentSchema.nullable(),
           })
           .strict(),
+        z
+          .object({
+            questionId: z.string(),
+            kind: z.literal('MULTIPLE_CHOICE'),
+            selectedOptionIds: optionIdsSchema,
+            correctOptionIds: optionIdsSchema.min(1),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+            explanation: documentSchema.nullable(),
+          })
+          .strict(),
       ])
     ),
   })
   .strict()
+  .superRefine((result, context) => {
+    const questionsById = new Map(
+      result.content.groups
+        .flatMap((group) => group.questions)
+        .map((question) => [question.questionId, question] as const)
+    )
+    result.questions.forEach((answer, index) => {
+      if (answer.kind !== 'MULTIPLE_CHOICE') return
+      const question = questionsById.get(answer.questionId)
+      if (question?.kind !== 'MULTIPLE_CHOICE') {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions', index, 'questionId'],
+          message: 'Multiple-choice result must match a player question.',
+        })
+        return
+      }
+      const optionIds = new Set(
+        question.options.map((option) => option.optionId)
+      )
+      if (
+        [...answer.selectedOptionIds, ...answer.correctOptionIds].some(
+          (optionId) => !optionIds.has(optionId)
+        )
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions', index],
+          message: 'Multiple-choice result IDs must match player options.',
+        })
+      }
+    })
+
+    for (const question of questionsById.values()) {
+      if (question.kind !== 'MULTIPLE_CHOICE') continue
+
+      const matchingResults = result.questions.filter(
+        (answer) => answer.questionId === question.questionId
+      )
+      if (
+        matchingResults.length !== 1 ||
+        matchingResults[0]?.kind !== 'MULTIPLE_CHOICE'
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions'],
+          message:
+            'Every multiple-choice player question must have exactly one matching result.',
+        })
+      }
+    }
+  })
 
 export type LearningPlayerContent = z.infer<typeof playerContentSchema>
 export type LearningResult = z.infer<typeof learningResultSchema>
