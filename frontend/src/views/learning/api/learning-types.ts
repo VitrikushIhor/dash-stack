@@ -1,6 +1,11 @@
 export type LearningAnswer =
   | {
       questionId: string
+      kind: 'MULTIPLE_CHOICE'
+      selectedOptionIds: string[]
+    }
+  | {
+      questionId: string
       kind: 'SINGLE_CHOICE'
       selectedOptionId: string | null
     }

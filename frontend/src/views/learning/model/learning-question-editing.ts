@@ -5,6 +5,21 @@ export function removeLearningOption(
   optionId: string
 ): LearningQuestion {
   if (question.kind === 'TEXT') return question
+  if (question.kind === 'MULTIPLE_CHOICE') {
+    return {
+      ...question,
+      configuration: {
+        options: question.configuration.options.filter(
+          (option) => option.optionId !== optionId
+        ),
+      },
+      solution: {
+        correctOptionIds: question.solution.correctOptionIds.filter(
+          (correctOptionId) => correctOptionId !== optionId
+        ),
+      },
+    }
+  }
   return {
     ...question,
     options: question.options.filter((option) => option.optionId !== optionId),
