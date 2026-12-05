@@ -309,6 +309,17 @@ describe('Learning test content', () => {
         questions: [
           {
             ...result.questions[0]!,
+            correctOptionIds: ['unknown-option'],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            ...result.questions[0]!,
             selectedOptionIds: [option.optionId, option.optionId],
           },
         ],
