@@ -6,6 +6,7 @@ import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { parseTextAnswer } from './text-answer.schema';
 import { parseMultipleChoiceAnswer } from './multiple-choice-answer.schema';
+import { parseGapsAnswer } from './gaps-answer.schema';
 
 const MAX_ANSWERS = 100;
 
@@ -23,6 +24,9 @@ export function parseLearningTestAnswers(input: unknown): readonly LearningQuest
     if (record.success && record.data.kind === QUESTION_TYPE.TEXT) return parseTextAnswer(answer);
     if (record.success && record.data.kind === QUESTION_TYPE.MULTIPLE_CHOICE) {
       return parseMultipleChoiceAnswer(answer);
+    }
+    if (record.success && record.data.kind === QUESTION_TYPE.GAPS) {
+      return parseGapsAnswer(answer);
     }
     return parseSingleChoiceAnswer(answer);
   });

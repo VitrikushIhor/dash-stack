@@ -4,6 +4,7 @@ import { toSingleChoicePlayer } from './to-single-choice-player';
 import { toTextQuestionPlayer } from './to-text-question-player';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { toMultipleChoicePlayer } from './to-multiple-choice-player';
+import { toGapsPlayer } from './to-gaps-player';
 
 export function toLearningTestPlayer(
   test: PublishedLearningTestContent,
@@ -25,6 +26,8 @@ export function toLearningTestPlayer(
             return toMultipleChoicePlayer(question);
           case QUESTION_TYPE.TEXT:
             return toTextQuestionPlayer(question);
+          case QUESTION_TYPE.GAPS:
+            return toGapsPlayer(question);
         }
       }),
     })),
