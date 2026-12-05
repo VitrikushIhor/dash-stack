@@ -5,6 +5,7 @@ import {
   createIsolatedPostgres,
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
+import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import {
   BadRequestException,
   ConflictException,
@@ -14,56 +15,22 @@ import {
 import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
 import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/prisma-learning-test-publication.repository';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
-import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { learningTestDocument, singleChoiceTestDraft } from '../fixtures/single-choice-test-draft';
 
-const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
-if (!databaseUrl)
-  throw new Error('LEARNING_TEST_DATABASE_URL is required; no application database fallback');
-const target = new URL(databaseUrl);
-if (
-  !['localhost', '127.0.0.1'].includes(target.hostname) ||
-  target.pathname !== '/learning_foundation_test'
-) {
-  throw new Error(
-    'Publication tests require the dedicated loopback learning_foundation_test database',
-  );
-}
-
-function document(text: string) {
-  return {
-    schemaVersion: 1,
-    type: 'doc',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-  } as const;
-}
+const databaseUrl = requireLearningTestDatabaseUrl('Publication');
 
 function content(title = 'Published test'): LearningTestDraftContent {
-  return {
-    schemaVersion: 1,
+  return singleChoiceTestDraft({
     title,
     description: 'Description',
-    groups: [
-      {
-        groupId: 'group-1',
-        title: 'Group 1',
-        instruction: document('Choose one answer'),
-        material: document(''),
-        questions: [
-          {
-            questionId: 'question-1',
-            kind: QUESTION_TYPE.SINGLE_CHOICE,
-            prompt: document('Which option is correct?'),
-            options: [
-              { optionId: 'option-a', label: document('First answer') },
-              { optionId: 'option-b', label: document('Second answer') },
-            ],
-            solution: { correctOptionId: 'option-a' },
-            explanation: document('The first answer is correct'),
-          },
-        ],
-      },
-    ],
-  };
+    groupTitle: 'Group 1',
+    instruction: 'Choose one answer',
+    material: '',
+    prompt: 'Which option is correct?',
+    correctAnswer: 'First answer',
+    incorrectAnswer: 'Second answer',
+    explanation: 'The first answer is correct',
+  });
 }
 
 describe('Learning test publication PostgreSQL', () => {
@@ -159,8 +126,8 @@ describe('Learning test publication PostgreSQL', () => {
               questionKey: 'question-1',
               configuration: {
                 options: [
-                  { optionId: 'option-a', label: document('First answer') },
-                  { optionId: 'option-b', label: document('Second answer') },
+                  { optionId: 'option-a', label: learningTestDocument('First answer') },
+                  { optionId: 'option-b', label: learningTestDocument('Second answer') },
                 ],
               },
               solution: { correctOptionId: 'option-a' },

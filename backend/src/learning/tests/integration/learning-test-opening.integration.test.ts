@@ -6,6 +6,7 @@ import {
   createIsolatedPostgres,
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
+import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import {
   ForbiddenException,
   NotFoundException,
@@ -17,56 +18,23 @@ import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persis
 import { LearningOperationTicketService } from '../../infrastructure/security/learning-operation-ticket.service';
 import type { LearningOperationTicketPort } from '../../application/ports/learning-operation-ticket.port';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
-import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { singleChoiceTestDraft } from '../fixtures/single-choice-test-draft';
 import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
 
-const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error('LEARNING_TEST_DATABASE_URL is required; no application database fallback');
-}
-const target = new URL(databaseUrl);
-if (
-  !['localhost', '127.0.0.1'].includes(target.hostname) ||
-  target.pathname !== '/learning_foundation_test'
-) {
-  throw new Error('Opening tests require the dedicated loopback learning_foundation_test database');
-}
-
-function document(text: string) {
-  return {
-    schemaVersion: 1,
-    type: 'doc',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-  } as const;
-}
+const databaseUrl = requireLearningTestDatabaseUrl('Opening');
 
 function content(): LearningTestDraftContent {
-  return {
-    schemaVersion: 1,
+  return singleChoiceTestDraft({
     title: 'Opening test',
     description: 'Player payload test',
-    groups: [
-      {
-        groupId: 'group-1',
-        title: 'First group',
-        instruction: document('Choose one option'),
-        material: document('Reading material'),
-        questions: [
-          {
-            questionId: 'question-1',
-            kind: QUESTION_TYPE.SINGLE_CHOICE,
-            prompt: document('What is correct?'),
-            options: [
-              { optionId: 'option-a', label: document('Correct') },
-              { optionId: 'option-b', label: document('Wrong') },
-            ],
-            solution: { correctOptionId: 'option-a' },
-            explanation: document('Because it is correct'),
-          },
-        ],
-      },
-    ],
-  };
+    groupTitle: 'First group',
+    instruction: 'Choose one option',
+    material: 'Reading material',
+    prompt: 'What is correct?',
+    correctAnswer: 'Correct',
+    incorrectAnswer: 'Wrong',
+    explanation: 'Because it is correct',
+  });
 }
 
 describe('Learning test opening PostgreSQL', () => {

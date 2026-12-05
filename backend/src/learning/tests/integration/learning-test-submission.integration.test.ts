@@ -4,6 +4,7 @@ import {
   createIsolatedPostgres,
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
+import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import {
   ConflictException,
   NotFoundException,
@@ -25,17 +26,7 @@ import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-le
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
 
-const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('LEARNING_TEST_DATABASE_URL is required');
-const target = new URL(databaseUrl);
-if (
-  !['localhost', '127.0.0.1'].includes(target.hostname) ||
-  target.pathname !== '/learning_foundation_test'
-) {
-  throw new Error(
-    'Submission tests require the dedicated loopback learning_foundation_test database',
-  );
-}
+const databaseUrl = requireLearningTestDatabaseUrl('Submission');
 
 const doc = (text: string) =>
   ({
