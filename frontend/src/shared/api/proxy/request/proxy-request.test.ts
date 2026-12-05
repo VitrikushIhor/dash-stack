@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { describe, expect, it, vi } from 'vitest'
-import { isTrustedMutation } from './proxy-request'
+import { isTrustedMutation, maxRequestBodyBytes } from './proxy-request'
 
 vi.mock('@/shared/config/env', () => ({
   env: {
@@ -54,5 +54,19 @@ describe('proxy mutation origin validation', () => {
     )
 
     expect(isTrustedMutation(request)).toBe(false)
+  })
+})
+
+describe('proxy request body limits', () => {
+  it('should_allow_the_agreed_10_mib_learning_graphql_request', () => {
+    expect(maxRequestBodyBytes(['graphql'], 'POST', 'application/json')).toBe(
+      10 * 1024 * 1024
+    )
+  })
+
+  it('should_keep_the_default_limit_for_other_json_proxy_routes', () => {
+    expect(maxRequestBodyBytes(['tasks'], 'POST', 'application/json')).toBe(
+      5 * 1024 * 1024
+    )
   })
 })

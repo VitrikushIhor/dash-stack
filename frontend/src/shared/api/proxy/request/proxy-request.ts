@@ -8,6 +8,7 @@ const MAX_PATH_DECODE_DEPTH = 4
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1'])
 const BODY_LIMITS = {
   DEFAULT: 5 * MIB,
+  LEARNING_GRAPHQL_DRAFT: 10 * MIB,
   FORM: MIB,
   FILE_UPLOAD: 51 * MIB, // 50 MiB file plus multipart overhead
   IMAGE_UPLOAD: 11 * MIB, // 10 MiB image plus multipart overhead
@@ -114,6 +115,13 @@ export function maxRequestBodyBytes(
   contentType: string | null
 ): number {
   const normalizedContentType = contentType?.toLowerCase()
+  if (
+    method === HTTP_METHODS.POST &&
+    path.length === 1 &&
+    path[0] === 'graphql' &&
+    normalizedContentType?.startsWith('application/json')
+  )
+    return BODY_LIMITS.LEARNING_GRAPHQL_DRAFT
   const multipartUpload =
     method === HTTP_METHODS.POST &&
     path.length === 2 &&
