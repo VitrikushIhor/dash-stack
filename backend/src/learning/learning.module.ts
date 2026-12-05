@@ -23,11 +23,21 @@ import { PrismaLearningTestOpeningRepository } from './infrastructure/persistenc
 import { LearningOperationTicketService } from './infrastructure/security/learning-operation-ticket.service';
 import { LearningJsonScalar } from './presentation/graphql/learning-json.scalar';
 import { LearningTestResolver } from './presentation/graphql/learning-test.resolver';
+import { LearningTopicResolver } from './presentation/graphql/learning-topic.resolver';
+import { PrismaLearningTopicCreationRepository } from './infrastructure/persistence/prisma-learning-topic-creation.repository';
+import { PrismaLearningTopicDraftReader } from './infrastructure/persistence/prisma-learning-topic-draft.reader';
+import { PrismaLearningTopicDraftRepository } from './infrastructure/persistence/prisma-learning-topic-draft.repository';
+import { CreateLearningTopicUseCase } from './application/use-cases/create-learning-topic.use-case';
+import { GetLearningTopicDraftUseCase } from './application/use-cases/get-learning-topic-draft.use-case';
+import { SaveLearningTopicDraftUseCase } from './application/use-cases/save-learning-topic-draft.use-case';
 
 @Module({
   imports: [AuthModule],
   providers: [
     PrismaLearningTestCreationRepository,
+    PrismaLearningTopicCreationRepository,
+    PrismaLearningTopicDraftReader,
+    PrismaLearningTopicDraftRepository,
     PrismaLearningTestDraftReader,
     PrismaLearningTestDraftRepository,
     PrismaLearningTestPublicationRepository,
@@ -59,6 +69,25 @@ import { LearningTestResolver } from './presentation/graphql/learning-test.resol
       inject: [LearningOperationTicketService],
     },
     LearningTestResolver,
+    LearningTopicResolver,
+    {
+      provide: CreateLearningTopicUseCase,
+      useFactory: (repository: PrismaLearningTopicCreationRepository) =>
+        new CreateLearningTopicUseCase(repository),
+      inject: [PrismaLearningTopicCreationRepository],
+    },
+    {
+      provide: GetLearningTopicDraftUseCase,
+      useFactory: (reader: PrismaLearningTopicDraftReader) =>
+        new GetLearningTopicDraftUseCase(reader),
+      inject: [PrismaLearningTopicDraftReader],
+    },
+    {
+      provide: SaveLearningTopicDraftUseCase,
+      useFactory: (repository: PrismaLearningTopicDraftRepository) =>
+        new SaveLearningTopicDraftUseCase(repository),
+      inject: [PrismaLearningTopicDraftRepository],
+    },
     {
       provide: CreateLearningTestUseCase,
       useFactory: (repository: PrismaLearningTestCreationRepository) =>
@@ -139,6 +168,9 @@ import { LearningTestResolver } from './presentation/graphql/learning-test.resol
     IssueLearningTestSubmissionTicketUseCase,
     SubmitLearningTestUseCase,
     GetLearningTestResultUseCase,
+    CreateLearningTopicUseCase,
+    GetLearningTopicDraftUseCase,
+    SaveLearningTopicDraftUseCase,
   ],
 })
 export class LearningModule {}

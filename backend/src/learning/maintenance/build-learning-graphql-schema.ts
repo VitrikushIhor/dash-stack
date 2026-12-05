@@ -5,6 +5,7 @@ import { lexicographicSortSchema, printSchema } from 'graphql';
 import { format, resolveConfig } from 'prettier';
 import { LearningJsonScalar } from '../presentation/graphql/learning-json.scalar';
 import { LearningTestResolver } from '../presentation/graphql/learning-test.resolver';
+import { LearningTopicResolver } from '../presentation/graphql/learning-topic.resolver';
 
 export async function buildLearningGraphqlSchema(): Promise<string> {
   const app = await NestFactory.createApplicationContext(GraphQLSchemaBuilderModule, {
@@ -14,7 +15,10 @@ export async function buildLearningGraphqlSchema(): Promise<string> {
 
   try {
     const factory = app.get(GraphQLSchemaFactory);
-    const schema = await factory.create([LearningTestResolver], [LearningJsonScalar]);
+    const schema = await factory.create(
+      [LearningTestResolver, LearningTopicResolver],
+      [LearningJsonScalar],
+    );
     return format(printSchema(lexicographicSortSchema(schema)), {
       ...(await resolveConfig(__filename)),
       parser: 'graphql',
