@@ -23,6 +23,7 @@ export const LEARNING_ERRORS = {
   TEXT_CONTAINS_UNSUPPORTED_UNICODE: 'Text contains unsupported Unicode characters',
   INVALID_PARSE_DOCUMENT: 'Invalid parse document schema',
   DOCUMENT_NODE_LIMIT_EXCEEDED: 'Learning document has too many nodes',
+  DOCUMENT_DEPTH_LIMIT_EXCEEDED: 'Learning document exceeds the allowed nesting depth',
   DOCUMENT_SIZE_LIMIT_EXCEEDED: 'Learning document exceeds the serialized size limit',
   EMPTY_SCORE_CONTRIBUTIONS: "Learning array can't be empty!",
   INVALID_MAX_POINTS: (maxPoints: number) =>
