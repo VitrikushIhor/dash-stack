@@ -132,3 +132,5 @@ The specification's decision register is canonical. O-09 product choices are res
 ## Current evidence
 
 This plan tracks review-ready increments as well as later work. Open PRs and local checks are evidence for those increments only; they do not establish full v1 completion or release readiness. Record pending database integration and browser scenarios explicitly, and update this section when each increment is merged or new verification runs.
+
+- Matching frontend: [PR #53](https://github.com/VitrikushIhor/dash-stack/pull/53) is open for user review on `feat/learning-matching-frontend`, based on GAPS frontend PR #52. It depends on matching backend PR #51. Independent review and QA found no blockers; focused tests passed (43), full frontend tests passed (1,051), and typecheck, scoped ESLint, Steiger, Prettier, and production build passed. Browser manual QA remains unrun; the production build reports existing warnings in shared UI components and Next ESLint plugin detection.
