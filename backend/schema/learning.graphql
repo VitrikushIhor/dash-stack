@@ -68,8 +68,23 @@ type LearningTopicAuthoringTicket {
 type LearningTopicDraft {
   accessRevision: Int!
   content: LearningJSON!
+  exercises: [LearningTopicDraftExercise!]!
   revision: Int!
   topicId: ID!
+}
+
+type LearningTopicDraftExercise {
+  draftPosition: Int
+  publishedPosition: Int
+  status: LearningTopicDraftExerciseStatus!
+  testId: ID!
+  title: String
+}
+
+enum LearningTopicDraftExerciseStatus {
+  AVAILABLE
+  DELETED
+  RESTRICTED
 }
 
 type Mutation {
