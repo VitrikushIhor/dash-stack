@@ -82,6 +82,15 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                     return result ? [result] : []
                   })
                 : []
+            const matchingResults =
+              question.kind === 'MATCHING' && answer?.kind === 'MATCHING'
+                ? question.configuration.left.flatMap((leftElement) => {
+                    const result = answer.pairs.find(
+                      (candidate) => candidate.leftId === leftElement.elementId
+                    )
+                    return result ? [{ leftElement, result }] : []
+                  })
+                : []
             return (
               <article
                 key={question.questionId}
@@ -89,7 +98,10 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
               >
                 <h4 className='font-medium whitespace-pre-wrap'>
                   {questionNumbers.get(question.questionId)}.{' '}
-                  {textFromDocument(question.prompt)}
+                  {question.kind === 'MATCHING' &&
+                  !textFromDocument(question.prompt)
+                    ? 'Matching pairs'
+                    : textFromDocument(question.prompt)}
                 </h4>
                 {question.kind === 'TEXT' && answer?.kind === 'TEXT' ? (
                   <>
@@ -217,6 +229,43 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                               </p>
                             </>
                           )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : question.kind === 'MATCHING' &&
+                  answer?.kind === 'MATCHING' ? (
+                  <div className='space-y-3'>
+                    {matchingResults.map(({ leftElement, result: pair }) => {
+                      const labelFor = (elementId: string | null) =>
+                        elementId === null
+                          ? undefined
+                          : question.configuration.right.find(
+                              (element) => element.elementId === elementId
+                            )?.label
+                      const selectedLabel = labelFor(pair.selectedRightId)
+                      const correctLabel = labelFor(pair.correctRightId)
+                      return (
+                        <div key={pair.leftId} className='border-l-2 pl-3'>
+                          <p
+                            className={
+                              pair.isCorrect
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-destructive'
+                            }
+                          >
+                            {textFromDocument(leftElement.label)} →{' '}
+                            {selectedLabel
+                              ? textFromDocument(selectedLabel)
+                              : 'No answer'}{' '}
+                            · {pair.isCorrect ? 'Correct' : 'Incorrect'}
+                          </p>
+                          <p className='whitespace-pre-wrap'>
+                            Correct match:{' '}
+                            {correctLabel
+                              ? textFromDocument(correctLabel)
+                              : 'Unavailable'}
+                          </p>
                         </div>
                       )
                     })}

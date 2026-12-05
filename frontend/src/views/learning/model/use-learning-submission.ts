@@ -22,6 +22,7 @@ import {
   isPersistableTextAnswer,
   readAnswerValue,
   readGapAnswerValues,
+  readMatchingAnswerValues,
 } from './learning-text-answer'
 import type { OpenedLearningTest } from './use-learning-opening'
 
@@ -99,6 +100,7 @@ export function useLearningSubmission({
               : []
           )
         }
+        if (question.kind === 'MATCHING') return []
         return []
       })
     const invalidTextAnswer = textAnswers.find(
@@ -162,6 +164,20 @@ export function useLearningSubmission({
                     selectedOptionId: gapAnswers[gap.gapId] ?? null,
                   }
             ),
+          }
+        }
+        if (question.kind === 'MATCHING') {
+          const matchingAnswers = readMatchingAnswerValues(
+            answers,
+            question.questionId
+          )
+          return {
+            questionId: question.questionId,
+            kind: 'MATCHING',
+            pairs: question.configuration.left.flatMap(({ elementId }) => {
+              const rightId = matchingAnswers[elementId]
+              return rightId ? [{ leftId: elementId, rightId }] : []
+            }),
           }
         }
         return {

@@ -20,7 +20,10 @@ import {
   isPersistableTextAnswer,
   readAnswerValue,
   readGapAnswerValues,
+  readMatchingAnswerValues,
 } from '../model/learning-text-answer'
+
+const UNANSWERED_MATCHING_PAIR = '__unanswered__'
 
 export function LearningPlayerContent({
   content,
@@ -79,6 +82,10 @@ export function LearningPlayerContent({
               question.kind === 'GAPS'
                 ? readGapAnswerValues(answers, question.questionId)
                 : {}
+            const matchingAnswers =
+              question.kind === 'MATCHING'
+                ? readMatchingAnswerValues(answers, question.questionId)
+                : {}
             return (
               <fieldset
                 key={question.questionId}
@@ -121,6 +128,77 @@ export function LearningPlayerContent({
                           </p>
                         )
                       )}
+                    </div>
+                  </>
+                ) : question.kind === 'MATCHING' ? (
+                  <>
+                    <legend className='font-medium whitespace-pre-wrap'>
+                      {number}.{' '}
+                      {textFromDocument(question.prompt) || 'Match the pairs'}
+                    </legend>
+                    <div
+                      className='space-y-2'
+                      role='group'
+                      aria-label={`Matching pairs for question ${number}`}
+                    >
+                      {question.configuration.left.map((leftElement, index) => {
+                        const assignedElsewhere = new Set(
+                          Object.entries(matchingAnswers)
+                            .filter(
+                              ([leftId]) => leftId !== leftElement.elementId
+                            )
+                            .map(([, rightId]) => rightId)
+                        )
+                        return (
+                          <div
+                            key={leftElement.elementId}
+                            className='grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center'
+                          >
+                            <p className='font-normal'>
+                              {index + 1}. {textFromDocument(leftElement.label)}
+                            </p>
+                            <Select
+                              value={
+                                matchingAnswers[leftElement.elementId] ||
+                                UNANSWERED_MATCHING_PAIR
+                              }
+                              onValueChange={(rightId) => {
+                                const nextAnswers = { ...matchingAnswers }
+                                if (rightId === UNANSWERED_MATCHING_PAIR)
+                                  delete nextAnswers[leftElement.elementId]
+                                else
+                                  nextAnswers[leftElement.elementId] = rightId
+                                onAnswer(question.questionId, nextAnswers)
+                              }}
+                            >
+                              <SelectTrigger
+                                aria-label={`Match for left item ${index + 1} in question ${number}`}
+                                disabled={disabled}
+                              >
+                                <SelectValue placeholder='Choose a match' />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value={UNANSWERED_MATCHING_PAIR}>
+                                  Unanswered
+                                </SelectItem>
+                                {question.configuration.right.map(
+                                  (rightElement) => (
+                                    <SelectItem
+                                      key={rightElement.elementId}
+                                      value={rightElement.elementId}
+                                      disabled={assignedElsewhere.has(
+                                        rightElement.elementId
+                                      )}
+                                    >
+                                      {textFromDocument(rightElement.label)}
+                                    </SelectItem>
+                                  )
+                                )}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )
+                      })}
                     </div>
                   </>
                 ) : (

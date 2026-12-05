@@ -52,6 +52,7 @@ export function removeLearningOption(
       },
     }
   }
+  if (question.kind === 'MATCHING') return question
   return {
     ...question,
     options: question.options.filter((option) => option.optionId !== optionId),
@@ -59,5 +60,34 @@ export function removeLearningOption(
       question.solution.correctOptionId === optionId
         ? { correctOptionId: null }
         : question.solution,
+  }
+}
+
+export function removeMatchingElement(
+  question: Extract<LearningQuestion, { kind: 'MATCHING' }>,
+  side: 'left' | 'right',
+  elementId: string
+): Extract<LearningQuestion, { kind: 'MATCHING' }> {
+  return {
+    ...question,
+    configuration: {
+      left:
+        side === 'left'
+          ? question.configuration.left.filter(
+              (element) => element.elementId !== elementId
+            )
+          : question.configuration.left,
+      right:
+        side === 'right'
+          ? question.configuration.right.filter(
+              (element) => element.elementId !== elementId
+            )
+          : question.configuration.right,
+    },
+    solution: {
+      pairs: question.solution.pairs.filter((pair) =>
+        side === 'left' ? pair.leftId !== elementId : pair.rightId !== elementId
+      ),
+    },
   }
 }

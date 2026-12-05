@@ -17,4 +17,9 @@ export type LearningAnswer =
         | { gapId: string; mode: 'SELECT'; selectedOptionId: string | null }
       >
     }
+  | {
+      questionId: string
+      kind: 'MATCHING'
+      pairs: Array<{ leftId: string; rightId: string }>
+    }
   | { questionId: string; kind: 'TEXT'; text: string }

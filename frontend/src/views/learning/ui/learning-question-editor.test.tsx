@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   type LearningQuestion,
   createEmptyGapsQuestion,
+  createEmptyMatchingQuestion,
   createEmptyQuestion,
   createEmptyTextQuestion,
   documentFromText,
@@ -229,6 +230,65 @@ describe('LearningQuestionEditor', () => {
     expect(
       removed?.kind === 'TEXT' && removed.solution.acceptedAnswers
     ).toEqual(['first'])
+  })
+
+  it('should_clear_matching_specific_data_and_preserve_shared_fields_after_confirmation', () => {
+    const matching = createEmptyMatchingQuestion()
+    const question: LearningQuestion = {
+      ...matching,
+      prompt: documentFromText('Match these words'),
+      explanation: documentFromText('Think about context'),
+      configuration: {
+        left: matching.configuration.left.map((element, index) => ({
+          ...element,
+          label: documentFromText(index === 0 ? 'cat' : 'dog'),
+        })),
+        right: matching.configuration.right.map((element, index) => ({
+          ...element,
+          label: documentFromText(index === 0 ? 'кіт' : 'собака'),
+        })),
+      },
+      solution: {
+        pairs: [
+          {
+            leftId: matching.configuration.left[0]!.elementId,
+            rightId: matching.configuration.right[0]!.elementId,
+          },
+        ],
+      },
+    }
+    const onChange =
+      vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
+    const requestConfirmation = vi.fn<RequestLearningConfirmation>()
+    render(
+      <LearningQuestionEditor
+        question={question}
+        index={0}
+        count={1}
+        canDuplicate
+        onChange={onChange}
+        onMove={vi.fn()}
+        onDuplicate={vi.fn()}
+        onRemove={vi.fn()}
+        requestConfirmation={requestConfirmation}
+      />
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: 'Question 1 type' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Text answer' }))
+
+    const pending = requestConfirmation.mock.calls[0]?.[0]
+    if (!pending) throw new Error('Expected confirmation request')
+    pending.onConfirm()
+    const update = onChange.mock.calls[0]?.[0]
+    if (!update) throw new Error('Expected question update')
+    expect(update(question)).toMatchObject({
+      questionId: question.questionId,
+      kind: 'TEXT',
+      prompt: question.prompt,
+      explanation: question.explanation,
+      configuration: {},
+      solution: { acceptedAnswers: [''] },
+    })
   })
 
   it('should_not_confirm_a_type_change_when_only_shared_prompt_text_is_populated', () => {

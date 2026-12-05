@@ -49,6 +49,13 @@ export function readGapAnswerValues(
   )
 }
 
+export function readMatchingAnswerValues(
+  answers: Readonly<Record<string, LearningAnswerValue>>,
+  questionId: string
+): Readonly<Record<string, string>> {
+  return readGapAnswerValues(answers, questionId)
+}
+
 export function isPersistableTextAnswer(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const codeUnit = value.charCodeAt(index)
