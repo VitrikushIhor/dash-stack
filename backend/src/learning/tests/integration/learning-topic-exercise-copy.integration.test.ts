@@ -24,6 +24,7 @@ import type { LearningTestDraftContent } from '../../domain/tests/learning-test-
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { singleChoiceTestDraft } from '../fixtures/single-choice-test-draft';
+import { LEARNING_OPERATION_RECEIPT_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Topic exercise copy');
 
@@ -160,6 +161,23 @@ describe('Learning topic exercise copy PostgreSQL', () => {
       materials: { schemaVersion: 1, type: 'doc', content: [] },
     };
   }
+
+  it('should_set_copy_receipt_expiry_from_its_creation_time', async () => {
+    const sourceTestId = await createSource();
+    const operationId = randomUUID();
+
+    await copyRepository.copyIntoOwnedTopic(
+      copyInput({ sourceTestId, sourceSnapshot: 'DRAFT', operationId }),
+    );
+
+    const receipt = await prisma.learningReceipt.findFirstOrThrow({
+      where: { operationId },
+      select: { createdAt: true, expiresAt: true },
+    });
+    expect(receipt.expiresAt.getTime() - receipt.createdAt.getTime()).toBe(
+      LEARNING_OPERATION_RECEIPT_LIFETIME_MS,
+    );
+  });
 
   it('should_copy_an_own_incomplete_draft_as_a_new_unpublished_topic_test', async () => {
     const sourceTestId = await createSource();

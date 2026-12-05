@@ -170,12 +170,14 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
       testId: savedTopic.copyId,
       revision: savedTopic.revision,
     };
+    const receiptCreatedAt = new Date();
     await tx.learningReceipt.create({
       data: {
         ...receiptKey,
         payloadHash,
         outcome: result,
-        expiresAt: new Date(Date.now() + LEARNING_OPERATION_RECEIPT_LIFETIME_MS),
+        createdAt: receiptCreatedAt,
+        expiresAt: new Date(receiptCreatedAt.getTime() + LEARNING_OPERATION_RECEIPT_LIFETIME_MS),
       },
     });
     return result;
