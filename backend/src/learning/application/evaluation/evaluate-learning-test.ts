@@ -17,6 +17,8 @@ import { MultipleChoiceEvaluator } from '../../domain/questions/multiple-choice-
 import { toMultipleChoiceScoring } from '../projections/to-multiple-choice-scoring';
 import { GapsEvaluator } from '../../domain/questions/gaps-evaluator';
 import { toGapsScoring } from '../projections/to-gaps-scoring';
+import { MatchingEvaluator } from '../../domain/questions/matching-evaluator';
+import { toMatchingScoring } from '../projections/to-matching-scoring';
 
 export function evaluateLearningTest(
   test: PublishedLearningTestContent,
@@ -40,6 +42,7 @@ export function evaluateLearningTest(
   const textAnswerEvaluator = new TextAnswerEvaluator();
   const multipleChoiceEvaluator = new MultipleChoiceEvaluator();
   const gapsEvaluator = new GapsEvaluator();
+  const matchingEvaluator = new MatchingEvaluator();
 
   const questionResults: LearningQuestionResult[] = questions.map((question) => {
     const answer = answersByQuestionId.get(question.questionId);
@@ -50,6 +53,7 @@ export function evaluateLearningTest(
       multipleChoiceEvaluator,
       textAnswerEvaluator,
       gapsEvaluator,
+      matchingEvaluator,
     );
   });
 
@@ -71,6 +75,7 @@ function evaluateQuestion(
   multipleChoiceEvaluator: MultipleChoiceEvaluator,
   textAnswerEvaluator: TextAnswerEvaluator,
   gapsEvaluator: GapsEvaluator,
+  matchingEvaluator: MatchingEvaluator,
 ): LearningQuestionResult {
   switch (question.kind) {
     case QUESTION_TYPE.SINGLE_CHOICE:
@@ -98,6 +103,14 @@ function evaluateQuestion(
       return gapsEvaluator.evaluate(
         toGapsScoring(question),
         answer?.kind === QUESTION_TYPE.GAPS ? answer : undefined,
+      );
+    case QUESTION_TYPE.MATCHING:
+      if (answer !== undefined && answer.kind !== QUESTION_TYPE.MATCHING) {
+        throw new BadRequestException(LEARNING_ERRORS.INVALID_ANSWER);
+      }
+      return matchingEvaluator.evaluate(
+        toMatchingScoring(question),
+        answer?.kind === QUESTION_TYPE.MATCHING ? answer : undefined,
       );
   }
 }

@@ -13,5 +13,5 @@ export function createLearningOpeningId(): string {
 }
 
 export function createLearningPresentationSeed(): string {
-  return randomBytes(32).toString('base64url');
+  return `v1:${randomBytes(32).toString('base64url')}`;
 }

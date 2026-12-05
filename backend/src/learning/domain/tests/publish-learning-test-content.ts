@@ -3,6 +3,7 @@ import { publishTextQuestionContent } from '../questions/publish-text-question-c
 import { QUESTION_TYPE } from '../enums/question-type';
 import { publishMultipleChoiceContent } from '../questions/publish-multiple-choice-content';
 import { publishGapsContent } from '../questions/publish-gaps-content';
+import { publishMatchingContent } from '../questions/publish-matching-content';
 import type {
   LearningTestDraftContent,
   PublishedLearningTestContent,
@@ -33,6 +34,8 @@ export function publishLearningTestContent(
             return publishTextQuestionContent(question);
           case QUESTION_TYPE.GAPS:
             return publishGapsContent(question);
+          case QUESTION_TYPE.MATCHING:
+            return publishMatchingContent(question);
         }
       }),
     })),

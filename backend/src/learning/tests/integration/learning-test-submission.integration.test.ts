@@ -121,6 +121,49 @@ const multipleChoiceContent = {
     },
   ],
 } satisfies LearningTestDraftContent;
+const matchingContent = {
+  schemaVersion: 1,
+  title: 'Matching submission test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: 'First group',
+      instruction: doc('Match the pairs'),
+      material: doc(''),
+      questions: [
+        {
+          questionId: 'question-matching',
+          kind: QUESTION_TYPE.MATCHING,
+          prompt: doc(''),
+          configuration: {
+            left: [
+              { elementId: 'left-a', label: doc('cat') },
+              { elementId: 'left-b', label: doc('dog') },
+              { elementId: 'left-c', label: doc('bird') },
+              { elementId: 'left-d', label: doc('fish') },
+            ],
+            right: [
+              { elementId: 'right-a', label: doc('кіт') },
+              { elementId: 'right-b', label: doc('собака') },
+              { elementId: 'right-c', label: doc('птах') },
+              { elementId: 'right-d', label: doc('риба') },
+            ],
+          },
+          solution: {
+            pairs: [
+              { leftId: 'left-a', rightId: 'right-a' },
+              { leftId: 'left-b', rightId: 'right-b' },
+              { leftId: 'left-c', rightId: 'right-c' },
+              { leftId: 'left-d', rightId: 'right-d' },
+            ],
+          },
+          explanation: doc('Each animal is matched to its translation.'),
+        },
+      ],
+    },
+  ],
+} satisfies LearningTestDraftContent;
 const answers = [
   { questionId: 'question-1', kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId: 'a' },
 ] as const;
@@ -325,6 +368,92 @@ describe('Learning test submission PostgreSQL', () => {
     });
     expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('solution');
     expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('explanation');
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
+  });
+
+  it('should_keep_matching_right_order_across_open_retries_submission_and_result_reads', async () => {
+    const draft = await new PrismaLearningTestDraftRepository(prisma).saveOwnedDraft({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: 1,
+      content: matchingContent,
+    });
+    await new PrismaLearningTestPublicationRepository(prisma).publishOwnedTest({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: draft.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TEST', testId, revision: draft.revision },
+        ownerId,
+      ),
+    });
+
+    const openingInput = {
+      testId,
+      ticket: tickets.issueOpeningTicket(testId).ticket,
+      excludeFromViewCount: false,
+    };
+    const opened = await opener.execute(openingInput);
+    const retried = await opener.execute(openingInput);
+    expect(retried).toEqual(opened);
+
+    const playerQuestion = opened.content.groups[0]?.questions[0];
+    if (playerQuestion?.kind !== QUESTION_TYPE.MATCHING) {
+      throw new Error('Expected a matching question in the opened test.');
+    }
+    const presentedRightIds = playerQuestion.configuration.right.map(({ elementId }) => elementId);
+    expect(presentedRightIds).not.toEqual(['right-a', 'right-b', 'right-c', 'right-d']);
+
+    const matchingAnswers = [
+      {
+        questionId: 'question-matching',
+        kind: QUESTION_TYPE.MATCHING,
+        pairs: [
+          { leftId: 'left-a', rightId: 'right-a' },
+          { leftId: 'left-b', rightId: 'right-d' },
+        ],
+      },
+    ] as const;
+    const ticket = issuer.execute({ openingId: opened.openingId, answers: matchingAnswers }).ticket;
+    const submitted = await submitter.execute({
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers: matchingAnswers,
+      ticket,
+    });
+    const result = await resultReader.execute({
+      attemptId: submitted.attemptId,
+      resultCapability: submitted.resultCapability ?? undefined,
+    });
+
+    const resultQuestion = result.content.groups[0]?.questions[0];
+    if (resultQuestion?.kind !== QUESTION_TYPE.MATCHING) {
+      throw new Error('Expected a matching question in the result.');
+    }
+    expect(resultQuestion.configuration.right.map(({ elementId }) => elementId)).toEqual(
+      presentedRightIds,
+    );
+    expect(result.score).toEqual({ earnedPoints: 1, maxPoints: 4, percentage: 25 });
+    expect(result.questions[0]).toMatchObject({
+      kind: QUESTION_TYPE.MATCHING,
+      pairs: [
+        {
+          leftId: 'left-a',
+          selectedRightId: 'right-a',
+          correctRightId: 'right-a',
+          isCorrect: true,
+        },
+        {
+          leftId: 'left-b',
+          selectedRightId: 'right-d',
+          correctRightId: 'right-b',
+          isCorrect: false,
+        },
+        { leftId: 'left-c', selectedRightId: null, correctRightId: 'right-c', isCorrect: false },
+        { leftId: 'left-d', selectedRightId: null, correctRightId: 'right-d', isCorrect: false },
+      ],
+      explanation: doc('Each animal is matched to its translation.'),
+    });
     expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
   });
 

@@ -22,16 +22,18 @@ function question(questionId: string) {
   };
 }
 
-function multipleChoiceQuestion(overrides: {
-  readonly questionId?: string;
-  readonly prompt?: ReturnType<typeof document>;
-  readonly options?: readonly {
-    readonly optionId: string;
-    readonly label: ReturnType<typeof document>;
-  }[];
-  readonly solution?: { readonly correctOptionIds: readonly string[] };
-  readonly explanation?: ReturnType<typeof document>;
-} = {}) {
+function multipleChoiceQuestion(
+  overrides: {
+    readonly questionId?: string;
+    readonly prompt?: ReturnType<typeof document>;
+    readonly options?: readonly {
+      readonly optionId: string;
+      readonly label: ReturnType<typeof document>;
+    }[];
+    readonly solution?: { readonly correctOptionIds: readonly string[] };
+    readonly explanation?: ReturnType<typeof document>;
+  } = {},
+) {
   return {
     questionId: overrides.questionId ?? 'q-multiple',
     kind: QUESTION_TYPE.MULTIPLE_CHOICE,

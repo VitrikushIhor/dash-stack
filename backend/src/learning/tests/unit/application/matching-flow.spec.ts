@@ -1,0 +1,149 @@
+import { BadRequestException } from '../../../../common/exceptions/domain.exception';
+import { evaluateLearningTest } from '../../../application/evaluation/evaluate-learning-test';
+import { toLearningTestPlayer } from '../../../application/projections/to-learning-test-player';
+import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { QUESTION_TYPE } from '../../../domain/enums/question-type';
+import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';
+
+function document(text = '') {
+  return {
+    schemaVersion: 1,
+    type: 'doc',
+    content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }],
+  };
+}
+
+function matchingDraft() {
+  return {
+    schemaVersion: 1,
+    title: 'Animals',
+    description: '',
+    groups: [
+      {
+        groupId: 'group-1',
+        title: '',
+        instruction: document(),
+        material: document(),
+        questions: [
+          {
+            questionId: 'question-1',
+            kind: QUESTION_TYPE.MATCHING,
+            prompt: document(),
+            configuration: {
+              left: [
+                { elementId: 'l1', label: document('cat') },
+                { elementId: 'l2', label: document('dog') },
+                { elementId: 'l3', label: document('bird') },
+                { elementId: 'l4', label: document('fish') },
+              ],
+              right: [
+                { elementId: 'r1', label: document('кіт') },
+                { elementId: 'r2', label: document('собака') },
+                { elementId: 'r3', label: document('птах') },
+                { elementId: 'r4', label: document('риба') },
+              ],
+            },
+            solution: {
+              pairs: [
+                { leftId: 'l1', rightId: 'r1' },
+                { leftId: 'l2', rightId: 'r2' },
+                { leftId: 'l3', rightId: 'r3' },
+                { leftId: 'l4', rightId: 'r4' },
+              ],
+            },
+            explanation: document('Match each animal to its translation.'),
+          },
+        ],
+      },
+    ],
+  };
+}
+
+describe('matching vertical flow', () => {
+  it('should_publish_without_pair_keys_and_shuffle_only_the_right_side_per_opening', () => {
+    const published = publishLearningTestContent(parseLearningTestDraft(matchingDraft()));
+    const firstOpen = toLearningTestPlayer(published, 'opening-seed-1').groups[0]?.questions[0];
+    const retry = toLearningTestPlayer(published, 'opening-seed-1').groups[0]?.questions[0];
+    const anotherOpen = toLearningTestPlayer(published, 'opening-seed-2').groups[0]?.questions[0];
+
+    expect(firstOpen).toEqual(retry);
+    expect(firstOpen).toMatchObject({
+      kind: QUESTION_TYPE.MATCHING,
+      configuration: {
+        left: [{ elementId: 'l1' }, { elementId: 'l2' }, { elementId: 'l3' }, { elementId: 'l4' }],
+      },
+    });
+    expect(JSON.stringify(firstOpen)).not.toContain('rightId');
+    expect(JSON.stringify(firstOpen)).not.toContain('explanation');
+
+    const rightIds = (question: typeof firstOpen) =>
+      question?.kind === QUESTION_TYPE.MATCHING
+        ? question.configuration.right.map(({ elementId }) => elementId)
+        : [];
+    expect(rightIds(firstOpen)).not.toEqual(['r1', 'r2', 'r3', 'r4']);
+    expect(rightIds(anotherOpen)).not.toEqual(rightIds(firstOpen));
+  });
+
+  it('should_keep_version_one_matching_order_stable_and_reject_unknown_versions', () => {
+    const published = publishLearningTestContent(parseLearningTestDraft(matchingDraft()));
+    const question = toLearningTestPlayer(published, 'v1:opening-seed-1').groups[0]?.questions[0];
+
+    expect(question?.kind).toBe(QUESTION_TYPE.MATCHING);
+    if (question?.kind !== QUESTION_TYPE.MATCHING) throw new Error('Expected matching question');
+    expect(question.configuration.right.map(({ elementId }) => elementId)).toEqual([
+      'r4',
+      'r1',
+      'r2',
+      'r3',
+    ]);
+    expect(() => toLearningTestPlayer(published, 'v2:opening-seed-1')).toThrow(
+      'Learning presentation version is not supported',
+    );
+  });
+
+  it('should_score_correct_wrong_and_unanswered_left_mappings_independently', () => {
+    const published = publishLearningTestContent(parseLearningTestDraft(matchingDraft()));
+    expect(
+      evaluateLearningTest(published, [
+        {
+          questionId: 'question-1',
+          kind: QUESTION_TYPE.MATCHING,
+          pairs: [
+            { leftId: 'l1', rightId: 'r1' },
+            { leftId: 'l2', rightId: 'r4' },
+          ],
+        },
+      ]),
+    ).toMatchObject({
+      score: { earnedPoints: 1, maxPoints: 4, percentage: 25 },
+      questions: [
+        {
+          kind: QUESTION_TYPE.MATCHING,
+          pairs: [
+            { leftId: 'l1', selectedRightId: 'r1', correctRightId: 'r1', isCorrect: true },
+            { leftId: 'l2', selectedRightId: 'r4', correctRightId: 'r2', isCorrect: false },
+            { leftId: 'l3', selectedRightId: null, correctRightId: 'r3', isCorrect: false },
+            { leftId: 'l4', selectedRightId: null, correctRightId: 'r4', isCorrect: false },
+          ],
+          earnedPoints: 1,
+          maxPoints: 4,
+        },
+      ],
+    });
+  });
+
+  it('should_reject_publication_with_duplicate_labels_on_one_side_or_incomplete_pairs', () => {
+    const duplicate = matchingDraft();
+    duplicate.groups[0]!.questions[0]!.configuration.left[1]!.label = document('cat');
+    expect(() => publishLearningTestContent(parseLearningTestDraft(duplicate))).toThrow(
+      new BadRequestException(LEARNING_ERRORS.OPTION_LABELS_MUST_BE_UNIQUE),
+    );
+
+    const incomplete = matchingDraft();
+    incomplete.groups[0]!.questions[0]!.solution.pairs.pop();
+    expect(() => publishLearningTestContent(parseLearningTestDraft(incomplete))).toThrow(
+      new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT),
+    );
+  });
+});

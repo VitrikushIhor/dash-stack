@@ -2,6 +2,7 @@ import type { LearningOperationTicketClaims } from './learning-operation-ticket.
 import type { LearningQuestionAnswer } from '../../domain/questions/learning-question-answer.types';
 import type { LearningTestEvaluation } from '../evaluation/evaluate-learning-test';
 import type { PublishedLearningTestContent } from '../../domain/tests/learning-test-content.types';
+import type { LearningTestPlayerContent } from '../dto/learning-test-player-content';
 
 export type SubmitLearningTestCommand = {
   readonly claims: LearningOperationTicketClaims;
@@ -16,6 +17,7 @@ export type SubmittedLearningTestSnapshot = {
   readonly submittedAt: Date;
   readonly expiresAt: Date;
   readonly evaluation: LearningTestEvaluation;
+  readonly playerContent: LearningTestPlayerContent;
   readonly publishedContent: PublishedLearningTestContent;
 };
 

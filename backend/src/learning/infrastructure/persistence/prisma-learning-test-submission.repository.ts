@@ -30,6 +30,7 @@ import {
   toPrismaJson,
 } from './mappers/learning-attempt.persistence-mapper';
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
+import { parseStoredLearningTestPlayerContent } from './mappers/learning-player-content.persistence-mapper';
 
 const AUTHENTICATED_RESULT_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
 const GUEST_RESULT_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -73,6 +74,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
             principalKind: true,
             principalKey: true,
             guestSecretHash: true,
+            presentationSeed: true,
             expiresAt: true,
             revokedAt: true,
             testVersion: { select: learningTestOpeningVersionSelect },
@@ -137,6 +139,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
               erasedAt: true,
               guestResultSecretHash: true,
               result: true,
+              presentation: true,
             },
           });
           if (
@@ -212,9 +215,17 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
                     kind: answer.kind,
                     gaps: answer.gaps,
                   };
+                case 'MATCHING':
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    pairs: answer.pairs,
+                  };
               }
             }),
-            presentation: toPrismaJson(toLearningTestPlayer(version.content)),
+            presentation: toPrismaJson(
+              toLearningTestPlayer(version.content, opening.presentationSeed),
+            ),
             result: toPrismaJson(evaluation),
             submittedAt: now,
             expiresAt,
@@ -227,6 +238,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
             erasedAt: true,
             guestResultSecretHash: true,
             result: true,
+            presentation: true,
           },
         });
         await tx.learningReceipt.create({
@@ -253,6 +265,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
       readonly expiresAt: Date;
       readonly guestResultSecretHash: string | null;
       readonly result: unknown;
+      readonly presentation: unknown;
     },
     storedVersion: unknown,
     claims: SubmitLearningTestCommand['claims'],
@@ -274,6 +287,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
       submittedAt: attempt.submittedAt,
       expiresAt: attempt.expiresAt,
       evaluation: parseStoredLearningAttemptEvaluation(attempt.result),
+      playerContent: parseStoredLearningTestPlayerContent(attempt.presentation),
       publishedContent: version.content,
     };
   }
