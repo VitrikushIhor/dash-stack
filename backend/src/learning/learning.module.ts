@@ -36,6 +36,8 @@ import { LearningMediaStorageAdapter } from './infrastructure/media/learning-med
 import { SharpLearningImageProcessor } from './infrastructure/media/sharp-learning-image-processor';
 import { UploadLearningMediaUseCase } from './application/use-cases/upload-learning-media.use-case';
 import { GetLearningMediaUseCase } from './application/use-cases/get-learning-media.use-case';
+import { PrismaLearningMediaCleanupRepository } from './infrastructure/persistence/prisma-learning-media-cleanup.repository';
+import { LearningMediaCleanupService } from './infrastructure/maintenance/learning-media-cleanup.service';
 
 @Module({
   imports: [AuthModule],
@@ -46,8 +48,18 @@ import { GetLearningMediaUseCase } from './application/use-cases/get-learning-me
     PrismaLearningTopicDraftReader,
     PrismaLearningTopicDraftRepository,
     PrismaLearningMediaRepository,
+    PrismaLearningMediaCleanupRepository,
     LearningMediaStorageAdapter,
+    LearningMediaCleanupService,
     SharpLearningImageProcessor,
+    {
+      provide: 'LearningMediaCleanupRepositoryPort',
+      useExisting: PrismaLearningMediaCleanupRepository,
+    },
+    {
+      provide: 'LearningMediaStoragePort',
+      useExisting: LearningMediaStorageAdapter,
+    },
     PrismaLearningTestDraftReader,
     PrismaLearningTestDraftRepository,
     PrismaLearningTestPublicationRepository,

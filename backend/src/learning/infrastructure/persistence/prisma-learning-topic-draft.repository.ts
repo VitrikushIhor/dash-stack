@@ -64,6 +64,7 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
         ...new Set([...assetIds, ...existingUses.map((use) => use.assetId)]),
       ].sort();
       if (assetIdsToLock.length > 0) {
+        // Keep cleanup claims from racing the READY check and media-use replacement.
         await tx.$queryRaw`
           SELECT "id"
           FROM "learning_media_assets"
