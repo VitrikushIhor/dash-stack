@@ -235,10 +235,10 @@ jobs:
         run: pnpm --filter backend run test
 
   # ============================================
-  # VOCABULARY DATABASE/HTTP INTEGRATION
+  # BACKEND DATABASE/HTTP INTEGRATION
   # ============================================
-  test-vocab-integration:
-    name: Vocabulary Integration
+  test-backend-integration:
+    name: Backend Integration
     runs-on: ubuntu-latest
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.root == 'true' }}
@@ -258,6 +258,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://phase10@localhost:5432/phase10
+      LEARNING_TEST_DATABASE_URL: postgresql://phase10@localhost:5432/learning_foundation_test
       JWT_ACCESS_SECRET: phase10-ci-access-secret
       JWT_REFRESH_SECRET: phase10-ci-refresh-secret
 
@@ -283,7 +284,13 @@ jobs:
       - name: Apply migrations
         run: pnpm --filter backend run migrate:deploy
 
-      - name: Run Vocabulary integration tests
+      - name: Create Learning integration database
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE learning_foundation_test'
+
+      - name: Apply Learning integration migrations
+        run: DATABASE_URL="$LEARNING_TEST_DATABASE_URL" pnpm --filter backend run migrate:deploy
+
+      - name: Run backend integration tests
         run: pnpm --filter backend run test:integration
 
   # ============================================
