@@ -13,6 +13,8 @@ import { SingleChoiceEvaluator } from '../../domain/questions/single-choice-eval
 import { toSingleChoiceScoring } from '../projections/to-single-choice-scoring';
 import { TextAnswerEvaluator } from '../../domain/questions/text-answer-evaluator';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { MultipleChoiceEvaluator } from '../../domain/questions/multiple-choice-evaluator';
+import { toMultipleChoiceScoring } from '../projections/to-multiple-choice-scoring';
 
 export function evaluateLearningTest(
   test: PublishedLearningTestContent,
@@ -34,10 +36,17 @@ export function evaluateLearningTest(
 
   const singleChoiceEvaluator = new SingleChoiceEvaluator();
   const textAnswerEvaluator = new TextAnswerEvaluator();
+  const multipleChoiceEvaluator = new MultipleChoiceEvaluator();
 
   const questionResults: LearningQuestionResult[] = questions.map((question) => {
     const answer = answersByQuestionId.get(question.questionId);
-    return evaluateQuestion(question, answer, singleChoiceEvaluator, textAnswerEvaluator);
+    return evaluateQuestion(
+      question,
+      answer,
+      singleChoiceEvaluator,
+      multipleChoiceEvaluator,
+      textAnswerEvaluator,
+    );
   });
 
   return {
@@ -55,14 +64,26 @@ function evaluateQuestion(
   question: PublishedLearningTestQuestion,
   answer: LearningQuestionAnswer | undefined,
   singleChoiceEvaluator: SingleChoiceEvaluator,
+  multipleChoiceEvaluator: MultipleChoiceEvaluator,
   textAnswerEvaluator: TextAnswerEvaluator,
 ): LearningQuestionResult {
   switch (question.kind) {
     case QUESTION_TYPE.SINGLE_CHOICE:
-      if (answer?.kind === QUESTION_TYPE.TEXT) {
+      if (answer !== undefined && answer.kind !== QUESTION_TYPE.SINGLE_CHOICE) {
         throw new BadRequestException(LEARNING_ERRORS.INVALID_ANSWER);
       }
-      return singleChoiceEvaluator.evaluate(toSingleChoiceScoring(question), answer);
+      return singleChoiceEvaluator.evaluate(
+        toSingleChoiceScoring(question),
+        answer?.kind === QUESTION_TYPE.SINGLE_CHOICE ? answer : undefined,
+      );
+    case QUESTION_TYPE.MULTIPLE_CHOICE:
+      if (answer !== undefined && answer.kind !== QUESTION_TYPE.MULTIPLE_CHOICE) {
+        throw new BadRequestException(LEARNING_ERRORS.INVALID_ANSWER);
+      }
+      return multipleChoiceEvaluator.evaluate(
+        toMultipleChoiceScoring(question),
+        answer?.kind === QUESTION_TYPE.MULTIPLE_CHOICE ? answer : undefined,
+      );
     case QUESTION_TYPE.TEXT:
       return textAnswerEvaluator.evaluate(question, answer);
   }

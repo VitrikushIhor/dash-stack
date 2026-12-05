@@ -102,6 +102,56 @@ describe('Learning test content persistence mapper', () => {
     expect(publishedQuestion.solution.acceptedAnswers).toEqual(['Will', 'be going to']);
   });
 
+  it('should_round_trip_multiple_choice_options_and_correct_answers', () => {
+    const multipleChoiceContent = {
+      ...persistedContent,
+      groups: [
+        {
+          ...persistedContent.groups[0],
+          questions: [
+            {
+              questionKey: 'multiple-question',
+              kind: 'MULTIPLE_CHOICE',
+              prompt: document('Select all that apply.'),
+              configuration: {
+                options: [
+                  { optionId: 'option-a', label: document('A') },
+                  { optionId: 'option-b', label: document('B') },
+                  { optionId: 'option-c', label: document('C') },
+                ],
+              },
+              solution: { correctOptionIds: ['option-a', 'option-c'] },
+              explanation: document('A and C are correct.'),
+            },
+          ],
+        },
+      ],
+    };
+    const draft = toLearningTestDraftContentFromPersistence(multipleChoiceContent);
+    const draftQuestion = draft.groups[0]?.questions[0];
+
+    if (draftQuestion?.kind !== 'MULTIPLE_CHOICE') {
+      throw new Error('Expected multiple-choice question');
+    }
+    expect(draftQuestion.configuration.options.map((option) => option.optionId)).toEqual([
+      'option-a',
+      'option-b',
+      'option-c',
+    ]);
+    expect(draftQuestion.solution.correctOptionIds).toEqual(['option-a', 'option-c']);
+
+    const version = toPublishedLearningTestVersionFromPersistence({
+      id: 'multiple-version',
+      ...multipleChoiceContent,
+    });
+    const publishedQuestion = version.content.groups[0]?.questions[0];
+
+    if (publishedQuestion?.kind !== 'MULTIPLE_CHOICE') {
+      throw new Error('Expected published multiple-choice question');
+    }
+    expect(publishedQuestion.solution.correctOptionIds).toEqual(['option-a', 'option-c']);
+  });
+
   it('should_translate_invalid_persisted_json_to_a_storage_error', () => {
     expect(() =>
       toLearningTestDraftContentFromPersistence(

@@ -40,9 +40,7 @@ const persistedTestContentSchema = z
   .strict();
 
 const persistedTestVersionSchema = persistedTestContentSchema.extend({ id: z.string().min(1) });
-const persistedSingleChoiceConfigurationSchema = z
-  .object({ options: z.array(z.unknown()) })
-  .strict();
+const persistedChoiceConfigurationSchema = z.object({ options: z.array(z.unknown()) }).strict();
 
 export type PersistedLearningTestVersion = {
   readonly id: string;
@@ -80,13 +78,25 @@ export function toLearningTestDraftContentFromPersistence(
             return { ...common, configuration: question.configuration };
           }
           if (question.kind === QUESTION_TYPE.SINGLE_CHOICE) {
-            const configuration = persistedSingleChoiceConfigurationSchema.safeParse(
+            const configuration = persistedChoiceConfigurationSchema.safeParse(
               question.configuration,
             );
             if (!configuration.success) {
               throw new InternalErrorException(invalidStoredContentError);
             }
             return { ...common, options: configuration.data.options };
+          }
+          if (question.kind === QUESTION_TYPE.MULTIPLE_CHOICE) {
+            const configuration = persistedChoiceConfigurationSchema.safeParse(
+              question.configuration,
+            );
+            if (!configuration.success) {
+              throw new InternalErrorException(invalidStoredContentError);
+            }
+            return {
+              ...common,
+              configuration: { options: configuration.data.options },
+            };
           }
           throw new InternalErrorException(invalidStoredContentError);
         }),

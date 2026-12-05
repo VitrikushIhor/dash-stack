@@ -7,6 +7,7 @@ import { QUESTION_TYPE } from '../enums/question-type';
 export function learningQuestionMaxPoints(question: PublishedLearningTestQuestion): number {
   switch (question.kind) {
     case QUESTION_TYPE.SINGLE_CHOICE:
+    case QUESTION_TYPE.MULTIPLE_CHOICE:
     case QUESTION_TYPE.TEXT:
       return 1;
   }

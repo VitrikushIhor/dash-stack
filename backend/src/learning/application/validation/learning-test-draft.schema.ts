@@ -7,6 +7,8 @@ import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { validateLearningTestContentLimits } from '../../domain/tests/validate-learning-test-content-limits';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { parseTextQuestionDraft } from './text-question-draft.schema';
+import { parseMultipleChoiceDraft } from './multiple-choice-draft.schema';
+import { isPersistableText } from './is-persistable-text';
 
 const MAX_GROUPS = 20;
 const MAX_QUESTIONS = 100;
@@ -35,6 +37,15 @@ export function parseLearningTestDraft(input: unknown): LearningTestDraftContent
   if (!parsed.success) {
     throw new BadRequestException(LEARNING_ERRORS.INVALID_TEST_DRAFT);
   }
+  if (
+    !isPersistableText(parsed.data.title) ||
+    !isPersistableText(parsed.data.description) ||
+    parsed.data.groups.some(
+      (group) => !isPersistableText(group.groupId) || !isPersistableText(group.title),
+    )
+  ) {
+    throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
+  }
 
   const questionIds = new Set<string>();
   const groupIds = new Set<string>();
@@ -56,7 +67,9 @@ export function parseLearningTestDraft(input: unknown): LearningTestDraftContent
       const question =
         inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.TEXT
           ? parseTextQuestionDraft(inputQuestion)
-          : parseSingleChoiceDraft(inputQuestion);
+          : inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.MULTIPLE_CHOICE
+            ? parseMultipleChoiceDraft(inputQuestion)
+            : parseSingleChoiceDraft(inputQuestion);
       if (questionIds.has(question.questionId)) {
         throw new BadRequestException(LEARNING_ERRORS.DUPLICATE_QUESTION_ID);
       }

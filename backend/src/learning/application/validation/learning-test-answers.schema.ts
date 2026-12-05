@@ -5,6 +5,7 @@ import { parseSingleChoiceAnswer } from './single-choice-answer.schema';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { parseTextAnswer } from './text-answer.schema';
+import { parseMultipleChoiceAnswer } from './multiple-choice-answer.schema';
 
 const MAX_ANSWERS = 100;
 
@@ -19,8 +20,10 @@ export function parseLearningTestAnswers(input: unknown): readonly LearningQuest
 
   return input.map((answer) => {
     const record = z.record(z.string(), z.unknown()).safeParse(answer);
-    return record.success && record.data.kind === QUESTION_TYPE.TEXT
-      ? parseTextAnswer(answer)
-      : parseSingleChoiceAnswer(answer);
+    if (record.success && record.data.kind === QUESTION_TYPE.TEXT) return parseTextAnswer(answer);
+    if (record.success && record.data.kind === QUESTION_TYPE.MULTIPLE_CHOICE) {
+      return parseMultipleChoiceAnswer(answer);
+    }
+    return parseSingleChoiceAnswer(answer);
   });
 }
