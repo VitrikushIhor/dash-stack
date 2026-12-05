@@ -45,8 +45,15 @@ export type LearningMaterialBlockquote = {
   readonly content: readonly LearningMaterialParagraph[];
 };
 
+export type LearningMaterialFigure = {
+  readonly type: 'figure';
+  readonly assetId: string;
+  readonly caption: string;
+};
+
 export type LearningMaterialBlock =
   | LearningMaterialParagraph
   | LearningMaterialHeading
   | LearningMaterialList
-  | LearningMaterialBlockquote;
+  | LearningMaterialBlockquote
+  | LearningMaterialFigure;

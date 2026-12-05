@@ -34,6 +34,11 @@ import { PrivateAttachmentController } from './private-attachment.controller';
       useExisting: PrismaStoredFileRepository,
     },
   ],
-  exports: [StorageService, PendingFileCleanupService, 'StoredFileRepositoryPort'],
+  exports: [
+    STORAGE_PROVIDER,
+    StorageService,
+    PendingFileCleanupService,
+    'StoredFileRepositoryPort',
+  ],
 })
 export class StorageModule {}

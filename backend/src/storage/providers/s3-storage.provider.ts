@@ -6,9 +6,8 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
-import { randomUUID } from 'node:crypto';
-import { extname } from 'node:path';
 import { privateAttachmentUrl } from '../private-attachment-url';
+import { resolveUploadKey } from '../upload-key';
 import { MAX_FILE_SIZE } from '../storage.constants';
 import type {
   IStorageProvider,
@@ -47,8 +46,7 @@ export class S3StorageProvider implements IStorageProvider {
   }
 
   async upload(dto: UploadFileDto): Promise<StorageUploadResult> {
-    const ext = this.sanitizeExtension(dto.originalName);
-    const key = `${dto.folder}/${randomUUID()}${ext}`;
+    const key = resolveUploadKey(dto);
 
     try {
       await this.s3Client.send(
@@ -63,6 +61,7 @@ export class S3StorageProvider implements IStorageProvider {
           CacheControl: key.startsWith('files/') ? 'private, no-store' : 'public, max-age=31536000',
           // Do NOT set ACL — use bucket policy for public read (more secure)
         }),
+        { abortSignal: dto.abortSignal },
       );
 
       this.logger.log(`File uploaded to S3: ${key} (${dto.buffer.length} bytes)`);
@@ -141,10 +140,5 @@ export class S3StorageProvider implements IStorageProvider {
 
   private bucketForKey(key: string): string {
     return key.startsWith('files/') ? this.privateBucket : this.bucket;
-  }
-
-  private sanitizeExtension(originalName: string): string {
-    const ext = extname(originalName).toLowerCase();
-    return /^\.[a-z0-9]+$/.test(ext) ? ext : '';
   }
 }

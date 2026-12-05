@@ -30,14 +30,24 @@ import { PrismaLearningTopicDraftRepository } from './infrastructure/persistence
 import { CreateLearningTopicUseCase } from './application/use-cases/create-learning-topic.use-case';
 import { GetLearningTopicDraftUseCase } from './application/use-cases/get-learning-topic-draft.use-case';
 import { SaveLearningTopicDraftUseCase } from './application/use-cases/save-learning-topic-draft.use-case';
+import { LearningMediaController } from './presentation/http/learning-media.controller';
+import { PrismaLearningMediaRepository } from './infrastructure/persistence/prisma-learning-media.repository';
+import { LearningMediaStorageAdapter } from './infrastructure/media/learning-media-storage.adapter';
+import { SharpLearningImageProcessor } from './infrastructure/media/sharp-learning-image-processor';
+import { UploadLearningMediaUseCase } from './application/use-cases/upload-learning-media.use-case';
+import { GetLearningMediaUseCase } from './application/use-cases/get-learning-media.use-case';
 
 @Module({
   imports: [AuthModule],
+  controllers: [LearningMediaController],
   providers: [
     PrismaLearningTestCreationRepository,
     PrismaLearningTopicCreationRepository,
     PrismaLearningTopicDraftReader,
     PrismaLearningTopicDraftRepository,
+    PrismaLearningMediaRepository,
+    LearningMediaStorageAdapter,
+    SharpLearningImageProcessor,
     PrismaLearningTestDraftReader,
     PrismaLearningTestDraftRepository,
     PrismaLearningTestPublicationRepository,
@@ -70,6 +80,27 @@ import { SaveLearningTopicDraftUseCase } from './application/use-cases/save-lear
     },
     LearningTestResolver,
     LearningTopicResolver,
+    {
+      provide: UploadLearningMediaUseCase,
+      useFactory: (
+        repository: PrismaLearningMediaRepository,
+        storage: LearningMediaStorageAdapter,
+        processor: SharpLearningImageProcessor,
+      ) => new UploadLearningMediaUseCase(repository, storage, processor),
+      inject: [
+        PrismaLearningMediaRepository,
+        LearningMediaStorageAdapter,
+        SharpLearningImageProcessor,
+      ],
+    },
+    {
+      provide: GetLearningMediaUseCase,
+      useFactory: (
+        repository: PrismaLearningMediaRepository,
+        storage: LearningMediaStorageAdapter,
+      ) => new GetLearningMediaUseCase(repository, storage),
+      inject: [PrismaLearningMediaRepository, LearningMediaStorageAdapter],
+    },
     {
       provide: CreateLearningTopicUseCase,
       useFactory: (repository: PrismaLearningTopicCreationRepository) =>
