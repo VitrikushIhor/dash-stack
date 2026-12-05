@@ -5,7 +5,7 @@ import {
   learningTestMaxPoints,
 } from '../../domain/scoring/learning-test-max-points';
 
-export async function createLearningTestVersion(
+export function createLearningTestVersion(
   tx: Prisma.TransactionClient,
   input: {
     readonly testId: string;

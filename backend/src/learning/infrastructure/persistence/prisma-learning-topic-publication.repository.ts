@@ -197,7 +197,7 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
     const initialExerciseIds = initialTopic.draft.exercises.map((exercise) => exercise.testId);
     const rootIds = [
       ...new Set(initialTopic.draft.exercises.map((exercise) => exercise.test.lineage.rootId)),
-    ].sort();
+    ].sort(compareIds);
     await this.lockLineageRoots(tx, rootIds);
     await this.lockTopic(tx, input.topicId);
 
@@ -285,43 +285,52 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
     tx: Prisma.TransactionClient,
     topic: TopicContentWithDraft,
   ): Promise<{ testId: string; testVersionId: string; position: number }[]> {
-    const exercises: { testId: string; testVersionId: string; position: number }[] = [];
-    for (const exercise of topic.draft.exercises) {
-      const sourceDraft = exercise.test.draft;
-      if (sourceDraft === null) {
-        throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
-      }
-      const draftContent = toLearningTestDraftContentFromPersistence({
-        schemaVersion: sourceDraft.schemaVersion,
-        title: sourceDraft.title,
-        description: sourceDraft.description,
-        groups: sourceDraft.groups,
-      });
-      const publishedContent = publishLearningTestContent(draftContent);
-      const previousVersion = await tx.learningTestVersion.findFirst({
-        where: { testId: exercise.testId },
-        orderBy: { versionNumber: 'desc' },
-        select: { versionNumber: true },
-      });
-      const testVersion = await createLearningTestVersion(tx, {
-        testId: exercise.testId,
-        versionNumber: (previousVersion?.versionNumber ?? 0) + 1,
-        content: publishedContent,
-      });
-      await tx.learningTest.update({
-        where: { id: exercise.testId },
-        data: {
-          currentVersionId: testVersion.id,
-          publishedAt: exercise.test.publishedAt ?? new Date(),
-        },
-      });
-      exercises.push({
-        testId: exercise.testId,
-        testVersionId: testVersion.id,
-        position: exercise.position,
-      });
+    const results = await Promise.allSettled(
+      topic.draft.exercises.map((exercise) => this.publishIncludedExercise(tx, exercise)),
+    );
+    return results.map((result) => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+  }
+
+  private async publishIncludedExercise(
+    tx: Prisma.TransactionClient,
+    exercise: TopicContentWithDraft['draft']['exercises'][number],
+  ): Promise<{ testId: string; testVersionId: string; position: number }> {
+    const sourceDraft = exercise.test.draft;
+    if (sourceDraft === null) {
+      throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
     }
-    return exercises;
+    const draftContent = toLearningTestDraftContentFromPersistence({
+      schemaVersion: sourceDraft.schemaVersion,
+      title: sourceDraft.title,
+      description: sourceDraft.description,
+      groups: sourceDraft.groups,
+    });
+    const publishedContent = publishLearningTestContent(draftContent);
+    const previousVersion = await tx.learningTestVersion.findFirst({
+      where: { testId: exercise.testId },
+      orderBy: { versionNumber: 'desc' },
+      select: { versionNumber: true },
+    });
+    const testVersion = await createLearningTestVersion(tx, {
+      testId: exercise.testId,
+      versionNumber: (previousVersion?.versionNumber ?? 0) + 1,
+      content: publishedContent,
+    });
+    await tx.learningTest.update({
+      where: { id: exercise.testId },
+      data: {
+        currentVersionId: testVersion.id,
+        publishedAt: exercise.test.publishedAt ?? new Date(),
+      },
+    });
+    return {
+      testId: exercise.testId,
+      testVersionId: testVersion.id,
+      position: exercise.position,
+    };
   }
 
   private async createTopicVersion(
@@ -410,7 +419,7 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
     await tx.$queryRaw`
       SELECT "id"
       FROM "learning_tests"
-      WHERE "id" IN (${Prisma.join([...testIds].sort())})
+      WHERE "id" IN (${Prisma.join([...testIds].sort(compareIds))})
       ORDER BY "id"
       FOR UPDATE
     `;
@@ -471,4 +480,10 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
 
 function sameIds(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function compareIds(left: string, right: string): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
 }
