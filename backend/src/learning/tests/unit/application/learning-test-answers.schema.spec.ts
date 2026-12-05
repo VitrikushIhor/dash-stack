@@ -39,7 +39,7 @@ describe('parseLearningTestAnswers', () => {
     { reason: 'null', invalid: null },
     {
       reason: 'unsupported_kind',
-      invalid: { ...answer('q2'), kind: QUESTION_TYPE.MULTIPLE_CHOICE },
+      invalid: { ...answer('q2'), kind: 'UNSUPPORTED' },
     },
     { reason: 'empty_question_id', invalid: answer('') },
     { reason: 'invalid_selection_type', invalid: { ...answer('q2'), selectedOptionId: 42 } },
@@ -109,5 +109,20 @@ describe('parseLearningTestAnswers', () => {
     const input = [{ questionId: 'q-text', kind: QUESTION_TYPE.TEXT, text: '😀' }];
 
     expect(parseLearningTestAnswers(input)).toEqual(input);
+  });
+
+  it('should_parse_multiple_choice_selections_without_silently_deduplicating', () => {
+    const input = [
+      {
+        questionId: 'q-multiple',
+        kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+        selectedOptionIds: ['option-b', 'option-a'],
+      },
+    ];
+
+    expect(parseLearningTestAnswers(input)).toEqual(input);
+    expect(() =>
+      parseLearningTestAnswers([{ ...input[0], selectedOptionIds: ['option-a', 'option-a'] }]),
+    ).toThrow(LEARNING_ERRORS.INVALID_MULTIPLE_CHOICE_ANSWER);
   });
 });

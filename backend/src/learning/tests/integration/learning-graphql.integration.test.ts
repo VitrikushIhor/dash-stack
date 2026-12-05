@@ -171,6 +171,7 @@ describe('Learning GraphQL operations', () => {
     const answers = [
       { questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' },
       { questionId: 'q2', kind: 'TEXT', text: ' learner answer ' },
+      { questionId: 'q3', kind: 'MULTIPLE_CHOICE', selectedOptionIds: ['a', 'c'] },
     ];
 
     const response = await execute(
@@ -237,6 +238,7 @@ describe('Learning GraphQL operations', () => {
     const answers = [
       { questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' },
       { questionId: 'q2', kind: 'TEXT', text: ' learner answer ' },
+      { questionId: 'q3', kind: 'MULTIPLE_CHOICE', selectedOptionIds: ['a', 'c'] },
     ];
 
     const response = await execute(

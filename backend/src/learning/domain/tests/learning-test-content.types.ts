@@ -7,10 +7,15 @@ import type {
   PublishedTextQuestionContent,
   TextQuestionDraftContent,
 } from '../questions/text-answer.types';
+import type {
+  MultipleChoiceDraftContent,
+  PublishedMultipleChoiceContent,
+} from '../questions/multiple-choice.types';
 
-export type LearningTestDraftQuestion = SingleChoiceDraftContent | TextQuestionDraftContent;
+export type LearningTestDraftQuestion =
+  SingleChoiceDraftContent | MultipleChoiceDraftContent | TextQuestionDraftContent;
 export type PublishedLearningTestQuestion =
-  PublishedSingleChoiceContent | PublishedTextQuestionContent;
+  PublishedSingleChoiceContent | PublishedMultipleChoiceContent | PublishedTextQuestionContent;
 
 export type LearningTestDraftContent = {
   readonly schemaVersion: 1;

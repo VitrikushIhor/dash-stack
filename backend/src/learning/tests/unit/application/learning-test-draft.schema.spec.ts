@@ -22,6 +22,31 @@ function question(questionId: string) {
   };
 }
 
+function multipleChoiceQuestion(overrides: {
+  readonly questionId?: string;
+  readonly prompt?: ReturnType<typeof document>;
+  readonly options?: readonly {
+    readonly optionId: string;
+    readonly label: ReturnType<typeof document>;
+  }[];
+  readonly solution?: { readonly correctOptionIds: readonly string[] };
+  readonly explanation?: ReturnType<typeof document>;
+} = {}) {
+  return {
+    questionId: overrides.questionId ?? 'q-multiple',
+    kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+    prompt: overrides.prompt ?? document('Select all future forms.'),
+    configuration: {
+      options: overrides.options ?? [
+        { optionId: 'option-a', label: document('A') },
+        { optionId: 'option-b', label: document('B') },
+      ],
+    },
+    solution: overrides.solution ?? { correctOptionIds: [] },
+    explanation: overrides.explanation ?? document(),
+  };
+}
+
 function group(groupId: string, questionIds: readonly string[] = []) {
   return {
     groupId,
@@ -40,6 +65,204 @@ describe('parseLearningTestDraft', () => {
 
     expect(parseLearningTestDraft(input)).toEqual(input);
     expect(parseLearningTestDraft(emptyDraft)).toEqual(emptyDraft);
+  });
+
+  it('should_parse_an_incomplete_multiple_choice_draft_without_repairing_it', () => {
+    const multipleChoiceQuestion = {
+      questionId: 'q-multiple',
+      kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+      prompt: document('Select all future forms.'),
+      configuration: {
+        options: [
+          { optionId: 'a', label: document('will') },
+          { optionId: 'b', label: document('went') },
+        ],
+      },
+      solution: { correctOptionIds: [] },
+      explanation: document(),
+    };
+    const input = {
+      ...emptyDraft,
+      groups: [{ ...group('g'), questions: [multipleChoiceQuestion] }],
+    };
+
+    expect(parseLearningTestDraft(input).groups[0]?.questions[0]).toEqual(multipleChoiceQuestion);
+  });
+
+  it('should_reject_a_multiple_choice_draft_with_more_than_10_options', () => {
+    const multipleChoiceQuestion = {
+      questionId: 'q-multiple',
+      kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+      prompt: document('Select all future forms.'),
+      configuration: {
+        options: Array.from({ length: 11 }, (_, index) => ({
+          optionId: `option-${index}`,
+          label: document(`Option ${index}`),
+        })),
+      },
+      solution: { correctOptionIds: [] },
+      explanation: document(),
+    };
+    const input = {
+      ...emptyDraft,
+      groups: [{ ...group('g'), questions: [multipleChoiceQuestion] }],
+    };
+
+    expect(() => parseLearningTestDraft(input)).toThrow(
+      LEARNING_ERRORS.INVALID_MULTIPLE_CHOICE_DRAFT,
+    );
+  });
+
+  it.each([
+    {
+      reason: 'duplicate_correct_option_ids',
+      solution: { correctOptionIds: ['a', 'a'] },
+      expectedError: LEARNING_ERRORS.CORRECT_OPTION_IDS_MUST_BE_UNIQUE,
+    },
+    {
+      reason: 'unknown_correct_option_id',
+      solution: { correctOptionIds: ['missing'] },
+      expectedError: LEARNING_ERRORS.CORRECT_OPTION_IDS_MUST_REFERENCE_OPTIONS,
+    },
+  ])(
+    'should_reject_a_malformed_multiple_choice_draft_with_$reason',
+    ({ solution, expectedError }) => {
+      const multipleChoiceQuestion = {
+        questionId: 'q-multiple',
+        kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+        prompt: document('Select all future forms.'),
+        configuration: {
+          options: [
+            { optionId: 'a', label: document('will') },
+            { optionId: 'b', label: document('went') },
+          ],
+        },
+        solution,
+        explanation: document(),
+      };
+
+      expect(() =>
+        parseLearningTestDraft({
+          ...emptyDraft,
+          groups: [{ ...group('g'), questions: [multipleChoiceQuestion] }],
+        }),
+      ).toThrow(expectedError);
+    },
+  );
+
+  it.each([
+    {
+      reason: 'an_overlong_prompt',
+      prompt: document('p'.repeat(10_001)),
+      explanation: document(),
+      labels: ['one', 'two'],
+      expectedError: LEARNING_ERRORS.PROMPT_TEXT_LIMIT_EXCEEDED,
+    },
+    {
+      reason: 'an_overlong_explanation',
+      prompt: document('Prompt'),
+      explanation: document('e'.repeat(10_001)),
+      labels: ['one', 'two'],
+      expectedError: LEARNING_ERRORS.EXPLANATION_TEXT_LIMIT_EXCEEDED,
+    },
+    {
+      reason: 'an_overlong_choice_label',
+      prompt: document('Prompt'),
+      explanation: document(),
+      labels: ['l'.repeat(1_001), 'two'],
+      expectedError: LEARNING_ERRORS.OPTION_LABEL_TEXT_LIMIT_EXCEEDED,
+    },
+  ])(
+    'should_reject_a_multiple_choice_draft_with_$reason',
+    ({ prompt, explanation, labels, expectedError }) => {
+      const multipleChoiceQuestion = {
+        questionId: 'q-multiple',
+        kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+        prompt,
+        configuration: {
+          options: labels.map((label, index) => ({
+            optionId: `option-${index}`,
+            label: document(label),
+          })),
+        },
+        solution: { correctOptionIds: [] },
+        explanation,
+      };
+
+      expect(() =>
+        parseLearningTestDraft({
+          ...emptyDraft,
+          groups: [{ ...group('g'), questions: [multipleChoiceQuestion] }],
+        }),
+      ).toThrow(expectedError);
+    },
+  );
+
+  it.each([
+    { reason: 'nul_in_prompt', text: '\u0000' },
+    { reason: 'unpaired_surrogate_in_prompt', text: '\ud800' },
+  ])('should_reject_unpersistable_multiple_choice_document_text_$reason', ({ text }) => {
+    const invalidQuestion = multipleChoiceQuestion({ prompt: document(text) });
+
+    expect(() =>
+      parseLearningTestDraft({
+        ...emptyDraft,
+        groups: [{ ...group('g'), questions: [invalidQuestion] }],
+      }),
+    ).toThrow(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
+  });
+
+  it('should_reject_unpersistable_multiple_choice_ids_before_saving', () => {
+    const invalidQuestion = multipleChoiceQuestion({
+      prompt: document('Select all.'),
+      options: [
+        { optionId: 'option-\u0000', label: document('A') },
+        { optionId: 'option-b', label: document('B') },
+      ],
+    });
+
+    expect(() =>
+      parseLearningTestDraft({
+        ...emptyDraft,
+        groups: [{ ...group('g'), questions: [invalidQuestion] }],
+      }),
+    ).toThrow(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
+  });
+
+  it('should_reject_unpersistable_question_and_group_ids_before_saving', () => {
+    const invalidQuestion = {
+      questionId: 'q-\u0000',
+      kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+      prompt: document('Select all.'),
+      configuration: {
+        options: [
+          { optionId: 'option-a', label: document('A') },
+          { optionId: 'option-b', label: document('B') },
+        ],
+      },
+      solution: { correctOptionIds: [] },
+      explanation: document(),
+    };
+    const invalidQuestionDraft = {
+      ...emptyDraft,
+      groups: [{ ...group('g'), questions: [invalidQuestion] }],
+    };
+
+    expect(() => parseLearningTestDraft(invalidQuestionDraft)).toThrow(
+      LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE,
+    );
+    expect(() =>
+      parseLearningTestDraft({
+        ...emptyDraft,
+        groups: [{ ...group('g-\u0000'), questions: [] }],
+      }),
+    ).toThrow(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
+  });
+
+  it('should_reject_unpersistable_title_text_before_saving', () => {
+    expect(() => parseLearningTestDraft({ ...emptyDraft, title: 'title\u0000' })).toThrow(
+      LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE,
+    );
   });
 
   it('should_preserve_incomplete_text_answers_and_normalized_duplicates_in_a_draft', () => {

@@ -30,6 +30,17 @@ const evaluationSchema = z
         z
           .object({
             questionId: z.string().min(1),
+            kind: z.literal(QUESTION_TYPE.MULTIPLE_CHOICE),
+            selectedOptionIds: z.array(z.string().min(1)),
+            correctOptionIds: z.array(z.string().min(1)),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+          })
+          .strict(),
+        z
+          .object({
+            questionId: z.string().min(1),
             kind: z.literal(QUESTION_TYPE.TEXT),
             text: z.string().nullable(),
             acceptedAnswers: z.array(z.string()),
@@ -60,6 +71,17 @@ export function parseStoredLearningAttemptEvaluation(input: unknown) {
           kind: question.kind,
           selectedOptionId: question.selectedOptionId,
           correctOptionId: question.correctOptionId,
+          isCorrect: question.isCorrect,
+          earnedPoints: question.earnedPoints,
+          maxPoints: question.maxPoints,
+        };
+      }
+      if (question.kind === QUESTION_TYPE.MULTIPLE_CHOICE) {
+        return {
+          questionId: question.questionId,
+          kind: question.kind,
+          selectedOptionIds: question.selectedOptionIds,
+          correctOptionIds: question.correctOptionIds,
           isCorrect: question.isCorrect,
           earnedPoints: question.earnedPoints,
           maxPoints: question.maxPoints,

@@ -194,6 +194,12 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
                     kind: answer.kind,
                     selectedOptionId: answer.selectedOptionId,
                   };
+                case 'MULTIPLE_CHOICE':
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    selectedOptionIds: answer.selectedOptionIds,
+                  };
                 case 'TEXT':
                   return {
                     questionId: answer.questionId,
