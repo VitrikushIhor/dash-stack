@@ -5,7 +5,7 @@ import type {
 import type { IssuedLearningOperationTicket } from '../ports/learning-operation-ticket.port';
 import { validateLearningAuthoringOperation } from '../validation/learning-authoring-operation';
 
-export class IssueLearningTestAuthoringTicketUseCase {
+export class IssueLearningAuthoringTicketUseCase {
   constructor(private readonly tickets: LearningAuthoringTicketPort) {}
   execute(
     operation: LearningAuthoringOperation,

@@ -1,4 +1,4 @@
-import { IssueLearningTestAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-test-authoring-ticket.use-case';
+import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
 import { UseGuards } from '@nestjs/common';
 import { Args, Context, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Throttle } from '@nestjs/throttler';
@@ -52,7 +52,7 @@ function isPrefetchRequest(context: LearningGraphqlContext): boolean {
 @Resolver()
 export class LearningTestResolver {
   constructor(
-    private readonly authoringTickets: IssueLearningTestAuthoringTicketUseCase,
+    private readonly authoringTickets: IssueLearningAuthoringTicketUseCase,
     private readonly createLearningTestUseCase: CreateLearningTestUseCase,
     private readonly getLearningTestDraftUseCase: GetLearningTestDraftUseCase,
     private readonly saveLearningTestDraftUseCase: SaveLearningTestDraftUseCase,
