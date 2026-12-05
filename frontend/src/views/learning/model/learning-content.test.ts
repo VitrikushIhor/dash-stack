@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createEmptyDraft,
+  createEmptyMultipleChoiceQuestion,
   createEmptyTextQuestion,
   documentFromText,
   duplicateQuestion,
@@ -86,6 +87,36 @@ describe('Learning test content', () => {
     ).toEqual(['answer', 'answer'])
   })
 
+  it('should_allow_an_incomplete_multiple_choice_draft_and_remap_its_solution_when_duplicated', () => {
+    const question = createEmptyMultipleChoiceQuestion()
+    expect(question.kind).toBe('MULTIPLE_CHOICE')
+    expect(
+      learningDraftSchema.safeParse({
+        ...createEmptyDraft(),
+        groups: [{ ...createEmptyDraft().groups[0]!, questions: [question] }],
+      }).success
+    ).toBe(true)
+    if (question.kind !== 'MULTIPLE_CHOICE')
+      throw new Error('Expected multiple choice question')
+    const correctOptionIds = question.configuration.options.map(
+      (option) => option.optionId
+    )
+    const source = {
+      ...question,
+      solution: { correctOptionIds },
+    }
+    const duplicate = duplicateQuestion(source)
+    if (duplicate.kind !== 'MULTIPLE_CHOICE')
+      throw new Error('Expected multiple choice duplicate')
+    expect(duplicate.questionId).not.toBe(source.questionId)
+    expect(
+      duplicate.configuration.options.map((option) => option.optionId)
+    ).not.toEqual(source.configuration.options.map((option) => option.optionId))
+    expect(duplicate.solution.correctOptionIds).toEqual(
+      duplicate.configuration.options.map((option) => option.optionId)
+    )
+  })
+
   it('should_not_expose_text_solutions_in_player_content_and_should_parse_them_only_in_results', () => {
     const document = documentFromText('Prompt')
     const player = {
@@ -142,6 +173,130 @@ describe('Learning test content', () => {
     expect(learningResultSchema.safeParse(result).success).toBe(true)
   })
 
+  it('should_keep_multiple_choice_solutions_private_until_the_result', () => {
+    const question = createEmptyMultipleChoiceQuestion()
+    if (question.kind !== 'MULTIPLE_CHOICE')
+      throw new Error('Expected multiple choice question')
+    const option = question.configuration.options[0]
+    if (!option) throw new Error('Expected an option')
+    const player = {
+      schemaVersion: 1,
+      title: 'Test',
+      description: '',
+      groups: [
+        {
+          groupId: 'group',
+          title: '',
+          instruction: documentFromText(''),
+          material: documentFromText(''),
+          questions: [
+            {
+              questionId: question.questionId,
+              kind: 'MULTIPLE_CHOICE',
+              prompt: documentFromText('Choose all correct answers'),
+              options: question.configuration.options,
+            },
+          ],
+        },
+      ],
+    }
+    expect(playerContentSchema.safeParse(player).success).toBe(true)
+    expect(
+      playerContentSchema.safeParse({
+        ...player,
+        groups: [
+          {
+            ...player.groups[0]!,
+            questions: [
+              {
+                ...player.groups[0]!.questions[0]!,
+                options: [option, option],
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      playerContentSchema.safeParse({
+        ...player,
+        groups: [
+          {
+            ...player.groups[0]!,
+            questions: [
+              {
+                ...player.groups[0]!.questions[0]!,
+                options: Array.from({ length: 11 }, (_, index) => ({
+                  ...option,
+                  optionId: `option-${index}`,
+                })),
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      playerContentSchema.safeParse({
+        ...player,
+        groups: [
+          {
+            ...player.groups[0]!,
+            questions: [
+              {
+                ...player.groups[0]!.questions[0]!,
+                solution: { correctOptionIds: [option.optionId] },
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    const result = {
+      attemptId: 'attempt',
+      resultCapability: null,
+      submittedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      content: player,
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [
+        {
+          questionId: question.questionId,
+          kind: 'MULTIPLE_CHOICE',
+          selectedOptionIds: [option.optionId],
+          correctOptionIds: [option.optionId],
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+          explanation: null,
+        },
+      ],
+    }
+    expect(learningResultSchema.safeParse(result).success).toBe(true)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            ...result.questions[0]!,
+            selectedOptionIds: ['unknown-option'],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            ...result.questions[0]!,
+            selectedOptionIds: [option.optionId, option.optionId],
+          },
+        ],
+      }).success
+    ).toBe(false)
+  })
+
   it('should_enforce_text_publication_alternatives_and_nfc_trim_case_normalization', () => {
     const draft = createEmptyDraft()
     const group = draft.groups[0]
@@ -181,6 +336,76 @@ describe('Learning test content', () => {
         ],
       })
     ).toContain('Question 1: accepted answers must be unique.')
+  })
+
+  it('should_require_a_unique_complete_multiple_choice_key_at_publication', () => {
+    const draft = createEmptyDraft()
+    const group = draft.groups[0]
+    if (!group) throw new Error('Expected an initial group')
+    const question = createEmptyMultipleChoiceQuestion()
+    if (question.kind !== 'MULTIPLE_CHOICE')
+      throw new Error('Expected multiple choice question')
+    const options = question.configuration.options.map((option, index) => ({
+      ...option,
+      label: documentFromText(index === 0 ? 'Will go' : 'Goes'),
+    }))
+    const content = {
+      ...draft,
+      title: 'Test',
+      groups: [
+        {
+          ...group,
+          questions: [
+            {
+              ...question,
+              prompt: documentFromText('Choose all correct answers'),
+              configuration: { options },
+              solution: {
+                correctOptionIds: [options[0]?.optionId ?? 'missing'],
+              },
+            },
+          ],
+        },
+      ],
+    }
+    expect(validatePublishableContent(content)).toEqual([])
+    expect(
+      validatePublishableContent({
+        ...content,
+        groups: [
+          {
+            ...content.groups[0]!,
+            questions: [
+              {
+                ...content.groups[0]!.questions[0]!,
+                solution: { correctOptionIds: [] },
+              },
+            ],
+          },
+        ],
+      })
+    ).toContain('Question 1: choose at least one correct option.')
+    expect(
+      validatePublishableContent({
+        ...content,
+        groups: [
+          {
+            ...content.groups[0]!,
+            questions: [
+              {
+                ...content.groups[0]!.questions[0]!,
+                configuration: {
+                  options: options.map((option) => ({
+                    ...option,
+                    label: documentFromText('same'),
+                  })),
+                },
+              },
+            ],
+          },
+        ],
+      })
+    ).toContain('Question 1: option text must be unique.')
   })
 
   it('should_reject_more_than_20_text_alternatives_at_the_draft_boundary', () => {
