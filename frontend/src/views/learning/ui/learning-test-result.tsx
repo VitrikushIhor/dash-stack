@@ -73,6 +73,15 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                     answer.correctOptionIds.includes(option.optionId)
                   )
                 : []
+            const gapResults =
+              question.kind === 'GAPS' && answer?.kind === 'GAPS'
+                ? question.configuration.gaps.flatMap((gap) => {
+                    const result = answer.gaps.find(
+                      (candidate) => candidate.gapId === gap.gapId
+                    )
+                    return result ? [result] : []
+                  })
+                : []
             return (
               <article
                 key={question.questionId}
@@ -146,6 +155,72 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                         .join(' · ') || 'Unavailable'}
                     </p>
                   </>
+                ) : question.kind === 'GAPS' && answer?.kind === 'GAPS' ? (
+                  <div className='space-y-3'>
+                    {gapResults.map((gapResult, gapIndex) => {
+                      const gapDefinition = question.configuration.gaps.find(
+                        (gap) => gap.gapId === gapResult.gapId
+                      )
+                      const optionLabel = (optionId: string | null) =>
+                        gapDefinition?.mode === 'SELECT'
+                          ? gapDefinition.options.find(
+                              (option) => option.optionId === optionId
+                            )
+                          : undefined
+                      return (
+                        <div key={gapResult.gapId} className='border-l-2 pl-3'>
+                          {gapResult.mode === 'TEXT' ? (
+                            <>
+                              <p
+                                className={
+                                  gapResult.isCorrect
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-destructive'
+                                }
+                              >
+                                Gap {gapIndex + 1}:{' '}
+                                {gapResult.text ?? 'No answer'} ·{' '}
+                                {gapResult.isCorrect ? 'Correct' : 'Incorrect'}
+                              </p>
+                              <p className='whitespace-pre-wrap'>
+                                Accepted answers:{' '}
+                                {gapResult.acceptedAnswers.join(' · ')}
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <p
+                                className={
+                                  gapResult.isCorrect
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-destructive'
+                                }
+                              >
+                                Gap {gapIndex + 1}:{' '}
+                                {optionLabel(gapResult.selectedOptionId)
+                                  ? textFromDocument(
+                                      optionLabel(gapResult.selectedOptionId)!
+                                        .label
+                                    )
+                                  : 'No answer'}{' '}
+                                ·{' '}
+                                {gapResult.isCorrect ? 'Correct' : 'Incorrect'}
+                              </p>
+                              <p className='whitespace-pre-wrap'>
+                                Correct answer:{' '}
+                                {optionLabel(gapResult.correctOptionId)
+                                  ? textFromDocument(
+                                      optionLabel(gapResult.correctOptionId)!
+                                        .label
+                                    )
+                                  : 'Unavailable'}
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
                 ) : (
                   <p className='text-destructive'>Answer result unavailable.</p>
                 )}

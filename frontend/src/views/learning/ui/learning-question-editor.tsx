@@ -12,9 +12,11 @@ import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningQuestion,
   documentFromText,
+  stripGapNodes,
   textFromDocument,
 } from '../model/learning-content'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
+import { GapsQuestionFields } from './learning-question-editor-fields/gaps-question-fields'
 import { MultipleChoiceQuestionFields } from './learning-question-editor-fields/multiple-choice-question-fields'
 import { SingleChoiceQuestionFields } from './learning-question-editor-fields/single-choice-question-fields'
 import { TextQuestionFields } from './learning-question-editor-fields/text-question-fields'
@@ -43,13 +45,15 @@ export function LearningQuestionEditor({
   const hasTypeSpecificContent = () =>
     question.kind === 'TEXT'
       ? question.solution.acceptedAnswers.some((answer) => answer.length > 0)
-      : question.kind === 'MULTIPLE_CHOICE'
-        ? question.solution.correctOptionIds.length > 0 ||
-          question.configuration.options.some((option) =>
-            textFromDocument(option.label)
-          )
-        : question.solution.correctOptionId !== null ||
-          question.options.some((option) => textFromDocument(option.label))
+      : question.kind === 'GAPS'
+        ? question.configuration.gaps.length > 0
+        : question.kind === 'MULTIPLE_CHOICE'
+          ? question.solution.correctOptionIds.length > 0 ||
+            question.configuration.options.some((option) =>
+              textFromDocument(option.label)
+            )
+          : question.solution.correctOptionId !== null ||
+            question.options.some((option) => textFromDocument(option.label))
 
   const hasRemovableContent = () => {
     if (
@@ -76,17 +80,45 @@ export function LearningQuestionEditor({
     if (
       kind !== 'SINGLE_CHOICE' &&
       kind !== 'MULTIPLE_CHOICE' &&
-      kind !== 'TEXT'
+      kind !== 'TEXT' &&
+      kind !== 'GAPS'
     )
       return
     if (kind === question.kind) return
     const replace = () =>
       onChange((current): LearningQuestion => {
+        const plainPrompt =
+          current.kind === 'GAPS'
+            ? stripGapNodes(current.prompt)
+            : current.prompt
+        const gapPrompt =
+          current.kind === 'GAPS'
+            ? current.prompt
+            : {
+                schemaVersion: 1 as const,
+                type: 'doc' as const,
+                content: current.prompt.content.map((paragraph) => ({
+                  type: 'paragraph' as const,
+                  content: paragraph.content.map((node) => ({
+                    type: 'text' as const,
+                    text: node.text,
+                  })),
+                })),
+              }
+        if (kind === 'GAPS')
+          return {
+            questionId: current.questionId,
+            kind: 'GAPS',
+            prompt: gapPrompt,
+            configuration: { gaps: [] },
+            solution: { gaps: [] },
+            explanation: current.explanation,
+          }
         if (kind === 'TEXT')
           return {
             questionId: current.questionId,
             kind: 'TEXT',
-            prompt: current.prompt,
+            prompt: plainPrompt,
             configuration: {},
             solution: { acceptedAnswers: [''] },
             explanation: current.explanation,
@@ -95,7 +127,7 @@ export function LearningQuestionEditor({
           return {
             questionId: current.questionId,
             kind: 'MULTIPLE_CHOICE',
-            prompt: current.prompt,
+            prompt: plainPrompt,
             configuration: {
               options: [
                 {
@@ -114,7 +146,7 @@ export function LearningQuestionEditor({
         return {
           questionId: current.questionId,
           kind: 'SINGLE_CHOICE',
-          prompt: current.prompt,
+          prompt: plainPrompt,
           options: [
             { optionId: crypto.randomUUID(), label: documentFromText('') },
             { optionId: crypto.randomUUID(), label: documentFromText('') },
@@ -131,25 +163,29 @@ export function LearningQuestionEditor({
       action: 'change-question-type',
       title: 'Change question type',
       description:
-        'Changing the type clears this question’s answer options, correct answers or accepted answers. The prompt and explanation will be kept.',
+        question.kind === 'GAPS'
+          ? 'Changing the type removes gap markers and gap answer settings. The surrounding prompt text and explanation will be kept.'
+          : 'Changing the type clears this question’s answer options, correct answers or accepted answers. The prompt and explanation will be kept.',
       onConfirm: replace,
     })
   }
   const common = (
     <>
-      <label className='block space-y-1.5 text-sm font-medium'>
-        Question prompt
-        <Textarea
-          value={textFromDocument(question.prompt)}
-          onChange={(event) =>
-            onChange((current) => ({
-              ...current,
-              prompt: documentFromText(event.target.value),
-            }))
-          }
-          rows={2}
-        />
-      </label>
+      {question.kind !== 'GAPS' && (
+        <label className='block space-y-1.5 text-sm font-medium'>
+          Question prompt
+          <Textarea
+            value={textFromDocument(question.prompt)}
+            onChange={(event) =>
+              onChange((current) => ({
+                ...current,
+                prompt: documentFromText(event.target.value),
+              }))
+            }
+            rows={2}
+          />
+        </label>
+      )}
       <label className='block space-y-1.5 text-sm font-medium'>
         Explanation after submission
         <Textarea
@@ -179,6 +215,7 @@ export function LearningQuestionEditor({
               <SelectItem value='SINGLE_CHOICE'>Single choice</SelectItem>
               <SelectItem value='MULTIPLE_CHOICE'>Multiple choice</SelectItem>
               <SelectItem value='TEXT'>Text answer</SelectItem>
+              <SelectItem value='GAPS'>Fill in the gaps</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -233,6 +270,8 @@ export function LearningQuestionEditor({
           questionNumber={index + 1}
           onChange={onChange}
         />
+      ) : question.kind === 'GAPS' ? (
+        <GapsQuestionFields question={question} onChange={onChange} />
       ) : (
         <TextQuestionFields question={question} onChange={onChange} />
       )}

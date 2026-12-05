@@ -20,6 +20,26 @@ const documentSchema = z
   })
   .strict()
 
+const gapNodeSchema = z
+  .object({ type: z.literal('gap'), gapId: z.string().min(1) })
+  .strict()
+const gapPromptSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    type: z.literal('doc'),
+    content: z.array(
+      z
+        .object({
+          type: z.literal('paragraph'),
+          content: z.array(
+            z.discriminatedUnion('type', [textNodeSchema, gapNodeSchema])
+          ),
+        })
+        .strict()
+    ),
+  })
+  .strict()
+
 const learningOptionSchema = z
   .object({
     optionId: z.string().min(1),
@@ -111,10 +131,98 @@ const multipleChoiceQuestionSchema = z
   })
   .strict()
 
+const textGapDefinitionSchema = z
+  .object({ gapId: z.string().min(1), mode: z.literal('TEXT') })
+  .strict()
+const selectGapDefinitionSchema = z
+  .object({
+    gapId: z.string().min(1),
+    mode: z.literal('SELECT'),
+    options: learningOptionsSchema,
+  })
+  .strict()
+const gapDefinitionSchema = z.discriminatedUnion('mode', [
+  textGapDefinitionSchema,
+  selectGapDefinitionSchema,
+])
+const textGapSolutionSchema = z
+  .object({
+    gapId: z.string().min(1),
+    mode: z.literal('TEXT'),
+    acceptedAnswers: z
+      .array(textAlternativeSchema)
+      .max(MAX_TEXT_ANSWER_ALTERNATIVES),
+  })
+  .strict()
+const selectGapSolutionSchema = z
+  .object({
+    gapId: z.string().min(1),
+    mode: z.literal('SELECT'),
+    correctOptionId: z.string().min(1).nullable(),
+  })
+  .strict()
+const gapSolutionSchema = z.discriminatedUnion('mode', [
+  textGapSolutionSchema,
+  selectGapSolutionSchema,
+])
+const gapsQuestionSchema = z
+  .object({
+    questionId: z.string().min(1),
+    kind: z.literal('GAPS'),
+    prompt: gapPromptSchema,
+    configuration: z
+      .object({ gaps: z.array(gapDefinitionSchema).max(20) })
+      .strict(),
+    solution: z.object({ gaps: z.array(gapSolutionSchema).max(20) }).strict(),
+    explanation: documentSchema,
+  })
+  .strict()
+
+const gapsPlayerDefinitionSchema = z.discriminatedUnion('mode', [
+  textGapDefinitionSchema,
+  z
+    .object({
+      gapId: z.string().min(1),
+      mode: z.literal('SELECT'),
+      options: multipleChoicePlayerOptionsSchema,
+    })
+    .strict(),
+])
+const gapsPlayerQuestionSchema = z
+  .object({
+    questionId: z.string(),
+    kind: z.literal('GAPS'),
+    prompt: gapPromptSchema,
+    configuration: z
+      .object({ gaps: z.array(gapsPlayerDefinitionSchema).min(1).max(20) })
+      .strict(),
+  })
+  .strict()
+  .superRefine((question, context) => {
+    const gapIds = question.configuration.gaps.map(({ gapId }) => gapId)
+    const promptGapIds = question.prompt.content.flatMap((paragraph) =>
+      paragraph.content.flatMap((node) =>
+        node.type === 'gap' ? [node.gapId] : []
+      )
+    )
+    if (
+      new Set(gapIds).size !== gapIds.length ||
+      new Set(promptGapIds).size !== promptGapIds.length ||
+      gapIds.length !== promptGapIds.length ||
+      gapIds.some((gapId) => !promptGapIds.includes(gapId))
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Player prompt nodes must match the gap configuration.',
+      })
+    }
+  })
+
 export const learningQuestionSchema = z.discriminatedUnion('kind', [
   singleChoiceQuestionSchema,
   multipleChoiceQuestionSchema,
   textQuestionSchema,
+  gapsQuestionSchema,
 ])
 
 export const learningGroupSchema = z
@@ -152,6 +260,64 @@ export const learningDraftSchema = z
     }
     for (const question of questions) {
       if (question.kind === 'TEXT') continue
+      if (question.kind === 'GAPS') {
+        const definitionIds = question.configuration.gaps.map(
+          ({ gapId }) => gapId
+        )
+        const promptGapIds = question.prompt.content.flatMap((paragraph) =>
+          paragraph.content.flatMap((node) =>
+            node.type === 'gap' ? [node.gapId] : []
+          )
+        )
+        const solutionsById = new Map(
+          question.solution.gaps.map(
+            (solution) => [solution.gapId, solution] as const
+          )
+        )
+        if (
+          new Set(definitionIds).size !== definitionIds.length ||
+          new Set(promptGapIds).size !== promptGapIds.length ||
+          promptGapIds.length !== definitionIds.length ||
+          promptGapIds.some((gapId) => !definitionIds.includes(gapId)) ||
+          question.solution.gaps.length !== definitionIds.length ||
+          solutionsById.size !== definitionIds.length
+        ) {
+          context.addIssue({
+            code: 'custom',
+            message:
+              'Each gap needs one unique prompt node, definition and solution.',
+          })
+        }
+        for (const definition of question.configuration.gaps) {
+          const solution = solutionsById.get(definition.gapId)
+          if (!solution || solution.mode !== definition.mode) {
+            context.addIssue({
+              code: 'custom',
+              message:
+                'Gap definitions and solutions must use the same IDs and modes.',
+            })
+            continue
+          }
+          if (definition.mode === 'SELECT') {
+            const optionIds = new Set(
+              definition.options.map(({ optionId }) => optionId)
+            )
+            if (
+              optionIds.size !== definition.options.length ||
+              (solution.mode === 'SELECT' &&
+                solution.correctOptionId !== null &&
+                !optionIds.has(solution.correctOptionId))
+            ) {
+              context.addIssue({
+                code: 'custom',
+                message:
+                  'Selectable gaps need unique options and a valid correct option.',
+              })
+            }
+          }
+        }
+        continue
+      }
       if (question.kind === 'MULTIPLE_CHOICE') {
         const options = question.configuration.options
         const optionIds = new Set(options.map((option) => option.optionId))
@@ -227,6 +393,7 @@ export const playerContentSchema = z
                   options: multipleChoicePlayerOptionsSchema,
                 })
                 .strict(),
+              gapsPlayerQuestionSchema,
             ])
           ),
         })
@@ -290,6 +457,44 @@ export const learningResultSchema = z
             explanation: documentSchema.nullable(),
           })
           .strict(),
+        z
+          .object({
+            questionId: z.string(),
+            kind: z.literal('GAPS'),
+            gaps: z.array(
+              z.discriminatedUnion('mode', [
+                z
+                  .object({
+                    gapId: z.string(),
+                    mode: z.literal('TEXT'),
+                    text: z.string().nullable(),
+                    acceptedAnswers: z
+                      .array(textAlternativeSchema)
+                      .min(1)
+                      .max(MAX_TEXT_ANSWER_ALTERNATIVES),
+                    isCorrect: z.boolean(),
+                    earnedPoints: z.union([z.literal(0), z.literal(1)]),
+                    maxPoints: z.literal(1),
+                  })
+                  .strict(),
+                z
+                  .object({
+                    gapId: z.string(),
+                    mode: z.literal('SELECT'),
+                    selectedOptionId: z.string().nullable(),
+                    correctOptionId: z.string(),
+                    isCorrect: z.boolean(),
+                    earnedPoints: z.union([z.literal(0), z.literal(1)]),
+                    maxPoints: z.literal(1),
+                  })
+                  .strict(),
+              ])
+            ),
+            earnedPoints: z.number().int().nonnegative(),
+            maxPoints: z.number().int().positive(),
+            explanation: documentSchema.nullable(),
+          })
+          .strict(),
       ])
     ),
   })
@@ -301,6 +506,53 @@ export const learningResultSchema = z
         .map((question) => [question.questionId, question] as const)
     )
     result.questions.forEach((answer, index) => {
+      if (answer.kind === 'GAPS') {
+        const question = questionsById.get(answer.questionId)
+        if (question?.kind !== 'GAPS') {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'questionId'],
+            message: 'Gaps result must match a player question.',
+          })
+          return
+        }
+        const definitions = new Map(
+          question.configuration.gaps.map((gap) => [gap.gapId, gap] as const)
+        )
+        if (
+          answer.gaps.length !== definitions.size ||
+          new Set(answer.gaps.map(({ gapId }) => gapId)).size !==
+            answer.gaps.length ||
+          answer.earnedPoints !==
+            answer.gaps.reduce((total, gap) => total + gap.earnedPoints, 0) ||
+          answer.maxPoints !== answer.gaps.length ||
+          answer.gaps.some((gap) => {
+            const definition = definitions.get(gap.gapId)
+            return (
+              !definition ||
+              definition.mode !== gap.mode ||
+              gap.isCorrect !== (gap.earnedPoints === 1) ||
+              (gap.mode === 'SELECT' &&
+                definition.mode === 'SELECT' &&
+                (!definition.options.some(
+                  (option) => option.optionId === gap.correctOptionId
+                ) ||
+                  (gap.selectedOptionId !== null &&
+                    !definition.options.some(
+                      (option) => option.optionId === gap.selectedOptionId
+                    ))))
+            )
+          })
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'gaps'],
+            message:
+              'Gaps result IDs and modes must match the player question.',
+          })
+        }
+        return
+      }
       if (answer.kind !== 'MULTIPLE_CHOICE') return
       const question = questionsById.get(answer.questionId)
       if (question?.kind !== 'MULTIPLE_CHOICE') {
@@ -328,6 +580,23 @@ export const learningResultSchema = z
     })
 
     for (const question of questionsById.values()) {
+      if (question.kind === 'GAPS') {
+        const matchingResults = result.questions.filter(
+          (answer) => answer.questionId === question.questionId
+        )
+        if (
+          matchingResults.length !== 1 ||
+          matchingResults[0]?.kind !== 'GAPS'
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions'],
+            message:
+              'Every gaps player question must have exactly one matching result.',
+          })
+        }
+        continue
+      }
       if (question.kind !== 'MULTIPLE_CHOICE') continue
 
       const matchingResults = result.questions.filter(

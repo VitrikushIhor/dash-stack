@@ -32,6 +32,80 @@ export function validatePublishableContent(content: LearningDraft): string[] {
       issues.push(`${label}: prompt must be 10000 characters or fewer.`)
     if (graphemes(textFromDocument(question.explanation)) > 10_000)
       issues.push(`${label}: explanation must be 10000 characters or fewer.`)
+    if (question.kind === 'GAPS') {
+      if (question.configuration.gaps.length === 0)
+        issues.push(`${label}: add at least one gap.`)
+      if (question.configuration.gaps.length > 20)
+        issues.push(`${label}: use no more than 20 gaps.`)
+      for (const [gapIndex, gap] of question.configuration.gaps.entries()) {
+        const gapLabel = `${label}, gap ${gapIndex + 1}`
+        const solution = question.solution.gaps.find(
+          (candidate) => candidate.gapId === gap.gapId
+        )
+        if (!solution || solution.mode !== gap.mode) {
+          issues.push(`${gapLabel}: complete the gap answer configuration.`)
+          continue
+        }
+        if (gap.mode === 'TEXT' && solution.mode === 'TEXT') {
+          const answers = solution.acceptedAnswers
+          if (answers.length === 0)
+            issues.push(`${gapLabel}: add an accepted answer.`)
+          if (answers.length > MAX_TEXT_ANSWER_ALTERNATIVES)
+            issues.push(
+              `${gapLabel}: add no more than ${MAX_TEXT_ANSWER_ALTERNATIVES} accepted answers.`
+            )
+          if (answers.some((answer) => !answer.trim()))
+            issues.push(`${gapLabel}: every accepted answer needs text.`)
+          if (
+            answers.some(
+              (answer) => graphemes(answer) > MAX_TEXT_ANSWER_GRAPHEMES
+            )
+          )
+            issues.push(
+              `${gapLabel}: accepted answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+            )
+          if (answers.some((answer) => !isPersistableTextAnswer(answer)))
+            issues.push(
+              `${gapLabel}: accepted answers contain unsupported characters.`
+            )
+          const normalized = answers.map(normalizeTextAnswer)
+          if (new Set(normalized).size !== normalized.length)
+            issues.push(`${gapLabel}: accepted answers must be unique.`)
+          continue
+        }
+        if (gap.mode !== 'SELECT' || solution.mode !== 'SELECT') continue
+        const options = gap.options
+        if (options.length < 2 || options.length > 10)
+          issues.push(`${gapLabel}: add between 2 and 10 options.`)
+        if (
+          options.some(
+            (option) => graphemes(textFromDocument(option.label)) > 1_000
+          )
+        )
+          issues.push(
+            `${gapLabel}: option text must be 1000 characters or fewer.`
+          )
+        const labels = options.map((option) => textFromDocument(option.label))
+        if (labels.some((option) => !option.trim()))
+          issues.push(`${gapLabel}: every option needs text.`)
+        if (
+          new Set(
+            labels.map((option) =>
+              option.normalize('NFC').trim().replace(/ +/gu, ' ')
+            )
+          ).size !== labels.length
+        )
+          issues.push(`${gapLabel}: option text must be unique.`)
+        if (
+          !solution.correctOptionId ||
+          !options.some(
+            (option) => option.optionId === solution.correctOptionId
+          )
+        )
+          issues.push(`${gapLabel}: choose the correct option.`)
+      }
+      continue
+    }
     if (question.kind === 'TEXT') {
       const answers = question.solution.acceptedAnswers
       if (answers.length === 0) issues.push(`${label}: add an accepted answer.`)
