@@ -9,6 +9,11 @@ type CreatedLearningTest {
   testId: ID!
 }
 
+type CreatedLearningTopic {
+  revision: Int!
+  topicId: ID!
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -44,6 +49,13 @@ enum LearningTestVisibility {
   UNLISTED
 }
 
+type LearningTopicDraft {
+  accessRevision: Int!
+  content: LearningJSON!
+  revision: Int!
+  topicId: ID!
+}
+
 type Mutation {
   changeLearningTestVisibility(
     expectedAccessRevision: Int!
@@ -52,6 +64,7 @@ type Mutation {
     visibility: LearningTestVisibility!
   ): ChangedLearningTestVisibility!
   createLearningTest: CreatedLearningTest!
+  createLearningTopic: CreatedLearningTopic!
   issueLearningTestOpeningTicket(testId: ID!): LearningTestOpeningTicket!
   issueLearningTestPublicationTicket(
     expectedRevision: Int!
@@ -74,6 +87,11 @@ type Mutation {
     expectedRevision: Int!
     testId: ID!
   ): SavedLearningTestDraft!
+  saveLearningTopicDraft(
+    content: LearningJSON!
+    expectedRevision: Int!
+    topicId: ID!
+  ): SavedLearningTopicDraft!
   submitLearningTest(
     answers: LearningJSON!
     openingCapability: String
@@ -97,11 +115,17 @@ type PublishedLearningTest {
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
   learningTestDraft(testId: ID!): LearningTestDraft!
+  learningTopicDraft(topicId: ID!): LearningTopicDraft!
 }
 
 type SavedLearningTestDraft {
   revision: Int!
   testId: ID!
+}
+
+type SavedLearningTopicDraft {
+  revision: Int!
+  topicId: ID!
 }
 
 type SubmittedLearningTest {
