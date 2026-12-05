@@ -5,6 +5,7 @@ import type {
   MultipleChoiceContent,
   MultipleChoiceOption,
 } from '../../domain/questions/multiple-choice.types';
+import type { GapsQuestionContent, GapDefinition } from '../../domain/questions/gaps.types';
 
 export type MultipleChoicePlayerContent = {
   readonly questionId: string;
@@ -13,8 +14,12 @@ export type MultipleChoicePlayerContent = {
   readonly options: readonly MultipleChoiceOption[];
 };
 
+export type GapsPlayerContent = GapsQuestionContent & {
+  readonly configuration: { readonly gaps: readonly GapDefinition[] };
+};
+
 export type LearningTestPlayerQuestion =
-  SingleChoiceContent | MultipleChoicePlayerContent | TextQuestionContent;
+  SingleChoiceContent | MultipleChoicePlayerContent | TextQuestionContent | GapsPlayerContent;
 
 export type LearningTestPlayerContent = {
   readonly schemaVersion: 1;

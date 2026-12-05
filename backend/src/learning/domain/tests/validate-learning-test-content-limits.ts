@@ -29,6 +29,10 @@ export function validateLearningTestContentLimits(draft: LearningTestDraftConten
         validateChoiceLabelContentLimits(question.options);
       } else if (question.kind === QUESTION_TYPE.MULTIPLE_CHOICE) {
         validateChoiceLabelContentLimits(question.configuration.options);
+      } else if (question.kind === QUESTION_TYPE.GAPS) {
+        for (const gap of question.configuration.gaps) {
+          if (gap.mode === 'SELECT') validateChoiceLabelContentLimits(gap.options);
+        }
       }
     }
   }

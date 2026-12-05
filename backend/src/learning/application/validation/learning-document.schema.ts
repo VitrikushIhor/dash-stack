@@ -12,6 +12,15 @@ export const textNodeSchema = z
   })
   .strict();
 
+export const gapNodeSchema = z
+  .object({
+    type: z.literal('gap'),
+    gapId: z.string().refine((gapId) => gapId.trim().length > 0),
+  })
+  .strict();
+
+const documentInlineNodeSchema = z.discriminatedUnion('type', [textNodeSchema, gapNodeSchema]);
+
 export const paragraphSchema = z
   .object({
     type: z.literal('paragraph'),
@@ -27,14 +36,34 @@ export const learningDocumentSchema = z
   })
   .strict();
 
-export function parseLearningDocument(input: unknown): LearningDocument {
-  const parse = learningDocumentSchema.safeParse(input);
+const gapParagraphSchema = z
+  .object({
+    type: z.literal('paragraph'),
+    content: z.array(documentInlineNodeSchema),
+  })
+  .strict();
+
+export const gapLearningDocumentSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    type: z.literal('doc'),
+    content: z.array(gapParagraphSchema),
+  })
+  .strict();
+
+export function parseLearningDocument(
+  input: unknown,
+  options: { readonly allowGapNodes?: boolean } = {},
+): LearningDocument {
+  const parse = options.allowGapNodes
+    ? gapLearningDocumentSchema.safeParse(input)
+    : learningDocumentSchema.safeParse(input);
 
   if (!parse.success) throw new BadRequestException(LEARNING_ERRORS.INVALID_PARSE_DOCUMENT);
 
   if (
     parse.data.content.some((paragraph) =>
-      paragraph.content.some((node) => !isPersistableText(node.text)),
+      paragraph.content.some((node) => node.type === 'text' && !isPersistableText(node.text)),
     )
   ) {
     throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);

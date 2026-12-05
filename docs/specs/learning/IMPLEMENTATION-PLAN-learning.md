@@ -20,7 +20,10 @@ The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exa
 
 - The single-choice backend and frontend vertical flow is merged to `dev`.
 - The TEXT backend increment is in progress on `feat/learning-text-answer`: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Unit tests, TypeScript and ESLint pass. PostgreSQL integration verification remains pending because `LEARNING_TEST_DATABASE_URL` is not configured in this checkout.
-- TEXT authoring and learner UI, then the remaining question kinds, topics/copies/media, moderation, discovery and release verification are still outstanding. A backend-only TEXT increment does not make the question type usable end to end.
+- The Multiple Choice backend increment is in progress on `feat/learning-multiple-choice` (PR #48); fixture duplication was reduced after SonarCloud's duplication gate failed on an earlier commit. SonarCloud passes on the updated PR head.
+- The TEXT frontend increment is in progress on `feat/learning-text-answer-frontend` (PR #47), based on the TEXT backend PR. The Multiple Choice frontend increment is in progress on `feat/learning-multiple-choice-frontend` (PR #49), based on the TEXT frontend and Multiple Choice backend PRs.
+- The GAPS backend increment is in progress on `feat/learning-gaps-backend`, based on the Multiple Choice backend branch. It adds draft validation/persistence, publication checks, a solution-free player projection, typed/select gap evaluation, and stored result snapshots. Backend type-check, ESLint, the full unit suite (186 suites / 1334 tests), the GraphQL integration suite (22 tests), and independent code review/QA pass. PostgreSQL integration and browser verification remain pending.
+- TEXT and Multiple Choice frontend flows, GAPS authoring and learner UI, matching, topics/copies/media, moderation, discovery and release verification remain outstanding. Backend-only question increments do not make those question types usable end to end.
 
 These notes describe delivered or in-progress slices and do not mark a plan phase complete until its full exit evidence is met.
 

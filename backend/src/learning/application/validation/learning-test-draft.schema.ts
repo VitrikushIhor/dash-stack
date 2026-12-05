@@ -12,6 +12,7 @@ import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { parseTextQuestionDraft } from './text-question-draft.schema';
 import { parseMultipleChoiceDraft } from './multiple-choice-draft.schema';
 import { isPersistableText } from './is-persistable-text';
+import { parseGapsQuestionDraft } from './gaps-question-draft.schema';
 
 const MAX_GROUPS = 20;
 const MAX_QUESTIONS = 100;
@@ -72,6 +73,8 @@ export function parseLearningTestDraft(input: unknown): LearningTestDraftContent
         question = parseTextQuestionDraft(inputQuestion);
       } else if (inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.MULTIPLE_CHOICE) {
         question = parseMultipleChoiceDraft(inputQuestion);
+      } else if (inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.GAPS) {
+        question = parseGapsQuestionDraft(inputQuestion);
       } else {
         question = parseSingleChoiceDraft(inputQuestion);
       }

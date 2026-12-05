@@ -206,6 +206,12 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
                     kind: answer.kind,
                     text: answer.text,
                   };
+                case 'GAPS':
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    gaps: answer.gaps,
+                  };
               }
             }),
             presentation: toPrismaJson(toLearningTestPlayer(version.content)),

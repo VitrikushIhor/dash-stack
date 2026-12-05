@@ -11,11 +11,18 @@ import type {
   MultipleChoiceDraftContent,
   PublishedMultipleChoiceContent,
 } from '../questions/multiple-choice.types';
+import type { GapsDraftContent, PublishedGapsContent } from '../questions/gaps.types';
 
 export type LearningTestDraftQuestion =
-  SingleChoiceDraftContent | MultipleChoiceDraftContent | TextQuestionDraftContent;
+  | SingleChoiceDraftContent
+  | MultipleChoiceDraftContent
+  | TextQuestionDraftContent
+  | GapsDraftContent;
 export type PublishedLearningTestQuestion =
-  PublishedSingleChoiceContent | PublishedMultipleChoiceContent | PublishedTextQuestionContent;
+  | PublishedSingleChoiceContent
+  | PublishedMultipleChoiceContent
+  | PublishedTextQuestionContent
+  | PublishedGapsContent;
 
 export type LearningTestDraftContent = {
   readonly schemaVersion: 1;
