@@ -64,6 +64,30 @@ describe('parseLearningTestDraft', () => {
     expect(parseLearningTestDraft(input).groups[0]?.questions[0]).toEqual(multipleChoiceQuestion);
   });
 
+  it('should_reject_a_multiple_choice_draft_with_more_than_10_options', () => {
+    const multipleChoiceQuestion = {
+      questionId: 'q-multiple',
+      kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+      prompt: document('Select all future forms.'),
+      configuration: {
+        options: Array.from({ length: 11 }, (_, index) => ({
+          optionId: `option-${index}`,
+          label: document(`Option ${index}`),
+        })),
+      },
+      solution: { correctOptionIds: [] },
+      explanation: document(),
+    };
+    const input = {
+      ...emptyDraft,
+      groups: [{ ...group('g'), questions: [multipleChoiceQuestion] }],
+    };
+
+    expect(() => parseLearningTestDraft(input)).toThrow(
+      LEARNING_ERRORS.INVALID_MULTIPLE_CHOICE_DRAFT,
+    );
+  });
+
   it.each([
     {
       reason: 'duplicate_correct_option_ids',
