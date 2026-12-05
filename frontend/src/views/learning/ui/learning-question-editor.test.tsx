@@ -3,7 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
   type LearningQuestion,
+  createEmptyGapsQuestion,
   createEmptyQuestion,
+  createEmptyTextQuestion,
   documentFromText,
   textFromDocument,
 } from '../model/learning-content'
@@ -71,6 +73,70 @@ describe('LearningQuestionEditor', () => {
     })
   })
 
+  it('should_explain_gap_marker_removal_and_preserve_surrounding_prompt_text', () => {
+    const question = {
+      ...createEmptyGapsQuestion(),
+      prompt: {
+        schemaVersion: 1 as const,
+        type: 'doc' as const,
+        content: [
+          {
+            type: 'paragraph' as const,
+            content: [
+              { type: 'text' as const, text: 'I ' },
+              { type: 'gap' as const, gapId: 'gap-1' },
+              { type: 'text' as const, text: ' call.' },
+            ],
+          },
+        ],
+      },
+      configuration: { gaps: [{ gapId: 'gap-1', mode: 'TEXT' as const }] },
+      solution: {
+        gaps: [
+          { gapId: 'gap-1', mode: 'TEXT' as const, acceptedAnswers: ['will'] },
+        ],
+      },
+    }
+    const onChange =
+      vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
+    const requestConfirmation = vi.fn<RequestLearningConfirmation>()
+    render(
+      <LearningQuestionEditor
+        question={question}
+        index={0}
+        count={1}
+        canDuplicate
+        onChange={onChange}
+        onMove={vi.fn()}
+        onDuplicate={vi.fn()}
+        onRemove={vi.fn()}
+        requestConfirmation={requestConfirmation}
+      />
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: 'Question 1 type' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Single choice' }))
+
+    const pending = requestConfirmation.mock.calls[0]?.[0]
+    if (!pending) throw new Error('Expected confirmation request')
+    expect(pending.description).toContain('removes gap markers')
+    pending.onConfirm()
+    const update = onChange.mock.calls[0]?.[0]
+    if (!update) throw new Error('Expected question update')
+    expect(update(question)).toMatchObject({
+      kind: 'SINGLE_CHOICE',
+      prompt: {
+        content: [
+          {
+            content: [
+              { type: 'text', text: 'I ' },
+              { type: 'text', text: ' call.' },
+            ],
+          },
+        ],
+      },
+    })
+  })
+
   it('should_reset_choice_configuration_when_switching_to_multiple_choice_after_confirmation', () => {
     const question = populatedChoice()
     const onChange =
@@ -117,11 +183,8 @@ describe('LearningQuestionEditor', () => {
   })
 
   it('should_add_and_remove_text_answer_alternatives', () => {
-    const question = populatedChoice()
     const textQuestion: LearningQuestion = {
-      ...question,
-      kind: 'TEXT',
-      configuration: {},
+      ...createEmptyTextQuestion(),
       solution: { acceptedAnswers: ['first'] },
     }
     const updates: Array<(value: LearningQuestion) => LearningQuestion> = []

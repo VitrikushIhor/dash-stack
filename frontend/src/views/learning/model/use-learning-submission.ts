@@ -21,6 +21,7 @@ import {
   hasAnswerValue,
   isPersistableTextAnswer,
   readAnswerValue,
+  readGapAnswerValues,
 } from './learning-text-answer'
 import type { OpenedLearningTest } from './use-learning-opening'
 
@@ -74,26 +75,49 @@ export function useLearningSubmission({
       (Date.now() >= Date.parse(opened.expiresAt) && operation === null)
     )
       return
-    const invalidTextAnswer = opened.content.groups
+    const textAnswers = opened.content.groups
       .flatMap((group) => group.questions)
-      .find(
-        (question) =>
-          question.kind === 'TEXT' &&
-          (!isPersistableTextAnswer(
-            readAnswerValue(answers, question.questionId)
-          ) ||
-            countTextAnswerGraphemes(
-              readAnswerValue(answers, question.questionId)
-            ) > MAX_TEXT_ANSWER_GRAPHEMES)
-      )
+      .flatMap((question) => {
+        if (question.kind === 'TEXT') {
+          return [
+            {
+              label: 'Text answer',
+              text: readAnswerValue(answers, question.questionId),
+            },
+          ]
+        }
+        if (question.kind === 'GAPS') {
+          const gapAnswers = readGapAnswerValues(answers, question.questionId)
+          return question.configuration.gaps.flatMap((gap, index) =>
+            gap.mode === 'TEXT'
+              ? [
+                  {
+                    label: `Answer for gap ${index + 1}`,
+                    text: gapAnswers[gap.gapId] ?? '',
+                  },
+                ]
+              : []
+          )
+        }
+        return []
+      })
+    const invalidTextAnswer = textAnswers.find(
+      ({ text }) =>
+        !isPersistableTextAnswer(text) ||
+        countTextAnswerGraphemes(text) > MAX_TEXT_ANSWER_GRAPHEMES
+    )
     if (invalidTextAnswer) {
+      const label =
+        invalidTextAnswer.label === 'Text answer'
+          ? 'Text answers'
+          : 'Typed gap answers'
       const message =
-        invalidTextAnswer.kind === 'TEXT' &&
-        !isPersistableTextAnswer(
-          readAnswerValue(answers, invalidTextAnswer.questionId)
-        )
-          ? 'A text answer contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.'
-          : `Text answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+        invalidTextAnswer.label === 'Text answer' &&
+        !isPersistableTextAnswer(invalidTextAnswer.text)
+          ? 'Text answer contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.'
+          : !isPersistableTextAnswer(invalidTextAnswer.text)
+            ? `${label} contain unsupported characters. Remove NUL or invalid Unicode characters before submitting.`
+            : `${label} must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
       setTicketError(message)
       toast.error(message)
       return
@@ -120,6 +144,26 @@ export function useLearningSubmission({
             kind: 'MULTIPLE_CHOICE',
             selectedOptionIds: Array.isArray(answer) ? [...answer] : [],
           }
+        if (question.kind === 'GAPS') {
+          const gapAnswers = readGapAnswerValues(answers, question.questionId)
+          return {
+            questionId: question.questionId,
+            kind: 'GAPS',
+            gaps: question.configuration.gaps.map((gap) =>
+              gap.mode === 'TEXT'
+                ? {
+                    gapId: gap.gapId,
+                    mode: gap.mode,
+                    text: gapAnswers[gap.gapId] ?? '',
+                  }
+                : {
+                    gapId: gap.gapId,
+                    mode: gap.mode,
+                    selectedOptionId: gapAnswers[gap.gapId] ?? null,
+                  }
+            ),
+          }
+        }
         return {
           questionId: question.questionId,
           kind: 'SINGLE_CHOICE',

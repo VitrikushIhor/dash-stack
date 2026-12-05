@@ -1,5 +1,13 @@
 import { Checkbox } from '@/shared/ui/core/checkbox'
+import { Input } from '@/shared/ui/core/input'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/core/select'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningAnswerValue,
@@ -11,6 +19,7 @@ import {
   countTextAnswerGraphemes,
   isPersistableTextAnswer,
   readAnswerValue,
+  readGapAnswerValues,
 } from '../model/learning-text-answer'
 
 export function LearningPlayerContent({
@@ -66,15 +75,59 @@ export function LearningPlayerContent({
               textAnswerLength > MAX_TEXT_ANSWER_GRAPHEMES
             const textAnswerPersistable = isPersistableTextAnswer(textAnswer)
             const selectedAnswer = answers[question.questionId]
+            const gapAnswers =
+              question.kind === 'GAPS'
+                ? readGapAnswerValues(answers, question.questionId)
+                : {}
             return (
               <fieldset
                 key={question.questionId}
                 className='space-y-3 border-t pt-4'
                 disabled={disabled}
               >
-                <legend className='font-medium whitespace-pre-wrap'>
-                  {number}. {textFromDocument(question.prompt)}
-                </legend>
+                {question.kind === 'GAPS' ? (
+                  <>
+                    <legend className='sr-only'>Question {number}</legend>
+                    <div className='leading-9 font-medium whitespace-pre-wrap'>
+                      {question.prompt.content.map(
+                        (paragraph, paragraphIndex) => (
+                          <p
+                            key={`${question.questionId}-prompt-${paragraphIndex}`}
+                          >
+                            {paragraph.content.map((node) => {
+                              if (node.type === 'text') return node.text
+                              const gapIndex =
+                                question.configuration.gaps.findIndex(
+                                  (gap) => gap.gapId === node.gapId
+                                )
+                              const gap = question.configuration.gaps[gapIndex]
+                              if (!gap) return null
+                              return (
+                                <GapAnswerField
+                                  key={node.gapId}
+                                  gap={gap}
+                                  gapNumber={gapIndex + 1}
+                                  questionNumber={number}
+                                  value={gapAnswers[node.gapId] ?? ''}
+                                  onChange={(value) =>
+                                    onAnswer(question.questionId, {
+                                      ...gapAnswers,
+                                      [node.gapId]: value,
+                                    })
+                                  }
+                                />
+                              )
+                            })}
+                          </p>
+                        )
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <legend className='font-medium whitespace-pre-wrap'>
+                    {number}. {textFromDocument(question.prompt)}
+                  </legend>
+                )}
                 {question.kind === 'SINGLE_CHOICE' ? (
                   <RadioGroup
                     aria-label={`Answer for question ${number}`}
@@ -143,7 +196,7 @@ export function LearningPlayerContent({
                       )
                     })}
                   </div>
-                ) : (
+                ) : question.kind === 'TEXT' ? (
                   <div className='space-y-1'>
                     <Textarea
                       aria-label={`Text answer for question ${number}`}
@@ -167,12 +220,58 @@ export function LearningPlayerContent({
                       </p>
                     )}
                   </div>
-                )}
+                ) : null}
               </fieldset>
             )
           })}
         </section>
       ))}
     </div>
+  )
+}
+
+function GapAnswerField({
+  gap,
+  gapNumber,
+  questionNumber,
+  value,
+  onChange,
+}: {
+  gap: Extract<
+    PlayerContentModel['groups'][number]['questions'][number],
+    { kind: 'GAPS' }
+  >['configuration']['gaps'][number]
+  gapNumber: number
+  questionNumber: number
+  value: string
+  onChange: (value: string) => void
+}) {
+  const label = `Answer for gap ${gapNumber} in question ${questionNumber}`
+  if (gap.mode === 'TEXT') {
+    return (
+      <Input
+        aria-label={label}
+        className='mx-1 inline-flex h-9 w-36 align-middle'
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    )
+  }
+  return (
+    <Select value={value || undefined} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label={label}
+        className='mx-1 inline-flex h-9 w-auto min-w-32 align-middle'
+      >
+        <SelectValue placeholder='Choose…' />
+      </SelectTrigger>
+      <SelectContent>
+        {gap.options.map((option) => (
+          <SelectItem key={option.optionId} value={option.optionId}>
+            {textFromDocument(option.label)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
