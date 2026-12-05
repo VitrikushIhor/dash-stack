@@ -250,6 +250,260 @@ describe('LearningPlayer', () => {
     expect(screen.getByText('Correct answer: First')).toBeInTheDocument()
   })
 
+  it('should_submit_text_answers_without_exposing_the_solution_before_submission', async () => {
+    const textContent: LearningPlayerContent = {
+      ...playerContent,
+      groups: [
+        {
+          ...playerContent.groups[0]!,
+          questions: [
+            ...playerContent.groups[0]!.questions,
+            {
+              questionId: 'question-text',
+              kind: 'TEXT',
+              prompt: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Type the answer' }],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    }
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: textContent,
+    })
+    mocks.submitTest
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValueOnce({
+        ...submittedResult,
+        content: textContent,
+        score: { earnedPoints: 2, maxPoints: 2, percentage: 100 },
+        questions: [
+          submittedResult.questions[0]!,
+          {
+            questionId: 'question-text',
+            kind: 'TEXT',
+            text: 'north\nsouth',
+            acceptedAnswers: ['north\nsouth'],
+            isCorrect: true,
+            earnedPoints: 1,
+            maxPoints: 1,
+            explanation: null,
+          },
+        ],
+      })
+    renderPlayer()
+    const textAnswer = await screen.findByRole('textbox', {
+      name: 'Text answer for question 2',
+    })
+    fireEvent.change(textAnswer, { target: { value: 'north\nsouth' } })
+    expect(textAnswer).toHaveValue('north\nsouth')
+    expect(
+      screen.queryByText('answer', { exact: true })
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('A. First'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+    const submittedAnswers: LearningAnswer[] = [
+      {
+        questionId: 'question-1',
+        kind: 'SINGLE_CHOICE',
+        selectedOptionId: 'option-1',
+      },
+      { questionId: 'question-text', kind: 'TEXT', text: 'north\nsouth' },
+    ]
+    await screen.findByText('Connection lost')
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith(
+      'opening-1',
+      submittedAnswers
+    )
+    expect(mocks.submitTest).toHaveBeenNthCalledWith(
+      1,
+      'opening-1',
+      'submission-ticket',
+      submittedAnswers,
+      'guest-opening-capability'
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same submission' })
+    )
+    expect(await screen.findByText('2 / 2 points')).toBeInTheDocument()
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
+    expect(mocks.submitTest.mock.calls[1]).toEqual(
+      mocks.submitTest.mock.calls[0]
+    )
+    expect(
+      screen.getByText(
+        (_, element) => element?.textContent === 'Correct answers: north\nsouth'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Your answer: north\s+south · Correct/u)
+    ).toBeInTheDocument()
+    expect(textAnswer).toHaveValue('north\nsouth')
+  })
+
+  it('should_submit_skipped_text_with_an_empty_string_and_keep_ticket_retry_identical', async () => {
+    const textContent: LearningPlayerContent = {
+      ...playerContent,
+      groups: [
+        {
+          ...playerContent.groups[0]!,
+          questions: [
+            {
+              questionId: 'constructor',
+              kind: 'TEXT',
+              prompt: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Write the answer' }],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    }
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: textContent,
+    })
+    const skippedResult: LearningResult = {
+      ...submittedResult,
+      content: textContent,
+      score: { earnedPoints: 0, maxPoints: 1, percentage: 0 },
+      questions: [
+        {
+          questionId: 'constructor',
+          kind: 'TEXT',
+          text: null,
+          acceptedAnswers: ['answer'],
+          isCorrect: false,
+          earnedPoints: 0,
+          maxPoints: 1,
+          explanation: null,
+        },
+      ],
+    }
+    mocks.submitTest
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValueOnce(skippedResult)
+    renderPlayer()
+    const textAnswer = await screen.findByRole('textbox', {
+      name: 'Text answer for question 1',
+    })
+    expect(textAnswer).toHaveValue('')
+    fireEvent.change(textAnswer, { target: { value: 'temporary' } })
+    expect(
+      screen.getByRole('button', { name: 'Clear answers' })
+    ).toBeInTheDocument()
+    fireEvent.change(textAnswer, { target: { value: '' } })
+    expect(
+      screen.queryByRole('button', { name: 'Clear answers' })
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+    await screen.findByText('Connection lost')
+    const submittedAnswers: LearningAnswer[] = [
+      { questionId: 'constructor', kind: 'TEXT', text: '' },
+    ]
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith(
+      'opening-1',
+      submittedAnswers
+    )
+    expect(mocks.submitTest).toHaveBeenNthCalledWith(
+      1,
+      'opening-1',
+      'submission-ticket',
+      submittedAnswers,
+      'guest-opening-capability'
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same submission' })
+    )
+    expect(await screen.findByText('0 / 1 points')).toBeInTheDocument()
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
+    expect(mocks.submitTest.mock.calls[1]).toEqual(
+      mocks.submitTest.mock.calls[0]
+    )
+    expect(
+      screen.getByText(/Your answer: No answer · Incorrect/u)
+    ).toBeInTheDocument()
+  })
+
+  it('should_explain_answer_limits_and_reject_invalid_text_before_issuing_a_ticket', async () => {
+    const textContent: LearningPlayerContent = {
+      ...playerContent,
+      groups: [
+        {
+          ...playerContent.groups[0]!,
+          questions: [
+            {
+              questionId: 'text-question',
+              kind: 'TEXT',
+              prompt: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [{ type: 'paragraph', content: [] }],
+              },
+            },
+          ],
+        },
+      ],
+    }
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: textContent,
+    })
+    mocks.submitTest.mockReset().mockRejectedValue(new Error('Connection lost'))
+    renderPlayer()
+    const answer = await screen.findByRole('textbox', {
+      name: 'Text answer for question 1',
+    })
+    fireEvent.change(answer, { target: { value: '😀'.repeat(501) } })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Maximum length exceeded'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+    expect(
+      await screen.findByText('Text answers must be 500 characters or fewer.')
+    ).toBeInTheDocument()
+    expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
+    fireEvent.change(answer, { target: { value: '\u0000' } })
+    expect(
+      screen.getByText('Remove unsupported NUL or invalid Unicode characters.')
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+    expect(
+      await screen.findByText(/contains unsupported characters/u)
+    ).toBeInTheDocument()
+    expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
+    fireEvent.change(answer, { target: { value: 'valid' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+    await screen.findByText('Connection lost')
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith('opening-1', [
+      { questionId: 'text-question', kind: 'TEXT', text: 'valid' },
+    ])
+  })
+
   it('should_replay_a_pending_submission_after_the_opening_expires', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     const now = Date.now()
