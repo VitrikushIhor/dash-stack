@@ -210,6 +210,22 @@ describe('Learning test content', () => {
             questions: [
               {
                 ...player.groups[0]!.questions[0]!,
+                options: [],
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      playerContentSchema.safeParse({
+        ...player,
+        groups: [
+          {
+            ...player.groups[0]!,
+            questions: [
+              {
+                ...player.groups[0]!.questions[0]!,
                 options: [option, option],
               },
             ],
@@ -273,6 +289,9 @@ describe('Learning test content', () => {
       ],
     }
     expect(learningResultSchema.safeParse(result).success).toBe(true)
+    expect(
+      learningResultSchema.safeParse({ ...result, questions: [] }).success
+    ).toBe(false)
     expect(
       learningResultSchema.safeParse({
         ...result,
