@@ -12,6 +12,8 @@ export function learningQuestionMaxPoints(question: PublishedLearningTestQuestio
       return 1;
     case QUESTION_TYPE.GAPS:
       return question.configuration.gaps.length;
+    case QUESTION_TYPE.MATCHING:
+      return question.configuration.left.length;
   }
 }
 

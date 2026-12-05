@@ -122,6 +122,40 @@ describe('parseStoredLearningAttemptEvaluation', () => {
     expect(parseStoredLearningAttemptEvaluation(toPrismaJson(evaluation))).toEqual(evaluation);
   });
 
+  it('should_round_trip_matching_result_units_and_selected_right_ids', () => {
+    const evaluation = {
+      score: { earnedPoints: 1, maxPoints: 2, percentage: 50 },
+      questions: [
+        {
+          questionId: 'q-match',
+          kind: QUESTION_TYPE.MATCHING,
+          pairs: [
+            {
+              leftId: 'left-a',
+              selectedRightId: 'right-a',
+              correctRightId: 'right-a',
+              isCorrect: true,
+              earnedPoints: 1,
+              maxPoints: 1,
+            },
+            {
+              leftId: 'left-b',
+              selectedRightId: null,
+              correctRightId: 'right-b',
+              isCorrect: false,
+              earnedPoints: 0,
+              maxPoints: 1,
+            },
+          ],
+          earnedPoints: 1,
+          maxPoints: 2,
+        },
+      ],
+    };
+
+    expect(parseStoredLearningAttemptEvaluation(toPrismaJson(evaluation))).toEqual(evaluation);
+  });
+
   it('should_reject_a_stored_text_result_that_leaks_unknown_fields', () => {
     expect(() =>
       parseStoredLearningAttemptEvaluation({

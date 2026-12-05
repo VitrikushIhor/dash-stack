@@ -83,6 +83,26 @@ const evaluationSchema = z
             maxPoints: z.number().int().positive(),
           })
           .strict(),
+        z
+          .object({
+            questionId: z.string().min(1),
+            kind: z.literal(QUESTION_TYPE.MATCHING),
+            pairs: z.array(
+              z
+                .object({
+                  leftId: z.string().min(1),
+                  selectedRightId: z.string().min(1).nullable(),
+                  correctRightId: z.string().min(1),
+                  isCorrect: z.boolean(),
+                  earnedPoints: z.union([z.literal(0), z.literal(1)]),
+                  maxPoints: z.literal(1),
+                })
+                .strict(),
+            ),
+            earnedPoints: z.number().int().nonnegative(),
+            maxPoints: z.number().int().positive(),
+          })
+          .strict(),
       ]),
     ),
   })
@@ -146,6 +166,22 @@ export function parseStoredLearningAttemptEvaluation(input: unknown) {
                   maxPoints: gap.maxPoints,
                 },
           ),
+          earnedPoints: question.earnedPoints,
+          maxPoints: question.maxPoints,
+        };
+      }
+      if (question.kind === QUESTION_TYPE.MATCHING) {
+        return {
+          questionId: question.questionId,
+          kind: question.kind,
+          pairs: question.pairs.map((pair) => ({
+            leftId: pair.leftId,
+            selectedRightId: pair.selectedRightId ?? null,
+            correctRightId: pair.correctRightId,
+            isCorrect: pair.isCorrect,
+            earnedPoints: pair.earnedPoints ?? 0,
+            maxPoints: pair.maxPoints,
+          })),
           earnedPoints: question.earnedPoints,
           maxPoints: question.maxPoints,
         };

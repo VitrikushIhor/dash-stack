@@ -17,6 +17,7 @@ import { canOpenLearningTest } from '../../domain/policies/learning-test-opening
 import { parseStoredLearningAttemptEvaluation } from './mappers/learning-attempt.persistence-mapper';
 import { toPublishedLearningTestVersionFromPersistence } from './mappers/learning-test-content.persistence-mapper';
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
+import { parseStoredLearningTestPlayerContent } from './mappers/learning-player-content.persistence-mapper';
 
 @Injectable()
 export class PrismaLearningTestResultReader implements LearningTestResultReaderPort {
@@ -54,6 +55,7 @@ export class PrismaLearningTestResultReader implements LearningTestResultReaderP
             expiresAt: true,
             erasedAt: true,
             result: true,
+            presentation: true,
             testVersion: { select: learningTestOpeningVersionSelect },
             test: {
               select: {
@@ -103,6 +105,7 @@ export class PrismaLearningTestResultReader implements LearningTestResultReaderP
           submittedAt: attempt.submittedAt,
           expiresAt: attempt.expiresAt,
           evaluation: parseStoredLearningAttemptEvaluation(attempt.result),
+          playerContent: parseStoredLearningTestPlayerContent(attempt.presentation),
           publishedContent: toPublishedLearningTestVersionFromPersistence(attempt.testVersion)
             .content,
         };

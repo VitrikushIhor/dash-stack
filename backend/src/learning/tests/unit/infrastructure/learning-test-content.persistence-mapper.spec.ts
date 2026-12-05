@@ -152,6 +152,63 @@ describe('Learning test content persistence mapper', () => {
     expect(publishedQuestion.solution.correctOptionIds).toEqual(['option-a', 'option-c']);
   });
 
+  it('should_round_trip_matching_collections_and_partial_draft_pairs', () => {
+    const matchingContent = {
+      ...persistedContent,
+      groups: [
+        {
+          ...persistedContent.groups[0],
+          questions: [
+            {
+              questionKey: 'matching-question',
+              kind: 'MATCHING',
+              prompt: document(''),
+              configuration: {
+                left: [
+                  { elementId: 'left-a', label: document('cat') },
+                  { elementId: 'left-b', label: document('dog') },
+                ],
+                right: [
+                  { elementId: 'right-a', label: document('кіт') },
+                  { elementId: 'right-b', label: document('собака') },
+                ],
+              },
+              solution: { pairs: [{ leftId: 'left-a', rightId: 'right-a' }] },
+              explanation: document('Match the labels.'),
+            },
+          ],
+        },
+      ],
+    };
+
+    const draft = toLearningTestDraftContentFromPersistence(matchingContent);
+    const draftQuestion = draft.groups[0]?.questions[0];
+    if (draftQuestion?.kind !== 'MATCHING') throw new Error('Expected matching question');
+    expect(draftQuestion.solution.pairs).toEqual([{ leftId: 'left-a', rightId: 'right-a' }]);
+
+    const version = toPublishedLearningTestVersionFromPersistence({
+      id: 'matching-version',
+      ...matchingContent,
+      groups: matchingContent.groups.map((group) => ({
+        ...group,
+        questions: group.questions.map((question) => ({
+          ...question,
+          solution: {
+            pairs: [
+              { leftId: 'left-a', rightId: 'right-a' },
+              { leftId: 'left-b', rightId: 'right-b' },
+            ],
+          },
+        })),
+      })),
+    });
+    const publishedQuestion = version.content.groups[0]?.questions[0];
+    if (publishedQuestion?.kind !== 'MATCHING') {
+      throw new Error('Expected published matching question');
+    }
+    expect(publishedQuestion.solution.pairs).toHaveLength(2);
+  });
+
   it('should_translate_invalid_persisted_json_to_a_storage_error', () => {
     expect(() =>
       toLearningTestDraftContentFromPersistence(

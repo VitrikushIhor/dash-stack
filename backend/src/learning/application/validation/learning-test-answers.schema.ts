@@ -7,6 +7,7 @@ import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { parseTextAnswer } from './text-answer.schema';
 import { parseMultipleChoiceAnswer } from './multiple-choice-answer.schema';
 import { parseGapsAnswer } from './gaps-answer.schema';
+import { parseMatchingAnswer } from './matching-answer.schema';
 
 const MAX_ANSWERS = 100;
 
@@ -27,6 +28,9 @@ export function parseLearningTestAnswers(input: unknown): readonly LearningQuest
     }
     if (record.success && record.data.kind === QUESTION_TYPE.GAPS) {
       return parseGapsAnswer(answer);
+    }
+    if (record.success && record.data.kind === QUESTION_TYPE.MATCHING) {
+      return parseMatchingAnswer(answer);
     }
     return parseSingleChoiceAnswer(answer);
   });

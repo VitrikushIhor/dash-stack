@@ -33,6 +33,11 @@ export function validateLearningTestContentLimits(draft: LearningTestDraftConten
         for (const gap of question.configuration.gaps) {
           if (gap.mode === 'SELECT') validateChoiceLabelContentLimits(gap.options);
         }
+      } else if (question.kind === QUESTION_TYPE.MATCHING) {
+        validateChoiceLabelContentLimits([
+          ...question.configuration.left,
+          ...question.configuration.right,
+        ]);
       }
     }
   }

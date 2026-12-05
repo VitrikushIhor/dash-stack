@@ -12,17 +12,20 @@ import type {
   PublishedMultipleChoiceContent,
 } from '../questions/multiple-choice.types';
 import type { GapsDraftContent, PublishedGapsContent } from '../questions/gaps.types';
+import type { MatchingDraftContent, PublishedMatchingContent } from '../questions/matching.types';
 
 export type LearningTestDraftQuestion =
   | SingleChoiceDraftContent
   | MultipleChoiceDraftContent
   | TextQuestionDraftContent
-  | GapsDraftContent;
+  | GapsDraftContent
+  | MatchingDraftContent;
 export type PublishedLearningTestQuestion =
   | PublishedSingleChoiceContent
   | PublishedMultipleChoiceContent
   | PublishedTextQuestionContent
-  | PublishedGapsContent;
+  | PublishedGapsContent
+  | PublishedMatchingContent;
 
 export type LearningTestDraftContent = {
   readonly schemaVersion: 1;

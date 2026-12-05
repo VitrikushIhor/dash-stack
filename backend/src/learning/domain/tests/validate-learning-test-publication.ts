@@ -7,6 +7,7 @@ import { validateLearningTestContentLimits } from './validate-learning-test-cont
 import { QUESTION_TYPE } from '../enums/question-type';
 import { validateMultipleChoicePublication } from '../questions/validate-multiple-choice-publication';
 import { validateGapsPublication } from '../questions/validate-gaps-publication';
+import { validateMatchingPublication } from '../questions/validate-matching-publication';
 
 export function validateLearningTestPublication(draft: LearningTestDraftContent): void {
   validateLearningTestContentLimits(draft);
@@ -32,6 +33,9 @@ export function validateLearningTestPublication(draft: LearningTestDraftContent)
           break;
         case QUESTION_TYPE.GAPS:
           validateGapsPublication(question);
+          break;
+        case QUESTION_TYPE.MATCHING:
+          validateMatchingPublication(question);
           break;
       }
     }
