@@ -113,6 +113,7 @@ describe('Learning topic draft PostgreSQL', () => {
         englishLevel: null,
         materials: emptyDocument,
       },
+      exercises: [],
     });
   });
 
@@ -125,6 +126,7 @@ describe('Learning topic draft PostgreSQL', () => {
       revision: 1,
       accessRevision: 0,
       content: content(),
+      exercises: [],
     });
     expect(
       await prisma.learningTopic.findUniqueOrThrow({
@@ -160,6 +162,7 @@ describe('Learning topic draft PostgreSQL', () => {
 
   it('should_reject_an_unowned_or_deleting_asset_without_changing_the_topic_draft', async () => {
     const topicId = await createTopic();
+    const before = await reader.getOwnedDraft({ topicId, actorUserId: ownerId });
     const otherUserId = randomUUID();
     await prisma.user.create({ data: { id: otherUserId, email: `${otherUserId}@example.test` } });
     const assetId = await createReadyImageAsset(otherUserId);
@@ -173,10 +176,7 @@ describe('Learning topic draft PostgreSQL', () => {
     };
 
     await expect(save(topicId, 0, withImage)).rejects.toBeInstanceOf(BadRequestException);
-    await expect(reader.getOwnedDraft({ topicId, actorUserId: ownerId })).resolves.toMatchObject({
-      revision: 0,
-      content: content(),
-    });
+    await expect(reader.getOwnedDraft({ topicId, actorUserId: ownerId })).resolves.toEqual(before);
     await expect(
       prisma.learningMediaUse.findMany({ where: { topicDraftId: topicId } }),
     ).resolves.toEqual([]);
