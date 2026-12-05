@@ -5,6 +5,7 @@ import {
   createIsolatedPostgres,
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
+import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import {
   BadRequestException,
   ConflictException,
@@ -22,55 +23,22 @@ import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { singleChoiceTestDraft } from '../fixtures/single-choice-test-draft';
 
-const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
-if (!databaseUrl)
-  throw new Error('LEARNING_TEST_DATABASE_URL is required; no application database fallback');
-const target = new URL(databaseUrl);
-if (
-  !['localhost', '127.0.0.1'].includes(target.hostname) ||
-  target.pathname !== '/learning_foundation_test'
-) {
-  throw new Error(
-    'Topic exercise copy tests require the dedicated loopback learning_foundation_test database',
-  );
-}
-
-function document(text: string) {
-  return {
-    schemaVersion: 1,
-    type: 'doc',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-  } as const;
-}
+const databaseUrl = requireLearningTestDatabaseUrl('Topic exercise copy');
 
 function sourceContent(title: string): LearningTestDraftContent {
-  return {
-    schemaVersion: 1,
+  return singleChoiceTestDraft({
     title,
     description: 'Source description',
-    groups: [
-      {
-        groupId: 'group-1',
-        title: 'Group 1',
-        instruction: document('Choose one answer'),
-        material: document('Shared context'),
-        questions: [
-          {
-            questionId: 'question-1',
-            kind: QUESTION_TYPE.SINGLE_CHOICE,
-            prompt: document('Which form is correct?'),
-            options: [
-              { optionId: 'option-a', label: document('will go') },
-              { optionId: 'option-b', label: document('went') },
-            ],
-            solution: { correctOptionId: 'option-a' },
-            explanation: document('Use will for this prediction.'),
-          },
-        ],
-      },
-    ],
-  };
+    groupTitle: 'Group 1',
+    instruction: 'Choose one answer',
+    material: 'Shared context',
+    prompt: 'Which form is correct?',
+    correctAnswer: 'will go',
+    incorrectAnswer: 'went',
+    explanation: 'Use will for this prediction.',
+  });
 }
 
 function oneOptionSourceContent(): LearningTestDraftContent {
