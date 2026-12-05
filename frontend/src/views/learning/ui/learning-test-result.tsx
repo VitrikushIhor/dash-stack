@@ -45,12 +45,20 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
           )}
           {group.questions.map((question) => {
             const answer = questions.get(question.questionId)
-            const selected = question.options.find(
-              (option) => option.optionId === answer?.selectedOptionId
-            )
-            const correct = question.options.find(
-              (option) => option.optionId === answer?.correctOptionId
-            )
+            const selectedOption =
+              question.kind === 'SINGLE_CHOICE' &&
+              answer?.kind === 'SINGLE_CHOICE'
+                ? question.options.find(
+                    (option) => option.optionId === answer.selectedOptionId
+                  )
+                : undefined
+            const correctOption =
+              question.kind === 'SINGLE_CHOICE' &&
+              answer?.kind === 'SINGLE_CHOICE'
+                ? question.options.find(
+                    (option) => option.optionId === answer.correctOptionId
+                  )
+                : undefined
             return (
               <article
                 key={question.questionId}
@@ -60,21 +68,48 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                   {questionNumbers.get(question.questionId)}.{' '}
                   {textFromDocument(question.prompt)}
                 </h4>
-                <p
-                  className={
-                    answer?.isCorrect
-                      ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
-                      : 'text-destructive whitespace-pre-wrap'
-                  }
-                >
-                  Your answer:{' '}
-                  {selected ? textFromDocument(selected.label) : 'No answer'}
-                  {answer?.isCorrect ? ' · Correct' : ' · Incorrect'}
-                </p>
-                <p className='whitespace-pre-wrap'>
-                  Correct answer:{' '}
-                  {correct ? textFromDocument(correct.label) : 'Unavailable'}
-                </p>
+                {question.kind === 'TEXT' && answer?.kind === 'TEXT' ? (
+                  <>
+                    <p
+                      className={
+                        answer.isCorrect
+                          ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
+                          : 'text-destructive whitespace-pre-wrap'
+                      }
+                    >
+                      Your answer: {answer.text ?? 'No answer'} ·{' '}
+                      {answer.isCorrect ? 'Correct' : 'Incorrect'}
+                    </p>
+                    <p className='whitespace-pre-wrap'>
+                      Correct answers: {answer.acceptedAnswers.join(' · ')}
+                    </p>
+                  </>
+                ) : question.kind === 'SINGLE_CHOICE' &&
+                  answer?.kind === 'SINGLE_CHOICE' ? (
+                  <>
+                    <p
+                      className={
+                        answer.isCorrect
+                          ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
+                          : 'text-destructive whitespace-pre-wrap'
+                      }
+                    >
+                      Your answer:{' '}
+                      {selectedOption
+                        ? textFromDocument(selectedOption.label)
+                        : 'No answer'}{' '}
+                      · {answer.isCorrect ? 'Correct' : 'Incorrect'}
+                    </p>
+                    <p className='whitespace-pre-wrap'>
+                      Correct answer:{' '}
+                      {correctOption
+                        ? textFromDocument(correctOption.label)
+                        : 'Unavailable'}
+                    </p>
+                  </>
+                ) : (
+                  <p className='text-destructive'>Answer result unavailable.</p>
+                )}
                 {answer?.explanation &&
                   textFromDocument(answer.explanation) && (
                     <p className='bg-muted rounded-md p-3 text-sm whitespace-pre-wrap'>
