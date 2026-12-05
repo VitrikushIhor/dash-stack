@@ -7,12 +7,11 @@ import { AppModule } from './app.module';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { Logger } from 'nestjs-pino';
-import { json, urlencoded } from 'express';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { DomainExceptionFilter } from './common/filters/domain-exception.filter';
 import { UnexpectedExceptionFilter } from './common/filters/unexpected-exception.filter';
 import type { CorsConfig, NestConfig, SwaggerConfig } from './common/configs/config.interface';
-import { HttpBodyLimit } from './common/configs/http-body.constants';
+import { configureHttpBodyParsers } from './common/configs/configure-http-body-parsers';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -26,8 +25,7 @@ async function bootstrap() {
   // Security
   app.use(helmet());
   app.use(cookieParser());
-  app.use(json({ limit: HttpBodyLimit.json }));
-  app.use(urlencoded({ extended: true, limit: HttpBodyLimit.urlEncoded }));
+  configureHttpBodyParsers(app.getHttpAdapter().getInstance());
   app.setGlobalPrefix('api');
 
   // Validation

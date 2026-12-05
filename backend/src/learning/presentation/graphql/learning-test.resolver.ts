@@ -7,6 +7,7 @@ import type { AuthUser } from '@common/types/auth-user';
 import { GqlJwtAuthGuard } from '../../../auth/presentation/guards/gql-jwt-auth.guard';
 import { GqlOptionalJwtAuthGuard } from '../../../auth/presentation/guards/gql-optional-jwt-auth.guard';
 import { GqlThrottlerGuard } from '../../../auth/presentation/guards/gql-throttler.guard';
+import { getLearningRequestTracker } from '../../../common/throttling/learning-request-tracker';
 import { CreateLearningTestUseCase } from '../../application/use-cases/create-learning-test.use-case';
 import { GetLearningTestDraftUseCase } from '../../application/use-cases/get-learning-test-draft.use-case';
 import { SaveLearningTestDraftUseCase } from '../../application/use-cases/save-learning-test-draft.use-case';
@@ -145,7 +146,7 @@ export class LearningTestResolver {
 
   @Mutation(() => LearningTestAuthoringTicketGraphqlDto)
   @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: getLearningRequestTracker } })
   issueLearningTestPublicationTicket(
     @Args('testId', { type: () => ID }) testId: string,
     @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
@@ -193,7 +194,7 @@ export class LearningTestResolver {
 
   @Mutation(() => OpenedLearningTestGraphqlDto)
   @UseGuards(GqlOptionalJwtAuthGuard, GqlThrottlerGuard)
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: getLearningRequestTracker } })
   openLearningTest(
     @Args('testId', { type: () => ID }) testId: string,
     @Args('ticket') ticket: string,
