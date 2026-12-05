@@ -5,6 +5,7 @@ import {
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -83,6 +84,24 @@ describe('Learning topic draft PostgreSQL', () => {
     });
   }
 
+  async function createReadyImageAsset(uploaderUserId = ownerId): Promise<string> {
+    const id = randomUUID();
+    await prisma.learningAsset.create({
+      data: {
+        id,
+        storageKey: `files/learning/${id}.png`,
+        uploaderUserId,
+        mimeType: 'image/png',
+        byteSize: 12n,
+        width: 2,
+        height: 2,
+        state: 'READY',
+        leaseExpiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+    return id;
+  }
+
   it('should_create_a_private_topic_with_an_empty_revision_zero_draft', async () => {
     const created = await creationRepository.createOwnedTopic({ actorUserId: ownerId });
 
@@ -123,6 +142,54 @@ describe('Learning topic draft PostgreSQL', () => {
         select: { visibility: true },
       }),
     ).toEqual({ visibility: 'PRIVATE' });
+  });
+
+  it('should_atomically_replace_draft_image_references_with_the_saved_materials', async () => {
+    const topicId = await createTopic();
+    const assetId = await createReadyImageAsset();
+    const imageContent = content();
+    const withImage: LearningTopicDraftContent = {
+      ...imageContent,
+      materials: {
+        schemaVersion: 1,
+        type: 'doc',
+        content: [{ type: 'figure', assetId, caption: 'A future plan' }],
+      },
+    };
+
+    await save(topicId, 0, withImage);
+    await expect(
+      prisma.learningMediaUse.findMany({ where: { topicDraftId: topicId } }),
+    ).resolves.toMatchObject([{ assetId, topicDraftId: topicId }]);
+
+    await save(topicId, 1, content());
+    await expect(
+      prisma.learningMediaUse.findMany({ where: { topicDraftId: topicId } }),
+    ).resolves.toEqual([]);
+  });
+
+  it('should_reject_an_unowned_or_deleting_asset_without_changing_the_topic_draft', async () => {
+    const topicId = await createTopic();
+    const otherUserId = randomUUID();
+    await prisma.user.create({ data: { id: otherUserId, email: `${otherUserId}@example.test` } });
+    const assetId = await createReadyImageAsset(otherUserId);
+    const withImage: LearningTopicDraftContent = {
+      ...content(),
+      materials: {
+        schemaVersion: 1,
+        type: 'doc',
+        content: [{ type: 'figure', assetId, caption: '' }],
+      },
+    };
+
+    await expect(save(topicId, 0, withImage)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(reader.getOwnedDraft({ topicId, actorUserId: ownerId })).resolves.toMatchObject({
+      revision: 0,
+      content: content(),
+    });
+    await expect(
+      prisma.learningMediaUse.findMany({ where: { topicDraftId: topicId } }),
+    ).resolves.toEqual([]);
   });
 
   it('should_reject_stale_revisions_without_changing_the_draft', async () => {

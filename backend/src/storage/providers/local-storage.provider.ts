@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { randomUUID } from 'node:crypto';
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { mkdir, writeFile, unlink, readFile } from 'node:fs/promises';
 import type {
   IStorageProvider,
@@ -15,6 +14,7 @@ import {
 } from '../exceptions/storage.exception';
 import { STORAGE_ERRORS } from '../exceptions/storage-errors';
 import { privateAttachmentUrl } from '../private-attachment-url';
+import { resolveUploadKey } from '../upload-key';
 
 @Injectable()
 export class LocalStorageProvider implements IStorageProvider {
@@ -30,8 +30,7 @@ export class LocalStorageProvider implements IStorageProvider {
   }
 
   async upload(dto: UploadFileDto): Promise<StorageUploadResult> {
-    const ext = this.sanitizeExtension(dto.originalName);
-    const key = `${dto.folder}/${randomUUID()}${ext}`;
+    const key = resolveUploadKey(dto);
     const filePath = join(this.uploadDir, key);
     const dirPath = join(this.uploadDir, dto.folder);
 
@@ -93,11 +92,6 @@ export class LocalStorageProvider implements IStorageProvider {
   getPublicUrl(key: string): string {
     if (key.startsWith('files/')) return privateAttachmentUrl(key);
     return `http://localhost:${this.port}/uploads/${key}`;
-  }
-
-  private sanitizeExtension(originalName: string): string {
-    const ext = extname(originalName).toLowerCase();
-    return /^\.[a-z0-9]+$/.test(ext) ? ext : '';
   }
 
   private resolveStoragePath(key: string): string {

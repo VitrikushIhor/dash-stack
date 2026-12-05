@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { PrismaService } from 'nestjs-prisma';
 import { TaskFileStorageAdapter } from '../../../task/infrastructure/storage/task-file-storage.adapter';
 import { StorageModule } from '../../storage.module';
+import { STORAGE_PROVIDER } from '../../interfaces/storage.interface';
 
 @Global()
 @Module({
@@ -23,6 +24,7 @@ describe('StorageModule dependency boundary', () => {
     }).compile();
 
     expect(module.get(TaskFileStorageAdapter)).toBeInstanceOf(TaskFileStorageAdapter);
+    expect(module.get(STORAGE_PROVIDER)).toBeDefined();
     await module.close();
   });
 });

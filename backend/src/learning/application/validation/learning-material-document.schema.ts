@@ -12,6 +12,8 @@ import type {
 import { countTextGraphemes } from '../../domain/documents/count-text-graphemes';
 import { DOCUMENT_LIMITS } from './learning-document-limits';
 import { isPersistableText } from './is-persistable-text';
+import { LEARNING_TOPIC_CONTENT_LIMITS } from '../../domain/topics/learning-topic-content-limits';
+import { countLearningMaterialImages } from '../../domain/documents/learning-material-document-assets';
 
 const markSchema: z.ZodType<LearningMaterialMark> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('bold') }).strict(),
@@ -79,11 +81,24 @@ const listSchema: z.ZodType<LearningMaterialList> = z.lazy(() => {
 const blockquoteSchema = z
   .object({ type: z.literal('blockquote'), content: z.array(paragraphSchema) })
   .strict();
+const figureSchema = z
+  .object({
+    type: z.literal('figure'),
+    assetId: z.string().min(1).max(128),
+    caption: z
+      .string()
+      .refine(
+        (caption) =>
+          countTextGraphemes(caption) <= LEARNING_TOPIC_CONTENT_LIMITS.IMAGE_CAPTION_GRAPHEMES,
+      ),
+  })
+  .strict();
 const blockSchema: z.ZodType<LearningMaterialBlock> = z.union([
   paragraphSchema,
   headingSchema,
   listSchema,
   blockquoteSchema,
+  figureSchema,
 ]);
 
 const materialDocumentSchema: z.ZodType<LearningMaterialDocument> = z
@@ -157,6 +172,13 @@ function assertPersistableDocumentText(document: LearningMaterialDocument): void
       ) {
         throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
       }
+      if (
+        record.type === 'figure' &&
+        typeof record.caption === 'string' &&
+        !isPersistableText(record.caption)
+      ) {
+        throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
+      }
       stack.push(...Object.values(record));
     }
   }
@@ -174,6 +196,7 @@ function renderBlocks(blocks: readonly LearningMaterialBlock[]): string {
       if (block.type === 'paragraph' || block.type === 'heading') {
         return renderInlineText(block.content);
       }
+      if (block.type === 'figure') return block.caption;
       if (block.type === 'blockquote') return renderBlocks(block.content);
       return block.content
         .map((item) =>
@@ -214,5 +237,9 @@ export function parseLearningMaterialDocument(input: unknown): LearningMaterialD
   const parsed = materialDocumentSchema.safeParse(input);
   if (!parsed.success) throw new BadRequestException(LEARNING_ERRORS.INVALID_PARSE_DOCUMENT);
   assertPersistableDocumentText(parsed.data);
+  const imageCount = countLearningMaterialImages(parsed.data);
+  if (imageCount > LEARNING_TOPIC_CONTENT_LIMITS.MATERIAL_IMAGE_INSERTIONS) {
+    throw new BadRequestException(LEARNING_ERRORS.TOPIC_MATERIAL_IMAGE_LIMIT_EXCEEDED);
+  }
   return parsed.data;
 }

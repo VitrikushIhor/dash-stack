@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
+import { Prisma } from '@prisma/client';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -11,6 +13,7 @@ import type {
   SavedLearningTopicDraft,
 } from '../../application/ports/learning-topic-draft.repository.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { extractLearningMaterialAssetIds } from '../../domain/documents/learning-material-document-assets';
 
 @Injectable()
 export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRepositoryPort {
@@ -50,6 +53,46 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
       }
       if (draft.revision !== input.expectedRevision) {
         throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
+      }
+
+      const assetIds = extractLearningMaterialAssetIds(input.content.materials);
+      const existingUses = await tx.learningMediaUse.findMany({
+        where: { topicDraftId: input.topicId },
+        select: { assetId: true },
+      });
+      const assetIdsToLock = [
+        ...new Set([...assetIds, ...existingUses.map((use) => use.assetId)]),
+      ].sort();
+      if (assetIdsToLock.length > 0) {
+        await tx.$queryRaw`
+          SELECT "id"
+          FROM "learning_media_assets"
+          WHERE "id" IN (${Prisma.join(assetIdsToLock)})
+          ORDER BY "id"
+          FOR UPDATE
+        `;
+      }
+
+      if (assetIds.length > 0) {
+        const ownedReadyAssets = await tx.learningAsset.findMany({
+          where: {
+            id: { in: assetIds },
+            uploaderUserId: input.actorUserId,
+            state: 'READY',
+            deletionClaimedAt: null,
+          },
+          select: { id: true },
+        });
+        if (ownedReadyAssets.length !== assetIds.length) {
+          throw new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_MEDIA);
+        }
+      }
+
+      await tx.learningMediaUse.deleteMany({ where: { topicDraftId: input.topicId } });
+      if (assetIds.length > 0) {
+        await tx.learningMediaUse.createMany({
+          data: assetIds.map((assetId) => ({ assetId, topicDraftId: input.topicId })),
+        });
       }
 
       const saved = await tx.learningTopicDraft.update({

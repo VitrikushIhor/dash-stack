@@ -12,6 +12,8 @@ export interface UploadFileDto {
   originalName: string;
   mimeType: string;
   folder: string;
+  key?: string;
+  abortSignal?: AbortSignal;
 }
 
 export interface StorageUploadResult {
