@@ -227,7 +227,25 @@ describe('Next.js Route Protection Middleware', () => {
     })
   })
 
-  it.each(['/organizations-extra', '/vocab/decks/deck-1/editor'])(
+  it.each([
+    '/learning/tests/new',
+    '/learning/tests/test-1/edit',
+    '/learning/results/attempt-1',
+  ])(
+    'should_require_a_session_for_learning_authoring_and_results: %s',
+    async (path) => {
+      const res = await middleware(createNextRequest(path))
+      expect(res.headers.get('location')).toContain('/sign-in?redirect=')
+    }
+  )
+
+  it.each([
+    '/organizations-extra',
+    '/vocab/decks/deck-1/editor',
+    '/learning/tests/test-1',
+    '/learning/tests',
+    '/learning/tests/test-1/editor',
+  ])(
     'should_allow_public_path_when_it_only_resembles_a_protected_route: %s',
     async (path) => {
       const res = await middleware(createNextRequest(path))
