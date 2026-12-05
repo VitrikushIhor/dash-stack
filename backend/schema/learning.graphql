@@ -87,6 +87,17 @@ enum LearningTopicDraftExerciseStatus {
   RESTRICTED
 }
 
+enum LearningTopicExerciseRemovalChoice {
+  DELETE
+  KEEP_PRIVATE
+}
+
+enum LearningTopicExerciseRemovalResult {
+  DELETED
+  KEPT_PRIVATE
+  REMOVED_FROM_DRAFT
+}
+
 type Mutation {
   changeLearningTestVisibility(
     expectedAccessRevision: Int!
@@ -130,6 +141,13 @@ type Mutation {
     ticket: String!
     topicId: ID!
   ): PublishedLearningTopic!
+  removeLearningTopicExercise(
+    choice: LearningTopicExerciseRemovalChoice!
+    expectedRevision: Int!
+    operationId: String!
+    testId: ID!
+    topicId: ID!
+  ): RemovedLearningTopicExercise!
   saveLearningTestDraft(
     content: LearningJSON!
     expectedRevision: Int!
@@ -169,6 +187,13 @@ type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
   learningTestDraft(testId: ID!): LearningTestDraft!
   learningTopicDraft(topicId: ID!): LearningTopicDraft!
+}
+
+type RemovedLearningTopicExercise {
+  result: LearningTopicExerciseRemovalResult!
+  revision: Int!
+  testId: ID!
+  topicId: ID!
 }
 
 type SavedLearningTestDraft {

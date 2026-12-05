@@ -39,6 +39,7 @@ import { GetLearningTopicDraftUseCase } from '../../application/use-cases/get-le
 import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-learning-topic-draft.use-case';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
+import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -89,6 +90,9 @@ describe('Learning GraphQL operations', () => {
     jest.fn();
   const publishTopicExecute: jest.MockedFunction<PublishLearningTopicUseCase['execute']> =
     jest.fn();
+  const removeTopicExerciseExecute: jest.MockedFunction<
+    RemoveLearningTopicExerciseUseCase['execute']
+  > = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -153,6 +157,10 @@ describe('Learning GraphQL operations', () => {
           useValue: { execute: copyTestToTopicExecute },
         },
         { provide: PublishLearningTopicUseCase, useValue: { execute: publishTopicExecute } },
+        {
+          provide: RemoveLearningTopicExerciseUseCase,
+          useValue: { execute: removeTopicExerciseExecute },
+        },
       ],
     }).compile();
 
@@ -463,6 +471,46 @@ describe('Learning GraphQL operations', () => {
       sourceSnapshot: 'PUBLISHED',
       expectedSourceRevision: 2,
       expectedTopicRevision: 5,
+      operationId,
+    });
+  });
+
+  it('should_remove_a_topic_exercise_with_the_authenticated_owner_and_revision', async () => {
+    removeTopicExerciseExecute.mockResolvedValue({
+      topicId: 'topic-6',
+      testId: 'test-6',
+      revision: 8,
+      result: 'KEPT_PRIVATE',
+    });
+    const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
+    const response = await execute(
+      'mutation RemoveExercise($topicId: ID!, $testId: ID!, $expectedRevision: Int!, $choice: LearningTopicExerciseRemovalChoice!, $operationId: String!) { removeLearningTopicExercise(topicId: $topicId, testId: $testId, expectedRevision: $expectedRevision, choice: $choice, operationId: $operationId) { topicId testId revision result } }',
+      {
+        topicId: 'topic-6',
+        testId: 'test-6',
+        expectedRevision: 7,
+        choice: 'KEEP_PRIVATE',
+        operationId,
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        removeLearningTopicExercise: {
+          topicId: 'topic-6',
+          testId: 'test-6',
+          revision: 8,
+          result: 'KEPT_PRIVATE',
+        },
+      },
+    });
+    expect(removeTopicExerciseExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      topicId: 'topic-6',
+      testId: 'test-6',
+      expectedRevision: 7,
+      choice: 'KEEP_PRIVATE',
       operationId,
     });
   });
