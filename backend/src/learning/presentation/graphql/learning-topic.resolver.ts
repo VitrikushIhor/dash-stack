@@ -2,6 +2,9 @@ import { Args, Context, ID, Int, Mutation, Query, Resolver } from '@nestjs/graph
 import { UseGuards } from '@nestjs/common';
 import type { AuthenticatedLearningGraphqlContext } from './learning-graphql-context';
 import { GqlJwtAuthGuard } from '../../../auth/presentation/guards/gql-jwt-auth.guard';
+import { GqlThrottlerGuard } from '../../../auth/presentation/guards/gql-throttler.guard';
+import { getLearningRequestTracker } from '../../../common/throttling/learning-request-tracker';
+import { Throttle } from '@nestjs/throttler';
 import { CreateLearningTopicUseCase } from '../../application/use-cases/create-learning-topic.use-case';
 import { GetLearningTopicDraftUseCase } from '../../application/use-cases/get-learning-topic-draft.use-case';
 import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-learning-topic-draft.use-case';
@@ -12,9 +15,13 @@ import {
   SavedLearningTopicDraftGraphqlDto,
   CopiedLearningTestToTopicGraphqlDto,
   LearningTestCopySnapshotGraphqlEnum,
+  LearningTopicAuthoringTicketGraphqlDto,
+  PublishedLearningTopicGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import type { LearningTestCopySnapshot } from '../../domain/enums/learning-test-copy-snapshot';
+import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
+import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 
 @Resolver()
 export class LearningTopicResolver {
@@ -23,6 +30,8 @@ export class LearningTopicResolver {
     private readonly getLearningTopicDraftUseCase: GetLearningTopicDraftUseCase,
     private readonly saveLearningTopicDraftUseCase: SaveLearningTopicDraftUseCase,
     private readonly copyLearningTestToTopicUseCase: CopyLearningTestToTopicUseCase,
+    private readonly authoringTickets: IssueLearningAuthoringTicketUseCase,
+    private readonly publishLearningTopicUseCase: PublishLearningTopicUseCase,
   ) {}
 
   @Mutation(() => CreatedLearningTopicGraphqlDto)
@@ -82,6 +91,36 @@ export class LearningTopicResolver {
       expectedSourceRevision,
       expectedTopicRevision,
       operationId,
+    });
+  }
+
+  @Mutation(() => LearningTopicAuthoringTicketGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  issueLearningTopicPublicationTicket(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): LearningTopicAuthoringTicketGraphqlDto {
+    return this.authoringTickets.execute(
+      { operationName: 'PUBLISH_TOPIC', topicId, revision: expectedRevision },
+      context.req.user.id,
+    );
+  }
+
+  @Mutation(() => PublishedLearningTopicGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard)
+  publishLearningTopic(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
+    @Args('ticket') ticket: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<PublishedLearningTopicGraphqlDto> {
+    return this.publishLearningTopicUseCase.execute({
+      topicId,
+      expectedRevision,
+      ticket,
+      actorUserId: context.req.user.id,
     });
   }
 }

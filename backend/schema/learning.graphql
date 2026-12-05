@@ -60,6 +60,11 @@ enum LearningTestVisibility {
   UNLISTED
 }
 
+type LearningTopicAuthoringTicket {
+  admissionDeadline: Float!
+  ticket: String!
+}
+
 type LearningTopicDraft {
   accessRevision: Int!
   content: LearningJSON!
@@ -98,9 +103,18 @@ type Mutation {
     testId: ID!
     visibility: LearningTestVisibility!
   ): LearningTestAuthoringTicket!
+  issueLearningTopicPublicationTicket(
+    expectedRevision: Int!
+    topicId: ID!
+  ): LearningTopicAuthoringTicket!
   learningTestResult(attemptId: ID!, resultCapability: String): SubmittedLearningTest!
   openLearningTest(testId: ID!, ticket: String!): OpenedLearningTest!
   publishLearningTest(expectedRevision: Int!, testId: ID!, ticket: String!): PublishedLearningTest!
+  publishLearningTopic(
+    expectedRevision: Int!
+    ticket: String!
+    topicId: ID!
+  ): PublishedLearningTopic!
   saveLearningTestDraft(
     content: LearningJSON!
     expectedRevision: Int!
@@ -128,6 +142,11 @@ type OpenedLearningTest {
 
 type PublishedLearningTest {
   testId: ID!
+  versionNumber: Int!
+}
+
+type PublishedLearningTopic {
+  topicId: ID!
   versionNumber: Int!
 }
 

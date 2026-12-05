@@ -8,8 +8,22 @@ export function validateLearningAuthoringOperation(
   actorUserId: string,
 ): void {
   if (!actorUserId) throw new BadRequestException(LEARNING_ERRORS.ACTOR_USER_ID_IS_REQUIRED);
-  if (!operation.testId) throw new BadRequestException(LEARNING_ERRORS.TEST_ID_IS_REQUIRED);
-  if (operation.testId.length > 256) throw new BadRequestException(LEARNING_ERRORS.INVALID_TEST_ID);
+  const resourceId =
+    operation.operationName === 'PUBLISH_TOPIC' ? operation.topicId : operation.testId;
+  if (!resourceId) {
+    throw new BadRequestException(
+      operation.operationName === 'PUBLISH_TOPIC'
+        ? LEARNING_ERRORS.TOPIC_ID_IS_REQUIRED
+        : LEARNING_ERRORS.TEST_ID_IS_REQUIRED,
+    );
+  }
+  if (resourceId.length > 256) {
+    throw new BadRequestException(
+      operation.operationName === 'PUBLISH_TOPIC'
+        ? LEARNING_ERRORS.INVALID_TOPIC_ID
+        : LEARNING_ERRORS.INVALID_TEST_ID,
+    );
+  }
   if (!Number.isSafeInteger(operation.revision) || operation.revision < 0)
     throw new BadRequestException(LEARNING_ERRORS.EXPECTED_REVISION_MUST_BE_NON_NEGATIVE);
   if (

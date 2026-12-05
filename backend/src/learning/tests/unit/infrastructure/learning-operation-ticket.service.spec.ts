@@ -123,6 +123,24 @@ describe('LearningOperationTicketService', () => {
     );
   });
 
+  it('should_bind_topic_publication_tickets_to_actor_topic_and_revision', () => {
+    const service = createTestTicketService();
+    const operation = { operationName: 'PUBLISH_TOPIC', topicId: 'topic-1', revision: 3 } as const;
+    const { ticket } = service.issueAuthoringTicket(operation, 'owner-1');
+
+    expect(service.verifyAuthoringTicket(ticket, operation, 'owner-1')).toMatchObject({
+      operationName: 'PUBLISH_TOPIC',
+      resourceId: 'topic-1',
+      principalId: 'owner-1',
+    });
+    expect(() =>
+      service.verifyAuthoringTicket(ticket, { ...operation, topicId: 'topic-2' }, 'owner-1'),
+    ).toThrow(UnauthorizedException);
+    expect(() =>
+      service.verifyAuthoringTicket(ticket, { ...operation, revision: 4 }, 'owner-1'),
+    ).toThrow(ConflictException);
+  });
+
   it('should_reject_a_changed_visibility_payload_for_the_same_ticket', () => {
     const service = createTestTicketService();
     const operation = {

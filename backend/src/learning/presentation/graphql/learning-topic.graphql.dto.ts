@@ -1,4 +1,4 @@
-import { Field, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
+import { Field, Float, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
 import type { CreatedLearningTopic } from '../../application/ports/learning-topic-creation.repository.port';
 import type { SavedLearningTopicDraft } from '../../application/ports/learning-topic-draft.repository.port';
 import type { LearningTopicDraftView } from '../../application/dto/learning-topic-draft-view';
@@ -6,6 +6,26 @@ import type { LearningTopicDraftContent } from '../../domain/topics/learning-top
 import { LearningJsonScalar } from './learning-json.scalar';
 import type { CopiedLearningTestToTopic } from '../../application/ports/learning-topic-exercise-copy.repository.port';
 import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
+import type { PublishedLearningTopic } from '../../application/ports/learning-topic-publication.repository.port';
+import type { IssuedLearningOperationTicket } from '../../application/ports/learning-operation-ticket.port';
+
+@ObjectType('LearningTopicAuthoringTicket')
+export class LearningTopicAuthoringTicketGraphqlDto implements IssuedLearningOperationTicket {
+  @Field()
+  ticket!: string;
+
+  @Field(() => Float)
+  admissionDeadline!: number;
+}
+
+@ObjectType('PublishedLearningTopic')
+export class PublishedLearningTopicGraphqlDto implements PublishedLearningTopic {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field(() => Int)
+  versionNumber!: number;
+}
 
 export const LearningTestCopySnapshotGraphqlEnum = LEARNING_TEST_COPY_SNAPSHOT;
 registerEnumType(LearningTestCopySnapshotGraphqlEnum, { name: 'LearningTestCopySnapshot' });

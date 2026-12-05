@@ -7,6 +7,11 @@ import type {
 export type LearningAuthoringOperation =
   | { readonly operationName: 'PUBLISH_TEST'; readonly testId: string; readonly revision: number }
   | {
+      readonly operationName: 'PUBLISH_TOPIC';
+      readonly topicId: string;
+      readonly revision: number;
+    }
+  | {
       readonly operationName: 'CHANGE_TEST_VISIBILITY';
       readonly testId: string;
       readonly revision: number;

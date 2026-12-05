@@ -98,7 +98,7 @@ export class LearningOperationTicketService
       principalKind: 'USER',
       principalId: actorUserId,
       operationName: operation.operationName,
-      resourceId: operation.testId,
+      resourceId: this.authoringResourceId(operation),
       payloadHash: this.authoringPayloadHash(operation),
       nonce: randomBytes(32).toString('base64url'),
       issuedAt,
@@ -118,7 +118,7 @@ export class LearningOperationTicketService
         principalKind: 'USER',
         principalId: actorUserId,
         operationName: operation.operationName,
-        resourceId: operation.testId,
+        resourceId: this.authoringResourceId(operation),
         payloadHash: this.authoringPayloadHash(operation),
       },
       Date.now(),
@@ -127,11 +127,15 @@ export class LearningOperationTicketService
   }
 
   private authoringPayloadHash(operation: LearningAuthoringOperation): string {
+    const resource =
+      operation.operationName === 'PUBLISH_TOPIC'
+        ? { topicId: operation.topicId }
+        : { testId: operation.testId };
     return createHash('sha256')
       .update(
         JSON.stringify({
           operationName: operation.operationName,
-          testId: operation.testId,
+          ...resource,
           revision: operation.revision,
           ...(operation.operationName === 'CHANGE_TEST_VISIBILITY'
             ? { visibility: operation.visibility }
@@ -139,6 +143,10 @@ export class LearningOperationTicketService
         }),
       )
       .digest('hex');
+  }
+
+  private authoringResourceId(operation: LearningAuthoringOperation): string {
+    return operation.operationName === 'PUBLISH_TOPIC' ? operation.topicId : operation.testId;
   }
 
   deriveCapability(

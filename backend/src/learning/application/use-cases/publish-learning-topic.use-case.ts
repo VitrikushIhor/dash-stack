@@ -1,0 +1,34 @@
+import type { LearningAuthoringTicketPort } from '../ports/learning-authoring-ticket.port';
+import type { PublishLearningTopicCommand } from '../commands/publish-learning-topic.command';
+import type {
+  LearningTopicPublicationRepositoryPort,
+  PublishedLearningTopic,
+} from '../ports/learning-topic-publication.repository.port';
+import { validateLearningAuthoringOperation } from '../validation/learning-authoring-operation';
+
+export class PublishLearningTopicUseCase {
+  constructor(
+    private readonly repository: LearningTopicPublicationRepositoryPort,
+    private readonly tickets: LearningAuthoringTicketPort,
+  ) {}
+
+  async execute(command: PublishLearningTopicCommand): Promise<PublishedLearningTopic> {
+    const operation = {
+      operationName: 'PUBLISH_TOPIC',
+      topicId: command.topicId,
+      revision: command.expectedRevision,
+    } as const;
+    validateLearningAuthoringOperation(operation, command.actorUserId);
+    const claims = this.tickets.verifyAuthoringTicket(
+      command.ticket,
+      operation,
+      command.actorUserId,
+    );
+    return this.repository.publishOwnedTopic({
+      claims,
+      topicId: command.topicId,
+      actorUserId: command.actorUserId,
+      expectedRevision: command.expectedRevision,
+    });
+  }
+}
