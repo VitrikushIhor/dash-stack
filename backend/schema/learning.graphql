@@ -1,0 +1,115 @@
+type ChangedLearningTestVisibility {
+  accessRevision: Int!
+  testId: ID!
+  visibility: LearningTestVisibility!
+}
+
+type CreatedLearningTest {
+  revision: Int!
+  testId: ID!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+"""
+JSON input and output used by versioned learning content
+"""
+scalar LearningJSON
+
+type LearningTestAuthoringTicket {
+  ticket: String!
+}
+
+type LearningTestDraft {
+  accessRevision: Int!
+  content: LearningJSON!
+  revision: Int!
+  testId: ID!
+}
+
+type LearningTestOpeningTicket {
+  ticket: String!
+}
+
+type LearningTestSubmissionTicket {
+  ticket: String!
+}
+
+enum LearningTestVisibility {
+  PRIVATE
+  PUBLIC
+  UNLISTED
+}
+
+type Mutation {
+  changeLearningTestVisibility(
+    expectedAccessRevision: Int!
+    testId: ID!
+    ticket: String!
+    visibility: LearningTestVisibility!
+  ): ChangedLearningTestVisibility!
+  createLearningTest: CreatedLearningTest!
+  issueLearningTestOpeningTicket(testId: ID!): LearningTestOpeningTicket!
+  issueLearningTestPublicationTicket(
+    expectedRevision: Int!
+    testId: ID!
+  ): LearningTestAuthoringTicket!
+  issueLearningTestSubmissionTicket(
+    answers: LearningJSON!
+    openingId: ID!
+  ): LearningTestSubmissionTicket!
+  issueLearningTestVisibilityTicket(
+    expectedAccessRevision: Int!
+    testId: ID!
+    visibility: LearningTestVisibility!
+  ): LearningTestAuthoringTicket!
+  learningTestResult(attemptId: ID!, resultCapability: String): SubmittedLearningTest!
+  openLearningTest(testId: ID!, ticket: String!): OpenedLearningTest!
+  publishLearningTest(expectedRevision: Int!, testId: ID!, ticket: String!): PublishedLearningTest!
+  saveLearningTestDraft(
+    content: LearningJSON!
+    expectedRevision: Int!
+    testId: ID!
+  ): SavedLearningTestDraft!
+  submitLearningTest(
+    answers: LearningJSON!
+    openingCapability: String
+    openingId: ID!
+    ticket: String!
+  ): SubmittedLearningTest!
+}
+
+type OpenedLearningTest {
+  content: LearningJSON!
+  expiresAt: DateTime!
+  openingCapability: String
+  openingId: ID!
+}
+
+type PublishedLearningTest {
+  testId: ID!
+  versionNumber: Int!
+}
+
+type Query {
+  latestLearningTestResult(testId: ID!): SubmittedLearningTest
+  learningTestDraft(testId: ID!): LearningTestDraft!
+}
+
+type SavedLearningTestDraft {
+  revision: Int!
+  testId: ID!
+}
+
+type SubmittedLearningTest {
+  attemptId: ID!
+  content: LearningJSON!
+  expiresAt: DateTime!
+  questions: LearningJSON!
+  resultCapability: String
+  score: LearningJSON!
+  submittedAt: DateTime!
+}

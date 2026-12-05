@@ -1,0 +1,72 @@
+mutation IssueLearningTestOpeningTicket($testId: ID!) {
+  issueLearningTestOpeningTicket(testId: $testId) {
+    ticket
+  }
+}
+
+mutation OpenLearningTest($testId: ID!, $ticket: String!) {
+  openLearningTest(testId: $testId, ticket: $ticket) {
+    openingId
+    openingCapability
+    expiresAt
+    content
+  }
+}
+
+mutation IssueLearningTestSubmissionTicket(
+  $openingId: ID!
+  $answers: LearningJSON!
+) {
+  issueLearningTestSubmissionTicket(openingId: $openingId, answers: $answers) {
+    ticket
+  }
+}
+
+mutation SubmitLearningTest(
+  $openingId: ID!
+  $ticket: String!
+  $answers: LearningJSON!
+  $openingCapability: String
+) {
+  submitLearningTest(
+    openingId: $openingId
+    ticket: $ticket
+    answers: $answers
+    openingCapability: $openingCapability
+  ) {
+    attemptId
+    resultCapability
+    submittedAt
+    expiresAt
+    content
+    score
+    questions
+  }
+}
+
+mutation LearningTestResult($attemptId: ID!, $resultCapability: String) {
+  learningTestResult(
+    attemptId: $attemptId
+    resultCapability: $resultCapability
+  ) {
+    attemptId
+    resultCapability
+    submittedAt
+    expiresAt
+    content
+    score
+    questions
+  }
+}
+
+query LatestLearningTestResult($testId: ID!) {
+  latestLearningTestResult(testId: $testId) {
+    attemptId
+    resultCapability
+    submittedAt
+    expiresAt
+    content
+    score
+    questions
+  }
+}

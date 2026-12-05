@@ -1,0 +1,379 @@
+import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core'
+
+/** Internal type. DO NOT USE DIRECTLY. */
+type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] }
+/** Internal type. DO NOT USE DIRECTLY. */
+export type Incremental<T> =
+  | T
+  | {
+      [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never
+    }
+
+export type LearningTestVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
+
+export type CreateLearningTestMutationVariables = Exact<{
+  [key: string]: never
+}>
+
+export type CreateLearningTestMutation = {
+  createLearningTest: { testId: string; revision: number }
+}
+
+export type LearningTestDraftQueryVariables = Exact<{
+  testId: string
+}>
+
+export type LearningTestDraftQuery = {
+  learningTestDraft: {
+    testId: string
+    revision: number
+    accessRevision: number
+    content: unknown
+  }
+}
+
+export type SaveLearningTestDraftMutationVariables = Exact<{
+  testId: string
+  expectedRevision: number
+  content: unknown
+}>
+
+export type SaveLearningTestDraftMutation = {
+  saveLearningTestDraft: { testId: string; revision: number }
+}
+
+export type IssueLearningTestPublicationTicketMutationVariables = Exact<{
+  testId: string
+  expectedRevision: number
+}>
+
+export type IssueLearningTestPublicationTicketMutation = {
+  issueLearningTestPublicationTicket: { ticket: string }
+}
+
+export type PublishLearningTestMutationVariables = Exact<{
+  testId: string
+  expectedRevision: number
+  ticket: string
+}>
+
+export type PublishLearningTestMutation = {
+  publishLearningTest: { testId: string; versionNumber: number }
+}
+
+export type IssueLearningTestVisibilityTicketMutationVariables = Exact<{
+  testId: string
+  expectedAccessRevision: number
+  visibility: LearningTestVisibility
+}>
+
+export type IssueLearningTestVisibilityTicketMutation = {
+  issueLearningTestVisibilityTicket: { ticket: string }
+}
+
+export type ChangeLearningTestVisibilityMutationVariables = Exact<{
+  testId: string
+  expectedAccessRevision: number
+  visibility: LearningTestVisibility
+  ticket: string
+}>
+
+export type ChangeLearningTestVisibilityMutation = {
+  changeLearningTestVisibility: {
+    testId: string
+    visibility: LearningTestVisibility
+    accessRevision: number
+  }
+}
+
+export type IssueLearningTestOpeningTicketMutationVariables = Exact<{
+  testId: string
+}>
+
+export type IssueLearningTestOpeningTicketMutation = {
+  issueLearningTestOpeningTicket: { ticket: string }
+}
+
+export type OpenLearningTestMutationVariables = Exact<{
+  testId: string
+  ticket: string
+}>
+
+export type OpenLearningTestMutation = {
+  openLearningTest: {
+    openingId: string
+    openingCapability: string | null
+    expiresAt: string
+    content: unknown
+  }
+}
+
+export type IssueLearningTestSubmissionTicketMutationVariables = Exact<{
+  openingId: string
+  answers: unknown
+}>
+
+export type IssueLearningTestSubmissionTicketMutation = {
+  issueLearningTestSubmissionTicket: { ticket: string }
+}
+
+export type SubmitLearningTestMutationVariables = Exact<{
+  openingId: string
+  ticket: string
+  answers: unknown
+  openingCapability?: string | null | undefined
+}>
+
+export type SubmitLearningTestMutation = {
+  submitLearningTest: {
+    attemptId: string
+    resultCapability: string | null
+    submittedAt: string
+    expiresAt: string
+    content: unknown
+    score: unknown
+    questions: unknown
+  }
+}
+
+export type LearningTestResultMutationVariables = Exact<{
+  attemptId: string
+  resultCapability?: string | null | undefined
+}>
+
+export type LearningTestResultMutation = {
+  learningTestResult: {
+    attemptId: string
+    resultCapability: string | null
+    submittedAt: string
+    expiresAt: string
+    content: unknown
+    score: unknown
+    questions: unknown
+  }
+}
+
+export type LatestLearningTestResultQueryVariables = Exact<{
+  testId: string
+}>
+
+export type LatestLearningTestResultQuery = {
+  latestLearningTestResult: {
+    attemptId: string
+    resultCapability: string | null
+    submittedAt: string
+    expiresAt: string
+    content: unknown
+    score: unknown
+    questions: unknown
+  } | null
+}
+
+export class TypedDocumentString<TResult, TVariables>
+  extends String
+  implements DocumentTypeDecoration<TResult, TVariables>
+{
+  __apiType?: NonNullable<
+    DocumentTypeDecoration<TResult, TVariables>['__apiType']
+  >
+  private value: string
+  public __meta__?: Record<string, unknown> | undefined
+
+  constructor(value: string, __meta__?: Record<string, unknown> | undefined) {
+    super(value)
+    this.value = value
+    this.__meta__ = __meta__
+  }
+
+  override toString(): string & DocumentTypeDecoration<TResult, TVariables> {
+    return this.value
+  }
+}
+
+export const CreateLearningTestDocument = new TypedDocumentString(`
+    mutation CreateLearningTest {
+  createLearningTest {
+    testId
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  CreateLearningTestMutation,
+  CreateLearningTestMutationVariables
+>
+export const LearningTestDraftDocument = new TypedDocumentString(`
+    query LearningTestDraft($testId: ID!) {
+  learningTestDraft(testId: $testId) {
+    testId
+    revision
+    accessRevision
+    content
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningTestDraftQuery,
+  LearningTestDraftQueryVariables
+>
+export const SaveLearningTestDraftDocument = new TypedDocumentString(`
+    mutation SaveLearningTestDraft($testId: ID!, $expectedRevision: Int!, $content: LearningJSON!) {
+  saveLearningTestDraft(
+    testId: $testId
+    expectedRevision: $expectedRevision
+    content: $content
+  ) {
+    testId
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  SaveLearningTestDraftMutation,
+  SaveLearningTestDraftMutationVariables
+>
+export const IssueLearningTestPublicationTicketDocument =
+  new TypedDocumentString(`
+    mutation IssueLearningTestPublicationTicket($testId: ID!, $expectedRevision: Int!) {
+  issueLearningTestPublicationTicket(
+    testId: $testId
+    expectedRevision: $expectedRevision
+  ) {
+    ticket
+  }
+}
+    `) as unknown as TypedDocumentString<
+    IssueLearningTestPublicationTicketMutation,
+    IssueLearningTestPublicationTicketMutationVariables
+  >
+export const PublishLearningTestDocument = new TypedDocumentString(`
+    mutation PublishLearningTest($testId: ID!, $expectedRevision: Int!, $ticket: String!) {
+  publishLearningTest(
+    testId: $testId
+    expectedRevision: $expectedRevision
+    ticket: $ticket
+  ) {
+    testId
+    versionNumber
+  }
+}
+    `) as unknown as TypedDocumentString<
+  PublishLearningTestMutation,
+  PublishLearningTestMutationVariables
+>
+export const IssueLearningTestVisibilityTicketDocument =
+  new TypedDocumentString(`
+    mutation IssueLearningTestVisibilityTicket($testId: ID!, $expectedAccessRevision: Int!, $visibility: LearningTestVisibility!) {
+  issueLearningTestVisibilityTicket(
+    testId: $testId
+    expectedAccessRevision: $expectedAccessRevision
+    visibility: $visibility
+  ) {
+    ticket
+  }
+}
+    `) as unknown as TypedDocumentString<
+    IssueLearningTestVisibilityTicketMutation,
+    IssueLearningTestVisibilityTicketMutationVariables
+  >
+export const ChangeLearningTestVisibilityDocument = new TypedDocumentString(`
+    mutation ChangeLearningTestVisibility($testId: ID!, $expectedAccessRevision: Int!, $visibility: LearningTestVisibility!, $ticket: String!) {
+  changeLearningTestVisibility(
+    testId: $testId
+    expectedAccessRevision: $expectedAccessRevision
+    visibility: $visibility
+    ticket: $ticket
+  ) {
+    testId
+    visibility
+    accessRevision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  ChangeLearningTestVisibilityMutation,
+  ChangeLearningTestVisibilityMutationVariables
+>
+export const IssueLearningTestOpeningTicketDocument = new TypedDocumentString(`
+    mutation IssueLearningTestOpeningTicket($testId: ID!) {
+  issueLearningTestOpeningTicket(testId: $testId) {
+    ticket
+  }
+}
+    `) as unknown as TypedDocumentString<
+  IssueLearningTestOpeningTicketMutation,
+  IssueLearningTestOpeningTicketMutationVariables
+>
+export const OpenLearningTestDocument = new TypedDocumentString(`
+    mutation OpenLearningTest($testId: ID!, $ticket: String!) {
+  openLearningTest(testId: $testId, ticket: $ticket) {
+    openingId
+    openingCapability
+    expiresAt
+    content
+  }
+}
+    `) as unknown as TypedDocumentString<
+  OpenLearningTestMutation,
+  OpenLearningTestMutationVariables
+>
+export const IssueLearningTestSubmissionTicketDocument =
+  new TypedDocumentString(`
+    mutation IssueLearningTestSubmissionTicket($openingId: ID!, $answers: LearningJSON!) {
+  issueLearningTestSubmissionTicket(openingId: $openingId, answers: $answers) {
+    ticket
+  }
+}
+    `) as unknown as TypedDocumentString<
+    IssueLearningTestSubmissionTicketMutation,
+    IssueLearningTestSubmissionTicketMutationVariables
+  >
+export const SubmitLearningTestDocument = new TypedDocumentString(`
+    mutation SubmitLearningTest($openingId: ID!, $ticket: String!, $answers: LearningJSON!, $openingCapability: String) {
+  submitLearningTest(
+    openingId: $openingId
+    ticket: $ticket
+    answers: $answers
+    openingCapability: $openingCapability
+  ) {
+    attemptId
+    resultCapability
+    submittedAt
+    expiresAt
+    content
+    score
+    questions
+  }
+}
+    `) as unknown as TypedDocumentString<
+  SubmitLearningTestMutation,
+  SubmitLearningTestMutationVariables
+>
+export const LearningTestResultDocument = new TypedDocumentString(`
+    mutation LearningTestResult($attemptId: ID!, $resultCapability: String) {
+  learningTestResult(attemptId: $attemptId, resultCapability: $resultCapability) {
+    attemptId
+    resultCapability
+    submittedAt
+    expiresAt
+    content
+    score
+    questions
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningTestResultMutation,
+  LearningTestResultMutationVariables
+>
+export const LatestLearningTestResultDocument = new TypedDocumentString(`
+    query LatestLearningTestResult($testId: ID!) {
+  latestLearningTestResult(testId: $testId) {
+    attemptId
+    resultCapability
+    submittedAt
+    expiresAt
+    content
+    score
+    questions
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LatestLearningTestResultQuery,
+  LatestLearningTestResultQueryVariables
+>
