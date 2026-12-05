@@ -1,8 +1,8 @@
 # Learning Tests and Topics — Implementation Plan
 
 - Created: 2026-10-07
-- Updated: 2026-10-12
-- Status: Proposed; implementation not started
+- Updated: 2026-12-05
+- Status: Standalone single-choice test flow implemented and merged in PR #44; remaining v1 scope is in progress
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture proposal: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
 - Question contract proposal: [Five types, answers and results](QUESTION-CONTRACTS-learning.md)
@@ -18,14 +18,14 @@ The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exa
 
 ## Execution checklist
 
-- [ ] 1. Finalize state transitions and typed contracts.
-- [ ] 2. Present and obtain approval for schema, dependency, and any infrastructure changes.
-- [ ] 3. Integrate GraphQL with the existing session and frontend transport boundaries.
-- [ ] 4. Implement and verify a standalone test through draft, publication, attempt, and result.
-- [ ] 5. Complete all question types and the authoring experience.
-- [ ] 6. Implement independent copies, protected media, and atomic topic publication.
-- [ ] 7. Implement platform roles, moderation, deletion, and retention workflows.
-- [ ] 8. Complete discovery, view counting, and release verification.
+- [x] 1. Resolve the product lifecycle decisions and establish the question, state/access, schema, and dependency contracts. The published contracts remain the source of truth; any newly discovered policy conflict still needs resolution.
+- [x] 2. Review and implement the initial schema/dependency/CI scope in the merged Learning foundation. Future schema, dependency, or infrastructure changes still require their own approval.
+- [x] 3. Integrate GraphQL, session handling, and the same-origin frontend transport for the standalone test flow.
+- [x] 4. Deliver the standalone single-choice flow: create/save/publish, open, submit once, and read the result. The main browser path passed manual QA; expiry-boundary browser cases remain untested, so this is not a v1 release sign-off.
+- [ ] 5. Complete all question types and the authoring experience. The current builder/player/scoring support is single choice; multiple choice, text, gaps, and matching remain.
+- [ ] 6. Implement topic authoring, independent copies, protected media, and atomic topic publication. The database schema foundation exists, but these workflows are not implemented.
+- [ ] 7. Implement platform role operations, moderation, deletion, account-deletion integration, and retention cleanup. Schema foundations and access checks do not complete these workflows.
+- [ ] 8. Complete paginated discovery/catalogs, topic counters, and release verification. Standalone test opening counts exist; catalog and full v1 release evidence remain.
 
 ## 1. Finalize state transitions and contracts
 
@@ -118,6 +118,8 @@ Typed tests use boundary ports/adapters, behavior-based assertions, AAA and `sho
 
 The specification's decision register is canonical. O-09 product choices are resolved. Authenticated three-day result retention and submit-only persistence, guest reset/sign-in behavior and 24-hour fixed opening-binding expiry, seed bootstrap, listed limits, removal choices and blocked-test/topic deletion rules are agreed. Product policy is agreed. The consolidated schema/dependency proposal section 14 now supplies concrete opening bindings, receipt enforcement, document/request budgets, protected media and moderation coordination for review; these engineering proposals require approval and future implementation evidence. Revisit the proposed ADR when resolving a policy changes the architecture.
 
-## Current evidence
+## Current evidence (2026-12-05)
 
-These documents record planning only. No Learning schema, dependency, role, endpoint, migration, storage integration, or UI has been implemented by this documentation change. Existing repository checks, if run, validate the existing applications rather than the future feature.
+PR [#44](https://github.com/VitrikushIhor/dash-stack/pull/44) is merged into `dev` at `578b28ca`. It delivers the Learning backend and frontend for standalone single-choice authoring and taking: draft creation/save/read, publication and visibility, ticketed opening, whole-test submission, and result retrieval. CI passed backend/frontend builds, lint, tests, integration, Docker builds, security audit, SonarCloud, and Vocabulary Browser E2E. Manual browser QA passed the exercised main flow; expiry-boundary scenarios were explicitly not tested.
+
+The Learning Prisma models include topic, media, copy/provenance, and moderation foundations, but those do not represent working topic/media/moderation product flows. The handoff document tracks remaining work and known limits. Do not mark v1 complete until every required type and topic/moderation/catalog lifecycle is implemented and its acceptance evidence is recorded.
