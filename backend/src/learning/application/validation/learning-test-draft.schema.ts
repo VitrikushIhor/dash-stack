@@ -1,6 +1,9 @@
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { z } from 'zod';
-import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
+import type {
+  LearningTestDraftContent,
+  LearningTestDraftQuestion,
+} from '../../domain/tests/learning-test-content.types';
 import { parseSingleChoiceDraft } from './single-choice-draft.schema';
 import { parseLearningDocument } from './learning-document.schema';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
@@ -64,12 +67,14 @@ export function parseLearningTestDraft(input: unknown): LearningTestDraftContent
 
     const questions = group.questions.map((inputQuestion) => {
       const inputRecord = z.record(z.string(), z.unknown()).safeParse(inputQuestion);
-      const question =
-        inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.TEXT
-          ? parseTextQuestionDraft(inputQuestion)
-          : inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.MULTIPLE_CHOICE
-            ? parseMultipleChoiceDraft(inputQuestion)
-            : parseSingleChoiceDraft(inputQuestion);
+      let question: LearningTestDraftQuestion;
+      if (inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.TEXT) {
+        question = parseTextQuestionDraft(inputQuestion);
+      } else if (inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.MULTIPLE_CHOICE) {
+        question = parseMultipleChoiceDraft(inputQuestion);
+      } else {
+        question = parseSingleChoiceDraft(inputQuestion);
+      }
       if (questionIds.has(question.questionId)) {
         throw new BadRequestException(LEARNING_ERRORS.DUPLICATE_QUESTION_ID);
       }
