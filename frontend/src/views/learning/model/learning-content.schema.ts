@@ -40,6 +40,8 @@ const learningOptionsSchema = z
       })
   })
 
+const multipleChoicePlayerOptionsSchema = learningOptionsSchema.min(2)
+
 const optionIdsSchema = z
   .array(z.string().min(1))
   .max(10)
@@ -222,7 +224,7 @@ export const playerContentSchema = z
                   questionId: z.string(),
                   kind: z.literal('MULTIPLE_CHOICE'),
                   prompt: documentSchema,
-                  options: learningOptionsSchema,
+                  options: multipleChoicePlayerOptionsSchema,
                 })
                 .strict(),
             ])
@@ -324,6 +326,25 @@ export const learningResultSchema = z
         })
       }
     })
+
+    for (const question of questionsById.values()) {
+      if (question.kind !== 'MULTIPLE_CHOICE') continue
+
+      const matchingResults = result.questions.filter(
+        (answer) => answer.questionId === question.questionId
+      )
+      if (
+        matchingResults.length !== 1 ||
+        matchingResults[0]?.kind !== 'MULTIPLE_CHOICE'
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions'],
+          message:
+            'Every multiple-choice player question must have exactly one matching result.',
+        })
+      }
+    }
   })
 
 export type LearningPlayerContent = z.infer<typeof playerContentSchema>
