@@ -26,7 +26,10 @@ export function validatePublishableContent(content: LearningDraft): string[] {
 
   for (const [index, question] of questions.entries()) {
     const label = `Question ${index + 1}`
-    if (!textFromDocument(question.prompt).trim())
+    if (
+      question.kind !== 'MATCHING' &&
+      !textFromDocument(question.prompt).trim()
+    )
       issues.push(`${label}: enter a prompt.`)
     if (graphemes(textFromDocument(question.prompt)) > 10_000)
       issues.push(`${label}: prompt must be 10000 characters or fewer.`)
@@ -89,11 +92,8 @@ export function validatePublishableContent(content: LearningDraft): string[] {
         if (labels.some((option) => !option.trim()))
           issues.push(`${gapLabel}: every option needs text.`)
         if (
-          new Set(
-            labels.map((option) =>
-              option.normalize('NFC').trim().replace(/ +/gu, ' ')
-            )
-          ).size !== labels.length
+          new Set(labels.map(normalizeVisibleChoiceLabel)).size !==
+          labels.length
         )
           issues.push(`${gapLabel}: option text must be unique.`)
         if (
@@ -104,6 +104,53 @@ export function validatePublishableContent(content: LearningDraft): string[] {
         )
           issues.push(`${gapLabel}: choose the correct option.`)
       }
+      continue
+    }
+    if (question.kind === 'MATCHING') {
+      const { left, right } = question.configuration
+      if (left.length < 2 || left.length > 20 || right.length !== left.length)
+        issues.push(`${label}: add 2–20 items to both matching sides.`)
+      const validateSide = (
+        sideName: 'left' | 'right',
+        elements: typeof left
+      ) => {
+        const visibleLabels = elements.map(({ label: document }) =>
+          textFromDocument(document)
+        )
+        if (visibleLabels.some((value) => !value.trim()))
+          issues.push(`${label}: every ${sideName} item needs text.`)
+        if (visibleLabels.some((value) => graphemes(value) > 1_000))
+          issues.push(
+            `${label}: each ${sideName} item must be 1000 characters or fewer.`
+          )
+        const normalizedLabels = visibleLabels.map(normalizeVisibleChoiceLabel)
+        if (new Set(normalizedLabels).size !== normalizedLabels.length)
+          issues.push(`${label}: ${sideName} item text must be unique.`)
+      }
+      validateSide('left', left)
+      validateSide('right', right)
+      const leftIds = new Set(left.map(({ elementId }) => elementId))
+      const rightIds = new Set(right.map(({ elementId }) => elementId))
+      const assignedLeftIds = new Set<string>()
+      const assignedRightIds = new Set<string>()
+      for (const pair of question.solution.pairs) {
+        if (
+          !leftIds.has(pair.leftId) ||
+          !rightIds.has(pair.rightId) ||
+          assignedLeftIds.has(pair.leftId) ||
+          assignedRightIds.has(pair.rightId)
+        ) {
+          issues.push(`${label}: remove duplicate or invalid pair assignments.`)
+          break
+        }
+        assignedLeftIds.add(pair.leftId)
+        assignedRightIds.add(pair.rightId)
+      }
+      if (
+        assignedLeftIds.size !== left.length ||
+        assignedRightIds.size !== right.length
+      )
+        issues.push(`${label}: assign each left item to one unique right item.`)
       continue
     }
     if (question.kind === 'TEXT') {
@@ -146,11 +193,7 @@ export function validatePublishableContent(content: LearningDraft): string[] {
       if (labels.some((option) => !option.trim()))
         issues.push(`${label}: every option needs text.`)
       if (
-        new Set(
-          labels.map((option) =>
-            option.normalize('NFC').trim().replace(/ +/gu, ' ')
-          )
-        ).size !== labels.length
+        new Set(labels.map(normalizeVisibleChoiceLabel)).size !== labels.length
       ) {
         issues.push(`${label}: option text must be unique.`)
       }
@@ -175,4 +218,8 @@ export function validatePublishableContent(content: LearningDraft): string[] {
     }
   }
   return issues
+}
+
+function normalizeVisibleChoiceLabel(value: string): string {
+  return value.normalize('NFC').trim().replace(/ +/gu, ' ')
 }

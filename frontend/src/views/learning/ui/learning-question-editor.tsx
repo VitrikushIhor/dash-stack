@@ -17,6 +17,7 @@ import {
 } from '../model/learning-content'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { GapsQuestionFields } from './learning-question-editor-fields/gaps-question-fields'
+import { MatchingQuestionFields } from './learning-question-editor-fields/matching-question-fields'
 import { MultipleChoiceQuestionFields } from './learning-question-editor-fields/multiple-choice-question-fields'
 import { SingleChoiceQuestionFields } from './learning-question-editor-fields/single-choice-question-fields'
 import { TextQuestionFields } from './learning-question-editor-fields/text-question-fields'
@@ -47,13 +48,21 @@ export function LearningQuestionEditor({
       ? question.solution.acceptedAnswers.some((answer) => answer.length > 0)
       : question.kind === 'GAPS'
         ? question.configuration.gaps.length > 0
-        : question.kind === 'MULTIPLE_CHOICE'
-          ? question.solution.correctOptionIds.length > 0 ||
-            question.configuration.options.some((option) =>
-              textFromDocument(option.label)
+        : question.kind === 'MATCHING'
+          ? question.solution.pairs.length > 0 ||
+            question.configuration.left.some((element) =>
+              textFromDocument(element.label)
+            ) ||
+            question.configuration.right.some((element) =>
+              textFromDocument(element.label)
             )
-          : question.solution.correctOptionId !== null ||
-            question.options.some((option) => textFromDocument(option.label))
+          : question.kind === 'MULTIPLE_CHOICE'
+            ? question.solution.correctOptionIds.length > 0 ||
+              question.configuration.options.some((option) =>
+                textFromDocument(option.label)
+              )
+            : question.solution.correctOptionId !== null ||
+              question.options.some((option) => textFromDocument(option.label))
 
   const hasRemovableContent = () => {
     if (
@@ -81,7 +90,8 @@ export function LearningQuestionEditor({
       kind !== 'SINGLE_CHOICE' &&
       kind !== 'MULTIPLE_CHOICE' &&
       kind !== 'TEXT' &&
-      kind !== 'GAPS'
+      kind !== 'GAPS' &&
+      kind !== 'MATCHING'
     )
       return
     if (kind === question.kind) return
@@ -112,6 +122,24 @@ export function LearningQuestionEditor({
             prompt: gapPrompt,
             configuration: { gaps: [] },
             solution: { gaps: [] },
+            explanation: current.explanation,
+          }
+        if (kind === 'MATCHING')
+          return {
+            questionId: current.questionId,
+            kind: 'MATCHING',
+            prompt: plainPrompt,
+            configuration: {
+              left: [
+                { elementId: crypto.randomUUID(), label: documentFromText('') },
+                { elementId: crypto.randomUUID(), label: documentFromText('') },
+              ],
+              right: [
+                { elementId: crypto.randomUUID(), label: documentFromText('') },
+                { elementId: crypto.randomUUID(), label: documentFromText('') },
+              ],
+            },
+            solution: { pairs: [] },
             explanation: current.explanation,
           }
         if (kind === 'TEXT')
@@ -216,6 +244,7 @@ export function LearningQuestionEditor({
               <SelectItem value='MULTIPLE_CHOICE'>Multiple choice</SelectItem>
               <SelectItem value='TEXT'>Text answer</SelectItem>
               <SelectItem value='GAPS'>Fill in the gaps</SelectItem>
+              <SelectItem value='MATCHING'>Matching pairs</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -272,6 +301,8 @@ export function LearningQuestionEditor({
         />
       ) : question.kind === 'GAPS' ? (
         <GapsQuestionFields question={question} onChange={onChange} />
+      ) : question.kind === 'MATCHING' ? (
+        <MatchingQuestionFields question={question} onChange={onChange} />
       ) : (
         <TextQuestionFields question={question} onChange={onChange} />
       )}

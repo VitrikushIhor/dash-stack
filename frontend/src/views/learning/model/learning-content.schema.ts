@@ -178,6 +178,65 @@ const gapsQuestionSchema = z
   })
   .strict()
 
+const matchingElementSchema = z
+  .object({ elementId: z.string().min(1), label: documentSchema })
+  .strict()
+const matchingElementsSchema = z.array(matchingElementSchema).max(20)
+const matchingPairSchema = z
+  .object({ leftId: z.string().min(1), rightId: z.string().min(1) })
+  .strict()
+const matchingQuestionSchema = z
+  .object({
+    questionId: z.string().min(1),
+    kind: z.literal('MATCHING'),
+    prompt: documentSchema,
+    configuration: z
+      .object({ left: matchingElementsSchema, right: matchingElementsSchema })
+      .strict(),
+    solution: z.object({ pairs: z.array(matchingPairSchema).max(20) }).strict(),
+    explanation: documentSchema,
+  })
+  .strict()
+  .superRefine((question, context) => {
+    const leftElementIds = question.configuration.left.map(
+      ({ elementId }) => elementId
+    )
+    const rightElementIds = question.configuration.right.map(
+      ({ elementId }) => elementId
+    )
+    const leftIds = new Set(leftElementIds)
+    const rightIds = new Set(rightElementIds)
+    if (
+      leftIds.size !== leftElementIds.length ||
+      rightIds.size !== rightElementIds.length
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['configuration'],
+        message: 'Matching element IDs must be unique within each side.',
+      })
+    }
+    const assignedLeftIds = new Set<string>()
+    const assignedRightIds = new Set<string>()
+    question.solution.pairs.forEach((pair, index) => {
+      if (
+        !leftIds.has(pair.leftId) ||
+        !rightIds.has(pair.rightId) ||
+        assignedLeftIds.has(pair.leftId) ||
+        assignedRightIds.has(pair.rightId)
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['solution', 'pairs', index],
+          message:
+            'Matching assignments must reference existing, unassigned elements.',
+        })
+      }
+      assignedLeftIds.add(pair.leftId)
+      assignedRightIds.add(pair.rightId)
+    })
+  })
+
 const gapsPlayerDefinitionSchema = z.discriminatedUnion('mode', [
   textGapDefinitionSchema,
   z
@@ -218,11 +277,50 @@ const gapsPlayerQuestionSchema = z
     }
   })
 
+const matchingPlayerElementsSchema = z
+  .array(matchingElementSchema)
+  .min(2)
+  .max(20)
+  .superRefine((elements, context) => {
+    if (
+      new Set(elements.map(({ elementId }) => elementId)).size !==
+      elements.length
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Element IDs must be unique.',
+      })
+    }
+  })
+const matchingPlayerQuestionSchema = z
+  .object({
+    questionId: z.string(),
+    kind: z.literal('MATCHING'),
+    prompt: documentSchema,
+    configuration: z
+      .object({
+        left: matchingPlayerElementsSchema,
+        right: matchingPlayerElementsSchema,
+      })
+      .strict(),
+  })
+  .strict()
+  .superRefine((question, context) => {
+    if (
+      question.configuration.left.length !== question.configuration.right.length
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['configuration', 'right'],
+        message: 'Matching sides must contain the same number of elements.',
+      })
+  })
 export const learningQuestionSchema = z.discriminatedUnion('kind', [
   singleChoiceQuestionSchema,
   multipleChoiceQuestionSchema,
   textQuestionSchema,
   gapsQuestionSchema,
+  matchingQuestionSchema,
 ])
 
 export const learningGroupSchema = z
@@ -318,6 +416,7 @@ export const learningDraftSchema = z
         }
         continue
       }
+      if (question.kind === 'MATCHING') continue
       if (question.kind === 'MULTIPLE_CHOICE') {
         const options = question.configuration.options
         const optionIds = new Set(options.map((option) => option.optionId))
@@ -394,6 +493,7 @@ export const playerContentSchema = z
                 })
                 .strict(),
               gapsPlayerQuestionSchema,
+              matchingPlayerQuestionSchema,
             ])
           ),
         })
@@ -495,6 +595,27 @@ export const learningResultSchema = z
             explanation: documentSchema.nullable(),
           })
           .strict(),
+        z
+          .object({
+            questionId: z.string(),
+            kind: z.literal('MATCHING'),
+            pairs: z.array(
+              z
+                .object({
+                  leftId: z.string(),
+                  selectedRightId: z.string().nullable(),
+                  correctRightId: z.string(),
+                  isCorrect: z.boolean(),
+                  earnedPoints: z.union([z.literal(0), z.literal(1)]),
+                  maxPoints: z.literal(1),
+                })
+                .strict()
+            ),
+            earnedPoints: z.number().int().nonnegative(),
+            maxPoints: z.number().int().positive(),
+            explanation: documentSchema.nullable(),
+          })
+          .strict(),
       ])
     ),
   })
@@ -553,6 +674,62 @@ export const learningResultSchema = z
         }
         return
       }
+      if (answer.kind === 'MATCHING') {
+        const question = questionsById.get(answer.questionId)
+        if (question?.kind !== 'MATCHING') {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'questionId'],
+            message: 'Matching result must match a player question.',
+          })
+          return
+        }
+        const leftIds = new Set(
+          question.configuration.left.map(({ elementId }) => elementId)
+        )
+        const rightIds = new Set(
+          question.configuration.right.map(({ elementId }) => elementId)
+        )
+        const correctRightIds = new Set<string>()
+        const selectedRightIds = new Set<string>()
+        const matchesInvalidContract =
+          answer.pairs.length !== leftIds.size ||
+          new Set(answer.pairs.map(({ leftId }) => leftId)).size !==
+            answer.pairs.length ||
+          answer.earnedPoints !==
+            answer.pairs.reduce(
+              (total, pair) => total + pair.earnedPoints,
+              0
+            ) ||
+          answer.maxPoints !== answer.pairs.length ||
+          answer.pairs.some((pair) => {
+            const invalid =
+              !leftIds.has(pair.leftId) ||
+              !rightIds.has(pair.correctRightId) ||
+              (pair.selectedRightId !== null &&
+                !rightIds.has(pair.selectedRightId)) ||
+              (pair.selectedRightId !== null &&
+                selectedRightIds.has(pair.selectedRightId)) ||
+              correctRightIds.has(pair.correctRightId) ||
+              pair.isCorrect !==
+                (pair.selectedRightId !== null &&
+                  pair.selectedRightId === pair.correctRightId) ||
+              pair.isCorrect !== (pair.earnedPoints === 1)
+            correctRightIds.add(pair.correctRightId)
+            if (pair.selectedRightId !== null)
+              selectedRightIds.add(pair.selectedRightId)
+            return invalid
+          })
+        if (matchesInvalidContract) {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'pairs'],
+            message:
+              'Matching result IDs, assignments and points must match the player question.',
+          })
+        }
+        return
+      }
       if (answer.kind !== 'MULTIPLE_CHOICE') return
       const question = questionsById.get(answer.questionId)
       if (question?.kind !== 'MULTIPLE_CHOICE') {
@@ -593,6 +770,40 @@ export const learningResultSchema = z
             path: ['questions'],
             message:
               'Every gaps player question must have exactly one matching result.',
+          })
+        }
+        continue
+      }
+      if (question.kind === 'MATCHING') {
+        const matchingResults = result.questions.filter(
+          (answer) => answer.questionId === question.questionId
+        )
+        if (
+          matchingResults.length !== 1 ||
+          matchingResults[0]?.kind !== 'MATCHING'
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions'],
+            message:
+              'Every matching player question must have exactly one matching result.',
+          })
+          continue
+        }
+        const correctRightIds = matchingResults[0].pairs.map(
+          ({ correctRightId }) => correctRightId
+        )
+        const configuredRightIds = question.configuration.right.map(
+          ({ elementId }) => elementId
+        )
+        if (
+          new Set(correctRightIds).size !== correctRightIds.length ||
+          configuredRightIds.some((id) => !correctRightIds.includes(id))
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions'],
+            message: 'Matching result must expose each correct target once.',
           })
         }
         continue

@@ -210,6 +210,29 @@ export function createEmptyGapsQuestion(): Extract<
   }
 }
 
+export function createEmptyMatchingQuestion(): Extract<
+  LearningQuestion,
+  { kind: 'MATCHING' }
+> {
+  return {
+    questionId: crypto.randomUUID(),
+    kind: 'MATCHING',
+    prompt: emptyDocument(),
+    configuration: {
+      left: [
+        { elementId: crypto.randomUUID(), label: emptyDocument() },
+        { elementId: crypto.randomUUID(), label: emptyDocument() },
+      ],
+      right: [
+        { elementId: crypto.randomUUID(), label: emptyDocument() },
+        { elementId: crypto.randomUUID(), label: emptyDocument() },
+      ],
+    },
+    solution: { pairs: [] },
+    explanation: emptyDocument(),
+  }
+}
+
 export function createEmptyGroup(): LearningGroup {
   return {
     groupId: crypto.randomUUID(),
@@ -323,6 +346,39 @@ export function duplicateQuestion(
                         `${solution.gapId}\u0000${solution.correctOptionId}`
                       ) ?? null),
               }
+        }),
+      },
+    }
+  }
+  if (question.kind === 'MATCHING') {
+    const leftIds = new Map(
+      question.configuration.left.map(
+        ({ elementId }) => [elementId, crypto.randomUUID()] as const
+      )
+    )
+    const rightIds = new Map(
+      question.configuration.right.map(
+        ({ elementId }) => [elementId, crypto.randomUUID()] as const
+      )
+    )
+    return {
+      ...structuredClone(question),
+      questionId: crypto.randomUUID(),
+      configuration: {
+        left: question.configuration.left.map((element) => ({
+          ...structuredClone(element),
+          elementId: leftIds.get(element.elementId) ?? crypto.randomUUID(),
+        })),
+        right: question.configuration.right.map((element) => ({
+          ...structuredClone(element),
+          elementId: rightIds.get(element.elementId) ?? crypto.randomUUID(),
+        })),
+      },
+      solution: {
+        pairs: question.solution.pairs.flatMap((pair) => {
+          const leftId = leftIds.get(pair.leftId)
+          const rightId = rightIds.get(pair.rightId)
+          return leftId && rightId ? [{ leftId, rightId }] : []
         }),
       },
     }
