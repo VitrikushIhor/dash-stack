@@ -115,6 +115,7 @@ export const LEARNING_ERRORS = {
   INVALID_LEARNING_MEDIA: 'Learning image is invalid or unavailable',
   LEARNING_MEDIA_NOT_FOUND: 'Learning image not found',
   MEDIA_UPLOAD_STATE_CHANGED: 'Learning image upload state changed before completion',
+  MEDIA_CLEANUP_CLAIM_LOST: 'Learning media cleanup claim is no longer valid',
   LEARNING_TEST_NOT_FOUND: 'Learning test not found',
   LEARNING_TEST_AUTHOR_MISMATCH: 'Learning test author mismatch',
 } as const;
