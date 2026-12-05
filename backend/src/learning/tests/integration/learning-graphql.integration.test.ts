@@ -1,0 +1,697 @@
+import { Prisma } from '@prisma/client';
+import { HttpAdapterHost } from '@nestjs/core';
+import { GraphqlAwarePrismaClientExceptionFilter } from '../../../common/filters/graphql-aware-prisma-client-exception.filter';
+import { IssueLearningTestAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-test-authoring-ticket.use-case';
+import { ConfigService } from '@nestjs/config';
+import { CsrfOriginGuard } from '../../../common/guards/csrf-origin.guard';
+import { DomainExceptionFilter } from '../../../common/filters/domain-exception.filter';
+import { HttpExceptionFilter } from '../../../common/filters/http-exception.filter';
+import { UnexpectedExceptionFilter } from '../../../common/filters/unexpected-exception.filter';
+import { ConflictException } from '../../../common/exceptions/domain.exception';
+import { Injectable, type INestApplication } from '@nestjs/common';
+import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import { PassportModule, PassportStrategy } from '@nestjs/passport';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { Test } from '@nestjs/testing';
+import { z } from 'zod';
+import type { AuthUser } from '@common/types/auth-user';
+import { GqlJwtAuthGuard } from '../../../auth/presentation/guards/gql-jwt-auth.guard';
+import { GqlOptionalJwtAuthGuard } from '../../../auth/presentation/guards/gql-optional-jwt-auth.guard';
+import { GqlThrottlerGuard } from '../../../auth/presentation/guards/gql-throttler.guard';
+import { CreateLearningTestUseCase } from '../../application/use-cases/create-learning-test.use-case';
+import { GetLearningTestDraftUseCase } from '../../application/use-cases/get-learning-test-draft.use-case';
+import { SaveLearningTestDraftUseCase } from '../../application/use-cases/save-learning-test-draft.use-case';
+import { PublishLearningTestUseCase } from '../../application/use-cases/publish-learning-test.use-case';
+import { ChangeLearningTestVisibilityUseCase } from '../../application/use-cases/change-learning-test-visibility.use-case';
+import { IssueLearningTestOpeningTicketUseCase } from '../../application/use-cases/issue-learning-test-opening-ticket.use-case';
+import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
+import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
+import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
+import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
+import { LearningJsonScalar } from '../../presentation/graphql/learning-json.scalar';
+import { LearningTestResolver } from '../../presentation/graphql/learning-test.resolver';
+
+const authenticatedUser: AuthUser = {
+  id: 'authenticated-owner',
+  email: 'owner@example.test',
+};
+
+@Injectable()
+class LearningTestJwtStrategy extends PassportStrategy(Strategy, 'jwt') {
+  constructor() {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      secretOrKey: 'learning-graphql-integration-secret',
+    });
+  }
+
+  validate(_payload: unknown): AuthUser {
+    return authenticatedUser;
+  }
+}
+
+describe('Learning GraphQL operations', () => {
+  let app: INestApplication;
+  let origin: string;
+  const createExecute: jest.MockedFunction<CreateLearningTestUseCase['execute']> = jest.fn();
+  const getDraftExecute: jest.MockedFunction<GetLearningTestDraftUseCase['execute']> = jest.fn();
+  const saveDraftExecute: jest.MockedFunction<SaveLearningTestDraftUseCase['execute']> = jest.fn();
+  const publishTestExecute: jest.MockedFunction<PublishLearningTestUseCase['execute']> = jest.fn();
+  const changeVisibilityExecute: jest.MockedFunction<
+    ChangeLearningTestVisibilityUseCase['execute']
+  > = jest.fn();
+  const issueOpeningTicketExecute: jest.MockedFunction<
+    IssueLearningTestOpeningTicketUseCase['execute']
+  > = jest.fn();
+  const openTestExecute: jest.MockedFunction<OpenLearningTestUseCase['execute']> = jest.fn();
+  const issueSubmissionTicketExecute: jest.MockedFunction<
+    IssueLearningTestSubmissionTicketUseCase['execute']
+  > = jest.fn();
+  const submitTestExecute: jest.MockedFunction<SubmitLearningTestUseCase['execute']> = jest.fn();
+  const getResultExecute: jest.MockedFunction<GetLearningTestResultUseCase['execute']> = jest.fn();
+  const latestResultExecute: jest.MockedFunction<GetLearningTestResultUseCase['latest']> =
+    jest.fn();
+  const authoringTicketExecute: jest.MockedFunction<
+    IssueLearningTestAuthoringTicketUseCase['execute']
+  > = jest.fn();
+  let accessToken: string;
+  let tracker = 0;
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot<ApolloDriverConfig>({
+          driver: ApolloDriver,
+          autoSchemaFile: true,
+          playground: false,
+          introspection: false,
+          csrfPrevention: true,
+          includeStacktraceInErrorResponses: false,
+          context: ({ req, res }) => ({ req, res }),
+        }),
+        PassportModule.register({ defaultStrategy: 'jwt' }),
+        JwtModule.register({ secret: 'learning-graphql-integration-secret' }),
+        ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 10 }]),
+      ],
+      providers: [
+        LearningTestResolver,
+        {
+          provide: IssueLearningTestAuthoringTicketUseCase,
+          useValue: { execute: authoringTicketExecute },
+        },
+        LearningJsonScalar,
+        GqlJwtAuthGuard,
+        GqlOptionalJwtAuthGuard,
+        GqlThrottlerGuard,
+        LearningTestJwtStrategy,
+        { provide: CreateLearningTestUseCase, useValue: { execute: createExecute } },
+        { provide: GetLearningTestDraftUseCase, useValue: { execute: getDraftExecute } },
+        { provide: SaveLearningTestDraftUseCase, useValue: { execute: saveDraftExecute } },
+        { provide: PublishLearningTestUseCase, useValue: { execute: publishTestExecute } },
+        {
+          provide: ChangeLearningTestVisibilityUseCase,
+          useValue: { execute: changeVisibilityExecute },
+        },
+        {
+          provide: IssueLearningTestOpeningTicketUseCase,
+          useValue: { execute: issueOpeningTicketExecute },
+        },
+        { provide: OpenLearningTestUseCase, useValue: { execute: openTestExecute } },
+        {
+          provide: IssueLearningTestSubmissionTicketUseCase,
+          useValue: { execute: issueSubmissionTicketExecute },
+        },
+        { provide: SubmitLearningTestUseCase, useValue: { execute: submitTestExecute } },
+        {
+          provide: GetLearningTestResultUseCase,
+          useValue: { execute: getResultExecute, latest: latestResultExecute },
+        },
+      ],
+    }).compile();
+
+    app = module.createNestApplication({ logger: false });
+    app.useGlobalGuards(
+      new CsrfOriginGuard(new ConfigService({ cors: { origins: ['https://trusted.test'] } })),
+    );
+    app.useGlobalFilters(
+      new UnexpectedExceptionFilter(),
+      new GraphqlAwarePrismaClientExceptionFilter(app.get(HttpAdapterHost).httpAdapter),
+      new DomainExceptionFilter(),
+      new HttpExceptionFilter(),
+    );
+    app.use(
+      (
+        req: import('express').Request,
+        _res: import('express').Response,
+        next: import('express').NextFunction,
+      ) => {
+        Object.defineProperty(req, 'ip', { value: `test-${tracker}`, configurable: true });
+        next();
+      },
+    );
+    accessToken = module.get(JwtService).sign({ sub: authenticatedUser.id });
+    await app.listen(0, '127.0.0.1');
+    origin = await app.getUrl();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    tracker += 1;
+  });
+
+  it('should_issue_a_submission_ticket_and_forward_the_whole_answer_snapshot', async () => {
+    issueSubmissionTicketExecute.mockReturnValue({ ticket: 'submit-ticket' });
+    const answers = [{ questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' }];
+
+    const response = await execute(
+      'mutation SubmitTicket($answers: LearningJSON!) { issueLearningTestSubmissionTicket(openingId: "opening-1", answers: $answers) { ticket } }',
+      { answers },
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: { issueLearningTestSubmissionTicket: { ticket: 'submit-ticket' } },
+    });
+    expect(issueSubmissionTicketExecute).toHaveBeenCalledWith({
+      openingId: 'opening-1',
+      answers,
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_read_a_guest_result_using_the_page_capability', async () => {
+    getResultExecute.mockResolvedValue({
+      attemptId: 'attempt-1',
+      resultCapability: 'secret',
+      submittedAt: new Date('2026-11-11T10:00:00Z'),
+      expiresAt: new Date('2026-11-12T10:00:00Z'),
+      content: { schemaVersion: 1, title: 'Test', description: '', groups: [] },
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [],
+    });
+
+    const response = await execute(
+      'mutation { learningTestResult(attemptId: "attempt-1", resultCapability: "secret") { attemptId score } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        learningTestResult: {
+          attemptId: 'attempt-1',
+          score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+        },
+      },
+    });
+    expect(getResultExecute).toHaveBeenCalledWith({
+      attemptId: 'attempt-1',
+      resultCapability: 'secret',
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_forward_submission_without_requiring_authentication', async () => {
+    const submittedAt = new Date('2026-11-11T10:00:00Z');
+    submitTestExecute.mockResolvedValue({
+      attemptId: 'attempt-2',
+      resultCapability: 'result-secret',
+      submittedAt,
+      expiresAt: new Date('2026-11-12T10:00:00Z'),
+      content: { schemaVersion: 1, title: 'Test', description: '', groups: [] },
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [],
+    });
+    const answers = [{ questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' }];
+
+    const response = await execute(
+      'mutation Submit($answers: LearningJSON!) { submitLearningTest(openingId: "opening-2", ticket: "ticket", openingCapability: "opening-secret", answers: $answers) { attemptId resultCapability score } }',
+      { answers },
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        submitLearningTest: {
+          attemptId: 'attempt-2',
+          resultCapability: 'result-secret',
+          score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+        },
+      },
+    });
+    expect(submitTestExecute).toHaveBeenCalledWith({
+      openingId: 'opening-2',
+      ticket: 'ticket',
+      openingCapability: 'opening-secret',
+      answers,
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_return_the_latest_result_only_for_the_authenticated_user', async () => {
+    latestResultExecute.mockResolvedValue(null);
+
+    const response = await execute(
+      'query { latestLearningTestResult(testId: "test-1") { attemptId } }',
+    );
+    const guestResponse = await execute(
+      'query { latestLearningTestResult(testId: "test-1") { attemptId } }',
+      undefined,
+      false,
+    );
+
+    expect(response.payload).toEqual({ data: { latestLearningTestResult: null } });
+    expect(latestResultExecute).toHaveBeenCalledWith({
+      testId: 'test-1',
+      actorUserId: authenticatedUser.id,
+    });
+    expect(guestResponse.status).toBe(200);
+    expect(JSON.stringify(guestResponse.payload)).toContain('UNAUTHORIZED');
+  });
+
+  async function execute(query: string, variables?: Record<string, unknown>, authenticated = true) {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (authenticated) headers.authorization = `Bearer ${accessToken}`;
+
+    const response = await fetch(`${origin}/graphql`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ query, variables }),
+      signal: AbortSignal.timeout(5_000),
+    });
+
+    const payload: unknown = await response.json();
+    return { status: response.status, payload };
+  }
+
+  it('should_create_a_test_using_the_authenticated_user_from_context', async () => {
+    createExecute.mockResolvedValue({ testId: 'test-1', revision: 0 });
+
+    const response = await execute(`mutation { createLearningTest { testId revision } }`);
+
+    expect(response.status).toBe(200);
+    expect(
+      z
+        .object({
+          data: z.object({
+            createLearningTest: z.object({ testId: z.string(), revision: z.number() }),
+          }),
+        })
+        .parse(response.payload),
+    ).toEqual({ data: { createLearningTest: { testId: 'test-1', revision: 0 } } });
+    expect(createExecute).toHaveBeenCalledWith({ actorUserId: authenticatedUser.id });
+  });
+
+  it('should_reject_a_request_without_a_valid_access_token', async () => {
+    const response = await execute(
+      'mutation { createLearningTest { testId revision } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    const result = z
+      .object({ errors: z.array(z.object({ message: z.string() })) })
+      .parse(response.payload);
+    expect(result.errors.length).toBeGreaterThan(0);
+    expect(createExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_read_a_draft_for_the_authenticated_user', async () => {
+    const draft: Awaited<ReturnType<GetLearningTestDraftUseCase['execute']>> = {
+      testId: 'test-2',
+      revision: 4,
+      accessRevision: 2,
+      content: { schemaVersion: 1, title: 'Draft', description: '', groups: [] },
+    };
+    getDraftExecute.mockResolvedValue(draft);
+
+    const response = await execute(
+      'query ReadDraft($testId: ID!) { learningTestDraft(testId: $testId) { testId revision accessRevision content } }',
+      { testId: 'test-2' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      z
+        .object({
+          data: z.object({
+            learningTestDraft: z.object({
+              testId: z.string(),
+              revision: z.number(),
+              accessRevision: z.number(),
+              content: z.unknown(),
+            }),
+          }),
+        })
+        .parse(response.payload),
+    ).toEqual({ data: { learningTestDraft: draft } });
+    expect(getDraftExecute).toHaveBeenCalledWith({
+      testId: 'test-2',
+      actorUserId: authenticatedUser.id,
+    });
+  });
+
+  it('should_save_a_draft_and_pass_json_content_to_the_use_case', async () => {
+    saveDraftExecute.mockResolvedValue({ testId: 'test-3', revision: 2 });
+    const content = { schemaVersion: 1, title: 'Updated', description: '', groups: [] };
+
+    const response = await execute(
+      'mutation SaveDraft($testId: ID!, $expectedRevision: Int!, $content: LearningJSON!) { saveLearningTestDraft(testId: $testId, expectedRevision: $expectedRevision, content: $content) { testId revision } }',
+      { testId: 'test-3', expectedRevision: 1, content },
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      z
+        .object({
+          data: z.object({
+            saveLearningTestDraft: z.object({ testId: z.string(), revision: z.number() }),
+          }),
+        })
+        .parse(response.payload),
+    ).toEqual({ data: { saveLearningTestDraft: { testId: 'test-3', revision: 2 } } });
+    expect(saveDraftExecute).toHaveBeenCalledWith({
+      testId: 'test-3',
+      actorUserId: authenticatedUser.id,
+      expectedRevision: 1,
+      content,
+    });
+  });
+
+  it('should_publish_a_test_for_the_authenticated_user_and_expected_revision', async () => {
+    publishTestExecute.mockResolvedValue({ testId: 'test-4', versionNumber: 2 });
+
+    const response = await execute(
+      'mutation PublishTest($testId: ID!, $expectedRevision: Int!) { publishLearningTest(testId: $testId, expectedRevision: $expectedRevision, ticket: "signed-ticket") { testId versionNumber } }',
+      { testId: 'test-4', expectedRevision: 3 },
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      z
+        .object({
+          data: z.object({
+            publishLearningTest: z.object({ testId: z.string(), versionNumber: z.number() }),
+          }),
+        })
+        .parse(response.payload),
+    ).toEqual({ data: { publishLearningTest: { testId: 'test-4', versionNumber: 2 } } });
+    expect(publishTestExecute).toHaveBeenCalledWith({
+      testId: 'test-4',
+      ticket: 'signed-ticket',
+      actorUserId: authenticatedUser.id,
+      expectedRevision: 3,
+    });
+  });
+
+  it('should_not_publish_a_test_without_a_valid_access_token', async () => {
+    const response = await execute(
+      'mutation { publishLearningTest(testId: "test-5", expectedRevision: 1, ticket: "signed-ticket") { testId versionNumber } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    const result = z
+      .object({ errors: z.array(z.object({ message: z.string() })) })
+      .parse(response.payload);
+    expect(result.errors.length).toBeGreaterThan(0);
+    expect(publishTestExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_change_test_visibility_for_the_authenticated_user', async () => {
+    changeVisibilityExecute.mockResolvedValue({
+      testId: 'test-6',
+      visibility: 'PUBLIC',
+      accessRevision: 2,
+    });
+
+    const response = await execute(
+      'mutation ChangeVisibility($testId: ID!, $visibility: LearningTestVisibility!) { changeLearningTestVisibility(testId: $testId, visibility: $visibility, expectedAccessRevision: 1, ticket: "signed-ticket") { testId visibility accessRevision } }',
+      { testId: 'test-6', visibility: 'PUBLIC' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      z
+        .object({
+          data: z.object({
+            changeLearningTestVisibility: z.object({
+              testId: z.string(),
+              visibility: z.enum(['PRIVATE', 'PUBLIC', 'UNLISTED']),
+              accessRevision: z.number(),
+            }),
+          }),
+        })
+        .parse(response.payload),
+    ).toEqual({
+      data: {
+        changeLearningTestVisibility: {
+          testId: 'test-6',
+          visibility: 'PUBLIC',
+          accessRevision: 2,
+        },
+      },
+    });
+    expect(changeVisibilityExecute).toHaveBeenCalledWith({
+      testId: 'test-6',
+      ticket: 'signed-ticket',
+      expectedAccessRevision: 1,
+      actorUserId: authenticatedUser.id,
+      visibility: 'PUBLIC',
+    });
+  });
+
+  it('should_reject_an_unknown_visibility_at_the_graphql_boundary', async () => {
+    const response = await execute(
+      'mutation { changeLearningTestVisibility(testId: "test-7", visibility: "EVERYONE", expectedAccessRevision: 1, ticket: "signed-ticket") { testId visibility accessRevision } }',
+    );
+
+    expect(response.status).toBe(400);
+    expect(changeVisibilityExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_issue_a_guest_opening_ticket_without_authentication', async () => {
+    issueOpeningTicketExecute.mockReturnValue({
+      ticket: 'signed-ticket',
+      admissionDeadline: Date.now() + 1000,
+    });
+
+    const response = await execute(
+      'mutation { issueLearningTestOpeningTicket(testId: "test-8") { ticket } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      z
+        .object({
+          data: z.object({
+            issueLearningTestOpeningTicket: z.object({ ticket: z.string() }),
+          }),
+        })
+        .parse(response.payload),
+    ).toEqual({ data: { issueLearningTestOpeningTicket: { ticket: 'signed-ticket' } } });
+    expect(issueOpeningTicketExecute).toHaveBeenCalledWith({ testId: 'test-8' });
+  });
+
+  it('should_bind_an_opening_ticket_request_to_the_authenticated_user', async () => {
+    issueOpeningTicketExecute.mockReturnValue({
+      ticket: 'signed-user-ticket',
+      admissionDeadline: Date.now() + 1000,
+    });
+
+    const response = await execute(
+      'mutation { issueLearningTestOpeningTicket(testId: "test-9") { ticket } }',
+    );
+
+    expect(response.status).toBe(200);
+    expect(issueOpeningTicketExecute).toHaveBeenCalledWith({
+      testId: 'test-9',
+      actorUserId: authenticatedUser.id,
+    });
+  });
+
+  it('should_rate_limit_opening_ticket_issuance', async () => {
+    issueOpeningTicketExecute.mockReturnValue({
+      ticket: 'signed-ticket',
+      admissionDeadline: Date.now() + 1000,
+    });
+    const responses = [];
+    for (let index = 0; index < 11; index += 1) {
+      responses.push(
+        await execute(
+          'mutation { issueLearningTestOpeningTicket(testId: "test-rate-limit") { ticket } }',
+          undefined,
+          false,
+        ),
+      );
+    }
+
+    const finalResponse = responses[responses.length - 1];
+    if (finalResponse === undefined) throw new Error('Expected a rate-limit response');
+    expect(finalResponse.status).toBe(200);
+    expect(
+      z
+        .object({ errors: z.array(z.object({ message: z.string() })) })
+        .safeParse(finalResponse.payload).success,
+    ).toBe(true);
+    expect(issueOpeningTicketExecute).toHaveBeenCalledTimes(10);
+  });
+
+  it('should_open_a_test_with_its_ticket_and_return_only_the_player_projection', async () => {
+    const expiresAt = new Date('2026-11-10T12:00:00.000Z');
+    openTestExecute.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-capability',
+      expiresAt,
+      content: {
+        schemaVersion: 1,
+        title: 'Public test',
+        description: '',
+        groups: [],
+      },
+    });
+
+    const response = await execute(
+      'mutation OpenTest($testId: ID!, $ticket: String!) { openLearningTest(testId: $testId, ticket: $ticket) { openingId openingCapability expiresAt content } }',
+      { testId: 'test-10', ticket: 'signed-ticket' },
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      z
+        .object({
+          data: z.object({
+            openLearningTest: z.object({
+              openingId: z.string(),
+              openingCapability: z.string().nullable(),
+              expiresAt: z.string(),
+              content: z.unknown(),
+            }),
+          }),
+        })
+        .parse(response.payload),
+    ).toEqual({
+      data: {
+        openLearningTest: {
+          openingId: 'opening-1',
+          openingCapability: 'guest-capability',
+          expiresAt: expiresAt.toISOString(),
+          content: {
+            schemaVersion: 1,
+            title: 'Public test',
+            description: '',
+            groups: [],
+          },
+        },
+      },
+    });
+    expect(openTestExecute).toHaveBeenCalledWith({
+      testId: 'test-10',
+      ticket: 'signed-ticket',
+      actorUserId: undefined,
+      excludeFromViewCount: false,
+    });
+  });
+  it('should_translate_domain_errors_when_a_use_case_rejects', async () => {
+    createExecute.mockRejectedValueOnce(new ConflictException('Revision conflict'));
+    const response = await execute('mutation { createLearningTest { testId revision } }');
+    expect(response.payload).toMatchObject({
+      errors: [{ message: 'Revision conflict', extensions: { code: 'CONFLICT' } }],
+    });
+  });
+
+  it('should_redact_unexpected_errors_when_a_use_case_fails', async () => {
+    createExecute.mockRejectedValueOnce(new Error('SECRET DATABASE DETAIL'));
+    const response = await execute('mutation { createLearningTest { testId revision } }');
+    expect(response.payload).toMatchObject({
+      errors: [{ message: 'Internal server error', extensions: { code: 'INTERNAL_SERVER_ERROR' } }],
+    });
+    expect(JSON.stringify(response.payload)).not.toContain('SECRET DATABASE DETAIL');
+  });
+
+  it('should_reject_untrusted_cookie_requests_before_executing_a_mutation', async () => {
+    const response = await fetch(`${origin}/graphql`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://evil.test',
+        cookie: 'access_token=ignored',
+      },
+      body: JSON.stringify({ query: 'mutation { createLearningTest { testId revision } }' }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const payload: unknown = await response.json();
+    expect(payload).toMatchObject({ errors: [{ extensions: { code: 'FORBIDDEN' } }] });
+    expect(createExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_issue_publication_and_visibility_tickets_for_the_authenticated_owner', async () => {
+    authoringTicketExecute.mockReturnValue({
+      ticket: 'authoring-ticket',
+      admissionDeadline: Date.now() + 1000,
+    });
+    const published = await execute(
+      'mutation { issueLearningTestPublicationTicket(testId: "test-1", expectedRevision: 4) { ticket } }',
+    );
+    expect(published.payload).toMatchObject({
+      data: { issueLearningTestPublicationTicket: { ticket: 'authoring-ticket' } },
+    });
+    expect(authoringTicketExecute).toHaveBeenCalledWith(
+      { operationName: 'PUBLISH_TEST', testId: 'test-1', revision: 4 },
+      authenticatedUser.id,
+    );
+    const visibility = await execute(
+      'mutation { issueLearningTestVisibilityTicket(testId: "test-1", expectedAccessRevision: 2, visibility: PRIVATE) { ticket } }',
+    );
+    expect(visibility.payload).toMatchObject({
+      data: { issueLearningTestVisibilityTicket: { ticket: 'authoring-ticket' } },
+    });
+    expect(authoringTicketExecute).toHaveBeenCalledWith(
+      {
+        operationName: 'CHANGE_TEST_VISIBILITY',
+        testId: 'test-1',
+        revision: 2,
+        visibility: 'PRIVATE',
+      },
+      authenticatedUser.id,
+    );
+  });
+
+  it('should_deny_anonymous_authoring_ticket_requests', async () => {
+    const response = await execute(
+      'mutation { issueLearningTestPublicationTicket(testId: "test-1", expectedRevision: 4) { ticket } }',
+      undefined,
+      false,
+    );
+    expect(response.payload).toMatchObject({ errors: [{ extensions: { code: 'UNAUTHORIZED' } }] });
+    expect(authoringTicketExecute).not.toHaveBeenCalled();
+  });
+  it('should_hide_database_details_from_graphql_errors', async () => {
+    createExecute.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('SENSITIVE DATABASE DETAIL', {
+        code: 'P9999',
+        clientVersion: '7.9.1',
+      }),
+    );
+    const response = await execute('mutation { createLearningTest { testId revision } }');
+    expect(response.payload).toMatchObject({
+      errors: [{ message: 'Internal server error', extensions: { code: 'INTERNAL_SERVER_ERROR' } }],
+    });
+    expect(JSON.stringify(response.payload)).not.toContain('SENSITIVE DATABASE DETAIL');
+  });
+});

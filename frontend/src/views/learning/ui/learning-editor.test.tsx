@@ -1,0 +1,484 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { toast } from 'sonner'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LearningApiError, learningApi } from '../api/learning-api'
+import { LearningEditor } from './learning-editor'
+
+const mocks = vi.hoisted(() => ({ push: vi.fn<(path: string) => void>() }))
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
+}))
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
+vi.mock('@/entities/user', () => ({
+  AUTH_STATE_STATUS: {
+    LOADING: 'loading',
+    GUEST: 'guest',
+    AUTHENTICATED: 'authenticated',
+    ERROR: 'error',
+  },
+  useCurrentUserState: () => ({
+    authState: { status: 'authenticated', user: { id: 'author-1' } },
+    refetch: vi.fn(),
+  }),
+}))
+
+const draftContent = {
+  schemaVersion: 1 as const,
+  title: 'Initial title',
+  description: '',
+  groups: [],
+}
+
+function renderEditor() {
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+  })
+  const view = render(
+    <NuqsTestingAdapter hasMemory>
+      <QueryClientProvider client={client}>
+        <LearningEditor testId='test-1' />
+      </QueryClientProvider>
+    </NuqsTestingAdapter>
+  )
+  return { ...view, client }
+}
+
+describe('LearningEditor', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(learningApi, 'getDraft')
+      .mockResolvedValueOnce({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: draftContent,
+      })
+      .mockResolvedValueOnce({
+        testId: 'test-1',
+        revision: 5,
+        accessRevision: 2,
+        content: { ...draftContent, title: 'Updated by another editor' },
+      })
+    vi.spyOn(learningApi, 'saveDraft').mockRejectedValue(
+      new LearningApiError(
+        'Draft revision changed; reload before saving',
+        'CONFLICT'
+      )
+    )
+  })
+
+  it('should_keep_local_edits_on_revision_conflict_and_load_latest_only_after_confirmation', async () => {
+    renderEditor()
+    const title = await screen.findByRole('textbox', { name: 'Title' })
+    fireEvent.change(title, { target: { value: 'My local title' } })
+
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Publish saved version' })
+    ).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    expect(
+      await screen.findByText('This draft changed elsewhere')
+    ).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
+      'My local title'
+    )
+    expect(toast.error).toHaveBeenCalledWith(
+      'Draft revision changed; reload before saving'
+    )
+    expect(learningApi.saveDraft).toHaveBeenCalledWith('test-1', 4, {
+      schemaVersion: 1,
+      title: 'My local title',
+      description: '',
+      groups: [],
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load latest draft' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Load the latest saved draft and discard the edits in this tab?'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
+        'Updated by another editor'
+      )
+    )
+    expect(
+      screen.queryByText('This draft changed elsewhere')
+    ).not.toBeInTheDocument()
+  })
+
+  it('should_lock_editor_inputs_while_loading_the_confirmed_latest_draft', async () => {
+    let completeLatest:
+      | ((draft: Awaited<ReturnType<typeof learningApi.getDraft>>) => void)
+      | undefined
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValueOnce({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: draftContent,
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            completeLatest = resolve
+          })
+      )
+    renderEditor()
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), {
+      target: { value: 'My local edit' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    await screen.findByText('This draft changed elsewhere')
+    fireEvent.click(screen.getByRole('button', { name: 'Load latest draft' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Title' })).toBeDisabled()
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Loading latest draft…'
+    )
+
+    await act(async () => {
+      completeLatest?.({
+        testId: 'test-1',
+        revision: 5,
+        accessRevision: 3,
+        content: { ...draftContent, title: 'Latest saved title' },
+      })
+    })
+
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
+      'Latest saved title'
+    )
+  })
+
+  it('should_confirm_removing_a_named_group_even_when_it_has_no_questions_or_shared_text', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          ...draftContent,
+          groups: [
+            {
+              groupId: 'group-1',
+              title: 'Named section',
+              instruction: { schemaVersion: 1, type: 'doc', content: [] },
+              material: { schemaVersion: 1, type: 'doc', content: [] },
+              questions: [],
+            },
+          ],
+        },
+      })
+    renderEditor()
+    await screen.findByText('Group 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove group' }))
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Delete this group and its 0 question(s)'
+    )
+  })
+
+  it('should_keep_the_editor_open_until_a_publication_retry_ticket_is_resolved', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    let completeVisibility:
+      | ((result: {
+          testId: string
+          accessRevision: number
+          visibility: 'PUBLIC'
+        }) => void)
+      | undefined
+    vi.spyOn(learningApi, 'issueVisibilityTicket').mockResolvedValue({
+      ticket: 'visibility-ticket',
+    })
+    vi.spyOn(learningApi, 'changeVisibility').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          completeVisibility = resolve
+        })
+    )
+    renderEditor()
+    const select = await screen.findByRole('combobox', {
+      name: 'Set visibility',
+    })
+    fireEvent.click(select)
+    fireEvent.click(await screen.findByRole('option', { name: 'Public' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change visibility' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await screen.findByRole('button', { name: 'Changing…' })
+    fireEvent.click(screen.getByRole('link', { name: 'View test' }))
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Leaving now will discard the operation ticket needed to retry safely.'
+    )
+    expect(mocks.push).not.toHaveBeenCalled()
+    await act(async () => {
+      completeVisibility?.({
+        testId: 'test-1',
+        accessRevision: 3,
+        visibility: 'PUBLIC',
+      })
+    })
+  })
+
+  it('should_not_show_a_save_success_toast_after_the_editor_unmounts', async () => {
+    let completeSave:
+      ((result: { testId: string; revision: number }) => void) | undefined
+    vi.spyOn(learningApi, 'saveDraft').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          completeSave = resolve
+        })
+    )
+    const view = renderEditor()
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Saved title' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(learningApi.saveDraft).toHaveBeenCalledTimes(1))
+    view.unmount()
+
+    await act(async () => {
+      completeSave?.({ testId: 'test-1', revision: 5 })
+    })
+
+    expect(toast.success).not.toHaveBeenCalledWith('Draft saved.')
+  })
+
+  it('should_not_show_visibility_success_after_the_editor_unmounts', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    let completeVisibility:
+      | ((result: {
+          testId: string
+          accessRevision: number
+          visibility: 'PUBLIC'
+        }) => void)
+      | undefined
+    vi.spyOn(learningApi, 'issueVisibilityTicket').mockResolvedValue({
+      ticket: 'visibility-ticket',
+    })
+    vi.spyOn(learningApi, 'changeVisibility').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          completeVisibility = resolve
+        })
+    )
+    const view = renderEditor()
+    const select = await screen.findByRole('combobox', {
+      name: 'Set visibility',
+    })
+    fireEvent.click(select)
+    fireEvent.click(await screen.findByRole('option', { name: 'Public' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change visibility' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await screen.findByRole('button', { name: 'Changing…' })
+    view.unmount()
+
+    await act(async () => {
+      completeVisibility?.({
+        testId: 'test-1',
+        accessRevision: 3,
+        visibility: 'PUBLIC',
+      })
+    })
+
+    expect(toast.success).not.toHaveBeenCalledWith(
+      'Visibility changed to public.'
+    )
+  })
+
+  it('should_keep_local_edits_savable_when_refresh_after_visibility_change_fails', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValueOnce({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: draftContent,
+      })
+      .mockRejectedValueOnce(new Error('Refresh failed'))
+    vi.spyOn(learningApi, 'issueVisibilityTicket').mockResolvedValue({
+      ticket: 'visibility-ticket',
+    })
+    vi.spyOn(learningApi, 'changeVisibility').mockResolvedValue({
+      testId: 'test-1',
+      accessRevision: 3,
+      visibility: 'PUBLIC',
+    })
+
+    renderEditor()
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), {
+      target: { value: 'My local edit' },
+    })
+    const select = screen.getByRole('combobox', { name: 'Set visibility' })
+    fireEvent.click(select)
+    fireEvent.click(await screen.findByRole('option', { name: 'Public' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change visibility' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+
+    expect(
+      await screen.findByText(/current revision could not be loaded/u)
+    ).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
+      'My local edit'
+    )
+    expect(
+      screen.queryByText('This draft changed elsewhere')
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled()
+  })
+
+  it('should_show_the_editor_skeleton_without_editable_fields_until_the_draft_is_loaded', async () => {
+    let complete:
+      | ((draft: Awaited<ReturnType<typeof learningApi.getDraft>>) => void)
+      | undefined
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            complete = resolve
+          })
+      )
+    renderEditor()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading test editor')
+    expect(
+      screen.queryByRole('textbox', { name: 'Title' })
+    ).not.toBeInTheDocument()
+    await waitFor(() => expect(learningApi.getDraft).toHaveBeenCalledTimes(1))
+    await act(async () => {
+      complete?.({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: draftContent,
+      })
+    })
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue(
+      'Initial title'
+    )
+  })
+
+  it('should_keep_the_visibility_select_controlled_when_a_value_is_chosen', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const scrollIntoViewDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView'
+    )
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    renderEditor()
+    const select = await screen.findByRole('combobox', {
+      name: 'Set visibility',
+    })
+    fireEvent.click(select)
+    fireEvent.click(await screen.findByRole('option', { name: 'Public' }))
+
+    await waitFor(() => expect(select).toHaveTextContent('Public'))
+    expect(consoleError.mock.calls.flat().join(' ')).not.toMatch(
+      /Select is changing from (un)?controlled/u
+    )
+    consoleError.mockRestore()
+    if (scrollIntoViewDescriptor)
+      Object.defineProperty(
+        HTMLElement.prototype,
+        'scrollIntoView',
+        scrollIntoViewDescriptor
+      )
+    else delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
+  })
+
+  it('should_refresh_publication_issues_as_the_author_fixes_the_draft', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: { ...draftContent, title: '' },
+      })
+    renderEditor()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Publish saved version' })
+    )
+    expect(await screen.findByText('Enter a title.')).toBeInTheDocument()
+    expect(screen.getByText('Add at least one question.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'A complete title' },
+    })
+
+    await waitFor(() =>
+      expect(screen.queryByText('Enter a title.')).not.toBeInTheDocument()
+    )
+    expect(screen.getByText('Add at least one question.')).toBeInTheDocument()
+  })
+
+  it('should_preserve_local_edits_when_the_saved_draft_is_refetched', async () => {
+    const { client } = renderEditor()
+    const title = await screen.findByRole('textbox', { name: 'Title' })
+    fireEvent.change(title, { target: { value: 'Unsaved local title' } })
+
+    await act(() =>
+      client.invalidateQueries({
+        queryKey: ['learning-test-draft', 'author-1', 'test-1'],
+      })
+    )
+
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
+      'Unsaved local title'
+    )
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+  })
+
+  it('should_keep_newer_edits_dirty_when_an_earlier_save_finishes', async () => {
+    let completeSave:
+      ((value: { testId: string; revision: number }) => void) | undefined
+    vi.mocked(learningApi.saveDraft).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          completeSave = resolve
+        })
+    )
+    renderEditor()
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Saved snapshot' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(learningApi.saveDraft).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Newer local edit' },
+    })
+
+    await act(async () => {
+      completeSave?.({ testId: 'test-1', revision: 5 })
+    })
+
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
+      'Newer local edit'
+    )
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Draft saved.')
+    )
+  })
+})

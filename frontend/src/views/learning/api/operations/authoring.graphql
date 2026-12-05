@@ -1,0 +1,89 @@
+mutation CreateLearningTest {
+  createLearningTest {
+    testId
+    revision
+  }
+}
+
+query LearningTestDraft($testId: ID!) {
+  learningTestDraft(testId: $testId) {
+    testId
+    revision
+    accessRevision
+    content
+  }
+}
+
+mutation SaveLearningTestDraft(
+  $testId: ID!
+  $expectedRevision: Int!
+  $content: LearningJSON!
+) {
+  saveLearningTestDraft(
+    testId: $testId
+    expectedRevision: $expectedRevision
+    content: $content
+  ) {
+    testId
+    revision
+  }
+}
+
+mutation IssueLearningTestPublicationTicket(
+  $testId: ID!
+  $expectedRevision: Int!
+) {
+  issueLearningTestPublicationTicket(
+    testId: $testId
+    expectedRevision: $expectedRevision
+  ) {
+    ticket
+  }
+}
+
+mutation PublishLearningTest(
+  $testId: ID!
+  $expectedRevision: Int!
+  $ticket: String!
+) {
+  publishLearningTest(
+    testId: $testId
+    expectedRevision: $expectedRevision
+    ticket: $ticket
+  ) {
+    testId
+    versionNumber
+  }
+}
+
+mutation IssueLearningTestVisibilityTicket(
+  $testId: ID!
+  $expectedAccessRevision: Int!
+  $visibility: LearningTestVisibility!
+) {
+  issueLearningTestVisibilityTicket(
+    testId: $testId
+    expectedAccessRevision: $expectedAccessRevision
+    visibility: $visibility
+  ) {
+    ticket
+  }
+}
+
+mutation ChangeLearningTestVisibility(
+  $testId: ID!
+  $expectedAccessRevision: Int!
+  $visibility: LearningTestVisibility!
+  $ticket: String!
+) {
+  changeLearningTestVisibility(
+    testId: $testId
+    expectedAccessRevision: $expectedAccessRevision
+    visibility: $visibility
+    ticket: $ticket
+  ) {
+    testId
+    visibility
+    accessRevision
+  }
+}

@@ -1,3 +1,5 @@
+import type { GqlContextType } from '@nestjs/graphql';
+import { GraphQLError } from 'graphql';
 import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
@@ -5,7 +7,16 @@ import type { Request, Response } from 'express';
 export class UnexpectedExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(UnexpectedExceptionFilter.name);
 
-  catch(exception: unknown, host: ArgumentsHost): void {
+  catch(exception: unknown, host: ArgumentsHost): void | GraphQLError {
+    if (host.getType<GqlContextType>() === 'graphql') {
+      this.logger.error({
+        message: 'Unhandled GraphQL request failed',
+        failureCategory: this.failureCategory(exception),
+      });
+      return new GraphQLError('Internal server error', {
+        extensions: { code: 'INTERNAL_SERVER_ERROR' },
+      });
+    }
     const context = host.switchToHttp();
     const request = context.getRequest<Request>();
     const response = context.getResponse<Response>();

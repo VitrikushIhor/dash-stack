@@ -1,8 +1,8 @@
 # ADR-0010: Version Learning publications and retain independent exercise copies
 
-- Status: Proposed — product baseline agreed; runtime schema and dependency changes pending approval
+- Status: Accepted — implementation in progress
 - Date: 2026-10-07
-- Updated: 2026-10-13
+- Updated: 2026-11-11
 - Scope: New Learning Tests/Topics module and necessary platform integrations
 - Specification: [Learning v1](../specs/learning/FEATURE-SPEC-learning.md)
 - Delivery: [Implementation plan](../specs/learning/IMPLEMENTATION-PLAN-learning.md)
@@ -15,7 +15,7 @@ Users need standalone tests and topic pages with independently submitted exercis
 
 Existing Vocabulary supplies useful patterns for use cases, repository ports, editor concurrency and idempotency, but it is not this module's domain model. Existing organization roles do not grant platform moderation rights. The current storage model and public image delivery cannot by themselves satisfy independent retention and private Learning media access.
 
-This ADR proposes the technical realization of the agreed specification. It records alternatives and tradeoffs; it is not an applied Prisma migration or approved package list. Open policies are tracked in the specification rather than assigned arbitrary defaults here.
+This ADR records the technical realization of the agreed specification, including alternatives and tradeoffs. The Learning foundation schema and backend dependencies are implemented; later product flows remain in progress. Open policies are tracked in the specification rather than assigned arbitrary defaults here.
 
 ## Decision
 
@@ -162,7 +162,7 @@ Required constraints include version-to-resource membership, one draft per resou
 
 More records and explicit transitions are required than for mutable CRUD, but publications, attempts, and copies have independent lifetimes. Storage cleanup and moderation become coordinated workflows. GraphQL adapters need specific authorization, error mapping, query bounds, and frontend session handling; domain rules remain transport-independent.
 
-Immutable versions do not imply infinite retention. The agreed authenticated windows are three days for completed results, with no unfinished attempt storage; guest opening authorization expires 24 hours from opening, and submitted guest results expire 24 hours from submission, without recovery after close/reload/leave. The first administrator is seed-assigned. Enforce agreed content/image limits at all mutation boundaries. Source-picker product rules are resolved. Product policies are agreed; the consolidated schema proposal supplies capability delivery, replay enforcement, document budgets and moderation coordination for review. No migration/package/infra change is authorized by this proposed ADR.
+Immutable versions do not imply infinite retention. The agreed authenticated windows are three days for completed results, with no unfinished attempt storage; guest opening authorization expires 24 hours from opening, and submitted guest results expire 24 hours from submission, without recovery after close/reload/leave. The first administrator is seed-assigned. Enforce agreed content/image limits at all mutation boundaries. Source-picker product rules are resolved. Product policies are agreed; the consolidated schema proposal supplies capability delivery, replay enforcement, document budgets and moderation coordination for review. Migration, package, and infrastructure changes require separate review.
 
 ## Validation required
 
@@ -180,3 +180,7 @@ Read-only references that motivated integration boundaries; these files are not 
 - [Current Prisma models](../../backend/prisma/schema.prisma)
 - [Existing S3 provider](../../backend/src/storage/providers/s3-storage.provider.ts)
 - [Frontend REST proxy URL construction](../../frontend/src/shared/api/proxy/proxy-upstream.ts)
+
+### Implementation clarification — authoring retries (2026-11-10)
+
+Publication and visibility mutations reuse the signed operation ticket and existing `LearningReceipt` storage. Tickets bind the authenticated actor, operation, test and canonical revision/visibility payload. The transaction checks current access, replays an eligible receipt, or checks the expected revision and commits the mutation with its receipt. Visibility replays acknowledge their original outcome without restoring historical access state. Expired tickets without receipts cannot execute again after cleanup. This extends the agreed opening retry mechanism without a new database table or migration. The draft editor response includes `accessRevision` for optimistic access updates.

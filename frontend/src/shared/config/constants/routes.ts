@@ -47,6 +47,10 @@ export const ROUTES = {
   vocabDeckLearn: (id: string) => `/vocab/decks/${id}/learn`,
   vocabMatch: (id: string) => `/vocab/decks/${id}/match`,
 
+  learningTests: '/learning/tests',
+  learningTestNew: '/learning/tests/new',
+  learningResults: '/learning/results',
+
   // Legal
   terms: '/terms',
   privacy: '/privacy',

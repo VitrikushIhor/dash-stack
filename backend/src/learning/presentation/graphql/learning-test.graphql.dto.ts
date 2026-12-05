@@ -1,0 +1,130 @@
+import { Field, GraphQLISODateTime, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
+import type { CreatedLearningTest } from '../../application/ports/learning-test-creation.repository.port';
+import type { SavedLearningTestDraft } from '../../application/ports/learning-test-draft.repository.port';
+import type { PublishedLearningTest } from '../../application/ports/learning-test-publication.repository.port';
+import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
+import {
+  LEARNING_TEST_VISIBILITY,
+  type LearningTestVisibility,
+} from '../../domain/enums/learning-test-visibility';
+import type { ChangedLearningTestVisibility } from '../../application/ports/learning-test-visibility.repository.port';
+import type { OpenedLearningTest } from '../../application/dto/opened-learning-test';
+import type { LearningTestPlayerContent } from '../../application/dto/learning-test-player-content';
+import type { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
+import { LearningJsonScalar } from './learning-json.scalar';
+
+export const LearningTestVisibilityGraphqlEnum = LEARNING_TEST_VISIBILITY;
+registerEnumType(LearningTestVisibilityGraphqlEnum, { name: 'LearningTestVisibility' });
+
+@ObjectType('CreatedLearningTest')
+export class CreatedLearningTestGraphqlDto implements CreatedLearningTest {
+  @Field(() => ID)
+  testId!: string;
+
+  @Field(() => Int)
+  revision!: number;
+}
+
+@ObjectType('SavedLearningTestDraft')
+export class SavedLearningTestDraftGraphqlDto implements SavedLearningTestDraft {
+  @Field(() => ID)
+  testId!: string;
+
+  @Field(() => Int)
+  revision!: number;
+}
+
+@ObjectType('PublishedLearningTest')
+export class PublishedLearningTestGraphqlDto implements PublishedLearningTest {
+  @Field(() => ID)
+  testId!: string;
+
+  @Field(() => Int)
+  versionNumber!: number;
+}
+
+@ObjectType('ChangedLearningTestVisibility')
+export class ChangedLearningTestVisibilityGraphqlDto implements ChangedLearningTestVisibility {
+  @Field(() => ID)
+  testId!: string;
+
+  @Field(() => LearningTestVisibilityGraphqlEnum)
+  visibility!: LearningTestVisibility;
+
+  @Field(() => Int)
+  accessRevision!: number;
+}
+
+@ObjectType('LearningTestOpeningTicket')
+export class LearningTestOpeningTicketGraphqlDto {
+  @Field()
+  ticket!: string;
+}
+
+@ObjectType('LearningTestSubmissionTicket')
+export class LearningTestSubmissionTicketGraphqlDto {
+  @Field()
+  ticket!: string;
+}
+
+@ObjectType('SubmittedLearningTest')
+export class SubmittedLearningTestGraphqlDto implements Awaited<
+  ReturnType<SubmitLearningTestUseCase['execute']>
+> {
+  @Field(() => ID)
+  attemptId!: string;
+
+  @Field(() => String, { nullable: true })
+  resultCapability!: string | null;
+
+  @Field(() => GraphQLISODateTime)
+  submittedAt!: Date;
+
+  @Field(() => GraphQLISODateTime)
+  expiresAt!: Date;
+
+  @Field(() => LearningJsonScalar)
+  content!: LearningTestPlayerContent;
+
+  @Field(() => LearningJsonScalar)
+  score!: Awaited<ReturnType<SubmitLearningTestUseCase['execute']>>['score'];
+
+  @Field(() => LearningJsonScalar)
+  questions!: Awaited<ReturnType<SubmitLearningTestUseCase['execute']>>['questions'];
+}
+
+@ObjectType('LearningTestAuthoringTicket')
+export class LearningTestAuthoringTicketGraphqlDto {
+  @Field()
+  ticket!: string;
+}
+
+@ObjectType('OpenedLearningTest')
+export class OpenedLearningTestGraphqlDto implements OpenedLearningTest {
+  @Field(() => ID)
+  openingId!: string;
+
+  @Field(() => String, { nullable: true })
+  openingCapability!: string | null;
+
+  @Field(() => GraphQLISODateTime)
+  expiresAt!: Date;
+
+  @Field(() => LearningJsonScalar)
+  content!: LearningTestPlayerContent;
+}
+
+@ObjectType('LearningTestDraft')
+export class LearningTestDraftGraphqlDto {
+  @Field(() => ID)
+  testId!: string;
+
+  @Field(() => Int)
+  revision!: number;
+
+  @Field(() => Int)
+  accessRevision!: number;
+
+  @Field(() => LearningJsonScalar)
+  content!: LearningTestDraftContent;
+}

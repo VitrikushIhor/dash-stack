@@ -1,0 +1,97 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { learningApi } from '../api/learning-api'
+import {
+  isLearningOpeningTicketExpired,
+  learningErrorMessage,
+} from './learning-errors'
+
+export type OpenedLearningTest = Awaited<
+  ReturnType<typeof learningApi.openTest>
+>
+
+export function useLearningOpening(
+  testId: string,
+  enabled: boolean,
+  isActive: () => boolean
+) {
+  const [opened, setOpened] = useState<OpenedLearningTest | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const ticketRef = useRef<string | null>(null)
+  const requestRef = useRef<Promise<OpenedLearningTest> | null>(null)
+
+  const begin = useCallback(() => {
+    if (!requestRef.current) {
+      requestRef.current = (async () => {
+        const ticket =
+          ticketRef.current ??
+          (await learningApi.issueOpeningTicket(testId)).ticket
+        ticketRef.current = ticket
+        return learningApi.openTest(testId, ticket)
+      })()
+    }
+    return requestRef.current
+  }, [testId])
+
+  useEffect(() => {
+    if (!enabled) return
+    let mounted = true
+    void begin()
+      .then((response) => {
+        if (mounted && isActive()) {
+          setOpened(response)
+          setError(null)
+        }
+      })
+      .catch((failure: unknown) => {
+        if (isLearningOpeningTicketExpired(failure)) ticketRef.current = null
+        if (mounted && isActive())
+          setError(
+            learningErrorMessage(failure, 'The test could not be opened.')
+          )
+      })
+    return () => {
+      mounted = false
+    }
+  }, [begin, enabled, isActive])
+
+  const retry = () => {
+    if (!isActive()) {
+      window.location.reload()
+      return
+    }
+    requestRef.current = null
+    setError(null)
+    void begin()
+      .then((response) => {
+        if (isActive()) setOpened(response)
+      })
+      .catch((failure: unknown) => {
+        if (isLearningOpeningTicketExpired(failure)) ticketRef.current = null
+        if (isActive())
+          setError(
+            learningErrorMessage(failure, 'The test could not be opened.')
+          )
+      })
+  }
+  const reset = useCallback(() => {
+    ticketRef.current = null
+    requestRef.current = null
+    setOpened(null)
+    setError(null)
+  }, [])
+  const invalidate = useCallback(() => {
+    reset()
+    setError('Reopen this test to start a new attempt.')
+  }, [reset])
+
+  return {
+    opened,
+    error,
+    isLoading: enabled && !opened && !error,
+    retry,
+    reset,
+    invalidate,
+  }
+}

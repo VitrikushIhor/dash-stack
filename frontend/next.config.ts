@@ -56,6 +56,14 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: '*.unsplash.com',
       },
+      {
+        protocol: 'https',
+        hostname: 'o.quizlet.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'farm3.staticflickr.com',
+      },
       ...(env.AWS_CLOUDFRONT_DOMAIN
         ? [
             {

@@ -7,6 +7,8 @@ const PROTECTED_PATHS = [
   ROUTES.acceptInvite,
   ROUTES.createOrganization,
   ROUTES.vocabDeckNew,
+  ROUTES.learningTestNew,
+  ROUTES.learningResults,
 ]
 
 const AUTH_PATHS = [
@@ -31,7 +33,8 @@ export function isProtectedPath(pathname: string): boolean {
   return (
     PROTECTED_PATHS.some(
       (path) => pathname === path || pathname.startsWith(`${path}/`)
-    ) || /^\/vocab\/decks\/[^/]+\/edit(?:\/|$)/.test(pathname)
+    ) ||
+    /^\/(?:vocab\/decks|learning\/tests)\/[^/]+\/edit(?:\/|$)/.test(pathname)
   )
 }
 

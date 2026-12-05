@@ -16,8 +16,9 @@ import { StorageModule } from './storage/storage.module';
 import { UserModule } from './user/user.module';
 import { LabelModule } from './label/label.module';
 import { VocabModule } from './vocab/vocab.module';
+import { LearningModule } from './learning/learning.module';
 import config from './common/configs/config';
-import { validateAuthEnvironment } from './common/configs/auth-environment.validator';
+import { validateAppEnvironment } from './app-environment.validator';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'node:path';
 import { APP_GUARD } from '@nestjs/core';
@@ -28,6 +29,8 @@ import {
   serializeHttpResponse,
 } from './common/configs/http-log-serializers';
 import { databasePoolConfig } from './common/configs/database-pool-config';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 
 @Module({
   imports: [
@@ -35,7 +38,7 @@ import { databasePoolConfig } from './common/configs/database-pool-config';
       isGlobal: true,
       load: [config],
       envFilePath: '.env',
-      validate: validateAuthEnvironment,
+      validate: validateAppEnvironment,
     }),
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'uploads', 'images'),
@@ -94,7 +97,15 @@ import { databasePoolConfig } from './common/configs/database-pool-config';
     //     limit: 10,
     //   },
     // ]),
-
+    GraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      autoSchemaFile: true,
+      playground: false,
+      introspection: false,
+      csrfPrevention: true,
+      includeStacktraceInErrorResponses: false,
+      context: ({ req, res }) => ({ req, res }),
+    }),
     AuthModule,
     HealthModule,
     EmailModule,
@@ -105,6 +116,7 @@ import { databasePoolConfig } from './common/configs/database-pool-config';
     UserModule,
     LabelModule,
     VocabModule,
+    LearningModule,
   ],
   controllers: [AppController],
   providers: [

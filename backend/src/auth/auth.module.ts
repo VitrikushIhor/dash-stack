@@ -52,6 +52,9 @@ import { OneTimeTokenAdapter } from './infrastructure/security/one-time-token.ad
 // Infrastructure — Integrations
 import { AuthMailerAdapter } from './infrastructure/integrations/auth-mailer.adapter';
 import { Auth0ClientAdapter } from './infrastructure/integrations/auth0-client.adapter';
+import { GqlJwtAuthGuard } from './presentation/guards/gql-jwt-auth.guard';
+import { GqlOptionalJwtAuthGuard } from './presentation/guards/gql-optional-jwt-auth.guard';
+import { GqlThrottlerGuard } from './presentation/guards/gql-throttler.guard';
 
 @Module({
   imports: [
@@ -95,7 +98,9 @@ import { Auth0ClientAdapter } from './infrastructure/integrations/auth0-client.a
     // Presentation
     JwtStrategy,
     JwtAuthGuard,
-
+    GqlJwtAuthGuard,
+    GqlOptionalJwtAuthGuard,
+    GqlThrottlerGuard,
     // Use Cases
     SignupUseCase,
     LoginUseCase,
@@ -171,6 +176,9 @@ import { Auth0ClientAdapter } from './infrastructure/integrations/auth0-client.a
     ValidateUserUseCase,
     PrismaUserRepository,
     'UserRepositoryPort',
+    GqlJwtAuthGuard,
+    GqlOptionalJwtAuthGuard,
+    GqlThrottlerGuard,
   ],
 })
 export class AuthModule {}

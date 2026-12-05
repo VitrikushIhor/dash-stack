@@ -1,0 +1,91 @@
+import {
+  type LearningResult,
+  textFromDocument,
+} from '../model/learning-content'
+
+export function LearningTestResult({ result }: { result: LearningResult }) {
+  const percentage = result.score.percentage
+  const questions = new Map(
+    result.questions.map((question) => [question.questionId, question])
+  )
+  const questionNumbers = new Map(
+    result.content.groups
+      .flatMap((group) => group.questions)
+      .map((question, index) => [question.questionId, index + 1])
+  )
+  return (
+    <section className='space-y-5' aria-labelledby='result-heading'>
+      <header className='rounded-xl border p-5'>
+        <p className='text-muted-foreground text-sm'>Your result</p>
+        <h2 id='result-heading' className='mt-1 text-3xl font-semibold'>
+          {result.score.earnedPoints} / {result.score.maxPoints} points
+        </h2>
+        <p className='mt-1 text-lg'>{percentage}%</p>
+        <p className='text-muted-foreground mt-2 text-sm'>
+          Available until {new Date(result.expiresAt).toLocaleString()}
+        </p>
+      </header>
+      {result.content.groups.map((group) => (
+        <section
+          key={group.groupId}
+          className='space-y-4 rounded-xl border p-5'
+        >
+          <h3 className='text-xl font-semibold'>
+            {group.title || 'Questions'}
+          </h3>
+          {textFromDocument(group.instruction) && (
+            <p className='text-sm whitespace-pre-wrap'>
+              {textFromDocument(group.instruction)}
+            </p>
+          )}
+          {textFromDocument(group.material) && (
+            <div className='bg-muted/50 rounded-lg p-4 whitespace-pre-wrap'>
+              {textFromDocument(group.material)}
+            </div>
+          )}
+          {group.questions.map((question) => {
+            const answer = questions.get(question.questionId)
+            const selected = question.options.find(
+              (option) => option.optionId === answer?.selectedOptionId
+            )
+            const correct = question.options.find(
+              (option) => option.optionId === answer?.correctOptionId
+            )
+            return (
+              <article
+                key={question.questionId}
+                className='space-y-2 border-t pt-4'
+              >
+                <h4 className='font-medium whitespace-pre-wrap'>
+                  {questionNumbers.get(question.questionId)}.{' '}
+                  {textFromDocument(question.prompt)}
+                </h4>
+                <p
+                  className={
+                    answer?.isCorrect
+                      ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
+                      : 'text-destructive whitespace-pre-wrap'
+                  }
+                >
+                  Your answer:{' '}
+                  {selected ? textFromDocument(selected.label) : 'No answer'}
+                  {answer?.isCorrect ? ' · Correct' : ' · Incorrect'}
+                </p>
+                <p className='whitespace-pre-wrap'>
+                  Correct answer:{' '}
+                  {correct ? textFromDocument(correct.label) : 'Unavailable'}
+                </p>
+                {answer?.explanation &&
+                  textFromDocument(answer.explanation) && (
+                    <p className='bg-muted rounded-md p-3 text-sm whitespace-pre-wrap'>
+                      Explanation: {textFromDocument(answer.explanation)}
+                    </p>
+                  )}
+              </article>
+            )
+          })}
+        </section>
+      ))}
+    </section>
+  )
+}

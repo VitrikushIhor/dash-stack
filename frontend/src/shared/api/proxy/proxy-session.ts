@@ -13,7 +13,8 @@ import type {
 export async function handleUnauthorizedResponse(
   req: NextRequest,
   context: ProxyRequestContext,
-  response: Response
+  response: Response,
+  sendRequest: typeof sendUpstreamRequest = sendUpstreamRequest
 ): Promise<ProxySessionResult> {
   const cookiesToSet: PendingCookie[] = []
   const cookiesToDelete: string[] = []
@@ -58,7 +59,7 @@ export async function handleUnauthorizedResponse(
       }
 
       try {
-        const retryResponse = await sendUpstreamRequest(req, retryContext)
+        const retryResponse = await sendRequest(req, retryContext)
         return { response: retryResponse, cookiesToSet, cookiesToDelete }
       } catch {
         return {

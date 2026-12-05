@@ -1,0 +1,371 @@
+import { randomUUID } from 'node:crypto';
+import { PrismaService } from 'nestjs-prisma';
+import {
+  createIsolatedPostgres,
+  type IsolatedPostgres,
+} from '../../../common/testing/isolated-postgres';
+import {
+  ConflictException,
+  NotFoundException,
+  UnauthorizedException,
+} from '../../../common/exceptions/domain.exception';
+import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
+import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/prisma-learning-test-publication.repository';
+import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/prisma-learning-test-opening.repository';
+import { PrismaLearningTestSubmissionRepository } from '../../infrastructure/persistence/prisma-learning-test-submission.repository';
+import { PrismaLearningTestResultReader } from '../../infrastructure/persistence/prisma-learning-test-result.reader';
+import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
+import {
+  createAuthoringClaims,
+  createTestTicketService,
+} from '../fixtures/learning-operation-tickets';
+import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
+import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
+import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
+
+const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
+if (!databaseUrl) throw new Error('LEARNING_TEST_DATABASE_URL is required');
+const target = new URL(databaseUrl);
+if (
+  !['localhost', '127.0.0.1'].includes(target.hostname) ||
+  target.pathname !== '/learning_foundation_test'
+) {
+  throw new Error(
+    'Submission tests require the dedicated loopback learning_foundation_test database',
+  );
+}
+
+const doc = (text: string) =>
+  ({
+    schemaVersion: 1,
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  }) as const;
+const content = {
+  schemaVersion: 1,
+  title: 'Submission test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: 'First group',
+      instruction: doc('Choose'),
+      material: doc('Read'),
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: QUESTION_TYPE.SINGLE_CHOICE,
+          prompt: doc('Answer?'),
+          options: [
+            { optionId: 'a', label: doc('Correct') },
+            { optionId: 'b', label: doc('Wrong') },
+          ],
+          solution: { correctOptionId: 'a' },
+          explanation: doc('Because A'),
+        },
+      ],
+    },
+  ],
+} as const;
+const answers = [
+  { questionId: 'question-1', kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId: 'a' },
+] as const;
+
+describe('Learning test submission PostgreSQL', () => {
+  let database: IsolatedPostgres;
+  let prisma: PrismaService;
+  const tickets = createTestTicketService();
+  let opener: OpenLearningTestUseCase;
+  let submitter: SubmitLearningTestUseCase;
+  let resultReader: GetLearningTestResultUseCase;
+  const issuer = new IssueLearningTestSubmissionTicketUseCase(tickets);
+  let testId: string;
+
+  beforeAll(async () => {
+    database = await createIsolatedPostgres(databaseUrl);
+    prisma = database.prisma;
+    opener = new OpenLearningTestUseCase(
+      tickets,
+      new PrismaLearningTestOpeningRepository(prisma, tickets),
+    );
+    submitter = new SubmitLearningTestUseCase(
+      tickets,
+      new PrismaLearningTestSubmissionRepository(prisma, tickets),
+    );
+    resultReader = new GetLearningTestResultUseCase(
+      new PrismaLearningTestResultReader(prisma, tickets),
+    );
+  }, 60_000);
+
+  afterAll(async () => database?.close());
+
+  beforeEach(async () => {
+    const ownerId = randomUUID();
+    testId = randomUUID();
+    const lineageId = randomUUID();
+    await prisma.user.create({ data: { id: ownerId, email: `${ownerId}@example.test` } });
+    await prisma.learningLineage.create({ data: { id: lineageId, rootId: lineageId } });
+    await prisma.learningTest.create({
+      data: { id: testId, ownerUserId: ownerId, lineageId, visibility: 'PUBLIC' },
+    });
+    await prisma.learningTestDraft.create({ data: { testId } });
+    const saved = await new PrismaLearningTestDraftRepository(prisma).saveOwnedDraft({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: 0,
+      content,
+    });
+    await new PrismaLearningTestPublicationRepository(prisma).publishOwnedTest({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: saved.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TEST', testId, revision: saved.revision },
+        ownerId,
+      ),
+    });
+  });
+
+  async function openGuest() {
+    return opener.execute({
+      testId,
+      ticket: tickets.issueOpeningTicket(testId).ticket,
+      excludeFromViewCount: false,
+    });
+  }
+
+  it('should_create_one_completed_attempt_and_replay_the_same_result', async () => {
+    const opened = await openGuest();
+    const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+    const input = {
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers,
+      ticket,
+    };
+
+    const first = await submitter.execute(input);
+    const second = await submitter.execute(input);
+
+    expect(second).toEqual(first);
+    expect(first.score).toEqual({ earnedPoints: 1, maxPoints: 1, percentage: 100 });
+    expect(first.resultCapability).toBeTruthy();
+    expect(first.expiresAt.getTime() - first.submittedAt.getTime()).toBe(24 * 60 * 60 * 1000);
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
+    expect(await prisma.learningReceipt.count({ where: { operationName: 'SUBMIT_TEST' } })).toBe(1);
+  });
+
+  it('should_reject_a_new_submit_operation_for_an_already_completed_opening', async () => {
+    const opened = await openGuest();
+    const firstTicket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+    await submitter.execute({
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers,
+      ticket: firstTicket,
+    });
+    const nextTicket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+
+    await expect(
+      submitter.execute({
+        openingId: opened.openingId,
+        openingCapability: opened.openingCapability ?? undefined,
+        answers,
+        ticket: nextTicket,
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
+  });
+
+  it('should_recheck_visibility_and_preserve_no_attempt_on_denial', async () => {
+    const opened = await openGuest();
+    await prisma.learningTest.update({ where: { id: testId }, data: { visibility: 'PRIVATE' } });
+    const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+
+    await expect(
+      submitter.execute({
+        openingId: opened.openingId,
+        openingCapability: opened.openingCapability ?? undefined,
+        answers,
+        ticket,
+      }),
+    ).rejects.toThrow(NotFoundException);
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(0);
+  });
+
+  it('should_reject_wrong_guest_capability', async () => {
+    const opened = await openGuest();
+    const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+    await expect(
+      submitter.execute({
+        openingId: opened.openingId,
+        openingCapability: 'incorrect',
+        answers,
+        ticket,
+      }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('should_read_a_guest_result_only_with_the_page_capability', async () => {
+    const opened = await openGuest();
+    const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+    const submitted = await submitter.execute({
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers,
+      ticket,
+    });
+
+    const result = await resultReader.execute({
+      attemptId: submitted.attemptId,
+      resultCapability: submitted.resultCapability ?? undefined,
+    });
+
+    expect(result.score).toEqual(submitted.score);
+    expect(result.questions[0]?.explanation).toEqual(doc('Because A'));
+    await expect(
+      resultReader.execute({ attemptId: submitted.attemptId, resultCapability: 'wrong' }),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      resultReader.execute({ attemptId: randomUUID(), resultCapability: 'wrong' }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('should_deny_a_result_after_visibility_is_revoked', async () => {
+    const opened = await openGuest();
+    const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+    const submitted = await submitter.execute({
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers,
+      ticket,
+    });
+    await prisma.learningTest.update({ where: { id: testId }, data: { visibility: 'PRIVATE' } });
+
+    await expect(
+      resultReader.execute({
+        attemptId: submitted.attemptId,
+        resultCapability: submitted.resultCapability ?? undefined,
+      }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('should_return_the_latest_authenticated_result_within_retention', async () => {
+    const learnerId = randomUUID();
+    await prisma.user.create({ data: { id: learnerId, email: `${learnerId}@example.test` } });
+    const opened = await opener.execute({
+      testId,
+      ticket: tickets.issueOpeningTicket(testId, learnerId).ticket,
+      actorUserId: learnerId,
+      excludeFromViewCount: false,
+    });
+    const ticket = issuer.execute({
+      openingId: opened.openingId,
+      actorUserId: learnerId,
+      answers,
+    }).ticket;
+    const submitted = await submitter.execute({
+      openingId: opened.openingId,
+      actorUserId: learnerId,
+      answers,
+      ticket,
+    });
+
+    const direct = await resultReader.execute({
+      attemptId: submitted.attemptId,
+      actorUserId: learnerId,
+    });
+    const latest = await resultReader.latest({ testId, actorUserId: learnerId });
+
+    expect(direct).toEqual(submitted);
+    expect(latest?.attemptId).toBe(submitted.attemptId);
+    expect(submitted.expiresAt.getTime() - submitted.submittedAt.getTime()).toBe(
+      3 * 24 * 60 * 60 * 1000,
+    );
+    await expect(
+      resultReader.execute({ attemptId: submitted.attemptId, actorUserId: randomUUID() }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('should_conflict_when_a_ticket_is_reused_with_changed_answers', async () => {
+    const opened = await openGuest();
+    const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+    const input = {
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      ticket,
+    };
+    await submitter.execute({ ...input, answers });
+
+    await expect(
+      submitter.execute({ ...input, answers: [{ ...answers[0], selectedOptionId: 'b' }] }),
+    ).rejects.toThrow(ConflictException);
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
+  });
+
+  it('should_deduplicate_concurrent_submits_of_the_same_ticket', async () => {
+    const opened = await openGuest();
+    const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+    const input = {
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      ticket,
+      answers,
+    };
+
+    const [first, second] = await Promise.all([submitter.execute(input), submitter.execute(input)]);
+
+    expect(second).toEqual(first);
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
+  });
+
+  it('should_reject_submission_after_opening_expiry_without_creating_an_attempt', async () => {
+    const opened = await openGuest();
+    await prisma.learningOpening.update({
+      where: { id: opened.openingId },
+      data: {
+        createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+      },
+    });
+    const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+
+    await expect(
+      submitter.execute({
+        openingId: opened.openingId,
+        openingCapability: opened.openingCapability ?? undefined,
+        answers,
+        ticket,
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(0);
+  });
+
+  it('should_expire_an_authorized_result_without_extending_its_retention', async () => {
+    const opened = await openGuest();
+    const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
+    const input = {
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers,
+      ticket,
+    };
+    const submitted = await submitter.execute(input);
+    await prisma.learningAttempt.update({
+      where: { id: submitted.attemptId },
+      data: {
+        submittedAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+      },
+    });
+
+    await expect(
+      resultReader.execute({
+        attemptId: submitted.attemptId,
+        resultCapability: submitted.resultCapability ?? undefined,
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+    await expect(submitter.execute(input)).rejects.toThrow(UnauthorizedException);
+  });
+});
