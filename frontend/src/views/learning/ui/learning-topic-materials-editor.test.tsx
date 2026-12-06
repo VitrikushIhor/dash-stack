@@ -15,6 +15,54 @@ const materials: LearningMaterialDocument = {
 }
 
 describe('LearningTopicMaterialsEditor', () => {
+  it('should_move_focus_to_an_enabled_control_when_a_block_reaches_the_first_position', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
+    const { rerender } = render(
+      <LearningTopicMaterialsEditor materials={materials} onChange={onChange} />
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Move material block 2 up' })
+    )
+    const reordered = onChange.mock.calls[0]?.[0]
+    expect(reordered).toBeDefined()
+    if (!reordered) throw new Error('The reorder callback was not called')
+    rerender(
+      <LearningTopicMaterialsEditor materials={reordered} onChange={onChange} />
+    )
+
+    const focusedButton = screen.getByRole('button', {
+      name: 'Move material block 1 down',
+    })
+    expect(document.activeElement).toBe(focusedButton)
+    expect(focusedButton).toBeEnabled()
+  })
+
+  it('should_move_focus_to_an_enabled_control_when_a_block_reaches_the_last_position', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
+    const { rerender } = render(
+      <LearningTopicMaterialsEditor materials={materials} onChange={onChange} />
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Move material block 2 down' })
+    )
+    const reordered = onChange.mock.calls[0]?.[0]
+    expect(reordered).toBeDefined()
+    if (!reordered) throw new Error('The reorder callback was not called')
+    rerender(
+      <LearningTopicMaterialsEditor materials={reordered} onChange={onChange} />
+    )
+
+    const focusedButton = screen.getByRole('button', {
+      name: 'Move material block 3 up',
+    })
+    expect(document.activeElement).toBe(focusedButton)
+    expect(focusedButton).toBeEnabled()
+  })
+
   it('should_keep_the_moved_block_and_its_focused_controls_together', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn<(next: LearningMaterialDocument) => void>()

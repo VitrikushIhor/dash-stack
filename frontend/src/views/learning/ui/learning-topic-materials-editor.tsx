@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/core/button'
 import type {
   LearningMaterialBlock,
@@ -27,6 +27,20 @@ export function LearningTopicMaterialsEditor({
   const [blockIds, setBlockIds] = useState(() =>
     materials.content.map(() => crypto.randomUUID())
   )
+  const moveButtonRefs = useRef(
+    new Map<string, Partial<Record<'up' | 'down', HTMLButtonElement | null>>>()
+  )
+  const pendingMoveFocus = useRef<{
+    blockId: string
+    direction: 'up' | 'down'
+  } | null>(null)
+
+  useLayoutEffect(() => {
+    const pending = pendingMoveFocus.current
+    if (!pending) return
+    pendingMoveFocus.current = null
+    moveButtonRefs.current.get(pending.blockId)?.[pending.direction]?.focus()
+  }, [blockIds])
 
   const updateBlocks = (
     content: LearningMaterialBlock[],
@@ -41,6 +55,36 @@ export function LearningTopicMaterialsEditor({
       [...materials.content, block],
       [...blockIds, crypto.randomUUID()]
     )
+
+  const moveBlock = (index: number, offset: -1 | 1) => {
+    const destination = index + offset
+    const blockId = blockIds[index]
+    if (!blockId) return
+
+    pendingMoveFocus.current =
+      offset === -1 && destination === 0
+        ? { blockId, direction: 'down' }
+        : offset === 1 && destination === materials.content.length - 1
+          ? { blockId, direction: 'up' }
+          : null
+
+    updateBlocks(
+      moveItem(materials.content, index, offset),
+      moveItem(blockIds, index, offset)
+    )
+  }
+
+  const setMoveButtonRef =
+    (blockId: string, direction: 'up' | 'down') =>
+    (button: HTMLButtonElement | null) => {
+      const refs = moveButtonRefs.current.get(blockId) ?? {}
+      refs[direction] = button
+      if (refs.up == null && refs.down == null) {
+        moveButtonRefs.current.delete(blockId)
+      } else {
+        moveButtonRefs.current.set(blockId, refs)
+      }
+    }
 
   return (
     <section className='space-y-5 rounded-xl border p-5'>
@@ -57,86 +101,80 @@ export function LearningTopicMaterialsEditor({
         </p>
       )}
       <ol className='space-y-4'>
-        {materials.content.map((block, index) => (
-          <li
-            key={blockIds[index] ?? `material-${index}`}
-            className='rounded-lg border p-4'
-          >
-            <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
-              <h3 className='font-medium'>
-                {block.type === 'heading'
-                  ? `Heading ${block.level}`
-                  : block.type === 'bulletList' || block.type === 'orderedList'
-                    ? block.type === 'bulletList'
-                      ? 'Bulleted list'
-                      : 'Numbered list'
-                    : block.type === 'blockquote'
-                      ? 'Quote'
-                      : block.type === 'figure'
-                        ? 'Image'
-                        : 'Paragraph'}
-              </h3>
-              <div className='flex gap-1'>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='ghost'
-                  aria-label={`Move material block ${index + 1} up`}
-                  disabled={index === 0}
-                  onClick={() =>
-                    updateBlocks(
-                      moveItem(materials.content, index, -1),
-                      moveItem(blockIds, index, -1)
-                    )
-                  }
-                >
-                  Move up
-                </Button>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='ghost'
-                  aria-label={`Move material block ${index + 1} down`}
-                  disabled={index === materials.content.length - 1}
-                  onClick={() =>
-                    updateBlocks(
-                      moveItem(materials.content, index, 1),
-                      moveItem(blockIds, index, 1)
-                    )
-                  }
-                >
-                  Move down
-                </Button>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='ghost'
-                  aria-label={`Remove material block ${index + 1}`}
-                  onClick={() =>
-                    updateBlocks(
-                      materials.content.filter(
-                        (_, blockIndex) => blockIndex !== index
-                      ),
-                      blockIds.filter((_, blockIndex) => blockIndex !== index)
-                    )
-                  }
-                >
-                  Remove
-                </Button>
+        {materials.content.map((block, index) => {
+          const blockId = blockIds[index] ?? `material-${index}`
+
+          return (
+            <li key={blockId} className='rounded-lg border p-4'>
+              <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
+                <h3 className='font-medium'>
+                  {block.type === 'heading'
+                    ? `Heading ${block.level}`
+                    : block.type === 'bulletList' ||
+                        block.type === 'orderedList'
+                      ? block.type === 'bulletList'
+                        ? 'Bulleted list'
+                        : 'Numbered list'
+                      : block.type === 'blockquote'
+                        ? 'Quote'
+                        : block.type === 'figure'
+                          ? 'Image'
+                          : 'Paragraph'}
+                </h3>
+                <div className='flex gap-1'>
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant='ghost'
+                    aria-label={`Move material block ${index + 1} up`}
+                    disabled={index === 0}
+                    ref={setMoveButtonRef(blockId, 'up')}
+                    onClick={() => moveBlock(index, -1)}
+                  >
+                    Move up
+                  </Button>
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant='ghost'
+                    aria-label={`Move material block ${index + 1} down`}
+                    disabled={index === materials.content.length - 1}
+                    ref={setMoveButtonRef(blockId, 'down')}
+                    onClick={() => moveBlock(index, 1)}
+                  >
+                    Move down
+                  </Button>
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant='ghost'
+                    aria-label={`Remove material block ${index + 1}`}
+                    onClick={() =>
+                      updateBlocks(
+                        materials.content.filter(
+                          (_, blockIndex) => blockIndex !== index
+                        ),
+                        blockIds.filter((_, blockIndex) => blockIndex !== index)
+                      )
+                    }
+                  >
+                    Remove
+                  </Button>
+                </div>
               </div>
-            </div>
-            <LearningMaterialBlockEditor
-              block={block}
-              onChange={(nextBlock) =>
-                updateBlocks(
-                  materials.content.map((current, blockIndex) =>
-                    blockIndex === index ? nextBlock : current
+              <LearningMaterialBlockEditor
+                block={block}
+                onChange={(nextBlock) =>
+                  updateBlocks(
+                    materials.content.map((current, blockIndex) =>
+                      blockIndex === index ? nextBlock : current
+                    )
                   )
-                )
-              }
-            />
-          </li>
-        ))}
+                }
+              />
+            </li>
+          )
+        })}
       </ol>
       <div className='flex flex-wrap gap-2 border-t pt-4'>
         <Button
