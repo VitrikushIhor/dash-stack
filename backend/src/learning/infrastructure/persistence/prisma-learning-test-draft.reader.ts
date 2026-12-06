@@ -119,6 +119,7 @@ export class PrismaLearningTestDraftReader implements LearningTestDraftReaderPor
           testId: draft.testId,
           revision: draft.revision,
           accessRevision: test.accessRevision,
+          topicId: test.topicId,
           content,
         };
       },

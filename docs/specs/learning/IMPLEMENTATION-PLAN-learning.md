@@ -1,7 +1,7 @@
 # Learning Tests and Topics — Implementation Plan
 
 - Created: 2026-10-07
-- Updated: 2026-12-05
+- Updated: 2026-12-06
 - Status: Standalone single-choice test flow implemented and merged in PR #44; remaining v1 scope is in progress
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture proposal: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
@@ -17,6 +17,11 @@ In: every v1 requirement in the specification, including images, all question ty
 The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exact first backend/schema approval scope, deferred frontend environment prerequisite and remaining engineering checks.
 
 ## Current implementation notes
+
+- Status snapshot (2026-12-06): PRs #46–67 are open; PRs #44 and #45 are merged. The open PRs cover TEXT/MULTIPLE_CHOICE/GAPS/MATCHING flows (#46–53), topic authoring/copy/media/publication foundations (#54–64), and topic visibility/reader/exercise opening (#65–67). These are review branches, not landed functionality.
+- PR #64 remains a draft for owner review after independent review and QA. Its current revision adds access-loss redaction, unsaved browser-back protection, exercise edit/removal, formatted paste handling, empty-page pagination recovery, and topic-aware test-editor actions. Independent review found no blockers or warnings. Chromium QA covered dirty/clean navigation, embedded editor controls, stale removal, access recovery, clipboard and pagination. The serial frontend suite passes (1,047 tests / 235 files), backend GraphQL integration (33 tests), both package type-checks, backend/frontend lint (two pre-existing warnings in shared image-upload/kanban), FSD, formatting, GraphQL contract checks, and isolated PostgreSQL draft-reader tests (9 tests). The production build passes.
+- The PostgreSQL draft-reader suite now verifies that an owned embedded test draft returns its parent `topicId`; it passed against the authorized isolated `learning-v1-qa-db` using a temporary schema. This does not replace the broader PostgreSQL integration gate for all Learning repositories.
+- A lifecycle gap is tracked for follow-up: an owner cannot restore a published exercise to the topic draft after marking it for removal. The contract requires canceling that removal before publication without changing the current publication.
 
 - The single-choice backend and frontend vertical flow is merged to `dev`.
 - The TEXT backend increment is in progress on `feat/learning-text-answer`: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Unit tests, TypeScript and ESLint pass. PostgreSQL integration verification remains pending because `LEARNING_TEST_DATABASE_URL` is not configured in this checkout.
