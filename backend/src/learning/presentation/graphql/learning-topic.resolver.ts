@@ -24,7 +24,13 @@ import type { LearningTestCopySnapshot } from '../../domain/enums/learning-test-
 import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
+import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
+import {
+  LearningTestCopySourceEnglishLevelFilterGraphqlEnum,
+  LearningTestCopySourceSortGraphqlEnum,
+  LearningTestCopySourcesPageGraphqlDto,
+} from './learning-test-copy-source.graphql.dto';
 
 @Resolver()
 export class LearningTopicResolver {
@@ -36,7 +42,37 @@ export class LearningTopicResolver {
     private readonly authoringTickets: IssueLearningAuthoringTicketUseCase,
     private readonly publishLearningTopicUseCase: PublishLearningTopicUseCase,
     private readonly removeLearningTopicExerciseUseCase: RemoveLearningTopicExerciseUseCase,
+    private readonly searchLearningTestCopySourcesUseCase: SearchLearningTestCopySourcesUseCase,
   ) {}
+
+  @Query(() => LearningTestCopySourcesPageGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  learningTestCopySources(
+    @Args('search', { type: () => String, defaultValue: '' }) search: string,
+    @Args('englishLevel', {
+      type: () => LearningTestCopySourceEnglishLevelFilterGraphqlEnum,
+      nullable: true,
+    })
+    englishLevel: string | undefined,
+    @Args('sort', {
+      type: () => LearningTestCopySourceSortGraphqlEnum,
+      defaultValue: 'NEWEST',
+    })
+    sort: string,
+    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+    @Args('pageSize', { type: () => Int, defaultValue: 20 }) pageSize: number,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): ReturnType<SearchLearningTestCopySourcesUseCase['execute']> {
+    return this.searchLearningTestCopySourcesUseCase.execute({
+      actorUserId: context.req.user.id,
+      search,
+      englishLevel,
+      sort,
+      page,
+      pageSize,
+    });
+  }
 
   @Mutation(() => CreatedLearningTopicGraphqlDto)
   @UseGuards(GqlJwtAuthGuard)
