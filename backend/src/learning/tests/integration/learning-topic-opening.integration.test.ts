@@ -155,6 +155,39 @@ describe('Learning topic opening PostgreSQL', () => {
     });
   });
 
+  async function openExerciseWithSubmission() {
+    const { ticket } = issueExerciseOpeningTicket.execute({ topicId, testId: exerciseTestId });
+    const opened = await openExercise.execute({
+      topicId,
+      testId: exerciseTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+    const question = opened.content.groups[0]?.questions[0];
+    if (question?.kind !== QUESTION_TYPE.SINGLE_CHOICE) {
+      throw new Error('Expected a single-choice exercise question');
+    }
+    const selectedOptionId = question.options[0]?.optionId;
+    if (selectedOptionId === undefined) throw new Error('Expected a player option');
+    const answers = [
+      { questionId: question.questionId, kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId },
+    ];
+    const submissionTicket = new IssueLearningTestSubmissionTicketUseCase(tickets).execute({
+      openingId: opened.openingId,
+      answers,
+    }).ticket;
+
+    return { ticket, opened, answers, submissionTicket };
+  }
+
+  async function expectExerciseOpenCount(expected: bigint): Promise<void> {
+    const exercise = await prisma.learningTest.findUniqueOrThrow({
+      where: { id: exerciseTestId },
+      select: { pageOpenCount: true },
+    });
+    expect(exercise.pageOpenCount).toBe(expected);
+  }
+
   it('should_return_the_same_published_snapshot_and_count_only_once_on_ticket_retry', async () => {
     const { ticket } = issueOpeningTicket.execute({ topicId });
 
@@ -243,11 +276,7 @@ describe('Learning topic opening PostgreSQL', () => {
     expect(retry).toEqual(first);
     expect(opening.testVersionId).toBe(membership.testVersionId);
     expect(await prisma.learningOpening.count({ where: { testId: exerciseTestId } })).toBe(1);
-    expect(
-      await prisma.learningTest
-        .findUniqueOrThrow({ where: { id: exerciseTestId } })
-        .then((test) => test.pageOpenCount),
-    ).toBe(1n);
+    await expectExerciseOpenCount(1n);
   });
 
   it('should_deny_a_ticket_while_topic_is_restricted_and_replay_the_same_opening_after_lift', async () => {
@@ -286,34 +315,11 @@ describe('Learning topic opening PostgreSQL', () => {
     });
 
     expect(replayed).toEqual(opened);
-    await expect(
-      prisma.learningTest
-        .findUniqueOrThrow({ where: { id: exerciseTestId } })
-        .then((test) => test.pageOpenCount),
-    ).resolves.toBe(1n);
+    await expectExerciseOpenCount(1n);
   });
 
   it('should_deny_replaying_an_opening_after_the_exercise_is_removed_from_the_current_topic_publication', async () => {
-    const { ticket } = issueExerciseOpeningTicket.execute({ topicId, testId: exerciseTestId });
-    const opened = await openExercise.execute({
-      topicId,
-      testId: exerciseTestId,
-      ticket,
-      excludeFromViewCount: false,
-    });
-    const question = opened.content.groups[0]?.questions[0];
-    if (question?.kind !== QUESTION_TYPE.SINGLE_CHOICE) {
-      throw new Error('Expected a single-choice exercise question');
-    }
-    const selectedOptionId = question.options[0]?.optionId;
-    if (selectedOptionId === undefined) throw new Error('Expected a player option');
-    const answers = [
-      { questionId: question.questionId, kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId },
-    ];
-    const submissionTicket = new IssueLearningTestSubmissionTicketUseCase(tickets).execute({
-      openingId: opened.openingId,
-      answers,
-    }).ticket;
+    const { ticket, opened, answers, submissionTicket } = await openExerciseWithSubmission();
     const removed = await new PrismaLearningTopicExerciseRemovalRepository(
       prisma,
     ).removeFromOwnedTopic({
@@ -363,40 +369,17 @@ describe('Learning topic opening PostgreSQL', () => {
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(0);
-    await expect(
-      prisma.learningTest
-        .findUniqueOrThrow({ where: { id: exerciseTestId } })
-        .then((test) => test.pageOpenCount),
-    ).resolves.toBe(1n);
+    await expectExerciseOpenCount(1n);
   });
 
   it('should_deny_submission_and_result_when_topic_access_is_revoked', async () => {
-    const { ticket } = issueExerciseOpeningTicket.execute({ topicId, testId: exerciseTestId });
-    const opened = await openExercise.execute({
-      topicId,
-      testId: exerciseTestId,
-      ticket,
-      excludeFromViewCount: false,
-    });
-    const question = opened.content.groups[0]?.questions[0];
-    if (question?.kind !== QUESTION_TYPE.SINGLE_CHOICE) {
-      throw new Error('Expected a single-choice exercise question');
-    }
-    const selectedOptionId = question.options[0]?.optionId;
-    if (selectedOptionId === undefined) throw new Error('Expected a player option');
-    const answers = [
-      { questionId: question.questionId, kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId },
-    ];
-    const submitTicket = new IssueLearningTestSubmissionTicketUseCase(tickets).execute({
-      openingId: opened.openingId,
-      answers,
-    }).ticket;
+    const { opened, answers, submissionTicket } = await openExerciseWithSubmission();
 
     const submitted = await submitExercise.execute({
       openingId: opened.openingId,
       openingCapability: opened.openingCapability ?? undefined,
       answers,
-      ticket: submitTicket,
+      ticket: submissionTicket,
     });
     await visibility.changeOwnedTopicVisibility({
       topicId,
@@ -418,26 +401,7 @@ describe('Learning topic opening PostgreSQL', () => {
   });
 
   it('should_not_create_an_attempt_when_topic_access_is_revoked_before_submission', async () => {
-    const { ticket } = issueExerciseOpeningTicket.execute({ topicId, testId: exerciseTestId });
-    const opened = await openExercise.execute({
-      topicId,
-      testId: exerciseTestId,
-      ticket,
-      excludeFromViewCount: false,
-    });
-    const question = opened.content.groups[0]?.questions[0];
-    if (question?.kind !== QUESTION_TYPE.SINGLE_CHOICE) {
-      throw new Error('Expected a single-choice exercise question');
-    }
-    const selectedOptionId = question.options[0]?.optionId;
-    if (selectedOptionId === undefined) throw new Error('Expected a player option');
-    const answers = [
-      { questionId: question.questionId, kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId },
-    ];
-    const submitTicket = new IssueLearningTestSubmissionTicketUseCase(tickets).execute({
-      openingId: opened.openingId,
-      answers,
-    }).ticket;
+    const { opened, answers, submissionTicket } = await openExerciseWithSubmission();
     await visibility.changeOwnedTopicVisibility({
       topicId,
       actorUserId: ownerId,
@@ -454,7 +418,7 @@ describe('Learning topic opening PostgreSQL', () => {
         openingId: opened.openingId,
         openingCapability: opened.openingCapability ?? undefined,
         answers,
-        ticket: submitTicket,
+        ticket: submissionTicket,
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(0);
