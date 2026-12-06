@@ -137,6 +137,11 @@ enum LearningTopicExerciseRemovalResult {
   REMOVED_FROM_DRAFT
 }
 
+type LearningTopicOpeningTicket {
+  admissionDeadline: Float!
+  ticket: String!
+}
+
 type Mutation {
   changeLearningTestVisibility(
     expectedAccessRevision: Int!
@@ -174,6 +179,7 @@ type Mutation {
     testId: ID!
     visibility: LearningTestVisibility!
   ): LearningTestAuthoringTicket!
+  issueLearningTopicOpeningTicket(topicId: ID!): LearningTopicOpeningTicket!
   issueLearningTopicPublicationTicket(
     expectedRevision: Int!
     topicId: ID!
@@ -185,6 +191,7 @@ type Mutation {
   ): LearningTopicAuthoringTicket!
   learningTestResult(attemptId: ID!, resultCapability: String): SubmittedLearningTest!
   openLearningTest(testId: ID!, ticket: String!): OpenedLearningTest!
+  openLearningTopic(ticket: String!, topicId: ID!): OpenedLearningTopic!
   publishLearningTest(expectedRevision: Int!, testId: ID!, ticket: String!): PublishedLearningTest!
   publishLearningTopic(
     expectedRevision: Int!
@@ -221,6 +228,12 @@ type OpenedLearningTest {
   expiresAt: DateTime!
   openingCapability: String
   openingId: ID!
+}
+
+type OpenedLearningTopic {
+  content: LearningJSON!
+  topicId: ID!
+  versionNumber: Int!
 }
 
 type PublishedLearningTest {

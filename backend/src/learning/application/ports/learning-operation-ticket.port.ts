@@ -7,6 +7,7 @@ export type LearningOperationTicketClaims = {
   readonly principalId: string;
   readonly operationName:
     | 'OPEN_TEST'
+    | 'OPEN_TOPIC'
     | 'PUBLISH_TEST'
     | 'PUBLISH_TOPIC'
     | 'CHANGE_TEST_VISIBILITY'

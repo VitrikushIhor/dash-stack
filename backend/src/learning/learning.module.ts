@@ -48,6 +48,9 @@ import { PrismaLearningTestCopySourceReader } from './infrastructure/persistence
 import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/search-learning-test-copy-sources.use-case';
 import { PrismaLearningTopicVisibilityRepository } from './infrastructure/persistence/prisma-learning-topic-visibility.repository';
 import { ChangeLearningTopicVisibilityUseCase } from './application/use-cases/change-learning-topic-visibility.use-case';
+import { PrismaLearningTopicOpeningRepository } from './infrastructure/persistence/prisma-learning-topic-opening.repository';
+import { IssueLearningTopicOpeningTicketUseCase } from './application/use-cases/issue-learning-topic-opening-ticket.use-case';
+import { OpenLearningTopicUseCase } from './application/use-cases/open-learning-topic.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -61,6 +64,7 @@ import { ChangeLearningTopicVisibilityUseCase } from './application/use-cases/ch
     PrismaLearningTopicPublicationRepository,
     PrismaLearningTopicExerciseRemovalRepository,
     PrismaLearningTopicVisibilityRepository,
+    PrismaLearningTopicOpeningRepository,
     PrismaLearningTestCopySourceReader,
     PrismaLearningMediaRepository,
     PrismaLearningMediaCleanupRepository,
@@ -175,6 +179,20 @@ import { ChangeLearningTopicVisibilityUseCase } from './application/use-cases/ch
       inject: [PrismaLearningTopicVisibilityRepository, LearningOperationTicketService],
     },
     {
+      provide: IssueLearningTopicOpeningTicketUseCase,
+      useFactory: (tickets: LearningOperationTicketService) =>
+        new IssueLearningTopicOpeningTicketUseCase(tickets),
+      inject: [LearningOperationTicketService],
+    },
+    {
+      provide: OpenLearningTopicUseCase,
+      useFactory: (
+        tickets: LearningOperationTicketService,
+        repository: PrismaLearningTopicOpeningRepository,
+      ) => new OpenLearningTopicUseCase(tickets, repository),
+      inject: [LearningOperationTicketService, PrismaLearningTopicOpeningRepository],
+    },
+    {
       provide: SearchLearningTestCopySourcesUseCase,
       useFactory: (reader: PrismaLearningTestCopySourceReader) =>
         new SearchLearningTestCopySourcesUseCase(reader),
@@ -264,6 +282,8 @@ import { ChangeLearningTopicVisibilityUseCase } from './application/use-cases/ch
     GetLearningTopicDraftUseCase,
     SaveLearningTopicDraftUseCase,
     ChangeLearningTopicVisibilityUseCase,
+    IssueLearningTopicOpeningTicketUseCase,
+    OpenLearningTopicUseCase,
   ],
 })
 export class LearningModule {}
