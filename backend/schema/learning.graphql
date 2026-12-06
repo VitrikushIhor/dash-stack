@@ -147,7 +147,7 @@ type Mutation {
     topicId: ID!
   ): CopiedLearningTestToTopic!
   createLearningTest: CreatedLearningTest!
-  createLearningTopic: CreatedLearningTopic!
+  createLearningTopic(operationId: String!): CreatedLearningTopic!
   issueLearningTestOpeningTicket(testId: ID!): LearningTestOpeningTicket!
   issueLearningTestPublicationTicket(
     expectedRevision: Int!
