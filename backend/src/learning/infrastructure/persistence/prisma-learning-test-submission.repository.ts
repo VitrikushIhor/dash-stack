@@ -31,6 +31,7 @@ import {
 } from './mappers/learning-attempt.persistence-mapper';
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
 import { parseStoredLearningTestPlayerContent } from './mappers/learning-player-content.persistence-mapper';
+import { getCurrentTopicExerciseAccess } from './learning-topic-exercise-access.persistence';
 
 const AUTHENTICATED_RESULT_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
 const GUEST_RESULT_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -80,6 +81,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
             testVersion: { select: learningTestOpeningVersionSelect },
             test: {
               select: {
+                id: true,
                 ownerUserId: true,
                 lineageId: true,
                 visibility: true,
@@ -104,7 +106,11 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
         ) {
           throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
         }
-        if (!canOpenLearningTest(opening.test, command.actorUserId)) {
+        const accessAllowed =
+          opening.test.topicId === null
+            ? canOpenLearningTest(opening.test, command.actorUserId)
+            : (await getCurrentTopicExerciseAccess(tx, opening.test, command.actorUserId)).allowed;
+        if (!accessAllowed) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
         }
         const restriction = await tx.learningTestRestriction.findFirst({

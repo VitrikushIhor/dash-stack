@@ -8,6 +8,7 @@ export type LearningOperationTicketClaims = {
   readonly operationName:
     | 'OPEN_TEST'
     | 'OPEN_TOPIC'
+    | 'OPEN_TOPIC_EXERCISE'
     | 'PUBLISH_TEST'
     | 'PUBLISH_TOPIC'
     | 'CHANGE_TEST_VISIBILITY'
@@ -63,6 +64,20 @@ export interface LearningOperationTicketPort {
   ): IssuedLearningOperationTicket;
   verifyOpeningTicket(
     ticket: string,
+    testId: string,
+    actorUserId?: string,
+    now?: number,
+    options?: LearningOperationTicketVerificationOptions,
+  ): LearningOperationTicketClaims;
+  issueTopicExerciseOpeningTicket(
+    topicId: string,
+    testId: string,
+    actorUserId?: string,
+    now?: number,
+  ): IssuedLearningOperationTicket;
+  verifyTopicExerciseOpeningTicket(
+    ticket: string,
+    topicId: string,
     testId: string,
     actorUserId?: string,
     now?: number,

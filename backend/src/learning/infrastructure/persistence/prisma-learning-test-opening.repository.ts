@@ -33,6 +33,7 @@ import {
   learningOpeningWithVersionSelect,
   learningTestOpeningVersionSelect,
 } from './queries/learning-test-opening.select';
+import { getCurrentTopicExerciseAccess } from './learning-topic-exercise-access.persistence';
 
 @Injectable()
 export class PrismaLearningTestOpeningRepository implements LearningTestOpeningRepositoryPort {
@@ -43,6 +44,12 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
 
   async openPublishedTest(command: OpenLearningTestCommand): Promise<LearningTestOpeningSnapshot> {
     const { claims } = command;
+    if (
+      (command.topicId === undefined && claims.operationName !== 'OPEN_TEST') ||
+      (command.topicId !== undefined && claims.operationName !== 'OPEN_TOPIC_EXERCISE')
+    ) {
+      throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
+    }
     const now = new Date();
     const principalKey = createLearningPrincipalKey(claims.principalKind, claims.principalId);
 
@@ -89,7 +96,25 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
             lineage: { select: { rootId: true } },
           },
         });
-        if (test === null || !canOpenLearningTest(test, command.actorUserId)) {
+        if (test === null) {
+          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+        }
+
+        let topicExerciseVersionId: string | null = null;
+        if (command.topicId !== undefined) {
+          if (test.topicId !== command.topicId) {
+            throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+          }
+          const topicExercise = await getCurrentTopicExerciseAccess(
+            tx,
+            { ...test, id: claims.resourceId },
+            command.actorUserId,
+          );
+          if (!topicExercise.allowed || topicExercise.testVersionId === null) {
+            throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+          }
+          topicExerciseVersionId = topicExercise.testVersionId;
+        } else if (!canOpenLearningTest(test, command.actorUserId)) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
         }
 
@@ -142,7 +167,10 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
         }
 
         const version = await tx.learningTestVersion.findFirst({
-          where: { id: test.currentVersionId, testId: claims.resourceId },
+          where: {
+            id: topicExerciseVersionId ?? test.currentVersionId,
+            testId: claims.resourceId,
+          },
           select: learningTestOpeningVersionSelect,
         });
         const versionData = toPublishedLearningTestVersionFromPersistence(version);

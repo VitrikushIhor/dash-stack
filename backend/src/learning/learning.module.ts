@@ -51,6 +51,7 @@ import { ChangeLearningTopicVisibilityUseCase } from './application/use-cases/ch
 import { PrismaLearningTopicOpeningRepository } from './infrastructure/persistence/prisma-learning-topic-opening.repository';
 import { IssueLearningTopicOpeningTicketUseCase } from './application/use-cases/issue-learning-topic-opening-ticket.use-case';
 import { OpenLearningTopicUseCase } from './application/use-cases/open-learning-topic.use-case';
+import { IssueLearningTopicExerciseOpeningTicketUseCase } from './application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -191,6 +192,12 @@ import { OpenLearningTopicUseCase } from './application/use-cases/open-learning-
         repository: PrismaLearningTopicOpeningRepository,
       ) => new OpenLearningTopicUseCase(tickets, repository),
       inject: [LearningOperationTicketService, PrismaLearningTopicOpeningRepository],
+    },
+    {
+      provide: IssueLearningTopicExerciseOpeningTicketUseCase,
+      useFactory: (tickets: LearningOperationTicketService) =>
+        new IssueLearningTopicExerciseOpeningTicketUseCase(tickets),
+      inject: [LearningOperationTicketService],
     },
     {
       provide: SearchLearningTestCopySourcesUseCase,
