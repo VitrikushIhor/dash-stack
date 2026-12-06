@@ -77,9 +77,13 @@ export class LearningTopicResolver {
   @Mutation(() => CreatedLearningTopicGraphqlDto)
   @UseGuards(GqlJwtAuthGuard)
   createLearningTopic(
+    @Args('operationId', { type: () => String }) operationId: string,
     @Context() context: AuthenticatedLearningGraphqlContext,
   ): Promise<CreatedLearningTopicGraphqlDto> {
-    return this.createLearningTopicUseCase.execute({ actorUserId: context.req.user.id });
+    return this.createLearningTopicUseCase.execute({
+      actorUserId: context.req.user.id,
+      operationId,
+    });
   }
 
   @Query(() => LearningTopicDraftGraphqlDto)
