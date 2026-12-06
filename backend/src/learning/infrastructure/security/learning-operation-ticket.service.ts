@@ -19,10 +19,14 @@ import type {
   LearningOperationTicketVerificationOptions,
   NewLearningOperationTicket,
 } from '../../application/ports/learning-operation-ticket.port';
+import type { LearningTopicOpeningTicketPort } from '../../application/ports/learning-topic-opening-ticket.port';
 
 @Injectable()
 export class LearningOperationTicketService
-  implements LearningOperationTicketPort, LearningAuthoringTicketPort
+  implements
+    LearningOperationTicketPort,
+    LearningAuthoringTicketPort,
+    LearningTopicOpeningTicketPort
 {
   private codec: LearningOperationTicketCodec | undefined;
 
@@ -64,6 +68,56 @@ export class LearningOperationTicketService
       admissionDeadline,
     });
     return { ticket, admissionDeadline };
+  }
+
+  issueTopicOpeningTicket(
+    topicId: string,
+    actorUserId?: string,
+    now = Date.now(),
+  ): { readonly ticket: string; readonly admissionDeadline: number } {
+    const principalKind = actorUserId === undefined ? 'GUEST' : 'USER';
+    const principalId = actorUserId ?? randomUUID();
+    const operationName = 'OPEN_TOPIC';
+    const payloadHash = createHash('sha256')
+      .update(JSON.stringify({ operationName, topicId }))
+      .digest('hex');
+    const admissionDeadline = now + 12 * 60 * 60 * 1_000;
+    const ticket = this.issue({
+      principalKind,
+      principalId,
+      operationName,
+      resourceId: topicId,
+      nonce: randomBytes(32).toString('base64url'),
+      payloadHash,
+      issuedAt: now,
+      admissionDeadline,
+    });
+    return { ticket, admissionDeadline };
+  }
+
+  verifyTopicOpeningTicket(
+    ticket: string,
+    topicId: string,
+    actorUserId?: string,
+    now = Date.now(),
+    options: LearningOperationTicketVerificationOptions = {},
+  ): LearningOperationTicketClaims {
+    const operationName = 'OPEN_TOPIC';
+    const expected: LearningOperationTicketScope = {
+      ...(actorUserId === undefined
+        ? {}
+        : { principalKind: 'USER' as const, principalId: actorUserId }),
+      operationName,
+      resourceId: topicId,
+      payloadHash: createHash('sha256')
+        .update(JSON.stringify({ operationName, topicId }))
+        .digest('hex'),
+    };
+    const claims = this.verify(ticket, expected, now, options);
+    if ((actorUserId === undefined) !== (claims.principalKind === 'GUEST')) {
+      throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
+    }
+    return claims;
   }
 
   verifyOpeningTicket(

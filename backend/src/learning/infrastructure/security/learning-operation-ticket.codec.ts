@@ -19,6 +19,7 @@ const claimsSchema = z
     principalId: z.string().min(1).max(256),
     operationName: z.enum([
       'OPEN_TEST',
+      'OPEN_TOPIC',
       'PUBLISH_TEST',
       'PUBLISH_TOPIC',
       'CHANGE_TEST_VISIBILITY',

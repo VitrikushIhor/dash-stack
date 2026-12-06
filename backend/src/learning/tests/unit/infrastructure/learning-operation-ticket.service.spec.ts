@@ -101,6 +101,36 @@ describe('LearningOperationTicketService', () => {
     ).toBe('user-1');
     expect(() => service.verifyOpeningTicket(issued.ticket, 'test-1', 'user-2', now + 1)).toThrow();
   });
+
+  it('should_issue_guest_topic_opening_tickets_bound_to_one_topic', () => {
+    const service = createTestTicketService();
+    const issued = service.issueTopicOpeningTicket('topic-1', undefined, now);
+
+    expect(issued.admissionDeadline).toBe(now + 12 * 60 * 60 * 1_000);
+    expect(
+      service.verifyTopicOpeningTicket(issued.ticket, 'topic-1', undefined, now + 1),
+    ).toMatchObject({
+      principalKind: 'GUEST',
+      operationName: 'OPEN_TOPIC',
+      resourceId: 'topic-1',
+      issuedAt: now,
+    });
+    expect(() =>
+      service.verifyTopicOpeningTicket(issued.ticket, 'topic-2', undefined, now + 1),
+    ).toThrow(UnauthorizedException);
+  });
+
+  it('should_bind_topic_opening_tickets_to_the_current_user', () => {
+    const service = createTestTicketService();
+    const issued = service.issueTopicOpeningTicket('topic-1', 'user-1', now);
+
+    expect(
+      service.verifyTopicOpeningTicket(issued.ticket, 'topic-1', 'user-1', now + 1).principalId,
+    ).toBe('user-1');
+    expect(() =>
+      service.verifyTopicOpeningTicket(issued.ticket, 'topic-1', 'user-2', now + 1),
+    ).toThrow(UnauthorizedException);
+  });
   it('should_bind_publication_tickets_to_actor_resource_operation_and_revision', () => {
     const service = createTestTicketService();
     const operation = { operationName: 'PUBLISH_TEST', testId: 'test-1', revision: 3 } as const;

@@ -1,0 +1,34 @@
+import { BadRequestException } from '@common/exceptions/domain.exception';
+import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import type { OpenedLearningTopic } from '../dto/opened-learning-topic';
+import type { OpenLearningTopicCommand } from '../commands/open-learning-topic.command';
+import type { LearningTopicOpeningTicketPort } from '../ports/learning-topic-opening-ticket.port';
+import type { LearningTopicOpeningRepositoryPort } from '../ports/learning-topic-opening.repository.port';
+
+export class OpenLearningTopicUseCase {
+  constructor(
+    private readonly tickets: LearningTopicOpeningTicketPort,
+    private readonly repository: LearningTopicOpeningRepositoryPort,
+  ) {}
+
+  async execute(command: OpenLearningTopicCommand): Promise<OpenedLearningTopic> {
+    if (!command.topicId) throw new BadRequestException(LEARNING_ERRORS.TOPIC_ID_IS_REQUIRED);
+    if (command.topicId.length > 256)
+      throw new BadRequestException(LEARNING_ERRORS.INVALID_TOPIC_ID);
+    if (!command.ticket) throw new BadRequestException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
+
+    const claims = this.tickets.verifyTopicOpeningTicket(
+      command.ticket,
+      command.topicId,
+      command.actorUserId,
+      Date.now(),
+      { allowExpiredForReceiptReplay: true },
+    );
+    return this.repository.openPublishedTopic({
+      topicId: command.topicId,
+      actorUserId: command.actorUserId,
+      excludeFromViewCount: command.excludeFromViewCount,
+      claims,
+    });
+  }
+}

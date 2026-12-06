@@ -42,6 +42,8 @@ import { PublishLearningTopicUseCase } from '../../application/use-cases/publish
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
+import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
+import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learning-topic.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -101,6 +103,10 @@ describe('Learning GraphQL operations', () => {
   const changeTopicVisibilityExecute: jest.MockedFunction<
     ChangeLearningTopicVisibilityUseCase['execute']
   > = jest.fn();
+  const issueTopicOpeningTicketExecute: jest.MockedFunction<
+    IssueLearningTopicOpeningTicketUseCase['execute']
+  > = jest.fn();
+  const openTopicExecute: jest.MockedFunction<OpenLearningTopicUseCase['execute']> = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -177,6 +183,11 @@ describe('Learning GraphQL operations', () => {
           provide: ChangeLearningTopicVisibilityUseCase,
           useValue: { execute: changeTopicVisibilityExecute },
         },
+        {
+          provide: IssueLearningTopicOpeningTicketUseCase,
+          useValue: { execute: issueTopicOpeningTicketExecute },
+        },
+        { provide: OpenLearningTopicUseCase, useValue: { execute: openTopicExecute } },
       ],
     }).compile();
 
@@ -348,8 +359,13 @@ describe('Learning GraphQL operations', () => {
     expect(JSON.stringify(guestResponse.payload)).toContain('UNAUTHORIZED');
   });
 
-  async function execute(query: string, variables?: Record<string, unknown>, authenticated = true) {
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
+  async function execute(
+    query: string,
+    variables?: Record<string, unknown>,
+    authenticated = true,
+    extraHeaders: Record<string, string> = {},
+  ) {
+    const headers: Record<string, string> = { 'content-type': 'application/json', ...extraHeaders };
     if (authenticated) headers.authorization = `Bearer ${accessToken}`;
 
     const response = await fetch(`${origin}/graphql`, {
@@ -701,6 +717,115 @@ describe('Learning GraphQL operations', () => {
       visibility: 'UNLISTED',
       ticket: 'signed-ticket',
       actorUserId: authenticatedUser.id,
+    });
+  });
+
+  it('should_issue_a_topic_opening_ticket_for_a_guest', async () => {
+    issueTopicOpeningTicketExecute.mockReturnValue({
+      ticket: 'topic-opening-ticket',
+      admissionDeadline: 1_800_000_000_000,
+    });
+
+    const response = await execute(
+      'mutation { issueLearningTopicOpeningTicket(topicId: "topic-public") { ticket admissionDeadline } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        issueLearningTopicOpeningTicket: {
+          ticket: 'topic-opening-ticket',
+          admissionDeadline: 1_800_000_000_000,
+        },
+      },
+    });
+    expect(issueTopicOpeningTicketExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_open_published_topic_content_for_a_guest_without_returning_authoring_data', async () => {
+    const openedTopic: Awaited<ReturnType<OpenLearningTopicUseCase['execute']>> = {
+      topicId: 'topic-public',
+      versionNumber: 3,
+      content: {
+        schemaVersion: 1,
+        title: 'Future forms',
+        description: 'Practice future tenses',
+        englishLevel: 'B1',
+        materials: { schemaVersion: 1, type: 'doc', content: [] },
+        exercises: [
+          {
+            testId: 'test-available',
+            position: 0,
+            status: 'AVAILABLE',
+            title: 'Exercise 1',
+            description: 'Choose the right form',
+            englishLevel: 'B1',
+            versionNumber: 2,
+          },
+          {
+            testId: 'test-restricted',
+            position: 1,
+            status: 'RESTRICTED',
+            title: null,
+            description: null,
+            englishLevel: null,
+            versionNumber: null,
+          },
+        ],
+      },
+    };
+    openTopicExecute.mockResolvedValue(openedTopic);
+
+    const response = await execute(
+      'mutation { openLearningTopic(topicId: "topic-public", ticket: "topic-opening-ticket") { topicId versionNumber content } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({ data: { openLearningTopic: openedTopic } });
+    expect(openTopicExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      ticket: 'topic-opening-ticket',
+      actorUserId: undefined,
+      excludeFromViewCount: false,
+    });
+    expect(JSON.stringify(response.payload)).not.toContain('correctOptionId');
+    expect(JSON.stringify(response.payload)).not.toContain('explanation');
+  });
+
+  it('should_exclude_sec_purpose_prefetch_with_parameters_from_topic_view_counts', async () => {
+    openTopicExecute.mockResolvedValue({
+      topicId: 'topic-public',
+      versionNumber: 1,
+      content: {
+        schemaVersion: 1,
+        title: 'Future forms',
+        description: '',
+        englishLevel: null,
+        materials: { schemaVersion: 1, type: 'doc', content: [] },
+        exercises: [],
+      },
+    });
+
+    const response = await execute(
+      'mutation { openLearningTopic(topicId: "topic-public", ticket: "topic-opening-ticket") { topicId } }',
+      undefined,
+      false,
+      { 'sec-purpose': 'prefetch;prerender' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(openTopicExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      ticket: 'topic-opening-ticket',
+      actorUserId: undefined,
+      excludeFromViewCount: true,
     });
   });
 
