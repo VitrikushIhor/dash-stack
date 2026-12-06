@@ -186,11 +186,22 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
             ...(resultCapability === null
               ? {}
               : { guestResultSecretHash: this.tickets.hashCapability(resultCapability) }),
-            answers: command.answers.map((answer) => ({
-              questionId: answer.questionId,
-              kind: answer.kind,
-              selectedOptionId: answer.selectedOptionId,
-            })),
+            answers: command.answers.map((answer) => {
+              switch (answer.kind) {
+                case 'SINGLE_CHOICE':
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    selectedOptionId: answer.selectedOptionId,
+                  };
+                case 'TEXT':
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    text: answer.text,
+                  };
+              }
+            }),
             presentation: toPrismaJson(toLearningTestPlayer(version.content)),
             result: toPrismaJson(evaluation),
             submittedAt: now,

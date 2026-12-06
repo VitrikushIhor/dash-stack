@@ -16,6 +16,14 @@ In: every v1 requirement in the specification, including images, all question ty
 
 The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exact first backend/schema approval scope, deferred frontend environment prerequisite and remaining engineering checks.
 
+## Current implementation notes
+
+- The single-choice backend and frontend vertical flow is merged to `dev`.
+- The TEXT backend increment is in progress on `feat/learning-text-answer`: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Unit tests, TypeScript and ESLint pass. PostgreSQL integration verification remains pending because `LEARNING_TEST_DATABASE_URL` is not configured in this checkout.
+- TEXT authoring and learner UI, then the remaining question kinds, topics/copies/media, moderation, discovery and release verification are still outstanding. A backend-only TEXT increment does not make the question type usable end to end.
+
+These notes describe delivered or in-progress slices and do not mark a plan phase complete until its full exit evidence is met.
+
 ## Execution checklist
 
 - [x] 1. Resolve the product lifecycle decisions and agreed product rules. Exact payload/transport shapes for the remaining question types are still engineering gates documented in the question and lifecycle contracts.

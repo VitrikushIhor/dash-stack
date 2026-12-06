@@ -1,10 +1,13 @@
-import type { PublishedLearningTestContent } from '../tests/learning-test-content.types';
-import type { PublishedSingleChoiceContent } from '../questions/single-choice.types';
+import type {
+  PublishedLearningTestContent,
+  PublishedLearningTestQuestion,
+} from '../tests/learning-test-content.types';
 import { QUESTION_TYPE } from '../enums/question-type';
 
-export function learningQuestionMaxPoints(question: PublishedSingleChoiceContent): number {
+export function learningQuestionMaxPoints(question: PublishedLearningTestQuestion): number {
   switch (question.kind) {
     case QUESTION_TYPE.SINGLE_CHOICE:
+    case QUESTION_TYPE.TEXT:
       return 1;
   }
 }

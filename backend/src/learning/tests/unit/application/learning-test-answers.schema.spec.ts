@@ -37,7 +37,10 @@ describe('parseLearningTestAnswers', () => {
 
   it.each([
     { reason: 'null', invalid: null },
-    { reason: 'wrong_kind', invalid: { ...answer('q2'), kind: QUESTION_TYPE.TEXT } },
+    {
+      reason: 'unsupported_kind',
+      invalid: { ...answer('q2'), kind: QUESTION_TYPE.MULTIPLE_CHOICE },
+    },
     { reason: 'empty_question_id', invalid: answer('') },
     { reason: 'invalid_selection_type', invalid: { ...answer('q2'), selectedOptionId: 42 } },
     { reason: 'extra_score_field', invalid: { ...answer('q2'), earnedPoints: 100 } },
@@ -67,6 +70,43 @@ describe('parseLearningTestAnswers', () => {
 
   it('should_preserve_duplicate_question_ids_for_the_evaluator_to_validate', () => {
     const input = [answer('q1'), answer('q1')];
+
+    expect(parseLearningTestAnswers(input)).toEqual(input);
+  });
+
+  it('should_accept_a_text_answer_without_normalizing_the_submitted_value', () => {
+    const input = [{ questionId: 'q-text', kind: QUESTION_TYPE.TEXT, text: '  DO NOT  ' }];
+
+    expect(parseLearningTestAnswers(input)).toEqual(input);
+  });
+
+  it('should_accept_an_empty_text_answer_as_an_unanswered_response', () => {
+    const input = [{ questionId: 'q-text', kind: QUESTION_TYPE.TEXT, text: '' }];
+
+    expect(parseLearningTestAnswers(input)).toEqual(input);
+  });
+
+  it('should_reject_text_answers_that_exceed_the_grapheme_limit', () => {
+    const input = [{ questionId: 'q-text', kind: QUESTION_TYPE.TEXT, text: '😀'.repeat(501) }];
+
+    expect(() => parseLearningTestAnswers(input)).toThrow(BadRequestException);
+    expect(() => parseLearningTestAnswers(input)).toThrow(
+      LEARNING_ERRORS.TEXT_ANSWER_LENGTH_LIMIT_EXCEEDED,
+    );
+  });
+
+  it.each([
+    { reason: 'nul', text: '\u0000' },
+    { reason: 'unpaired_high_surrogate', text: '\ud800' },
+    { reason: 'unpaired_low_surrogate', text: '\udfff' },
+  ])('should_reject_unpersistable_text_answer_$reason', ({ text }) => {
+    expect(() =>
+      parseLearningTestAnswers([{ questionId: 'q-text', kind: QUESTION_TYPE.TEXT, text }]),
+    ).toThrow(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
+  });
+
+  it('should_accept_a_valid_surrogate_pair_in_a_text_answer', () => {
+    const input = [{ questionId: 'q-text', kind: QUESTION_TYPE.TEXT, text: '😀' }];
 
     expect(parseLearningTestAnswers(input)).toEqual(input);
   });

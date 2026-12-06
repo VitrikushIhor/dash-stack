@@ -1,6 +1,8 @@
 import { type PublishedLearningTestContent } from '../../domain/tests/learning-test-content.types';
 import { type LearningTestPlayerContent } from '../dto/learning-test-player-content';
 import { toSingleChoicePlayer } from './to-single-choice-player';
+import { toTextQuestionPlayer } from './to-text-question-player';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
 
 export function toLearningTestPlayer(
   test: PublishedLearningTestContent,
@@ -14,7 +16,14 @@ export function toLearningTestPlayer(
       title: group.title,
       instruction: group.instruction,
       material: group.material,
-      questions: group.questions.map(toSingleChoicePlayer),
+      questions: group.questions.map((question) => {
+        switch (question.kind) {
+          case QUESTION_TYPE.SINGLE_CHOICE:
+            return toSingleChoicePlayer(question);
+          case QUESTION_TYPE.TEXT:
+            return toTextQuestionPlayer(question);
+        }
+      }),
     })),
   };
 }

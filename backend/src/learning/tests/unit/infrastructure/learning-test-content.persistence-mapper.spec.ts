@@ -46,10 +46,12 @@ const persistedContent = {
 describe('Learning test content persistence mapper', () => {
   it('should_map_persisted_draft_keys_and_configuration_to_domain_content', () => {
     const draft = toLearningTestDraftContentFromPersistence(persistedContent);
+    const question = draft.groups[0]?.questions[0];
 
     expect(draft.groups[0]?.groupId).toBe('group-1');
-    expect(draft.groups[0]?.questions[0]?.questionId).toBe('question-1');
-    expect(draft.groups[0]?.questions[0]?.options[0]?.optionId).toBe('option-a');
+    expect(question?.questionId).toBe('question-1');
+    if (question?.kind !== 'SINGLE_CHOICE') throw new Error('Expected single-choice question');
+    expect(question.options[0]?.optionId).toBe('option-a');
   });
 
   it('should_decode_a_persisted_version_before_returning_published_content', () => {
@@ -59,7 +61,45 @@ describe('Learning test content persistence mapper', () => {
     });
 
     expect(version.id).toBe('version-1');
-    expect(version.content.groups[0]?.questions[0]?.solution.correctOptionId).toBe('option-a');
+    const question = version.content.groups[0]?.questions[0];
+    if (question?.kind !== 'SINGLE_CHOICE') throw new Error('Expected single-choice question');
+    expect(question.solution.correctOptionId).toBe('option-a');
+  });
+
+  it('should_round_trip_text_configuration_and_accepted_answers', () => {
+    const textContent = {
+      ...persistedContent,
+      groups: [
+        {
+          ...persistedContent.groups[0],
+          questions: [
+            {
+              questionKey: 'text-question',
+              kind: 'TEXT',
+              prompt: document('Write an answer'),
+              configuration: {},
+              solution: { acceptedAnswers: ['Will', 'be going to'] },
+              explanation: document('Explanation'),
+            },
+          ],
+        },
+      ],
+    };
+    const draft = toLearningTestDraftContentFromPersistence(textContent);
+    const draftQuestion = draft.groups[0]?.questions[0];
+
+    if (draftQuestion?.kind !== 'TEXT') throw new Error('Expected text question');
+    expect(draftQuestion.configuration).toEqual({});
+    expect(draftQuestion.solution.acceptedAnswers).toEqual(['Will', 'be going to']);
+
+    const version = toPublishedLearningTestVersionFromPersistence({
+      id: 'text-version',
+      ...textContent,
+    });
+    const publishedQuestion = version.content.groups[0]?.questions[0];
+
+    if (publishedQuestion?.kind !== 'TEXT') throw new Error('Expected text question');
+    expect(publishedQuestion.solution.acceptedAnswers).toEqual(['Will', 'be going to']);
   });
 
   it('should_translate_invalid_persisted_json_to_a_storage_error', () => {

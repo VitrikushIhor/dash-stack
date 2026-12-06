@@ -170,13 +170,16 @@ export class PrismaLearningTestPublicationRepository implements LearningTestPubl
                   position: questionPosition,
                   kind: question.kind,
                   prompt: structuredClone(question.prompt),
-                  configuration: {
-                    options: question.options.map((option) => ({
-                      optionId: option.optionId,
-                      label: structuredClone(option.label),
-                    })),
-                  },
-                  solution: { correctOptionId: question.solution.correctOptionId },
+                  configuration:
+                    question.kind === 'SINGLE_CHOICE'
+                      ? {
+                          options: question.options.map((option) => ({
+                            optionId: option.optionId,
+                            label: structuredClone(option.label),
+                          })),
+                        }
+                      : question.configuration,
+                  solution: question.solution,
                   explanation: structuredClone(question.explanation),
                   maxPoints: learningQuestionMaxPoints(question),
                 })),

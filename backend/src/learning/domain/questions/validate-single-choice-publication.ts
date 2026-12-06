@@ -5,18 +5,20 @@ import { LEARNING_ERRORS } from '../constant/learning-errors';
 import { normalizeChoiceLabel } from './normalize-choice-label';
 import { countDocumentGraphemes } from '../documents/count-document-graphemes';
 import { SINGLE_CHOICE_LIMITS } from './single-choice-limits';
+import { LEARNING_QUESTION_LIMITS } from './learning-question-limits';
 
 export function validateSingleChoicePublication(question: SingleChoiceDraftContent): void {
   if (!extractDocumentText(question.prompt).trim()) {
     throw new BadRequestException(LEARNING_ERRORS.PROMPT_CANNOT_BE_EMPTY);
   }
 
-  if (countDocumentGraphemes(question.prompt) > SINGLE_CHOICE_LIMITS.MAX_PROMPT_GRAPHEMES) {
+  if (countDocumentGraphemes(question.prompt) > LEARNING_QUESTION_LIMITS.MAX_PROMPT_GRAPHEMES) {
     throw new BadRequestException(LEARNING_ERRORS.PROMPT_TEXT_LIMIT_EXCEEDED);
   }
 
   if (
-    countDocumentGraphemes(question.explanation) > SINGLE_CHOICE_LIMITS.MAX_EXPLANATION_GRAPHEMES
+    countDocumentGraphemes(question.explanation) >
+    LEARNING_QUESTION_LIMITS.MAX_EXPLANATION_GRAPHEMES
   ) {
     throw new BadRequestException(LEARNING_ERRORS.EXPLANATION_TEXT_LIMIT_EXCEEDED);
   }

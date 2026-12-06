@@ -3,6 +3,14 @@ import type {
   PublishedSingleChoiceContent,
   SingleChoiceDraftContent,
 } from '../questions/single-choice.types';
+import type {
+  PublishedTextQuestionContent,
+  TextQuestionDraftContent,
+} from '../questions/text-answer.types';
+
+export type LearningTestDraftQuestion = SingleChoiceDraftContent | TextQuestionDraftContent;
+export type PublishedLearningTestQuestion =
+  PublishedSingleChoiceContent | PublishedTextQuestionContent;
 
 export type LearningTestDraftContent = {
   readonly schemaVersion: 1;
@@ -16,7 +24,7 @@ export type LearningTestDraftGroup = {
   readonly title: string;
   readonly instruction: LearningDocument;
   readonly material: LearningDocument;
-  readonly questions: readonly SingleChoiceDraftContent[];
+  readonly questions: readonly LearningTestDraftQuestion[];
 };
 
 export type PublishedLearningTestContent = {
@@ -31,5 +39,5 @@ export type PublishedLearningTestGroup = {
   readonly title: string;
   readonly instruction: LearningDocument;
   readonly material: LearningDocument;
-  readonly questions: readonly PublishedSingleChoiceContent[];
+  readonly questions: readonly PublishedLearningTestQuestion[];
 };
