@@ -128,7 +128,8 @@ export class LearningOperationTicketService
 
   private authoringPayloadHash(operation: LearningAuthoringOperation): string {
     const resource =
-      operation.operationName === 'PUBLISH_TOPIC'
+      operation.operationName === 'PUBLISH_TOPIC' ||
+      operation.operationName === 'CHANGE_TOPIC_VISIBILITY'
         ? { topicId: operation.topicId }
         : { testId: operation.testId };
     return createHash('sha256')
@@ -137,7 +138,8 @@ export class LearningOperationTicketService
           operationName: operation.operationName,
           ...resource,
           revision: operation.revision,
-          ...(operation.operationName === 'CHANGE_TEST_VISIBILITY'
+          ...(operation.operationName === 'CHANGE_TEST_VISIBILITY' ||
+          operation.operationName === 'CHANGE_TOPIC_VISIBILITY'
             ? { visibility: operation.visibility }
             : {}),
         }),
@@ -146,7 +148,10 @@ export class LearningOperationTicketService
   }
 
   private authoringResourceId(operation: LearningAuthoringOperation): string {
-    return operation.operationName === 'PUBLISH_TOPIC' ? operation.topicId : operation.testId;
+    return operation.operationName === 'PUBLISH_TOPIC' ||
+      operation.operationName === 'CHANGE_TOPIC_VISIBILITY'
+      ? operation.topicId
+      : operation.testId;
   }
 
   deriveCapability(

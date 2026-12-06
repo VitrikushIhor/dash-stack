@@ -22,6 +22,7 @@ const claimsSchema = z
       'PUBLISH_TEST',
       'PUBLISH_TOPIC',
       'CHANGE_TEST_VISIBILITY',
+      'CHANGE_TOPIC_VISIBILITY',
       'SUBMIT_TEST',
     ]),
     resourceId: z.string().min(1).max(256),

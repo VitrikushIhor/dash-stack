@@ -101,6 +101,7 @@ export const LEARNING_ERRORS = {
   ACTOR_USER_ID_IS_REQUIRED: 'Actor user ID is required',
   TEST_MUST_BE_PUBLISHED_IN_TOPIC: 'Test must be published in a topic',
   INVALID_TEST_VISIBILITY: 'Invalid learning test visibility',
+  INVALID_TOPIC_VISIBILITY: 'Invalid learning topic visibility',
   EMBEDDED_TEST_VISIBILITY_MANAGED_BY_TOPIC: 'Embedded test visibility is managed by its topic',
   INVALID_OPERATION_TICKET: 'Learning operation ticket is invalid or expired',
   OPERATION_TICKET_PAYLOAD_CONFLICT:
