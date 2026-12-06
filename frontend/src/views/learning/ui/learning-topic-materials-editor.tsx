@@ -1,0 +1,216 @@
+'use client'
+
+import { useState } from 'react'
+import { Button } from '@/shared/ui/core/button'
+import type {
+  LearningMaterialBlock,
+  LearningMaterialDocument,
+} from '../model/learning-topic-content.schema'
+import { LearningMaterialBlockEditor } from './learning-material-block-editor'
+
+function moveItem<T>(items: T[], index: number, offset: -1 | 1): T[] {
+  const destination = index + offset
+  if (destination < 0 || destination >= items.length) return items
+  const next = [...items]
+  const [block] = next.splice(index, 1)
+  if (block) next.splice(destination, 0, block)
+  return next
+}
+
+export function LearningTopicMaterialsEditor({
+  materials,
+  onChange,
+}: {
+  materials: LearningMaterialDocument
+  onChange: (materials: LearningMaterialDocument) => void
+}) {
+  const [blockIds, setBlockIds] = useState(() =>
+    materials.content.map(() => crypto.randomUUID())
+  )
+
+  const updateBlocks = (
+    content: LearningMaterialBlock[],
+    nextIds: string[] = blockIds
+  ) => {
+    setBlockIds(nextIds)
+    onChange({ ...materials, content })
+  }
+
+  const addBlock = (block: LearningMaterialBlock) =>
+    updateBlocks(
+      [...materials.content, block],
+      [...blockIds, crypto.randomUUID()]
+    )
+
+  return (
+    <section className='space-y-5 rounded-xl border p-5'>
+      <div>
+        <h2 className='text-xl font-semibold'>Learning materials</h2>
+        <p className='text-muted-foreground mt-1 text-sm'>
+          Arrange text blocks in the order learners should read them. Existing
+          formatting and attached images are preserved when you edit a block.
+        </p>
+      </div>
+      {materials.content.length === 0 && (
+        <p className='text-muted-foreground rounded-md border border-dashed p-5 text-sm'>
+          No material blocks yet. Add a heading, paragraph, list, or quote.
+        </p>
+      )}
+      <ol className='space-y-4'>
+        {materials.content.map((block, index) => (
+          <li
+            key={blockIds[index] ?? `material-${index}`}
+            className='rounded-lg border p-4'
+          >
+            <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
+              <h3 className='font-medium'>
+                {block.type === 'heading'
+                  ? `Heading ${block.level}`
+                  : block.type === 'bulletList' || block.type === 'orderedList'
+                    ? block.type === 'bulletList'
+                      ? 'Bulleted list'
+                      : 'Numbered list'
+                    : block.type === 'blockquote'
+                      ? 'Quote'
+                      : block.type === 'figure'
+                        ? 'Image'
+                        : 'Paragraph'}
+              </h3>
+              <div className='flex gap-1'>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='ghost'
+                  aria-label={`Move material block ${index + 1} up`}
+                  disabled={index === 0}
+                  onClick={() =>
+                    updateBlocks(
+                      moveItem(materials.content, index, -1),
+                      moveItem(blockIds, index, -1)
+                    )
+                  }
+                >
+                  Move up
+                </Button>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='ghost'
+                  aria-label={`Move material block ${index + 1} down`}
+                  disabled={index === materials.content.length - 1}
+                  onClick={() =>
+                    updateBlocks(
+                      moveItem(materials.content, index, 1),
+                      moveItem(blockIds, index, 1)
+                    )
+                  }
+                >
+                  Move down
+                </Button>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='ghost'
+                  aria-label={`Remove material block ${index + 1}`}
+                  onClick={() =>
+                    updateBlocks(
+                      materials.content.filter(
+                        (_, blockIndex) => blockIndex !== index
+                      ),
+                      blockIds.filter((_, blockIndex) => blockIndex !== index)
+                    )
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
+            </div>
+            <LearningMaterialBlockEditor
+              block={block}
+              onChange={(nextBlock) =>
+                updateBlocks(
+                  materials.content.map((current, blockIndex) =>
+                    blockIndex === index ? nextBlock : current
+                  )
+                )
+              }
+            />
+          </li>
+        ))}
+      </ol>
+      <div className='flex flex-wrap gap-2 border-t pt-4'>
+        <Button
+          type='button'
+          variant='outline'
+          onClick={() =>
+            addBlock({
+              type: 'heading',
+              level: 2,
+              content: [{ type: 'text', text: '' }],
+            })
+          }
+        >
+          Add heading
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          onClick={() =>
+            addBlock({
+              type: 'paragraph',
+              content: [{ type: 'text', text: '' }],
+            })
+          }
+        >
+          Add paragraph
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          onClick={() =>
+            addBlock({
+              type: 'bulletList',
+              content: [
+                {
+                  type: 'listItem',
+                  content: [{ type: 'paragraph', content: [] }],
+                },
+              ],
+            })
+          }
+        >
+          Add bulleted list
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          onClick={() =>
+            addBlock({
+              type: 'orderedList',
+              content: [
+                {
+                  type: 'listItem',
+                  content: [{ type: 'paragraph', content: [] }],
+                },
+              ],
+            })
+          }
+        >
+          Add numbered list
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          onClick={() =>
+            addBlock({
+              type: 'blockquote',
+              content: [{ type: 'paragraph', content: [] }],
+            })
+          }
+        >
+          Add quote
+        </Button>
+      </div>
+    </section>
+  )
+}

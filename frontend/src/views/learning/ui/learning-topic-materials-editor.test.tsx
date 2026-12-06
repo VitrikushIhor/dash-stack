@@ -1,0 +1,51 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { LearningMaterialDocument } from '../model/learning-topic-content.schema'
+import { LearningTopicMaterialsEditor } from './learning-topic-materials-editor'
+
+const materials: LearningMaterialDocument = {
+  schemaVersion: 1,
+  type: 'doc',
+  content: [
+    { type: 'paragraph', content: [{ type: 'text', text: 'First block' }] },
+    { type: 'paragraph', content: [{ type: 'text', text: 'Second block' }] },
+    { type: 'paragraph', content: [{ type: 'text', text: 'Third block' }] },
+  ],
+}
+
+describe('LearningTopicMaterialsEditor', () => {
+  it('should_keep_the_moved_block_and_its_focused_controls_together', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
+    const { rerender } = render(
+      <LearningTopicMaterialsEditor materials={materials} onChange={onChange} />
+    )
+
+    const moveButton = screen.getByRole('button', {
+      name: 'Move material block 1 down',
+    })
+    await user.click(moveButton)
+
+    const reordered = onChange.mock.calls[0]?.[0]
+    expect(reordered).toBeDefined()
+    if (!reordered) throw new Error('The reorder callback was not called')
+    expect(reordered.content).toEqual([
+      materials.content[1],
+      materials.content[0],
+      materials.content[2],
+    ])
+    rerender(
+      <LearningTopicMaterialsEditor materials={reordered} onChange={onChange} />
+    )
+
+    expect(document.activeElement).toBe(moveButton)
+    expect(moveButton).toHaveAccessibleName('Move material block 2 down')
+    expect(
+      screen.getAllByRole('textbox', { name: 'Text segment 1' })[0]
+    ).toHaveValue('Second block')
+    expect(
+      screen.getAllByRole('textbox', { name: 'Text segment 1' })[1]
+    ).toHaveValue('First block')
+  })
+})
