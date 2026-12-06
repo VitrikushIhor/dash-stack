@@ -130,4 +130,12 @@ export const LEARNING_ERRORS = {
   MEDIA_CLEANUP_CLAIM_LOST: 'Learning media cleanup claim is no longer valid',
   LEARNING_TEST_NOT_FOUND: 'Learning test not found',
   LEARNING_TEST_AUTHOR_MISMATCH: 'Learning test author mismatch',
+  TEST_COPY_SOURCE_SEARCH_LIMIT_EXCEEDED: 'Search text cannot exceed 200 characters',
+  TEST_COPY_SOURCE_PAGE_SIZE_LIMIT_EXCEEDED: 'Page size cannot exceed 50',
+  TEST_COPY_SOURCE_PAGE_SIZE_INVALID: 'Page size is invalid',
+  TEST_COPY_SOURCE_PAGE_INVALID: 'Page number is invalid',
+  TEST_COPY_SOURCE_FILTER_INVALID: 'English level filter is invalid',
+  TEST_COPY_SOURCE_SORT_INVALID: 'Sort order is invalid',
+  TEST_COPY_SOURCE_SEARCH_INVALID: 'Search text is invalid',
+  INVALID_STORED_TEST_COPY_SOURCE: 'Invalid stored test copy source',
 } as const;

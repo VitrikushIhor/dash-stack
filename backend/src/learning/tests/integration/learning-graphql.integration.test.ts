@@ -40,6 +40,7 @@ import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
+import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -92,6 +93,9 @@ describe('Learning GraphQL operations', () => {
     jest.fn();
   const removeTopicExerciseExecute: jest.MockedFunction<
     RemoveLearningTopicExerciseUseCase['execute']
+  > = jest.fn();
+  const searchCopySourcesExecute: jest.MockedFunction<
+    SearchLearningTestCopySourcesUseCase['execute']
   > = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
@@ -160,6 +164,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: RemoveLearningTopicExerciseUseCase,
           useValue: { execute: removeTopicExerciseExecute },
+        },
+        {
+          provide: SearchLearningTestCopySourcesUseCase,
+          useValue: { execute: searchCopySourcesExecute },
         },
       ],
     }).compile();
@@ -375,6 +383,73 @@ describe('Learning GraphQL operations', () => {
       data: { createLearningTopic: { topicId: 'topic-1', revision: 0 } },
     });
     expect(createTopicExecute).toHaveBeenCalledWith({ actorUserId: authenticatedUser.id });
+  });
+
+  it('should_search_copyable_tests_with_authenticated_identity_and_filters', async () => {
+    searchCopySourcesExecute.mockResolvedValue({
+      items: [
+        {
+          testId: 'public-test',
+          snapshot: 'PUBLISHED',
+          revision: 2,
+          title: 'Future forms',
+          description: 'Predictions and plans',
+          englishLevel: 'B1',
+          isOwnedByActor: false,
+        },
+      ],
+      totalCount: 1,
+      page: 2,
+      pageSize: 10,
+    });
+
+    const response = await execute(
+      'query CopySources($search: String!, $englishLevel: LearningTestCopySourceEnglishLevelFilter, $sort: LearningTestCopySourceSort!, $page: Int!, $pageSize: Int!) { learningTestCopySources(search: $search, englishLevel: $englishLevel, sort: $sort, page: $page, pageSize: $pageSize) { items { testId snapshot revision title description englishLevel isOwnedByActor } totalCount page pageSize } }',
+      {
+        search: 'future',
+        englishLevel: 'B1',
+        sort: 'TITLE',
+        page: 2,
+        pageSize: 10,
+      },
+    );
+
+    expect(response.payload).toEqual({
+      data: {
+        learningTestCopySources: {
+          items: [
+            {
+              testId: 'public-test',
+              snapshot: 'PUBLISHED',
+              revision: 2,
+              title: 'Future forms',
+              description: 'Predictions and plans',
+              englishLevel: 'B1',
+              isOwnedByActor: false,
+            },
+          ],
+          totalCount: 1,
+          page: 2,
+          pageSize: 10,
+        },
+      },
+    });
+    expect(searchCopySourcesExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      search: 'future',
+      englishLevel: 'B1',
+      sort: 'TITLE',
+      page: 2,
+      pageSize: 10,
+    });
+  });
+
+  it('should_require_authentication_to_search_copyable_tests', async () => {
+    const response = await execute('query { learningTestCopySources { totalCount } }', undefined, false);
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(searchCopySourcesExecute).not.toHaveBeenCalled();
   });
 
   it('should_read_a_topic_draft_for_the_authenticated_user', async () => {
