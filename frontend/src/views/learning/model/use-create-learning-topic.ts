@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
@@ -13,6 +13,8 @@ export function useCreateLearningTopic() {
   const router = useRouter()
   const { isActive } = useLearningPageLifetime()
   const busyRef = useRef(false)
+  const navigationStartedRef = useRef(false)
+  const [isNavigating, setIsNavigating] = useState(false)
   const { authState, refetch } = useCurrentUserState()
   const currentActorId =
     authState.status === AUTH_STATE_STATUS.AUTHENTICATED
@@ -39,6 +41,8 @@ export function useCreateLearningTopic() {
         return
       }
       toast.success('Topic created.')
+      navigationStartedRef.current = true
+      setIsNavigating(true)
       router.push(`/learning/topics/${topicId}/edit`)
     },
     onError: (error) => {
@@ -59,7 +63,7 @@ export function useCreateLearningTopic() {
       }
     },
     onSettled: () => {
-      busyRef.current = false
+      if (!navigationStartedRef.current) busyRef.current = false
     },
   })
 
@@ -69,6 +73,7 @@ export function useCreateLearningTopic() {
       void refetch()
     },
     isCreating: mutation.isPending,
+    isNavigating,
     create: () => {
       if (
         authState.status !== AUTH_STATE_STATUS.AUTHENTICATED ||
@@ -76,6 +81,8 @@ export function useCreateLearningTopic() {
       )
         return
       busyRef.current = true
+      navigationStartedRef.current = false
+      setIsNavigating(false)
       const actorId = authState.user.id
       operationActorIdRef.current = actorId
       let operationId = operationIdsByActorRef.current.get(actorId)

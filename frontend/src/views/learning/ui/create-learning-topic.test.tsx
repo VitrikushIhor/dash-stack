@@ -91,6 +91,10 @@ describe('CreateLearningTopic', () => {
         '/learning/topics/created-topic/edit'
       )
     )
+    expect(button).toBeDisabled()
+    expect(button).toHaveTextContent('Opening topic…')
+    fireEvent.click(button)
+    expect(mocks.createTopic).toHaveBeenCalledOnce()
     expect(mocks.createTopic.mock.calls[0]?.[0]).toEqual(expect.any(String))
   })
 

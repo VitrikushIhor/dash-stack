@@ -96,4 +96,53 @@ describe('LearningTopicMaterialsEditor', () => {
       screen.getAllByRole('textbox', { name: 'Text segment 1' })[1]
     ).toHaveValue('First block')
   })
+
+  it('should_focus_an_adjacent_block_when_removing_a_material_block', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
+    const { rerender } = render(
+      <LearningTopicMaterialsEditor materials={materials} onChange={onChange} />
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Remove material block 2' })
+    )
+    const updated = onChange.mock.calls[0]?.[0]
+    expect(updated).toBeDefined()
+    if (!updated) throw new Error('The remove callback was not called')
+    rerender(
+      <LearningTopicMaterialsEditor materials={updated} onChange={onChange} />
+    )
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Remove material block 2' })
+    )
+  })
+
+  it('should_focus_add_heading_when_removing_the_last_material_block', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
+    const firstBlock = materials.content[0]
+    if (!firstBlock) throw new Error('The material fixture is empty')
+    const onlyBlock: LearningMaterialDocument = {
+      ...materials,
+      content: [firstBlock],
+    }
+    const { rerender } = render(
+      <LearningTopicMaterialsEditor materials={onlyBlock} onChange={onChange} />
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Remove material block 1' })
+    )
+    const updated = onChange.mock.calls[0]?.[0]
+    expect(updated).toBeDefined()
+    if (!updated) throw new Error('The remove callback was not called')
+    rerender(
+      <LearningTopicMaterialsEditor materials={updated} onChange={onChange} />
+    )
+
+    const addHeading = screen.getByRole('button', { name: 'Add heading' })
+    expect(document.activeElement).toBe(addHeading)
+  })
 })

@@ -9,7 +9,7 @@ import { LearningSignInState } from './learning-sign-in-state'
 import { LearningTopicCreateSkeleton } from './skeletons/learning-topic-create-skeleton'
 
 export function CreateLearningTopic() {
-  const { authState, isCreating, create, retrySession } =
+  const { authState, isCreating, isNavigating, create, retrySession } =
     useCreateLearningTopic()
 
   if (authState.status === AUTH_STATE_STATUS.LOADING)
@@ -41,11 +41,19 @@ export function CreateLearningTopic() {
         library. Creating it starts a private draft; learners only see published
         versions.
       </p>
-      <Button disabled={isCreating} aria-busy={isCreating} onClick={create}>
-        {isCreating && (
+      <Button
+        disabled={isCreating || isNavigating}
+        aria-busy={isCreating || isNavigating}
+        onClick={create}
+      >
+        {(isCreating || isNavigating) && (
           <Loader2 className='size-4 animate-spin' aria-hidden='true' />
         )}
-        {isCreating ? 'Creating…' : 'Create topic'}
+        {isNavigating
+          ? 'Opening topic…'
+          : isCreating
+            ? 'Creating…'
+            : 'Create topic'}
       </Button>
     </main>
   )

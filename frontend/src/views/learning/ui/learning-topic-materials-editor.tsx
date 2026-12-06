@@ -28,18 +28,27 @@ export function LearningTopicMaterialsEditor({
     materials.content.map(() => crypto.randomUUID())
   )
   const moveButtonRefs = useRef(
-    new Map<string, Partial<Record<'up' | 'down', HTMLButtonElement | null>>>()
+    new Map<
+      string,
+      Partial<Record<'up' | 'down' | 'remove', HTMLButtonElement | null>>
+    >()
   )
-  const pendingMoveFocus = useRef<{
-    blockId: string
-    direction: 'up' | 'down'
-  } | null>(null)
+  const pendingFocus = useRef<
+    | { blockId: string; control: 'up' | 'down' | 'remove' }
+    | { addHeading: true }
+    | null
+  >(null)
+  const addHeadingButtonRef = useRef<HTMLButtonElement | null>(null)
 
   useLayoutEffect(() => {
-    const pending = pendingMoveFocus.current
+    const pending = pendingFocus.current
     if (!pending) return
-    pendingMoveFocus.current = null
-    moveButtonRefs.current.get(pending.blockId)?.[pending.direction]?.focus()
+    pendingFocus.current = null
+    if ('addHeading' in pending) {
+      addHeadingButtonRef.current?.focus()
+      return
+    }
+    moveButtonRefs.current.get(pending.blockId)?.[pending.control]?.focus()
   }, [blockIds])
 
   const updateBlocks = (
@@ -61,11 +70,11 @@ export function LearningTopicMaterialsEditor({
     const blockId = blockIds[index]
     if (!blockId) return
 
-    pendingMoveFocus.current =
+    pendingFocus.current =
       offset === -1 && destination === 0
-        ? { blockId, direction: 'down' }
+        ? { blockId, control: 'down' }
         : offset === 1 && destination === materials.content.length - 1
-          ? { blockId, direction: 'up' }
+          ? { blockId, control: 'up' }
           : null
 
     updateBlocks(
@@ -74,8 +83,19 @@ export function LearningTopicMaterialsEditor({
     )
   }
 
+  const removeBlock = (index: number) => {
+    const blockId = blockIds[index + 1] ?? blockIds[index - 1]
+    pendingFocus.current = blockId
+      ? { blockId, control: 'remove' }
+      : { addHeading: true }
+    updateBlocks(
+      materials.content.filter((_, blockIndex) => blockIndex !== index),
+      blockIds.filter((_, blockIndex) => blockIndex !== index)
+    )
+  }
+
   const setMoveButtonRef =
-    (blockId: string, direction: 'up' | 'down') =>
+    (blockId: string, direction: 'up' | 'down' | 'remove') =>
     (button: HTMLButtonElement | null) => {
       const refs = moveButtonRefs.current.get(blockId) ?? {}
       refs[direction] = button
@@ -149,14 +169,8 @@ export function LearningTopicMaterialsEditor({
                     size='sm'
                     variant='ghost'
                     aria-label={`Remove material block ${index + 1}`}
-                    onClick={() =>
-                      updateBlocks(
-                        materials.content.filter(
-                          (_, blockIndex) => blockIndex !== index
-                        ),
-                        blockIds.filter((_, blockIndex) => blockIndex !== index)
-                      )
-                    }
+                    ref={setMoveButtonRef(blockId, 'remove')}
+                    onClick={() => removeBlock(index)}
                   >
                     Remove
                   </Button>
@@ -180,6 +194,7 @@ export function LearningTopicMaterialsEditor({
         <Button
           type='button'
           variant='outline'
+          ref={addHeadingButtonRef}
           onClick={() =>
             addBlock({
               type: 'heading',
