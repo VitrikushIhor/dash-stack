@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LearningApiError } from '../api/learning-api'
@@ -42,7 +42,13 @@ const initialDraft: LearningTopicDraft = {
   exercises: [],
 }
 
-function renderEditor() {
+function renderEditor({
+  loadLatest = async () => initialDraft,
+  draft = initialDraft,
+}: {
+  loadLatest?: () => Promise<LearningTopicDraft | undefined>
+  draft?: LearningTopicDraft
+} = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
   })
@@ -52,8 +58,8 @@ function renderEditor() {
         <LearningTopicEditorForm
           topicId='topic-1'
           actorId='author-1'
-          initialDraft={initialDraft}
-          loadLatest={async () => initialDraft}
+          initialDraft={draft}
+          loadLatest={loadLatest}
         />
       </QueryClientProvider>
     </NuqsTestingAdapter>
@@ -170,6 +176,13 @@ describe('LearningTopicEditorForm', () => {
     await waitFor(() => expect(copy).toHaveBeenCalledTimes(2))
     expect(copy.mock.calls[1]?.[5]).toBe(copy.mock.calls[0]?.[5])
     expect(await screen.findByText('Reusable public test')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit exercise' })).toHaveAttribute(
+      'href',
+      '/learning/tests/copy-1/edit'
+    )
+    expect(
+      screen.getByRole('button', { name: 'Keep private' })
+    ).toBeInTheDocument()
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
@@ -192,6 +205,374 @@ describe('LearningTopicEditorForm', () => {
         ],
       },
     })
+  })
+
+  it('should_hide_the_topic_draft_after_the_server_revokes_access_and_restore_it_only_after_a_successful_check', async () => {
+    const save = vi
+      .spyOn(topicAuthoringApi, 'saveDraft')
+      .mockRejectedValue(
+        new LearningApiError('Learning topic is restricted', 'FORBIDDEN', 403)
+      )
+    const loadLatest = vi.fn(async () => initialDraft)
+    renderEditor({ loadLatest })
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Unsaved private material' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Draft access unavailable' })
+      ).toBeInTheDocument()
+    )
+    expect(save).toHaveBeenCalledOnce()
+    expect(
+      screen.queryByRole('textbox', { name: 'Title' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Existing heading')).not.toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Check access and reload' })
+    )
+    await waitFor(() => expect(loadLatest).toHaveBeenCalledOnce())
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue(
+      'Initial topic'
+    )
+  })
+
+  it('should_keep_the_topic_editor_visible_when_only_a_copy_source_denies_access', async () => {
+    vi.spyOn(topicAuthoringApi, 'searchCopySources').mockResolvedValue({
+      items: [
+        {
+          testId: 'restricted-source',
+          snapshot: 'PUBLISHED',
+          revision: 3,
+          title: 'Restricted source',
+          description: '',
+          englishLevel: null,
+          isOwnedByActor: false,
+        },
+      ],
+      totalCount: 1,
+      page: 1,
+      pageSize: 20,
+    })
+    vi.spyOn(topicAuthoringApi, 'copyExercise').mockRejectedValue(
+      new LearningApiError('Learning test is restricted', 'FORBIDDEN', 403)
+    )
+    const loadLatest = vi.fn(async () => initialDraft)
+    renderEditor({ loadLatest })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add exercise' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Copy to topic' })
+    )
+
+    await waitFor(() => expect(loadLatest).toHaveBeenCalledOnce())
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue(
+      'Initial topic'
+    )
+    expect(
+      screen.queryByRole('heading', { name: 'Draft access unavailable' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('should_keep_a_published_exercise_visible_until_topic_removal_is_published', async () => {
+    const draft: LearningTopicDraft = {
+      ...initialDraft,
+      exercises: [
+        {
+          testId: 'exercise-1',
+          title: 'Future forms test',
+          draftPosition: 0,
+          publishedPosition: 0,
+          status: 'AVAILABLE',
+        },
+        {
+          testId: 'exercise-2',
+          title: 'Second test',
+          draftPosition: 1,
+          publishedPosition: 1,
+          status: 'AVAILABLE',
+        },
+      ],
+    }
+    const remove = vi
+      .spyOn(topicAuthoringApi, 'removeExercise')
+      .mockResolvedValue({
+        topicId: 'topic-1',
+        testId: 'exercise-1',
+        revision: 5,
+        result: 'REMOVED_FROM_DRAFT',
+      })
+    const publish = vi
+      .spyOn(topicAuthoringApi, 'publish')
+      .mockResolvedValue({ topicId: 'topic-1', versionNumber: 2 })
+    vi.spyOn(topicAuthoringApi, 'issuePublicationTicket').mockResolvedValue({
+      ticket: 'topic-ticket',
+      admissionDeadline: 123,
+    })
+    renderEditor({ draft })
+
+    const removeButtons = screen.getAllByRole('button', {
+      name: 'Remove from draft',
+    })
+    const firstRemoveButton = removeButtons[0]
+    if (!firstRemoveButton) throw new Error('Expected a published exercise')
+    fireEvent.click(firstRemoveButton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledOnce())
+    expect(remove).toHaveBeenCalledWith(
+      'topic-1',
+      'exercise-1',
+      4,
+      'KEEP_PRIVATE',
+      expect.any(String)
+    )
+    expect(await screen.findByText('Pending removal')).toBeInTheDocument()
+    expect(
+      screen.getByText('Draft position 1 · Published position 2')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Publish saved version' })
+    ).toBeEnabled()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Publish saved version' })
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(publish).toHaveBeenCalledOnce())
+    expect(screen.queryByText('Pending removal')).not.toBeInTheDocument()
+  })
+
+  it('should_offer_to_keep_a_never_published_exercise_as_private', async () => {
+    const draft: LearningTopicDraft = {
+      ...initialDraft,
+      exercises: [
+        {
+          testId: 'exercise-1',
+          title: 'Incomplete draft test',
+          draftPosition: 0,
+          publishedPosition: null,
+          status: 'AVAILABLE',
+        },
+      ],
+    }
+    const remove = vi
+      .spyOn(topicAuthoringApi, 'removeExercise')
+      .mockResolvedValue({
+        topicId: 'topic-1',
+        testId: 'exercise-1',
+        revision: 5,
+        result: 'KEPT_PRIVATE',
+      })
+    renderEditor({ draft })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep private' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledOnce())
+    expect(remove).toHaveBeenCalledWith(
+      'topic-1',
+      'exercise-1',
+      4,
+      'KEEP_PRIVATE',
+      expect.any(String)
+    )
+    expect(screen.queryByText('Incomplete draft test')).not.toBeInTheDocument()
+    expect(
+      await screen.findByText('No exercises have been added to this topic yet.')
+    ).toBeInTheDocument()
+  })
+
+  it('should_keep_topic_access_and_allow_metadata_only_removal_when_an_exercise_is_restricted', async () => {
+    const draft: LearningTopicDraft = {
+      ...initialDraft,
+      exercises: [
+        {
+          testId: 'restricted-test',
+          title: null,
+          draftPosition: 0,
+          publishedPosition: 0,
+          status: 'RESTRICTED',
+        },
+      ],
+    }
+    const publish = vi
+      .spyOn(topicAuthoringApi, 'publish')
+      .mockRejectedValue(
+        new LearningApiError('Learning test is restricted', 'FORBIDDEN', 403)
+      )
+    vi.spyOn(topicAuthoringApi, 'issuePublicationTicket').mockResolvedValue({
+      ticket: 'topic-ticket',
+      admissionDeadline: 123,
+    })
+    const remove = vi
+      .spyOn(topicAuthoringApi, 'removeExercise')
+      .mockResolvedValue({
+        topicId: 'topic-1',
+        testId: 'restricted-test',
+        revision: 5,
+        result: 'REMOVED_FROM_DRAFT',
+      })
+    const loadLatest = vi.fn(async () => draft)
+    renderEditor({ draft, loadLatest })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Publish saved version' })
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(publish).toHaveBeenCalledOnce())
+    await waitFor(() => expect(loadLatest).toHaveBeenCalledOnce())
+    expect(
+      screen.queryByRole('heading', { name: 'Draft access unavailable' })
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Restricted')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from draft' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledOnce())
+    expect(remove).toHaveBeenCalledWith(
+      'topic-1',
+      'restricted-test',
+      4,
+      'KEEP_PRIVATE',
+      expect.any(String)
+    )
+    expect(
+      await screen.findByText('Pending removal · Restricted')
+    ).toBeInTheDocument()
+  })
+
+  it('should_lock_edits_while_rechecking_topic_access_after_a_restricted_exercise_publish_denial', async () => {
+    const draft: LearningTopicDraft = {
+      ...initialDraft,
+      exercises: [
+        {
+          testId: 'restricted-test',
+          title: null,
+          draftPosition: 0,
+          publishedPosition: 0,
+          status: 'RESTRICTED',
+        },
+      ],
+    }
+    vi.spyOn(topicAuthoringApi, 'publish').mockRejectedValue(
+      new LearningApiError('Learning test is restricted', 'FORBIDDEN', 403)
+    )
+    vi.spyOn(topicAuthoringApi, 'issuePublicationTicket').mockResolvedValue({
+      ticket: 'topic-ticket',
+      admissionDeadline: 123,
+    })
+    let resolveLatest: ((latest: LearningTopicDraft) => void) | undefined
+    const loadLatest = vi.fn(
+      () =>
+        new Promise<LearningTopicDraft>((resolve) => {
+          resolveLatest = resolve
+        })
+    )
+    renderEditor({ draft, loadLatest })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Publish saved version' })
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    const title = await screen.findByRole('textbox', { name: 'Title' })
+    await waitFor(() => expect(loadLatest).toHaveBeenCalledOnce())
+    expect(title).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Loading latest draft…'
+    )
+
+    await act(async () => resolveLatest?.(draft))
+    expect(title).toHaveValue('Initial topic')
+    expect(title).toBeEnabled()
+    expect(screen.queryByText('Loading latest draft…')).not.toBeInTheDocument()
+  })
+
+  it('should_offer_metadata_only_deletion_for_a_never_published_restricted_exercise', async () => {
+    const draft: LearningTopicDraft = {
+      ...initialDraft,
+      exercises: [
+        {
+          testId: 'restricted-test',
+          title: null,
+          draftPosition: 0,
+          publishedPosition: null,
+          status: 'RESTRICTED',
+        },
+      ],
+    }
+    const remove = vi
+      .spyOn(topicAuthoringApi, 'removeExercise')
+      .mockResolvedValue({
+        topicId: 'topic-1',
+        testId: 'restricted-test',
+        revision: 5,
+        result: 'DELETED',
+      })
+    renderEditor({ draft })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete restricted test' })
+    )
+    expect(
+      await screen.findByText(/without opening its content/u)
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledOnce())
+    expect(remove).toHaveBeenCalledWith(
+      'topic-1',
+      'restricted-test',
+      4,
+      'DELETE',
+      expect.any(String)
+    )
+  })
+
+  it('should_preserve_local_topic_edits_when_an_exercise_was_removed_in_another_tab', async () => {
+    const draft: LearningTopicDraft = {
+      ...initialDraft,
+      exercises: [
+        {
+          testId: 'exercise-1',
+          title: 'Incomplete test',
+          draftPosition: 0,
+          publishedPosition: null,
+          status: 'AVAILABLE',
+        },
+      ],
+    }
+    const latest: LearningTopicDraft = {
+      ...initialDraft,
+      revision: 5,
+      exercises: [],
+    }
+    const remove = vi
+      .spyOn(topicAuthoringApi, 'removeExercise')
+      .mockRejectedValue(new LearningApiError('Not found', 'NOT_FOUND', 404))
+    const loadLatest = vi.fn(async () => latest)
+    renderEditor({ draft, loadLatest })
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Unsaved topic title' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Keep private' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+
+    await waitFor(() => expect(remove).toHaveBeenCalledOnce())
+    expect(
+      await screen.findByText(/exercise list changed elsewhere/u)
+    ).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
+      'Unsaved topic title'
+    )
+    expect(screen.getByText('This draft changed elsewhere')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Draft access unavailable' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Incomplete test')).not.toBeInTheDocument()
   })
 
   it('should_keep_topic_draft_editable_when_the_copy_source_revision_changes', async () => {

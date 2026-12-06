@@ -695,12 +695,13 @@ describe('Learning GraphQL operations', () => {
       testId: 'test-2',
       revision: 4,
       accessRevision: 2,
+      topicId: null,
       content: { schemaVersion: 1, title: 'Draft', description: '', groups: [] },
     };
     getDraftExecute.mockResolvedValue(draft);
 
     const response = await execute(
-      'query ReadDraft($testId: ID!) { learningTestDraft(testId: $testId) { testId revision accessRevision content } }',
+      'query ReadDraft($testId: ID!) { learningTestDraft(testId: $testId) { testId revision accessRevision topicId content } }',
       { testId: 'test-2' },
     );
 
@@ -713,6 +714,7 @@ describe('Learning GraphQL operations', () => {
               testId: z.string(),
               revision: z.number(),
               accessRevision: z.number(),
+              topicId: z.string().nullable(),
               content: z.unknown(),
             }),
           }),

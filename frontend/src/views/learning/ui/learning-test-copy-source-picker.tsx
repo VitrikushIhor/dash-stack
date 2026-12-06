@@ -79,6 +79,7 @@ export function LearningTestCopySourcePicker({
   const [sort, setSort] = useState<LearningTestCopySourceSort>('NEWEST')
   const [page, setPage] = useState(1)
   const previousExerciseCount = useRef(exerciseCount)
+  const previousSearch = useRef(search)
 
   useEffect(() => {
     if (exerciseCount > previousExerciseCount.current) setOpen(false)
@@ -86,6 +87,8 @@ export function LearningTestCopySourcePicker({
   }, [exerciseCount])
 
   useEffect(() => {
+    if (previousSearch.current === search) return
+    previousSearch.current = search
     const timeout = window.setTimeout(() => {
       setSettledSearch(search.trim())
       setPage(1)
@@ -209,53 +212,64 @@ export function LearningTestCopySourcePicker({
                 Retry search
               </Button>
             </section>
-          ) : result?.items.length ? (
+          ) : result ? (
             <>
-              <ul className='divide-y rounded-md border'>
-                {result.items.map((source) => {
-                  const isPendingSource =
-                    pendingCopy?.testId === source.testId &&
-                    pendingCopy.snapshot === source.snapshot &&
-                    pendingCopy.revision === source.revision
-                  return (
-                    <li
-                      key={`${source.testId}:${source.snapshot}`}
-                      className='flex flex-wrap items-center justify-between gap-3 p-3'
-                    >
-                      <div className='min-w-0 flex-1'>
-                        <p className='truncate font-medium'>{source.title}</p>
-                        <p className='text-muted-foreground mt-1 line-clamp-2 text-sm'>
-                          {source.description || 'No description'}
-                        </p>
-                        <p className='text-muted-foreground mt-1 text-xs'>
-                          {source.isOwnedByActor ? 'Your test' : 'Public test'}
-                          {' · '}
-                          {source.snapshot === 'DRAFT'
-                            ? 'Current draft'
-                            : 'Published version'}
-                          {source.englishLevel
-                            ? ` · ${source.englishLevel}`
-                            : ' · No level'}
-                        </p>
-                      </div>
-                      <Button
-                        type='button'
-                        variant='outline'
-                        disabled={disabled || isCopying || pendingCopy !== null}
-                        onClick={() => onCopy(source)}
+              {result.items.length > 0 ? (
+                <ul className='divide-y rounded-md border'>
+                  {result.items.map((source) => {
+                    const isPendingSource =
+                      pendingCopy?.testId === source.testId &&
+                      pendingCopy.snapshot === source.snapshot &&
+                      pendingCopy.revision === source.revision
+                    return (
+                      <li
+                        key={`${source.testId}:${source.snapshot}`}
+                        className='flex flex-wrap items-center justify-between gap-3 p-3'
                       >
-                        {isPendingSource && isCopying && (
-                          <Loader2
-                            className='size-4 animate-spin'
-                            aria-hidden='true'
-                          />
-                        )}
-                        Copy to topic
-                      </Button>
-                    </li>
-                  )
-                })}
-              </ul>
+                        <div className='min-w-0 flex-1'>
+                          <p className='truncate font-medium'>{source.title}</p>
+                          <p className='text-muted-foreground mt-1 line-clamp-2 text-sm'>
+                            {source.description || 'No description'}
+                          </p>
+                          <p className='text-muted-foreground mt-1 text-xs'>
+                            {source.isOwnedByActor
+                              ? 'Your test'
+                              : 'Public test'}
+                            {' · '}
+                            {source.snapshot === 'DRAFT'
+                              ? 'Current draft'
+                              : 'Published version'}
+                            {source.englishLevel
+                              ? ` · ${source.englishLevel}`
+                              : ' · No level'}
+                          </p>
+                        </div>
+                        <Button
+                          type='button'
+                          variant='outline'
+                          disabled={
+                            disabled || isCopying || pendingCopy !== null
+                          }
+                          onClick={() => onCopy(source)}
+                        >
+                          {isPendingSource && isCopying && (
+                            <Loader2
+                              className='size-4 animate-spin'
+                              aria-hidden='true'
+                            />
+                          )}
+                          Copy to topic
+                        </Button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className='text-muted-foreground rounded-md border border-dashed p-6 text-center text-sm'>
+                  No tests on this page. Go to the previous page or change the
+                  filters.
+                </p>
+              )}
               <div className='flex items-center justify-between gap-3'>
                 <p className='text-muted-foreground text-sm'>
                   {result.totalCount} test{result.totalCount === 1 ? '' : 's'} ·

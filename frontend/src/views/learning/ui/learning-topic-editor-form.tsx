@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
 import type { topicAuthoringApi } from '../api/topic-authoring-api'
@@ -30,6 +31,24 @@ export function LearningTopicEditorForm({
     loadLatest,
     requestConfirmation: confirmation.request,
   })
+
+  if (editor.accessDenied) {
+    return (
+      <main className='mx-auto max-w-4xl space-y-4 p-6'>
+        <h1 className='text-2xl font-semibold'>Draft access unavailable</h1>
+        <p role='alert'>{editor.error}</p>
+        <Button
+          variant='outline'
+          disabled={editor.isReloadingLatest}
+          onClick={() => void editor.checkAccessAndReload()}
+        >
+          {editor.isReloadingLatest
+            ? 'Checking access…'
+            : 'Check access and reload'}
+        </Button>
+      </main>
+    )
+  }
 
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
@@ -132,7 +151,8 @@ export function LearningTopicEditorForm({
               editor.isPublishing ||
               editor.isReloadingLatest ||
               editor.conflicted ||
-              editor.hasPendingPublication
+              editor.hasPendingPublication ||
+              editor.pendingRemoval !== null
             }
             pendingCopy={editor.pendingCopy?.source ?? null}
             exerciseCount={editor.exercises.length}
@@ -163,13 +183,111 @@ export function LearningTopicEditorForm({
                       ` · Published position ${exercise.publishedPosition + 1}`}
                   </p>
                 </div>
-                <span className='text-muted-foreground text-xs'>
-                  {exercise.status === 'AVAILABLE'
-                    ? 'Available'
-                    : exercise.status === 'RESTRICTED'
-                      ? 'Restricted'
-                      : 'Deleted'}
-                </span>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <span className='text-muted-foreground text-xs'>
+                    {exercise.draftPosition === null &&
+                    exercise.publishedPosition !== null
+                      ? exercise.status === 'RESTRICTED'
+                        ? 'Pending removal · Restricted'
+                        : 'Pending removal'
+                      : exercise.status === 'AVAILABLE'
+                        ? 'Available'
+                        : exercise.status === 'RESTRICTED'
+                          ? 'Restricted'
+                          : 'Deleted'}
+                  </span>
+                  {exercise.status !== 'DELETED' && (
+                    <>
+                      {exercise.status === 'AVAILABLE' && (
+                        <Button asChild variant='outline' size='sm'>
+                          <Link
+                            href={`/learning/tests/${encodeURIComponent(exercise.testId)}/edit`}
+                            prefetch={false}
+                          >
+                            Edit exercise
+                          </Link>
+                        </Button>
+                      )}
+                      {exercise.draftPosition !== null &&
+                        (exercise.publishedPosition !== null ? (
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            disabled={
+                              editor.isRemovingExercise ||
+                              editor.pendingRemoval !== null
+                            }
+                            onClick={() =>
+                              editor.removeExercise(exercise.testId)
+                            }
+                          >
+                            Remove from draft
+                          </Button>
+                        ) : exercise.status === 'RESTRICTED' ? (
+                          <Button
+                            type='button'
+                            variant='destructive'
+                            size='sm'
+                            disabled={
+                              editor.isRemovingExercise ||
+                              editor.pendingRemoval !== null
+                            }
+                            onClick={() =>
+                              editor.removeExercise(exercise.testId, 'DELETE')
+                            }
+                          >
+                            Delete restricted test
+                          </Button>
+                        ) : (
+                          <>
+                            <Button
+                              type='button'
+                              variant='outline'
+                              size='sm'
+                              disabled={
+                                editor.isRemovingExercise ||
+                                editor.pendingRemoval !== null
+                              }
+                              onClick={() =>
+                                editor.removeExercise(
+                                  exercise.testId,
+                                  'KEEP_PRIVATE'
+                                )
+                              }
+                            >
+                              Keep private
+                            </Button>
+                            <Button
+                              type='button'
+                              variant='destructive'
+                              size='sm'
+                              disabled={
+                                editor.isRemovingExercise ||
+                                editor.pendingRemoval !== null
+                              }
+                              onClick={() =>
+                                editor.removeExercise(exercise.testId, 'DELETE')
+                              }
+                            >
+                              Delete copy
+                            </Button>
+                          </>
+                        ))}
+                    </>
+                  )}
+                  {editor.pendingRemoval?.testId === exercise.testId &&
+                    !editor.isRemovingExercise && (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() => editor.removeExercise()}
+                      >
+                        Retry removal
+                      </Button>
+                    )}
+                </div>
               </li>
             ))}
           </ol>

@@ -43,6 +43,7 @@ export type LearningTestDraftQuery = {
     testId: string
     revision: number
     accessRevision: number
+    topicId: string | null
     content: unknown
   }
 }
@@ -337,6 +338,7 @@ export const LearningTestDraftDocument = new TypedDocumentString(`
     testId
     revision
     accessRevision
+    topicId
     content
   }
 }

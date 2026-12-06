@@ -3,6 +3,7 @@
 import { useCallback } from 'react'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useLearningTopicDraft } from '../api/queries/use-learning-topic-draft'
+import { isLearningAccessDenied } from './learning-errors'
 
 export function useLearningTopicEditorPage(topicId: string) {
   const { authState, refetch: refetchSession } = useCurrentUserState()
@@ -21,7 +22,7 @@ export function useLearningTopicEditorPage(topicId: string) {
   return {
     authState,
     actorId,
-    draft: query.data,
+    draft: isLearningAccessDenied(query.error) ? undefined : query.data,
     isLoading: query.isPending,
     error: query.error,
     loadLatest,

@@ -1,10 +1,12 @@
 'use client'
 
-import { useLayoutEffect, useRef } from 'react'
+import { type ClipboardEvent, useLayoutEffect, useRef } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/shared/ui/core/button'
 import { Input } from '@/shared/ui/core/input'
 import { Textarea } from '@/shared/ui/core/textarea'
 import type { LearningMaterialInlineNode } from '../model/learning-topic-content.schema'
+import { parseLearningMaterialClipboard } from '../model/parse-learning-material-clipboard'
 
 type InlineMark = { type: 'bold' | 'italic' | 'underline' }
 type TextNode = Extract<LearningMaterialInlineNode, { type: 'text' }>
@@ -100,6 +102,77 @@ export function LearningMaterialInlineEditor({
     )
   }
 
+  const pasteIntoText = (
+    event: ClipboardEvent<HTMLTextAreaElement>,
+    index: number
+  ) => {
+    const node = editorNodes[index]
+    if (!node || node.type !== 'text') return
+    const html = event.clipboardData.getData('text/html')
+    const plainText = event.clipboardData.getData('text/plain')
+    if (!html && !plainText) return
+    event.preventDefault()
+    const parsed = parseLearningMaterialClipboard(html, plainText)
+    if (parsed.lostFormatting)
+      toast.info(
+        'Some pasted formatting was removed. Text and supported formatting were kept.'
+      )
+    if (parsed.nodes.length === 0) return
+
+    const textarea = event.currentTarget
+    const start = textarea.selectionStart
+    const end = textarea.selectionEnd
+    const mergeMarks = (
+      inherited: TextNode['marks'],
+      pasted: TextNode['marks']
+    ): TextNode['marks'] => {
+      const pastedMarks = pasted ?? []
+      const merged = [
+        ...(inherited ?? []).filter(
+          (mark) => !pastedMarks.some((item) => item.type === mark.type)
+        ),
+        ...pastedMarks,
+      ]
+      return merged.length > 0 ? merged : undefined
+    }
+    const inserted = parsed.nodes.map((part): LearningMaterialInlineNode => {
+      if (part.type !== 'text') return part
+      const marks = mergeMarks(node.marks, part.marks)
+      return { ...part, ...(marks ? { marks } : {}) }
+    })
+    const before = node.text.slice(0, start)
+    const after = node.text.slice(end)
+    const replacement: LearningMaterialInlineNode[] = []
+    if (before) replacement.push({ ...node, text: before })
+    const insertedStart = replacement.length
+    replacement.push(...inserted)
+    const cursorIndex = index + insertedStart + inserted.length - 1
+    const lastIndex = replacement.length - 1
+    const last = replacement[lastIndex]
+    const cursorOffset = last?.type === 'text' ? last.text.length : 0
+    const sameFormatting =
+      last?.type === 'text' &&
+      JSON.stringify(last.marks ?? []) === JSON.stringify(node.marks ?? [])
+    if (after && sameFormatting && last?.type === 'text')
+      replacement[lastIndex] = { ...last, text: last.text + after }
+    else if (after) replacement.push({ ...node, text: after })
+
+    if (last?.type === 'hardBreak') {
+      if (!after) replacement.push({ ...node, text: '' })
+      pendingCursor.current = {
+        nodeIndex: index + replacement.length - 1,
+        offset: 0,
+      }
+    } else {
+      pendingCursor.current = { nodeIndex: cursorIndex, offset: cursorOffset }
+    }
+    onChange([
+      ...editorNodes.slice(0, index),
+      ...replacement,
+      ...editorNodes.slice(index + 1),
+    ])
+  }
+
   return (
     <div className='space-y-3'>
       {editorNodes.map((node, index) =>
@@ -135,6 +208,7 @@ export function LearningMaterialInlineEditor({
               aria-label={`Text segment ${index + 1}`}
               rows={2}
               value={node.text}
+              onPaste={(event) => pasteIntoText(event, index)}
               onChange={(event) =>
                 updateText(
                   index,

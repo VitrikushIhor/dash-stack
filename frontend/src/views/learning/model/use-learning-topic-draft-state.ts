@@ -81,6 +81,43 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     },
     []
   )
+  const markExerciseRemoved = useCallback(
+    (
+      testId: string,
+      result: 'DELETED' | 'KEPT_PRIVATE' | 'REMOVED_FROM_DRAFT',
+      revision: number
+    ) => {
+      setExercises((current) => {
+        const remaining = current.flatMap((exercise) => {
+          if (exercise.testId !== testId) return [{ ...exercise }]
+          return result === 'REMOVED_FROM_DRAFT'
+            ? [{ ...exercise, draftPosition: null }]
+            : []
+        })
+
+        const orderedDraft = remaining
+          .flatMap((exercise) =>
+            exercise.draftPosition === null
+              ? []
+              : [{ exercise, position: exercise.draftPosition }]
+          )
+          .sort((left, right) => left.position - right.position)
+        orderedDraft.forEach(({ exercise }, position) => {
+          exercise.draftPosition = position
+        })
+        return remaining
+      })
+      setSaved((current) => ({ ...current, revision }))
+    },
+    []
+  )
+  const refreshExercises = useCallback(
+    (latestExercises: TopicDraftView['exercises'], revision: number) => {
+      setExercises(latestExercises)
+      setSaved((current) => ({ ...current, revision }))
+    },
+    []
+  )
   const applyLatest = useCallback((draft: TopicDraftView) => {
     setContent(draft.content)
     setExercises(draft.exercises)
@@ -98,6 +135,8 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     markSaved,
     markPublished,
     addCopiedExercise,
+    markExerciseRemoved,
+    refreshExercises,
     applyLatest,
   }
 }
