@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthState } from '@/entities/user'
+import { LearningApiError } from '../api/learning-api'
 import { CreateLearningTopic } from './create-learning-topic'
 
 const mocks = vi.hoisted(() => ({
@@ -112,6 +113,32 @@ describe('CreateLearningTopic', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Create topic' }))
     await waitFor(() => expect(mocks.createTopic).toHaveBeenCalledTimes(2))
     expect(mocks.createTopic.mock.calls[1]?.[0]).toBe(operationId)
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith(
+        '/learning/topics/created-topic/edit'
+      )
+    )
+  })
+
+  it('should_issue_a_new_operation_id_after_the_previous_receipt_expires', async () => {
+    mocks.createTopic
+      .mockRejectedValueOnce(
+        new LearningApiError(
+          'Learning operation receipt has expired',
+          'LEARNING_RECEIPT_EXPIRED'
+        )
+      )
+      .mockResolvedValueOnce({ topicId: 'created-topic', revision: 0 })
+    renderCreate()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create topic' }))
+    await waitFor(() => expect(mocks.createTopic).toHaveBeenCalledOnce())
+    const expiredOperationId = mocks.createTopic.mock.calls[0]?.[0]
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Create topic' }))
+    await waitFor(() => expect(mocks.createTopic).toHaveBeenCalledTimes(2))
+
+    expect(mocks.createTopic.mock.calls[1]?.[0]).not.toBe(expiredOperationId)
     await waitFor(() =>
       expect(mocks.push).toHaveBeenCalledWith(
         '/learning/topics/created-topic/edit'

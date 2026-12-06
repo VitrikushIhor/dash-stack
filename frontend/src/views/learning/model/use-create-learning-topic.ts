@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { LearningApiError } from '../api/learning-api'
 import { useCreateLearningTopicMutation } from '../api/mutations/use-create-learning-topic-mutation'
-import { learningErrorMessage } from './learning-errors'
+import {
+  isLearningReceiptExpired,
+  learningErrorMessage,
+} from './learning-errors'
 import { useLearningPageLifetime } from './use-learning-page-lifetime'
 
 export function useCreateLearningTopic() {
@@ -50,10 +52,7 @@ export function useCreateLearningTopic() {
         isActive() &&
         currentActorIdRef.current === operationActorIdRef.current
       ) {
-        if (
-          error instanceof LearningApiError &&
-          error.code === 'LEARNING_RECEIPT_EXPIRED'
-        ) {
+        if (isLearningReceiptExpired(error)) {
           if (operationActorIdRef.current !== null) {
             operationIdsByActorRef.current.delete(operationActorIdRef.current)
           }
