@@ -12,9 +12,11 @@ import { LearningResultSkeleton } from './skeletons/learning-result-skeleton'
 export function LearningResultPage({
   attemptId,
   testId,
+  topicId,
 }: {
   attemptId: string
   testId?: string
+  topicId?: string
 }) {
   const {
     authState,
@@ -26,6 +28,16 @@ export function LearningResultPage({
     retry,
     retrySession,
   } = useLearningResult(attemptId)
+  const testHref =
+    testId === undefined
+      ? null
+      : topicId
+        ? `/learning/topics/${encodeURIComponent(topicId)}/exercises/${encodeURIComponent(testId)}`
+        : `/learning/tests/${encodeURIComponent(testId)}`
+  const topicHref =
+    topicId === undefined
+      ? null
+      : `/learning/topics/${encodeURIComponent(topicId)}`
 
   if (authState.status === AUTH_STATE_STATUS.LOADING)
     return <LearningResultSkeleton />
@@ -61,13 +73,17 @@ export function LearningResultPage({
           }
           reset={expired ? undefined : retry}
         />
-        {testId && (
+        {testHref && (
           <Button asChild variant='outline'>
-            <Link
-              prefetch={false}
-              href={`/learning/tests/${encodeURIComponent(testId)}`}
-            >
-              Return to test
+            <Link prefetch={false} href={testHref}>
+              Return to exercise
+            </Link>
+          </Button>
+        )}
+        {topicHref && (
+          <Button asChild variant='outline'>
+            <Link prefetch={false} href={topicHref}>
+              Back to topic
             </Link>
           </Button>
         )}
@@ -88,13 +104,17 @@ export function LearningResultPage({
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
       <h1 className='text-3xl font-semibold'>{result.content.title}</h1>
       <LearningTestResult result={result} />
-      {testId && (
+      {testHref && (
         <Button asChild variant='outline'>
-          <Link
-            prefetch={false}
-            href={`/learning/tests/${encodeURIComponent(testId)}`}
-          >
+          <Link prefetch={false} href={testHref}>
             Take the test again
+          </Link>
+        </Button>
+      )}
+      {topicHref && (
+        <Button asChild variant='outline'>
+          <Link prefetch={false} href={topicHref}>
+            Back to topic
           </Link>
         </Button>
       )}

@@ -46,10 +46,15 @@ export function isLearningReceiptExpired(error: unknown): boolean {
 export function isLearningOpeningTicketExpired(error: unknown): boolean {
   return hasLearningError(
     error,
-    ['INVALID_OPERATION_TICKET', 'LEARNING_OPENING_EXPIRED'],
+    [
+      'INVALID_OPERATION_TICKET',
+      'LEARNING_OPENING_EXPIRED',
+      'LEARNING_RECEIPT_EXPIRED',
+    ],
     [
       'Learning operation ticket is invalid or expired',
       'Learning test opening has expired',
+      'Learning operation receipt has expired',
     ]
   )
 }

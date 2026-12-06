@@ -14,7 +14,8 @@ export type OpenedLearningTest = Awaited<
 export function useLearningOpening(
   testId: string,
   enabled: boolean,
-  isActive: () => boolean
+  isActive: () => boolean,
+  topicId?: string
 ) {
   const [opened, setOpened] = useState<OpenedLearningTest | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -26,13 +27,18 @@ export function useLearningOpening(
       requestRef.current = (async () => {
         const ticket =
           ticketRef.current ??
-          (await learningApi.issueOpeningTicket(testId)).ticket
+          (topicId
+            ? await learningApi.issueExerciseOpeningTicket(topicId, testId)
+            : await learningApi.issueOpeningTicket(testId)
+          ).ticket
         ticketRef.current = ticket
-        return learningApi.openTest(testId, ticket)
+        return topicId
+          ? learningApi.openExercise(topicId, testId, ticket)
+          : learningApi.openTest(testId, ticket)
       })()
     }
     return requestRef.current
-  }, [testId])
+  }, [testId, topicId])
 
   useEffect(() => {
     if (!enabled) return

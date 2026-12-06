@@ -31,6 +31,12 @@ const mocks = vi.hoisted(() => ({
   authState: { status: 'guest' } as AuthState,
   issueOpeningTicket: vi.fn<(testId: string) => Promise<{ ticket: string }>>(),
   openTest: vi.fn<(testId: string, ticket: string) => Promise<OpenedTest>>(),
+  issueExerciseOpeningTicket:
+    vi.fn<(topicId: string, testId: string) => Promise<{ ticket: string }>>(),
+  openExercise:
+    vi.fn<
+      (topicId: string, testId: string, ticket: string) => Promise<OpenedTest>
+    >(),
   issueSubmissionTicket:
     vi.fn<
       (
@@ -82,6 +88,8 @@ vi.mock('../api/learning-api', () => ({
   learningApi: {
     issueOpeningTicket: mocks.issueOpeningTicket,
     openTest: mocks.openTest,
+    issueExerciseOpeningTicket: mocks.issueExerciseOpeningTicket,
+    openExercise: mocks.openExercise,
     issueSubmissionTicket: mocks.issueSubmissionTicket,
     submitTest: mocks.submitTest,
   },
@@ -166,14 +174,14 @@ const submittedResult = {
   ],
 } satisfies LearningResult
 
-function renderPlayer() {
+function renderPlayer(topicId?: string) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
   })
   const view = render(
     <NuqsTestingAdapter hasMemory>
       <QueryClientProvider client={client}>
-        <LearningPlayer testId='test-1' />
+        <LearningPlayer testId='test-1' topicId={topicId} />
       </QueryClientProvider>
     </NuqsTestingAdapter>
   )
@@ -186,7 +194,16 @@ describe('LearningPlayer', () => {
     mocks.authState = { status: 'guest' }
     mocks.submitTest.mockReset()
     mocks.issueOpeningTicket.mockResolvedValue({ ticket: 'opening-ticket' })
+    mocks.issueExerciseOpeningTicket.mockResolvedValue({
+      ticket: 'topic-exercise-opening-ticket',
+    })
     mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: playerContent,
+    })
+    mocks.openExercise.mockResolvedValue({
       openingId: 'opening-1',
       openingCapability: 'guest-opening-capability',
       expiresAt,
@@ -600,6 +617,31 @@ describe('LearningPlayer', () => {
 
     await waitFor(() =>
       expect(client.getMutationCache().getAll()).toHaveLength(0)
+    )
+  })
+
+  it('should_keep_the_topic_context_when_an_authenticated_learner_submits', async () => {
+    mocks.authState = {
+      status: 'authenticated',
+      user: {
+        id: 'learner-1',
+        firstName: 'Learner',
+        email: 'learner@example.test',
+      },
+    }
+    mocks.submitTest.mockReset().mockResolvedValue({
+      ...submittedResult,
+      resultCapability: null,
+    })
+
+    renderPlayer('topic-1')
+    fireEvent.click(await screen.findByLabelText('A. First'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith(
+        '/learning/results/attempt-1?testId=test-1&topicId=topic-1'
+      )
     )
   })
 })
