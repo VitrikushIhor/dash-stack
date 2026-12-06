@@ -8,6 +8,7 @@ import type { LearningTestOpeningRepositoryPort } from '../ports/learning-test-o
 
 export type OpenLearningTestInput = {
   readonly testId: string;
+  readonly topicId?: string;
   readonly ticket: string;
   readonly actorUserId?: string;
   readonly excludeFromViewCount: boolean;
@@ -30,16 +31,34 @@ export class OpenLearningTestUseCase {
       throw new BadRequestException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
     }
 
-    const claims = this.ticketPort.verifyOpeningTicket(
-      input.ticket,
-      input.testId,
-      input.actorUserId,
-      Date.now(),
-      { allowExpiredForReceiptReplay: true },
-    );
+    if (input.topicId !== undefined && !input.topicId) {
+      throw new BadRequestException(LEARNING_ERRORS.TOPIC_ID_IS_REQUIRED);
+    }
+    if (input.topicId !== undefined && input.topicId.length > 256) {
+      throw new BadRequestException(LEARNING_ERRORS.INVALID_TOPIC_ID);
+    }
+    const ticketOptions = { allowExpiredForReceiptReplay: true } as const;
+    const claims =
+      input.topicId === undefined
+        ? this.ticketPort.verifyOpeningTicket(
+            input.ticket,
+            input.testId,
+            input.actorUserId,
+            Date.now(),
+            ticketOptions,
+          )
+        : this.ticketPort.verifyTopicExerciseOpeningTicket(
+            input.ticket,
+            input.topicId,
+            input.testId,
+            input.actorUserId,
+            Date.now(),
+            ticketOptions,
+          );
 
     const command: OpenLearningTestCommand = {
       claims,
+      ...(input.topicId === undefined ? {} : { topicId: input.topicId }),
       excludeFromViewCount: input.excludeFromViewCount,
       ...(input.actorUserId === undefined ? {} : { actorUserId: input.actorUserId }),
     };

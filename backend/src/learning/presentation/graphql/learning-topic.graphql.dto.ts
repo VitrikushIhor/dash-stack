@@ -61,6 +61,15 @@ export class LearningTopicOpeningTicketGraphqlDto implements IssuedLearningOpera
   admissionDeadline!: number;
 }
 
+@ObjectType('LearningTopicExerciseOpeningTicket')
+export class LearningTopicExerciseOpeningTicketGraphqlDto implements IssuedLearningOperationTicket {
+  @Field()
+  ticket!: string;
+
+  @Field(() => Float)
+  admissionDeadline!: number;
+}
+
 @ObjectType('OpenedLearningTopic')
 export class OpenedLearningTopicGraphqlDto implements OpenedLearningTopic {
   @Field(() => ID)

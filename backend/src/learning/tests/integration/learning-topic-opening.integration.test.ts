@@ -11,9 +11,23 @@ import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persist
 import { PrismaLearningTopicPublicationRepository } from '../../infrastructure/persistence/prisma-learning-topic-publication.repository';
 import { PrismaLearningTopicVisibilityRepository } from '../../infrastructure/persistence/prisma-learning-topic-visibility.repository';
 import { PrismaLearningTopicOpeningRepository } from '../../infrastructure/persistence/prisma-learning-topic-opening.repository';
+import { PrismaLearningTestCreationRepository } from '../../infrastructure/persistence/prisma-learning-test-creation.repository';
+import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
+import { PrismaLearningTopicExerciseCopyRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
+import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/prisma-learning-test-opening.repository';
 import { LearningOperationTicketService } from '../../infrastructure/security/learning-operation-ticket.service';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
+import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
 import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learning-topic.use-case';
+import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
+import { PrismaLearningTestSubmissionRepository } from '../../infrastructure/persistence/prisma-learning-test-submission.repository';
+import { PrismaLearningTestResultReader } from '../../infrastructure/persistence/prisma-learning-test-result.reader';
+import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
+import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
+import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
+import { singleChoiceTestDraft } from '../fixtures/single-choice-test-draft';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { NotFoundException } from '../../../common/exceptions/domain.exception';
 import { createAuthoringClaims } from '../fixtures/learning-operation-tickets';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Topic opening');
@@ -35,10 +49,15 @@ describe('Learning topic opening PostgreSQL', () => {
   let prisma: PrismaService;
   let ownerId: string;
   let topicId: string;
+  let exerciseTestId: string;
   let tickets: LearningOperationTicketService;
   let issueOpeningTicket: IssueLearningTopicOpeningTicketUseCase;
   let openTopic: OpenLearningTopicUseCase;
   let visibility: PrismaLearningTopicVisibilityRepository;
+  let issueExerciseOpeningTicket: IssueLearningTopicExerciseOpeningTicketUseCase;
+  let openExercise: OpenLearningTestUseCase;
+  let submitExercise: SubmitLearningTestUseCase;
+  let readExerciseResult: GetLearningTestResultUseCase;
 
   beforeAll(async () => {
     database = await createIsolatedPostgres(databaseUrl);
@@ -54,6 +73,14 @@ describe('Learning topic opening PostgreSQL', () => {
     const openingRepository = new PrismaLearningTopicOpeningRepository(prisma);
     issueOpeningTicket = new IssueLearningTopicOpeningTicketUseCase(tickets);
     openTopic = new OpenLearningTopicUseCase(tickets, openingRepository);
+    issueExerciseOpeningTicket = new IssueLearningTopicExerciseOpeningTicketUseCase(tickets);
+    const testOpeningRepository = new PrismaLearningTestOpeningRepository(prisma, tickets);
+    openExercise = new OpenLearningTestUseCase(tickets, testOpeningRepository);
+    const submissionRepository = new PrismaLearningTestSubmissionRepository(prisma, tickets);
+    submitExercise = new SubmitLearningTestUseCase(tickets, submissionRepository);
+    readExerciseResult = new GetLearningTestResultUseCase(
+      new PrismaLearningTestResultReader(prisma, tickets),
+    );
     visibility = new PrismaLearningTopicVisibilityRepository(prisma);
   }, 60_000);
 
@@ -75,12 +102,41 @@ describe('Learning topic opening PostgreSQL', () => {
       expectedRevision: created.revision,
       content: topicContent,
     });
+    const source = await new PrismaLearningTestCreationRepository(prisma).createOwnedTest({
+      actorUserId: ownerId,
+    });
+    const savedTest = await new PrismaLearningTestDraftRepository(prisma).saveOwnedDraft({
+      testId: source.testId,
+      actorUserId: ownerId,
+      expectedRevision: source.revision,
+      content: singleChoiceTestDraft({
+        title: 'Exercise 1',
+        description: 'Choose a future form.',
+        groupTitle: 'Predictions',
+        instruction: 'Choose the correct option.',
+        material: '',
+        prompt: 'I think she ___ win.',
+        correctAnswer: 'will',
+        incorrectAnswer: 'was',
+        explanation: 'Use will for a prediction.',
+      }),
+    });
+    const copied = await new PrismaLearningTopicExerciseCopyRepository(prisma).copyIntoOwnedTopic({
+      actorUserId: ownerId,
+      topicId,
+      sourceTestId: source.testId,
+      sourceSnapshot: 'DRAFT',
+      expectedSourceRevision: savedTest.revision,
+      expectedTopicRevision: saved.revision,
+      operationId: randomUUID(),
+    });
+    exerciseTestId = copied.testId;
     await new PrismaLearningTopicPublicationRepository(prisma).publishOwnedTopic({
       topicId,
       actorUserId: ownerId,
-      expectedRevision: saved.revision,
+      expectedRevision: copied.revision,
       claims: createAuthoringClaims(
-        { operationName: 'PUBLISH_TOPIC', topicId, revision: saved.revision },
+        { operationName: 'PUBLISH_TOPIC', topicId, revision: copied.revision },
         ownerId,
       ),
     });
@@ -111,7 +167,17 @@ describe('Learning topic opening PostgreSQL', () => {
         title: 'Future forms',
         englishLevel: 'B1',
         materials: topicContent.materials,
-        exercises: [],
+        exercises: [
+          {
+            testId: exerciseTestId,
+            position: 0,
+            status: 'AVAILABLE',
+            title: 'Exercise 1',
+            description: 'Choose a future form.',
+            englishLevel: null,
+            versionNumber: 1,
+          },
+        ],
       },
     });
     await expect(
@@ -138,6 +204,137 @@ describe('Learning topic opening PostgreSQL', () => {
         .findUniqueOrThrow({ where: { id: topicId } })
         .then((topic) => topic.pageOpenCount),
     ).resolves.toBe(0n);
+  });
+
+  it('should_open_the_current_topic_exercise_version_and_count_its_views_once', async () => {
+    const { ticket } = issueExerciseOpeningTicket.execute({ topicId, testId: exerciseTestId });
+
+    const first = await openExercise.execute({
+      topicId,
+      testId: exerciseTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+    const retry = await openExercise.execute({
+      topicId,
+      testId: exerciseTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+    const topic = await prisma.learningTopic.findUniqueOrThrow({
+      where: { id: topicId },
+      select: { currentVersionId: true },
+    });
+    if (topic.currentVersionId === null) throw new Error('Topic must have a published version');
+    const membership = await prisma.learningTopicVersionExercise.findUniqueOrThrow({
+      where: {
+        topicVersionId_testId: { topicVersionId: topic.currentVersionId, testId: exerciseTestId },
+      },
+      select: { testVersionId: true },
+    });
+    const opening = await prisma.learningOpening.findUniqueOrThrow({
+      where: { id: first.openingId },
+      select: { testVersionId: true },
+    });
+
+    expect(retry).toEqual(first);
+    expect(opening.testVersionId).toBe(membership.testVersionId);
+    expect(await prisma.learningOpening.count({ where: { testId: exerciseTestId } })).toBe(1);
+    expect(
+      await prisma.learningTest
+        .findUniqueOrThrow({ where: { id: exerciseTestId } })
+        .then((test) => test.pageOpenCount),
+    ).toBe(1n);
+  });
+
+  it('should_deny_submission_and_result_when_topic_access_is_revoked', async () => {
+    const { ticket } = issueExerciseOpeningTicket.execute({ topicId, testId: exerciseTestId });
+    const opened = await openExercise.execute({
+      topicId,
+      testId: exerciseTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+    const question = opened.content.groups[0]?.questions[0];
+    if (question?.kind !== QUESTION_TYPE.SINGLE_CHOICE) {
+      throw new Error('Expected a single-choice exercise question');
+    }
+    const selectedOptionId = question.options[0]?.optionId;
+    if (selectedOptionId === undefined) throw new Error('Expected a player option');
+    const answers = [
+      { questionId: question.questionId, kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId },
+    ];
+    const submitTicket = new IssueLearningTestSubmissionTicketUseCase(tickets).execute({
+      openingId: opened.openingId,
+      answers,
+    }).ticket;
+
+    const submitted = await submitExercise.execute({
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers,
+      ticket: submitTicket,
+    });
+    await visibility.changeOwnedTopicVisibility({
+      topicId,
+      actorUserId: ownerId,
+      visibility: 'PRIVATE',
+      expectedAccessRevision: 1,
+      claims: createAuthoringClaims(
+        { operationName: 'CHANGE_TOPIC_VISIBILITY', topicId, revision: 1, visibility: 'PRIVATE' },
+        ownerId,
+      ),
+    });
+
+    await expect(
+      readExerciseResult.execute({
+        attemptId: submitted.attemptId,
+        resultCapability: submitted.resultCapability ?? undefined,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('should_not_create_an_attempt_when_topic_access_is_revoked_before_submission', async () => {
+    const { ticket } = issueExerciseOpeningTicket.execute({ topicId, testId: exerciseTestId });
+    const opened = await openExercise.execute({
+      topicId,
+      testId: exerciseTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+    const question = opened.content.groups[0]?.questions[0];
+    if (question?.kind !== QUESTION_TYPE.SINGLE_CHOICE) {
+      throw new Error('Expected a single-choice exercise question');
+    }
+    const selectedOptionId = question.options[0]?.optionId;
+    if (selectedOptionId === undefined) throw new Error('Expected a player option');
+    const answers = [
+      { questionId: question.questionId, kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId },
+    ];
+    const submitTicket = new IssueLearningTestSubmissionTicketUseCase(tickets).execute({
+      openingId: opened.openingId,
+      answers,
+    }).ticket;
+    await visibility.changeOwnedTopicVisibility({
+      topicId,
+      actorUserId: ownerId,
+      visibility: 'PRIVATE',
+      expectedAccessRevision: 1,
+      claims: createAuthoringClaims(
+        { operationName: 'CHANGE_TOPIC_VISIBILITY', topicId, revision: 1, visibility: 'PRIVATE' },
+        ownerId,
+      ),
+    });
+
+    await expect(
+      submitExercise.execute({
+        openingId: opened.openingId,
+        openingCapability: opened.openingCapability ?? undefined,
+        answers,
+        ticket: submitTicket,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(0);
   });
 
   it('should_deny_a_guest_ticket_after_topic_visibility_is_revoked', async () => {

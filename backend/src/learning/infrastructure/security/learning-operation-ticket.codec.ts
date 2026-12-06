@@ -20,6 +20,7 @@ const claimsSchema = z
     operationName: z.enum([
       'OPEN_TEST',
       'OPEN_TOPIC',
+      'OPEN_TOPIC_EXERCISE',
       'PUBLISH_TEST',
       'PUBLISH_TOPIC',
       'CHANGE_TEST_VISIBILITY',
