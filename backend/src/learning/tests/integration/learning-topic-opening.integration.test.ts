@@ -14,6 +14,7 @@ import { PrismaLearningTopicOpeningRepository } from '../../infrastructure/persi
 import { PrismaLearningTestCreationRepository } from '../../infrastructure/persistence/prisma-learning-test-creation.repository';
 import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
 import { PrismaLearningTopicExerciseCopyRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
+import { PrismaLearningTopicExerciseRemovalRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
 import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/prisma-learning-test-opening.repository';
 import { LearningOperationTicketService } from '../../infrastructure/security/learning-operation-ticket.service';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
@@ -50,6 +51,7 @@ describe('Learning topic opening PostgreSQL', () => {
   let ownerId: string;
   let topicId: string;
   let exerciseTestId: string;
+  let exerciseDraftRevision: number;
   let tickets: LearningOperationTicketService;
   let issueOpeningTicket: IssueLearningTopicOpeningTicketUseCase;
   let openTopic: OpenLearningTopicUseCase;
@@ -131,6 +133,7 @@ describe('Learning topic opening PostgreSQL', () => {
       operationId: randomUUID(),
     });
     exerciseTestId = copied.testId;
+    exerciseDraftRevision = copied.revision;
     await new PrismaLearningTopicPublicationRepository(prisma).publishOwnedTopic({
       topicId,
       actorUserId: ownerId,
@@ -245,6 +248,126 @@ describe('Learning topic opening PostgreSQL', () => {
         .findUniqueOrThrow({ where: { id: exerciseTestId } })
         .then((test) => test.pageOpenCount),
     ).toBe(1n);
+  });
+
+  it('should_deny_a_ticket_while_topic_is_restricted_and_replay_the_same_opening_after_lift', async () => {
+    const { ticket } = issueExerciseOpeningTicket.execute({ topicId, testId: exerciseTestId });
+    const opened = await openExercise.execute({
+      topicId,
+      testId: exerciseTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: { scope: 'TOPIC', topicId, reason: 'Topic exercise opening integration fixture' },
+    });
+    await prisma.learningTopicRestriction.create({
+      data: { caseId: moderationCase.id, topicId },
+    });
+
+    await expect(
+      openExercise.execute({
+        topicId,
+        testId: exerciseTestId,
+        ticket,
+        excludeFromViewCount: false,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    await prisma.learningTopicRestriction.update({
+      where: { caseId_topicId: { caseId: moderationCase.id, topicId } },
+      data: { liftedAt: new Date(), liftReason: 'Restriction integration fixture lifted' },
+    });
+    const replayed = await openExercise.execute({
+      topicId,
+      testId: exerciseTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+
+    expect(replayed).toEqual(opened);
+    await expect(
+      prisma.learningTest
+        .findUniqueOrThrow({ where: { id: exerciseTestId } })
+        .then((test) => test.pageOpenCount),
+    ).resolves.toBe(1n);
+  });
+
+  it('should_deny_replaying_an_opening_after_the_exercise_is_removed_from_the_current_topic_publication', async () => {
+    const { ticket } = issueExerciseOpeningTicket.execute({ topicId, testId: exerciseTestId });
+    const opened = await openExercise.execute({
+      topicId,
+      testId: exerciseTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+    const question = opened.content.groups[0]?.questions[0];
+    if (question?.kind !== QUESTION_TYPE.SINGLE_CHOICE) {
+      throw new Error('Expected a single-choice exercise question');
+    }
+    const selectedOptionId = question.options[0]?.optionId;
+    if (selectedOptionId === undefined) throw new Error('Expected a player option');
+    const answers = [
+      { questionId: question.questionId, kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId },
+    ];
+    const submissionTicket = new IssueLearningTestSubmissionTicketUseCase(tickets).execute({
+      openingId: opened.openingId,
+      answers,
+    }).ticket;
+    const removed = await new PrismaLearningTopicExerciseRemovalRepository(
+      prisma,
+    ).removeFromOwnedTopic({
+      actorUserId: ownerId,
+      topicId,
+      testId: exerciseTestId,
+      expectedRevision: exerciseDraftRevision,
+      choice: 'KEEP_PRIVATE',
+      operationId: randomUUID(),
+    });
+    expect(removed.result).toBe('REMOVED_FROM_DRAFT');
+    await expect(
+      openExercise.execute({
+        topicId,
+        testId: exerciseTestId,
+        ticket,
+        excludeFromViewCount: false,
+      }),
+    ).resolves.toEqual(opened);
+    await new PrismaLearningTopicPublicationRepository(prisma).publishOwnedTopic({
+      topicId,
+      actorUserId: ownerId,
+      expectedRevision: removed.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TOPIC', topicId, revision: removed.revision },
+        ownerId,
+      ),
+    });
+
+    await expect(
+      openExercise.execute({
+        topicId,
+        testId: exerciseTestId,
+        ticket,
+        excludeFromViewCount: false,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      prisma.learningOpening.findUniqueOrThrow({ where: { id: opened.openingId } }),
+    ).resolves.toBeDefined();
+    await expect(
+      submitExercise.execute({
+        openingId: opened.openingId,
+        openingCapability: opened.openingCapability ?? undefined,
+        answers,
+        ticket: submissionTicket,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(0);
+    await expect(
+      prisma.learningTest
+        .findUniqueOrThrow({ where: { id: exerciseTestId } })
+        .then((test) => test.pageOpenCount),
+    ).resolves.toBe(1n);
   });
 
   it('should_deny_submission_and_result_when_topic_access_is_revoked', async () => {
