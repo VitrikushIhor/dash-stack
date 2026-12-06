@@ -16,6 +16,12 @@ export type LearningAuthoringOperation =
       readonly testId: string;
       readonly revision: number;
       readonly visibility: LearningTestVisibility;
+    }
+  | {
+      readonly operationName: 'CHANGE_TOPIC_VISIBILITY';
+      readonly topicId: string;
+      readonly revision: number;
+      readonly visibility: LearningTestVisibility;
     };
 
 export interface LearningAuthoringTicketPort {

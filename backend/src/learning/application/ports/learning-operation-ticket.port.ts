@@ -6,7 +6,12 @@ export type LearningOperationTicketClaims = {
   readonly principalKind: LearningOperationPrincipalKind;
   readonly principalId: string;
   readonly operationName:
-    'OPEN_TEST' | 'PUBLISH_TEST' | 'PUBLISH_TOPIC' | 'CHANGE_TEST_VISIBILITY' | 'SUBMIT_TEST';
+    | 'OPEN_TEST'
+    | 'PUBLISH_TEST'
+    | 'PUBLISH_TOPIC'
+    | 'CHANGE_TEST_VISIBILITY'
+    | 'CHANGE_TOPIC_VISIBILITY'
+    | 'SUBMIT_TEST';
   readonly resourceId: string;
   readonly nonce: string;
   readonly payloadHash: string;

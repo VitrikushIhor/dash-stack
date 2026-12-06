@@ -15,6 +15,13 @@ const visibilitySchema = z
     accessRevision: z.number().int().nonnegative(),
   })
   .strict();
+const topicVisibilitySchema = z
+  .object({
+    topicId: z.string().min(1),
+    visibility: z.enum(LEARNING_TEST_VISIBILITY),
+    accessRevision: z.number().int().nonnegative(),
+  })
+  .strict();
 
 function parseReceipt<T>(schema: z.ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input);
@@ -30,3 +37,5 @@ export const parseLearningPublicationReceiptOutcome = (input: unknown) =>
   parseReceipt(publicationSchema, input);
 export const parseLearningVisibilityReceiptOutcome = (input: unknown) =>
   parseReceipt(visibilitySchema, input);
+export const parseLearningTopicVisibilityReceiptOutcome = (input: unknown) =>
+  parseReceipt(topicVisibilitySchema, input);
