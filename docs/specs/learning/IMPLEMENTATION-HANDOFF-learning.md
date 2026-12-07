@@ -1,6 +1,6 @@
 # Learning — implementation handoff
 
-Updated: 2026-11-11. Status: first schema/dependency increment is implemented and verified against an isolated PostgreSQL database; learner opening transport and persistence are implemented, with PostgreSQL integration verification completed. No application database was used.
+Updated: 2026-12-05. Status: standalone single-choice authoring and player flow is merged in PR #44. This is an intermediate increment, not completion of Learning v1.
 
 ## Product baseline
 
@@ -14,7 +14,7 @@ This reconciliation found no additional product question requiring an answer bef
 
 1. Merge the [25-model fragment](proposals/learning-models.prisma) and [User inverse relations](proposals/user-relations.prisma.fragment) into `backend/prisma/schema.prisma`.
 2. Create one new additive migration under `backend/prisma/migrations/` from the reviewed [forward SQL](proposals/forward.sql), preserving SQL-managed compound foreign keys, deferred ordering constraints, checks and partial indexes. Do not edit existing migrations. No existing User columns or backfill are required.
-3. Generate Prisma Client and verify the migration against an isolated baseline built from project migration history. Keep the module unavailable to users until its authorization, account-deletion and cleanup paths are integrated.
+3. Generate Prisma Client and verify the migration against an isolated baseline built from project migration history. Treat the merged single-choice flow as an intermediate release; account-deletion and cleanup integration remain release gates.
 4. Add the following exact backend packages and update `pnpm-lock.yaml`. Implement the Learning domain/application foundation and GraphQL/session adapters through the existing architecture, beginning with the standalone single-choice flow.
 
 | Package                           | Placement                                | Purpose                                   |
@@ -49,23 +49,25 @@ The GraphQL transport and ticket/security unit tests pass. The opening PostgreSQ
 
 ## Remaining engineering work
 
-| Area                    | Work to complete within implementation                                                                 | Required evidence                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Persistence             | Preserve SQL-only constraints; integrate account deletion before enabling Learning writes              | Migration-history baseline, schema/client checks, isolated PostgreSQL constraints and rollback  |
-| Question/documents      | Typed bounded schemas, approved text extraction and scoring, allowlisted player projections            | Unit cases for Unicode, invalid IDs, limits, incomplete drafts and answer-key exclusion         |
-| GraphQL/session         | Same-origin adapter, explicit auth/error mapping, CSRF, per-operation authorization and request limits | Guest/auth/session-expiry tests and existing REST regressions                                   |
-| Opening/submit          | Atomic opening/receipt and attempt/receipt writes, HMAC derivation, expiry and key rotation            | Lost-response replay, changed-payload conflict, concurrent submits and deadline boundaries      |
-| Authoring/publication   | Explicit save, revision conflicts and coherent immutable publication                                   | Save/publish races and first browser author-to-result flow                                      |
-| Views                   | Per-opening operation identity, atomic retry deduplication, preview/prefetch/bot exclusions            | Reload counts again; same-opening retry counts once; topic/exercise counters remain independent |
-| Topics/media/moderation | Independent copies/references, protected delivery and coordinated block/delete/cleanup                 | Concurrent copy/block/cleanup, retained copies, role freshness and no staff draft access        |
+| Area | Current state and remaining work | Evidence / gate |
+| --- | --- | --- |
+| Standalone single-choice flow | Implemented: author create/save/read, publish/visibility, ticketed open, whole-test submit, and result read. | PR #44 CI passed. Manual browser QA passed the exercised flow. Browser expiry boundaries remain NOT TESTED. |
+| GraphQL and session boundary | Implemented for current operations, including same-origin frontend proxy, CSRF/session integration, ticket replay behavior, and request throttling. | Current CI and integration checks passed. Recheck these guarantees as operations are added; retain the trusted-ingress requirement for guest IP rate limiting. |
+| Question types and authoring | Only single-choice is implemented in the builder, player, and evaluator. Multiple choice, text, gaps, matching, plus their editor/player/scoring flows remain. | Add per-type schema, publication, scoring, projection, and browser evidence from the question contract. |
+| Topics, copying, and media | Prisma schema foundations exist. Topic pages/material editor, composition, independent copy operations, protected media upload/read/cleanup, and atomic topic publication are not implemented. | Implement against AC-01–08 and AC-15; test races, permission boundaries, copy survival, and media authorization. |
+| Moderation and deletion | Data-model foundations and some resource-access checks exist; role assignment/revocation operations, moderation APIs/UI, deletion workflows, account-deletion integration, and retention cleanup remain. | Role matrix, stale privilege, block/unblock, topic keep/delete, account deletion, and cleanup integration evidence are required. |
+| Discovery and view counts | Standalone test page-open counting exists. Paginated test/topic catalogs, owner libraries, search/filter/sort, and topic counters remain. | Verify privacy in lists/counts, pagination stability, and retry/bot/preview counting rules. |
+| Release verification | CI green is evidence for the merged slice, not the complete v1. No Learning-specific Playwright scenario exists yet. Known manual-QA gaps include expiry boundaries and same-document browser Back behavior; editor cannot report published-version metadata after reload. | Add Learning browser coverage, close all v1 acceptance scenarios, and distinguish PASS, FAIL, and NOT TESTED. Integrate account deletion and retention before release. |
 
 Remaining numerical defensive limits in schema-proposal section 14 are engineering proposals, not additional product features. Verify them against the largest valid payload before adopting them: visible grapheme count is not a UTF-8 byte bound, so maximum combining sequences/escaping may hit a separate request-size limit first. Never silently truncate or claim every valid answer snapshot fits an unmeasured transport budget.
 
 ## Evidence and first usable outcome
 
-The [PostgreSQL report](proposals/POSTGRES-VERIFICATION.md) records earlier isolated checks and their limits. It is historical evidence, not a new run from this documentation reconciliation. Current SQL/model artifacts were not modified in this pass. The Learning backend now implements authoring, publication, visibility, opening, single-choice submission, and result reads. Browser flows, account-deletion integration, retention cleanup, and deployment remain incomplete.
+PR [#44](https://github.com/VitrikushIhor/dash-stack/pull/44) was merged into `dev` at `578b28ca` on 2026-12-05. Its required CI checks passed, including backend/frontend builds, lint, tests, integration, Docker builds, security audit, SonarCloud, and Vocabulary Browser E2E. The Gemini manual report passed the exercised first vertical flow but marked expiry-boundary scenarios NOT TESTED. The [PostgreSQL report](proposals/POSTGRES-VERIFICATION.md) remains historical evidence for earlier isolated checks, not new verification from this handoff update.
 
-The first usable outcome remains: create a standalone single-choice test, explicitly save and publish it, open it as a learner, submit the whole test and receive its result. Then add remaining question types, topics/copies/images and platform moderation under the same invariants. The complete v1 still includes those later increments.
+The Learning backend implements standalone single-choice authoring, publication, visibility, opening, submission, and result reads. Topic/media/moderation schema artifacts are foundations only. Topic workflows, other question types, account-deletion integration, retention cleanup, full release verification, and deployment remain incomplete.
+
+The first usable outcome has been delivered: create a standalone single-choice test, explicitly save and publish it, open it as a learner, submit the whole test and receive its result. Next, add the remaining question types, topics/copies/images, platform moderation, and complete lifecycle integrations under the same invariants. The complete v1 still includes those later increments.
 
 ## Review corrections (2026-11-11)
 
@@ -79,7 +81,7 @@ Signing-key validation is composed at application bootstrap rather than imported
 
 `issueLearningTestSubmissionTicket` binds the opening ID and the canonically ordered whole-answer snapshot to a signed ticket. `submitLearningTest` validates the opening capability for guests or the current user for authenticated learners, rechecks current test access and restrictions under locks, evaluates the pinned published version, and atomically stores one completed attempt and a minimal receipt. The same ticket replays its original result; a different submit operation for that opening conflicts. No answers or attempt are saved before successful submission. Guest results have a separate page-held capability and a fixed 24-hour expiry; authenticated results expire after three days. The POST-only `learningTestResult` mutation keeps the guest capability out of URL query strings and checks current access and the result principal on every read, and `latestLearningTestResult` is available only to an authenticated learner.
 
-Unit and GraphQL transport tests pass. The new submission PostgreSQL suite passed against an isolated local PostgreSQL 15 database and covers replay, concurrent submit, changed answers, revocation, capabilities, and expiry. The reader enforces expiry at query time; a scheduled retention cleanup and account-deletion erasure are still required before release. The frontend first complete flow has not started.
+Unit and GraphQL transport tests pass. The new submission PostgreSQL suite passed against an isolated local PostgreSQL 15 database and covers replay, concurrent submit, changed answers, revocation, capabilities, and expiry. The reader enforces expiry at query time; a scheduled retention cleanup and account-deletion erasure are still required before release. The frontend first complete flow is implemented below; expiry-boundary browser scenarios remain untested.
 
 ## Frontend first-scenario update (2026-11-11)
 

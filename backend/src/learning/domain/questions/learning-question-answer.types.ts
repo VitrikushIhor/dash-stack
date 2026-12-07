@@ -5,6 +5,14 @@ import type { GapsAnswer, GapsResult } from './gaps.types';
 import type { MatchingAnswer, MatchingResult } from './matching.types';
 
 export type LearningQuestionAnswer =
-  SingleChoiceAnswer | MultipleChoiceAnswer | TextAnswer | GapsAnswer | MatchingAnswer;
+  | SingleChoiceAnswer
+  | MultipleChoiceAnswer
+  | TextAnswer
+  | GapsAnswer
+  | MatchingAnswer;
 export type LearningQuestionResult =
-  SingleChoiceResult | MultipleChoiceResult | TextAnswerResult | GapsResult | MatchingResult;
+  | SingleChoiceResult
+  | MultipleChoiceResult
+  | TextAnswerResult
+  | GapsResult
+  | MatchingResult;

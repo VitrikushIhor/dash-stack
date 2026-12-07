@@ -5,6 +5,7 @@ import { countTextGraphemes } from '../../domain/documents/count-text-graphemes'
 import { GAPS_LIMITS, type GapsAnswer } from '../../domain/questions/gaps.types';
 import { TEXT_ANSWER_LIMITS } from '../../domain/questions/text-answer.types';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { isPersistableText } from './is-persistable-text';
 
 const gapAnswerSchema = z
   .discriminatedUnion('mode', [
@@ -62,6 +63,9 @@ export function parseGapsAnswer(input: unknown): GapsAnswer {
   const parsed = gapsAnswerSchema.safeParse(input);
   if (!parsed.success) {
     throw new BadRequestException(LEARNING_ERRORS.INVALID_GAPS_ANSWER);
+  }
+  if (parsed.data.gaps.some((gap) => gap.mode === 'TEXT' && !isPersistableText(gap.text))) {
+    throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
   }
   return parsed.data;
 }
