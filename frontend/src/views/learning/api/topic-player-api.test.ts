@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mixedGapsContent } from '../model/learning-gaps-test-fixtures'
 import { learningTopicPlayerApi } from './topic-player-api'
 
 const topicContent = {
@@ -247,59 +248,6 @@ describe('Learning topic player API', () => {
   })
 
   it('should_accept_mixed_gap_questions_in_a_topic_exercise', async () => {
-    const gapsContent = {
-      schemaVersion: 1,
-      title: 'Exercise 1',
-      description: '',
-      groups: [
-        {
-          groupId: 'group-1',
-          title: '',
-          instruction: { schemaVersion: 1, type: 'doc', content: [] },
-          material: { schemaVersion: 1, type: 'doc', content: [] },
-          questions: [
-            {
-              questionId: 'question-1',
-              kind: 'GAPS',
-              prompt: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [
-                      { type: 'text', text: 'I ' },
-                      { type: 'gap', gapId: 'gap-text' },
-                      { type: 'text', text: ' and ' },
-                      { type: 'gap', gapId: 'gap-select' },
-                    ],
-                  },
-                ],
-              },
-              configuration: {
-                gaps: [
-                  { gapId: 'gap-text', mode: 'TEXT' },
-                  {
-                    gapId: 'gap-select',
-                    mode: 'SELECT',
-                    options: [
-                      {
-                        optionId: 'option-1',
-                        label: { schemaVersion: 1, type: 'doc', content: [] },
-                      },
-                      {
-                        optionId: 'option-2',
-                        label: { schemaVersion: 1, type: 'doc', content: [] },
-                      },
-                    ],
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    } as const
     vi.stubGlobal(
       'fetch',
       vi.fn<typeof globalThis.fetch>().mockResolvedValue(
@@ -309,7 +257,7 @@ describe('Learning topic player API', () => {
               openingId: 'opening-1',
               openingCapability: null,
               expiresAt: '2026-12-06T12:00:00.000Z',
-              content: gapsContent,
+              content: mixedGapsContent,
             },
           },
         })
@@ -322,7 +270,7 @@ describe('Learning topic player API', () => {
         'test-1',
         'exercise-ticket'
       )
-    ).resolves.toMatchObject({ content: gapsContent })
+    ).resolves.toMatchObject({ content: mixedGapsContent })
   })
 
   it('should_reject_topic_content_that_does_not_match_the_player_contract', async () => {

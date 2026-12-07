@@ -18,6 +18,10 @@ import {
   isLearningOperationTerminal,
   isLearningReceiptExpired,
 } from '../model/learning-errors'
+import {
+  createCorrectMixedGapsResult,
+  mixedGapsContent,
+} from '../model/learning-gaps-test-fixtures'
 import { LearningPlayer } from './learning-player'
 
 type OpenedTest = {
@@ -241,78 +245,6 @@ const textContent = {
   ],
 } satisfies LearningPlayerContent
 
-const gapsContent = {
-  schemaVersion: 1,
-  title: 'Mixed gaps test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'GAPS',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [
-                  { type: 'text', text: 'I ' },
-                  { type: 'gap', gapId: 'gap-text' },
-                  { type: 'text', text: ' and ' },
-                  { type: 'gap', gapId: 'gap-select' },
-                ],
-              },
-            ],
-          },
-          configuration: {
-            gaps: [
-              { gapId: 'gap-text', mode: 'TEXT' },
-              {
-                gapId: 'gap-select',
-                mode: 'SELECT',
-                options: [
-                  {
-                    optionId: 'option-1',
-                    label: {
-                      schemaVersion: 1,
-                      type: 'doc',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [{ type: 'text', text: 'work' }],
-                        },
-                      ],
-                    },
-                  },
-                  {
-                    optionId: 'option-2',
-                    label: {
-                      schemaVersion: 1,
-                      type: 'doc',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [{ type: 'text', text: 'rest' }],
-                        },
-                      ],
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
-
 const submittedResult = {
   attemptId: 'attempt-1',
   resultCapability: 'guest-result-capability',
@@ -376,43 +308,10 @@ const textResult = {
   ],
 } satisfies LearningResult
 
-const gapsResult = {
-  attemptId: 'attempt-gaps',
-  resultCapability: 'guest-result-capability',
-  submittedAt: new Date().toISOString(),
+const gapsResult = createCorrectMixedGapsResult({
   expiresAt,
-  content: gapsContent,
-  score: { earnedPoints: 2, maxPoints: 2, percentage: 100 },
-  questions: [
-    {
-      questionId: 'question-1',
-      kind: 'GAPS',
-      gaps: [
-        {
-          gapId: 'gap-text',
-          mode: 'TEXT',
-          text: 'worked',
-          acceptedAnswers: ['worked'],
-          isCorrect: true,
-          earnedPoints: 1,
-          maxPoints: 1,
-        },
-        {
-          gapId: 'gap-select',
-          mode: 'SELECT',
-          selectedOptionId: 'option-1',
-          correctOptionId: 'option-1',
-          isCorrect: true,
-          earnedPoints: 1,
-          maxPoints: 1,
-        },
-      ],
-      earnedPoints: 2,
-      maxPoints: 2,
-      explanation: null,
-    },
-  ],
-} satisfies LearningResult
+  resultCapability: 'guest-result-capability',
+})
 
 function renderPlayer(topicId?: string) {
   const client = new QueryClient({
@@ -619,7 +518,7 @@ describe('LearningPlayer', () => {
       openingId: 'opening-1',
       openingCapability: 'guest-opening-capability',
       expiresAt,
-      content: gapsContent,
+      content: mixedGapsContent,
     })
     mocks.submitTest
       .mockReset()
@@ -676,7 +575,7 @@ describe('LearningPlayer', () => {
       openingId: 'opening-1',
       openingCapability: 'guest-opening-capability',
       expiresAt,
-      content: gapsContent,
+      content: mixedGapsContent,
     })
 
     renderPlayer('topic-1')
