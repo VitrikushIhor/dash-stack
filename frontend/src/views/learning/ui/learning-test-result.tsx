@@ -1,10 +1,14 @@
+import type { ReactNode } from 'react'
 import {
   type LearningResult,
   textFromDocument,
 } from '../model/learning-content'
 
+type PlayerQuestion =
+  LearningResult['content']['groups'][number]['questions'][number]
+type SubmittedQuestion = LearningResult['questions'][number]
+
 export function LearningTestResult({ result }: { result: LearningResult }) {
-  const percentage = result.score.percentage
   const questions = new Map(
     result.questions.map((question) => [question.questionId, question])
   )
@@ -20,7 +24,7 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
         <h2 id='result-heading' className='mt-1 text-3xl font-semibold'>
           {result.score.earnedPoints} / {result.score.maxPoints} points
         </h2>
-        <p className='mt-1 text-lg'>{percentage}%</p>
+        <p className='mt-1 text-lg'>{result.score.percentage}%</p>
         <p className='text-muted-foreground mt-2 text-sm'>
           Available until {new Date(result.expiresAt).toLocaleString()}
         </p>
@@ -44,264 +48,286 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
             </div>
           )}
           {group.questions.map((question) => {
-            const answer = questions.get(question.questionId)
-            const singleAnswer =
-              answer?.kind === 'SINGLE_CHOICE' ? answer : undefined
-            const multipleChoiceAnswer =
-              answer?.kind === 'MULTIPLE_CHOICE' ? answer : undefined
-            const textAnswer = answer?.kind === 'TEXT' ? answer : undefined
-            const gapAnswer = answer?.kind === 'GAPS' ? answer : undefined
-            const matchingAnswer =
-              answer?.kind === 'MATCHING' ? answer : undefined
-            const selected =
-              question.kind === 'SINGLE_CHOICE' && singleAnswer
-                ? question.options.find(
-                    (option) =>
-                      option.optionId === singleAnswer.selectedOptionId
-                  )
-                : undefined
-            const correct =
-              question.kind === 'SINGLE_CHOICE' && singleAnswer
-                ? question.options.find(
-                    (option) => option.optionId === singleAnswer.correctOptionId
-                  )
-                : undefined
-            const selectedMultiple =
-              question.kind === 'MULTIPLE_CHOICE' && multipleChoiceAnswer
-                ? question.options.filter((option) =>
-                    multipleChoiceAnswer.selectedOptionIds.includes(
-                      option.optionId
-                    )
-                  )
-                : []
-            const correctMultiple =
-              question.kind === 'MULTIPLE_CHOICE' && multipleChoiceAnswer
-                ? question.options.filter((option) =>
-                    multipleChoiceAnswer.correctOptionIds.includes(
-                      option.optionId
-                    )
-                  )
-                : []
-            const gapResults =
-              question.kind === 'GAPS' && gapAnswer
-                ? question.configuration.gaps.flatMap((gap) => {
-                    const result = gapAnswer.gaps.find(
-                      (candidate) => candidate.gapId === gap.gapId
-                    )
-                    return result ? [{ gap, result }] : []
-                  })
-                : []
-            const matchingPairResults =
-              question.kind === 'MATCHING' && matchingAnswer
-                ? question.configuration.left.flatMap((leftElement) => {
-                    const pair = matchingAnswer.pairs.find(
-                      (candidate) => candidate.leftId === leftElement.elementId
-                    )
-                    if (!pair) return []
-                    const selectedRight =
-                      pair.selectedRightId === null
-                        ? undefined
-                        : question.configuration.right.find(
-                            ({ elementId }) =>
-                              elementId === pair.selectedRightId
-                          )
-                    const correctRight = question.configuration.right.find(
-                      ({ elementId }) => elementId === pair.correctRightId
-                    )
-                    return [{ leftElement, pair, selectedRight, correctRight }]
-                  })
-                : []
             return (
-              <article
+              <QuestionResultCard
                 key={question.questionId}
-                className='space-y-2 border-t pt-4'
-              >
-                <h4 className='font-medium whitespace-pre-wrap'>
-                  {questionNumbers.get(question.questionId)}.{' '}
-                  {question.kind === 'GAPS'
-                    ? question.prompt.content
-                        .map((paragraph) =>
-                          paragraph.content
-                            .map((node) =>
-                              node.type === 'text' ? node.text : '_____'
-                            )
-                            .join('')
-                        )
-                        .join('\n')
-                    : textFromDocument(question.prompt)}
-                </h4>
-                {question.kind === 'SINGLE_CHOICE' && singleAnswer ? (
-                  <>
-                    <p
-                      className={
-                        singleAnswer.isCorrect
-                          ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
-                          : 'text-destructive whitespace-pre-wrap'
-                      }
-                    >
-                      Your answer:{' '}
-                      {selected
-                        ? textFromDocument(selected.label)
-                        : 'No answer'}{' '}
-                      · {singleAnswer.isCorrect ? 'Correct' : 'Incorrect'}
-                    </p>
-                    <p className='whitespace-pre-wrap'>
-                      Correct answer:{' '}
-                      {correct
-                        ? textFromDocument(correct.label)
-                        : 'Unavailable'}
-                    </p>
-                  </>
-                ) : question.kind === 'MULTIPLE_CHOICE' &&
-                  multipleChoiceAnswer ? (
-                  <>
-                    <p
-                      className={
-                        multipleChoiceAnswer.isCorrect
-                          ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
-                          : 'text-destructive whitespace-pre-wrap'
-                      }
-                    >
-                      Your answers:{' '}
-                      {selectedMultiple.length > 0
-                        ? selectedMultiple
-                            .map((option) => textFromDocument(option.label))
-                            .join(' · ')
-                        : 'No answer'}{' '}
-                      ·{' '}
-                      {multipleChoiceAnswer.isCorrect ? 'Correct' : 'Incorrect'}
-                    </p>
-                    <p className='whitespace-pre-wrap'>
-                      Correct answers:{' '}
-                      {correctMultiple
-                        .map((option) => textFromDocument(option.label))
-                        .join(' · ') || 'Unavailable'}
-                    </p>
-                  </>
-                ) : question.kind === 'TEXT' && textAnswer ? (
-                  <>
-                    <p
-                      className={
-                        textAnswer.isCorrect
-                          ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
-                          : 'text-destructive whitespace-pre-wrap'
-                      }
-                    >
-                      Your answer: {textAnswer.text ?? 'No answer'} ·{' '}
-                      {textAnswer.isCorrect ? 'Correct' : 'Incorrect'}
-                    </p>
-                    <p className='whitespace-pre-wrap'>
-                      Correct answers: {textAnswer.acceptedAnswers.join(' · ')}
-                    </p>
-                  </>
-                ) : question.kind === 'GAPS' && gapAnswer ? (
-                  <div className='space-y-3'>
-                    {gapResults.map(({ gap, result }, gapIndex) => {
-                      const optionLabel = (optionId: string | null) =>
-                        gap.mode === 'SELECT'
-                          ? gap.options.find(
-                              (option) => option.optionId === optionId
-                            )
-                          : undefined
-                      const selectedOption =
-                        result.mode === 'SELECT'
-                          ? optionLabel(result.selectedOptionId)
-                          : undefined
-                      const correctOption =
-                        result.mode === 'SELECT'
-                          ? optionLabel(result.correctOptionId)
-                          : undefined
-                      return (
-                        <div key={gap.gapId} className='border-l-2 pl-3'>
-                          {result.mode === 'TEXT' ? (
-                            <>
-                              <p
-                                className={
-                                  result.isCorrect
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : 'text-destructive'
-                                }
-                              >
-                                Gap {gapIndex + 1}: {result.text ?? 'No answer'}{' '}
-                                · {result.isCorrect ? 'Correct' : 'Incorrect'}
-                              </p>
-                              <p className='whitespace-pre-wrap'>
-                                Accepted answers:{' '}
-                                {result.acceptedAnswers.join(' · ')}
-                              </p>
-                            </>
-                          ) : (
-                            <>
-                              <p
-                                className={
-                                  result.isCorrect
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : 'text-destructive'
-                                }
-                              >
-                                Gap {gapIndex + 1}:{' '}
-                                {selectedOption
-                                  ? textFromDocument(selectedOption.label)
-                                  : 'No answer'}{' '}
-                                · {result.isCorrect ? 'Correct' : 'Incorrect'}
-                              </p>
-                              <p className='whitespace-pre-wrap'>
-                                Correct answer:{' '}
-                                {correctOption
-                                  ? textFromDocument(correctOption.label)
-                                  : 'Unavailable'}
-                              </p>
-                            </>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                ) : question.kind === 'MATCHING' && matchingAnswer ? (
-                  <div className='space-y-3'>
-                    {matchingPairResults.map(
-                      ({ leftElement, pair, selectedRight, correctRight }) => (
-                        <div
-                          key={pair.leftId}
-                          className='space-y-1 border-l-2 pl-3'
-                        >
-                          <p
-                            className={
-                              pair.isCorrect
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-destructive'
-                            }
-                          >
-                            {textFromDocument(leftElement.label)} →{' '}
-                            {selectedRight
-                              ? textFromDocument(selectedRight.label)
-                              : 'No match'}{' '}
-                            · {pair.isCorrect ? 'Correct' : 'Incorrect'}
-                          </p>
-                          <p className='whitespace-pre-wrap'>
-                            Correct match:{' '}
-                            {correctRight
-                              ? textFromDocument(correctRight.label)
-                              : 'Unavailable'}
-                          </p>
-                        </div>
-                      )
-                    )}
-                  </div>
-                ) : (
-                  <p className='text-destructive'>Answer result unavailable.</p>
-                )}
-                {answer?.explanation &&
-                  textFromDocument(answer.explanation) && (
-                    <p className='bg-muted rounded-md p-3 text-sm whitespace-pre-wrap'>
-                      Explanation: {textFromDocument(answer.explanation)}
-                    </p>
-                  )}
-              </article>
+                question={question}
+                answer={questions.get(question.questionId)}
+                number={questionNumbers.get(question.questionId) ?? 0}
+              />
             )
           })}
         </section>
       ))}
     </section>
   )
+}
+
+function QuestionResultCard({
+  question,
+  answer,
+  number,
+}: {
+  question: PlayerQuestion
+  answer: SubmittedQuestion | undefined
+  number: number
+}) {
+  const prompt =
+    question.kind === 'GAPS'
+      ? question.prompt.content
+          .map((paragraph) =>
+            paragraph.content
+              .map((node) => (node.type === 'text' ? node.text : '_____'))
+              .join('')
+          )
+          .join('\n')
+      : textFromDocument(question.prompt)
+
+  return (
+    <article className='space-y-2 border-t pt-4'>
+      <h4 className='font-medium whitespace-pre-wrap'>
+        {number}. {prompt}
+      </h4>
+      <QuestionFeedback question={question} answer={answer} />
+      {answer?.explanation && textFromDocument(answer.explanation) && (
+        <p className='bg-muted rounded-md p-3 text-sm whitespace-pre-wrap'>
+          Explanation: {textFromDocument(answer.explanation)}
+        </p>
+      )}
+    </article>
+  )
+}
+
+function QuestionFeedback({
+  question,
+  answer,
+}: {
+  question: PlayerQuestion
+  answer: SubmittedQuestion | undefined
+}) {
+  if (!answer || question.kind !== answer.kind) return <UnavailableResult />
+  switch (question.kind) {
+    case 'SINGLE_CHOICE':
+      return answer.kind === 'SINGLE_CHOICE' ? (
+        <SingleChoiceResult question={question} answer={answer} />
+      ) : (
+        <UnavailableResult />
+      )
+    case 'MULTIPLE_CHOICE':
+      return answer.kind === 'MULTIPLE_CHOICE' ? (
+        <MultipleChoiceResult question={question} answer={answer} />
+      ) : (
+        <UnavailableResult />
+      )
+    case 'TEXT':
+      return answer.kind === 'TEXT' ? (
+        <TextResult answer={answer} />
+      ) : (
+        <UnavailableResult />
+      )
+    case 'GAPS':
+      return answer.kind === 'GAPS' ? (
+        <GapsResult question={question} answer={answer} />
+      ) : (
+        <UnavailableResult />
+      )
+    case 'MATCHING':
+      return answer.kind === 'MATCHING' ? (
+        <MatchingResult question={question} answer={answer} />
+      ) : (
+        <UnavailableResult />
+      )
+  }
+}
+
+function SingleChoiceResult({
+  question,
+  answer,
+}: {
+  question: Extract<PlayerQuestion, { kind: 'SINGLE_CHOICE' }>
+  answer: Extract<SubmittedQuestion, { kind: 'SINGLE_CHOICE' }>
+}) {
+  const selected = question.options.find(
+    (option) => option.optionId === answer.selectedOptionId
+  )
+  const correct = question.options.find(
+    (option) => option.optionId === answer.correctOptionId
+  )
+  return (
+    <>
+      <AnswerStatus isCorrect={answer.isCorrect}>
+        Your answer: {selected ? textFromDocument(selected.label) : 'No answer'}
+      </AnswerStatus>
+      <p className='whitespace-pre-wrap'>
+        Correct answer:{' '}
+        {correct ? textFromDocument(correct.label) : 'Unavailable'}
+      </p>
+    </>
+  )
+}
+
+function MultipleChoiceResult({
+  question,
+  answer,
+}: {
+  question: Extract<PlayerQuestion, { kind: 'MULTIPLE_CHOICE' }>
+  answer: Extract<SubmittedQuestion, { kind: 'MULTIPLE_CHOICE' }>
+}) {
+  const selected = question.options.filter((option) =>
+    answer.selectedOptionIds.includes(option.optionId)
+  )
+  const correct = question.options.filter((option) =>
+    answer.correctOptionIds.includes(option.optionId)
+  )
+  return (
+    <>
+      <AnswerStatus isCorrect={answer.isCorrect}>
+        Your answers:{' '}
+        {selected.map((option) => textFromDocument(option.label)).join(' · ') ||
+          'No answer'}
+      </AnswerStatus>
+      <p className='whitespace-pre-wrap'>
+        Correct answers:{' '}
+        {correct.map((option) => textFromDocument(option.label)).join(' · ') ||
+          'Unavailable'}
+      </p>
+    </>
+  )
+}
+
+function TextResult({
+  answer,
+}: {
+  answer: Extract<SubmittedQuestion, { kind: 'TEXT' }>
+}) {
+  return (
+    <>
+      <AnswerStatus isCorrect={answer.isCorrect}>
+        Your answer: {answer.text ?? 'No answer'}
+      </AnswerStatus>
+      <p className='whitespace-pre-wrap'>
+        Correct answers: {answer.acceptedAnswers.join(' · ')}
+      </p>
+    </>
+  )
+}
+
+function GapsResult({
+  question,
+  answer,
+}: {
+  question: Extract<PlayerQuestion, { kind: 'GAPS' }>
+  answer: Extract<SubmittedQuestion, { kind: 'GAPS' }>
+}) {
+  return (
+    <div className='space-y-3'>
+      {question.configuration.gaps.map((gap, gapIndex) => {
+        const result = answer.gaps.find(
+          (candidate) => candidate.gapId === gap.gapId
+        )
+        if (!result) return null
+        if (result.mode === 'TEXT') {
+          return (
+            <div key={gap.gapId} className='border-l-2 pl-3'>
+              <AnswerStatus isCorrect={result.isCorrect}>
+                Gap {gapIndex + 1}: {result.text ?? 'No answer'}
+              </AnswerStatus>
+              <p className='whitespace-pre-wrap'>
+                Accepted answers: {result.acceptedAnswers.join(' · ')}
+              </p>
+            </div>
+          )
+        }
+        const selected =
+          gap.mode === 'SELECT'
+            ? gap.options.find(
+                (option) => option.optionId === result.selectedOptionId
+              )
+            : undefined
+        const correct =
+          gap.mode === 'SELECT'
+            ? gap.options.find(
+                (option) => option.optionId === result.correctOptionId
+              )
+            : undefined
+        return (
+          <div key={gap.gapId} className='border-l-2 pl-3'>
+            <AnswerStatus isCorrect={result.isCorrect}>
+              Gap {gapIndex + 1}:{' '}
+              {selected ? textFromDocument(selected.label) : 'No answer'}
+            </AnswerStatus>
+            <p className='whitespace-pre-wrap'>
+              Correct answer:{' '}
+              {correct ? textFromDocument(correct.label) : 'Unavailable'}
+            </p>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function MatchingResult({
+  question,
+  answer,
+}: {
+  question: Extract<PlayerQuestion, { kind: 'MATCHING' }>
+  answer: Extract<SubmittedQuestion, { kind: 'MATCHING' }>
+}) {
+  const pairsByLeftId = new Map(answer.pairs.map((pair) => [pair.leftId, pair]))
+  const rightById = new Map(
+    question.configuration.right.map((element) => [element.elementId, element])
+  )
+  return (
+    <div className='space-y-3'>
+      {question.configuration.left.map((leftElement) => {
+        const pair = pairsByLeftId.get(leftElement.elementId)
+        if (!pair) return null
+        const selectedRight = pair.selectedRightId
+          ? rightById.get(pair.selectedRightId)
+          : undefined
+        const correctRight = rightById.get(pair.correctRightId)
+        return (
+          <div key={pair.leftId} className='space-y-1 border-l-2 pl-3'>
+            <AnswerStatus isCorrect={pair.isCorrect}>
+              {textFromDocument(leftElement.label)} →{' '}
+              {selectedRight
+                ? textFromDocument(selectedRight.label)
+                : 'No match'}
+            </AnswerStatus>
+            <p className='whitespace-pre-wrap'>
+              Correct match:{' '}
+              {correctRight
+                ? textFromDocument(correctRight.label)
+                : 'Unavailable'}
+            </p>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function AnswerStatus({
+  isCorrect,
+  children,
+}: {
+  isCorrect: boolean
+  children: ReactNode
+}) {
+  return (
+    <p
+      className={
+        isCorrect
+          ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
+          : 'text-destructive whitespace-pre-wrap'
+      }
+    >
+      {children} · {isCorrect ? 'Correct' : 'Incorrect'}
+    </p>
+  )
+}
+
+function UnavailableResult() {
+  return <p className='text-destructive'>Answer result unavailable.</p>
 }

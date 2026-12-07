@@ -266,6 +266,36 @@ const matchingResultQuestionSchema = z
     }
   })
 
+type MatchingPlayerQuestion = z.infer<typeof matchingPlayerQuestionSchema>
+type MatchingResultQuestion = z.infer<typeof matchingResultQuestionSchema>
+
+function validateMatchingResultAgainstPlayer(
+  answer: MatchingResultQuestion,
+  question: MatchingPlayerQuestion,
+  index: number,
+  context: z.RefinementCtx
+) {
+  const leftIds = new Set(
+    question.configuration.left.map(({ elementId }) => elementId)
+  )
+  const rightIds = new Set(
+    question.configuration.right.map(({ elementId }) => elementId)
+  )
+  const containsUnknownPairId = answer.pairs.some(
+    (pair) =>
+      !leftIds.has(pair.leftId) ||
+      !rightIds.has(pair.correctRightId) ||
+      (pair.selectedRightId !== null && !rightIds.has(pair.selectedRightId))
+  )
+  if (answer.pairs.length !== leftIds.size || containsUnknownPairId) {
+    context.addIssue({
+      code: 'custom',
+      path: ['questions', index, 'pairs'],
+      message: 'Matching result IDs must match the player question.',
+    })
+  }
+}
+
 export const learningQuestionSchema = z
   .object({
     questionId: z.string().min(1),
@@ -623,28 +653,7 @@ export const learningResultSchema = z
           })
           return
         }
-        const leftIds = new Set(
-          question.configuration.left.map(({ elementId }) => elementId)
-        )
-        const rightIds = new Set(
-          question.configuration.right.map(({ elementId }) => elementId)
-        )
-        if (
-          answer.pairs.length !== leftIds.size ||
-          answer.pairs.some(
-            (pair) =>
-              !leftIds.has(pair.leftId) ||
-              !rightIds.has(pair.correctRightId) ||
-              (pair.selectedRightId !== null &&
-                !rightIds.has(pair.selectedRightId))
-          )
-        ) {
-          context.addIssue({
-            code: 'custom',
-            path: ['questions', index, 'pairs'],
-            message: 'Matching result IDs must match the player question.',
-          })
-        }
+        validateMatchingResultAgainstPlayer(answer, question, index, context)
       } else if (question.kind !== 'TEXT') {
         context.addIssue({
           code: 'custom',
