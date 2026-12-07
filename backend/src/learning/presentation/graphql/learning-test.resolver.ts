@@ -42,6 +42,8 @@ import {
   LearningTestCatalogPageGraphqlDto,
   LearningTestCatalogSortGraphqlEnum,
 } from './learning-test-catalog.graphql.dto';
+import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/search-learning-owned-test-library.use-case';
+import { LearningOwnedTestLibraryPageGraphqlDto } from './learning-owned-test-library.graphql.dto';
 
 @Resolver()
 export class LearningTestResolver {
@@ -58,7 +60,23 @@ export class LearningTestResolver {
     private readonly submitLearningTestUseCase: SubmitLearningTestUseCase,
     private readonly getLearningTestResultUseCase: GetLearningTestResultUseCase,
     private readonly searchLearningTestCatalogUseCase: SearchLearningTestCatalogUseCase,
+    private readonly searchLearningOwnedTestLibraryUseCase: SearchLearningOwnedTestLibraryUseCase,
   ) {}
+
+  @Query(() => LearningOwnedTestLibraryPageGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  learningOwnedTestLibrary(
+    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+    @Args('pageSize', { type: () => Int, defaultValue: 20 }) pageSize: number,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): ReturnType<SearchLearningOwnedTestLibraryUseCase['execute']> {
+    return this.searchLearningOwnedTestLibraryUseCase.execute({
+      actorUserId: context.req.user.id,
+      page,
+      pageSize,
+    });
+  }
 
   @Query(() => LearningTestCatalogPageGraphqlDto)
   @UseGuards(GqlThrottlerGuard)

@@ -36,6 +36,24 @@ JSON input and output used by versioned learning content
 """
 scalar LearningJSON
 
+type LearningOwnedTestLibraryItem {
+  description: String!
+  englishLevel: String
+  pageOpenCount: Float!
+  publishedAt: DateTime
+  testId: ID!
+  title: String!
+  updatedAt: DateTime!
+  visibility: LearningTestVisibility
+}
+
+type LearningOwnedTestLibraryPage {
+  items: [LearningOwnedTestLibraryItem!]!
+  page: Int!
+  pageSize: Int!
+  totalCount: Float!
+}
+
 type LearningTestAuthoringTicket {
   ticket: String!
 }
@@ -322,6 +340,7 @@ type PublishedLearningTopic {
 
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
+  learningOwnedTestLibrary(page: Int! = 1, pageSize: Int! = 20): LearningOwnedTestLibraryPage!
   learningTestCatalog(
     englishLevel: LearningTestCatalogEnglishLevelFilter
     page: Int! = 1
