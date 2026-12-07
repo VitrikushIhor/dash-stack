@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  type LearningQuestion,
   createEmptyDraft,
   documentFromText,
   duplicateQuestion,
 } from './learning-content'
 import {
+  learningDraftSchema,
   learningResultSchema,
   playerContentSchema,
 } from './learning-content.schema'
@@ -99,6 +101,144 @@ describe('Learning test content', () => {
         questions: [{ ...result.questions[0], text: '\u0000' }],
       }).success
     ).toBe(false)
+  })
+
+  it('should_accept_multiple_choice_questions_in_a_saved_draft', () => {
+    const document = documentFromText('Select all correct answers')
+    const input: unknown = {
+      schemaVersion: 1,
+      title: 'Multiple choice draft',
+      description: '',
+      groups: [
+        {
+          groupId: 'group-1',
+          title: '',
+          instruction: { schemaVersion: 1, type: 'doc', content: [] },
+          material: { schemaVersion: 1, type: 'doc', content: [] },
+          questions: [
+            {
+              questionId: 'question-1',
+              kind: 'MULTIPLE_CHOICE',
+              prompt: document,
+              configuration: {
+                options: [
+                  { optionId: 'option-1', label: documentFromText('First') },
+                  { optionId: 'option-2', label: documentFromText('Second') },
+                ],
+              },
+              solution: { correctOptionIds: ['option-2'] },
+              explanation: documentFromText('Both can be correct.'),
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(input).success).toBe(true)
+  })
+
+  it('should_duplicate_multiple_choice_answers_with_remapped_option_ids', () => {
+    const document = documentFromText('Select all correct answers')
+    const question = {
+      questionId: 'question-1',
+      kind: 'MULTIPLE_CHOICE',
+      prompt: document,
+      configuration: {
+        options: [
+          { optionId: 'option-1', label: documentFromText('First') },
+          { optionId: 'option-2', label: documentFromText('Second') },
+        ],
+      },
+      solution: { correctOptionIds: ['option-1', 'option-2'] },
+      explanation: document,
+    } satisfies LearningQuestion
+
+    const duplicate = duplicateQuestion(question)
+    if (duplicate.kind !== 'MULTIPLE_CHOICE')
+      throw new Error('Expected a multiple-choice duplicate')
+    const duplicateOptionIds = duplicate.configuration.options.map(
+      (option) => option.optionId
+    )
+
+    expect(duplicate.questionId).not.toBe(question.questionId)
+    expect(duplicateOptionIds).not.toEqual(['option-1', 'option-2'])
+    expect(duplicate.solution.correctOptionIds).toEqual(duplicateOptionIds)
+  })
+
+  it('should_drop_unmatched_multiple_choice_answers_when_duplicating_a_draft', () => {
+    const question: LearningQuestion = {
+      questionId: 'question-1',
+      kind: 'MULTIPLE_CHOICE',
+      prompt: documentFromText('Select all correct answers'),
+      configuration: {
+        options: [
+          { optionId: 'option-1', label: documentFromText('First') },
+          { optionId: 'option-2', label: documentFromText('Second') },
+        ],
+      },
+      solution: { correctOptionIds: ['missing-option'] },
+      explanation: documentFromText(''),
+    }
+
+    const duplicate = duplicateQuestion(question)
+    if (duplicate.kind !== 'MULTIPLE_CHOICE')
+      throw new Error('Expected a multiple-choice duplicate')
+
+    expect(duplicate.solution.correctOptionIds).toEqual([])
+  })
+
+  it('should_require_a_valid_multiple_choice_answer_before_publication', () => {
+    const draft = createEmptyDraft()
+    const singleChoice = draft.groups[0]?.questions[0]
+    if (!singleChoice || singleChoice.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected an initial single-choice question')
+    const multipleChoice: LearningQuestion = {
+      questionId: singleChoice.questionId,
+      kind: 'MULTIPLE_CHOICE',
+      prompt: documentFromText('Select every correct answer.'),
+      configuration: {
+        options: singleChoice.options.map((option, index) => ({
+          ...option,
+          label: documentFromText(`Option ${index + 1}`),
+        })),
+      },
+      solution: { correctOptionIds: [] },
+      explanation: singleChoice.explanation,
+    }
+    const content = {
+      ...draft,
+      title: 'Multiple choice',
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [multipleChoice],
+        },
+      ],
+    }
+
+    expect(validatePublishableContent(content)).toContain(
+      'Question 1: choose at least one correct option.'
+    )
+    expect(
+      validatePublishableContent({
+        ...content,
+        groups: [
+          {
+            ...content.groups[0]!,
+            questions: [
+              {
+                ...multipleChoice,
+                solution: {
+                  correctOptionIds: [
+                    multipleChoice.configuration.options[0]!.optionId,
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      })
+    ).not.toContain('Question 1: choose at least one correct option.')
   })
 
   it('should_parse_text_results_when_grapheme_validation_is_unavailable', () => {
@@ -269,12 +409,15 @@ describe('Learning test content', () => {
 
   it('should_duplicate_a_question_with_new_ids_and_a_valid_correct_option', () => {
     const initial = createEmptyDraft().groups[0]?.questions[0]
-    if (!initial) throw new Error('Expected an initial question')
+    if (!initial || initial.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected an initial single-choice question')
     const question = {
       ...initial,
       solution: { correctOptionId: initial.options[0]?.optionId ?? null },
     }
     const duplicated = duplicateQuestion(question)
+    if (duplicated.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a single-choice duplicate')
     expect(duplicated.questionId).not.toBe(question.questionId)
     expect(duplicated.options.map((option) => option.optionId)).not.toEqual(
       question.options.map((option) => option.optionId)

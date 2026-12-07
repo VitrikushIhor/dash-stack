@@ -21,6 +21,10 @@ export function validatePublishableContent(content: LearningDraft): string[] {
   if (questions.length === 0) issues.push('Add at least one question.')
 
   for (const [index, question] of questions.entries()) {
+    const options =
+      question.kind === 'SINGLE_CHOICE'
+        ? question.options
+        : question.configuration.options
     const label = `Question ${index + 1}`
     if (!textFromDocument(question.prompt).trim())
       issues.push(`${label}: enter a prompt.`)
@@ -29,15 +33,15 @@ export function validatePublishableContent(content: LearningDraft): string[] {
     if (graphemes(textFromDocument(question.explanation)) > 10_000)
       issues.push(`${label}: explanation must be 10000 characters or fewer.`)
     if (
-      question.options.some(
+      options.some(
         (option) => graphemes(textFromDocument(option.label)) > 1_000
       )
     )
       issues.push(`${label}: option text must be 1000 characters or fewer.`)
-    if (question.options.length < 2 || question.options.length > 10) {
+    if (options.length < 2 || options.length > 10) {
       issues.push(`${label}: add between 2 and 10 options.`)
     }
-    const labels = question.options.map((option) =>
+    const labels = options.map((option) =>
       textFromDocument(option.label).trim()
     )
     if (labels.some((option) => !option))
@@ -51,13 +55,24 @@ export function validatePublishableContent(content: LearningDraft): string[] {
     ) {
       issues.push(`${label}: option text must be unique.`)
     }
+    const correctOptionIds =
+      question.kind === 'SINGLE_CHOICE'
+        ? question.solution.correctOptionId === null
+          ? []
+          : [question.solution.correctOptionId]
+        : question.solution.correctOptionIds
     if (
-      !question.solution.correctOptionId ||
-      !question.options.some(
-        (option) => option.optionId === question.solution.correctOptionId
+      correctOptionIds.length === 0 ||
+      correctOptionIds.some(
+        (correctOptionId) =>
+          !options.some((option) => option.optionId === correctOptionId)
       )
     ) {
-      issues.push(`${label}: choose the correct option.`)
+      issues.push(
+        question.kind === 'SINGLE_CHOICE'
+          ? `${label}: choose the correct option.`
+          : `${label}: choose at least one correct option.`
+      )
     }
   }
   return issues

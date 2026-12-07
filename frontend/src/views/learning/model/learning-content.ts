@@ -78,25 +78,77 @@ export function createEmptyDraft(): LearningDraft {
 export function duplicateQuestion(
   question: LearningQuestion
 ): LearningQuestion {
+  const options =
+    question.kind === 'SINGLE_CHOICE'
+      ? question.options
+      : question.configuration.options
   const optionIds = new Map(
-    question.options.map(
-      (option) => [option.optionId, crypto.randomUUID()] as const
-    )
+    options.map((option) => [option.optionId, crypto.randomUUID()] as const)
   )
+  const duplicatedOptions = options.map((option) => ({
+    ...structuredClone(option),
+    optionId: optionIds.get(option.optionId) ?? crypto.randomUUID(),
+  }))
+  if (question.kind === 'MULTIPLE_CHOICE') {
+    return {
+      ...structuredClone(question),
+      questionId: crypto.randomUUID(),
+      configuration: { options: duplicatedOptions },
+      solution: {
+        correctOptionIds: question.solution.correctOptionIds.flatMap((id) => {
+          const mappedId = optionIds.get(id)
+          return mappedId ? [mappedId] : []
+        }),
+      },
+    }
+  }
   const correctOptionId = question.solution.correctOptionId
   return {
     ...structuredClone(question),
     questionId: crypto.randomUUID(),
-    options: question.options.map((option) => ({
-      ...structuredClone(option),
-      optionId: optionIds.get(option.optionId) ?? crypto.randomUUID(),
-    })),
+    options: duplicatedOptions,
     solution: {
       correctOptionId: correctOptionId
         ? (optionIds.get(correctOptionId) ?? null)
         : null,
     },
   }
+}
+
+export function changeQuestionKind(
+  question: LearningQuestion,
+  kind: LearningQuestion['kind']
+): LearningQuestion {
+  if (question.kind === 'SINGLE_CHOICE' && kind === 'MULTIPLE_CHOICE') {
+    return {
+      questionId: question.questionId,
+      kind,
+      prompt: question.prompt,
+      configuration: { options: question.options },
+      solution: {
+        correctOptionIds: question.solution.correctOptionId
+          ? [question.solution.correctOptionId]
+          : [],
+      },
+      explanation: question.explanation,
+    }
+  }
+  if (question.kind === 'MULTIPLE_CHOICE' && kind === 'SINGLE_CHOICE') {
+    return {
+      questionId: question.questionId,
+      kind,
+      prompt: question.prompt,
+      options: question.configuration.options,
+      solution: {
+        correctOptionId:
+          question.configuration.options.find((option) =>
+            question.solution.correctOptionIds.includes(option.optionId)
+          )?.optionId ?? null,
+      },
+      explanation: question.explanation,
+    }
+  }
+  return question
 }
 
 export function duplicateGroup(group: LearningGroup): LearningGroup {

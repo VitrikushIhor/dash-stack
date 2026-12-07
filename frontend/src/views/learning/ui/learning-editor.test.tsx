@@ -33,6 +33,19 @@ const draftContent = {
   groups: [],
 }
 
+const choiceDocument = (text: string) => ({
+  schemaVersion: 1 as const,
+  type: 'doc' as const,
+  content: text
+    ? [
+        {
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text }],
+        },
+      ]
+    : [],
+})
+
 function renderEditor() {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
@@ -69,6 +82,173 @@ describe('LearningEditor', () => {
         'CONFLICT'
       )
     )
+  })
+
+  it('should_save_multiple_choice_authoring_with_the_backend_contract', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          schemaVersion: 1,
+          title: 'Initial title',
+          description: '',
+          groups: [
+            {
+              groupId: 'group-1',
+              title: '',
+              instruction: choiceDocument(''),
+              material: choiceDocument(''),
+              questions: [
+                {
+                  questionId: 'question-1',
+                  kind: 'SINGLE_CHOICE',
+                  prompt: choiceDocument('Choose one'),
+                  options: [
+                    { optionId: 'option-1', label: choiceDocument('First') },
+                    { optionId: 'option-2', label: choiceDocument('Second') },
+                  ],
+                  solution: { correctOptionId: null },
+                  explanation: choiceDocument(''),
+                },
+              ],
+            },
+          ],
+        },
+      })
+    vi.mocked(learningApi.saveDraft).mockResolvedValue({
+      testId: 'test-1',
+      revision: 5,
+    })
+
+    renderEditor()
+    const type = await screen.findByRole('combobox', {
+      name: 'Question 1 type',
+    })
+    fireEvent.change(type, { target: { value: 'MULTIPLE_CHOICE' } })
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Correct answer option 2' })
+    )
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Correct answer option 1' })
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    await waitFor(() =>
+      expect(learningApi.saveDraft).toHaveBeenCalledWith(
+        'test-1',
+        4,
+        expect.objectContaining({
+          groups: [
+            expect.objectContaining({
+              questions: [
+                expect.objectContaining({
+                  kind: 'MULTIPLE_CHOICE',
+                  configuration: {
+                    options: [
+                      expect.objectContaining({ optionId: 'option-1' }),
+                      expect.objectContaining({ optionId: 'option-2' }),
+                    ],
+                  },
+                  solution: { correctOptionIds: ['option-2', 'option-1'] },
+                }),
+              ],
+            }),
+          ],
+        })
+      )
+    )
+
+    fireEvent.change(type, { target: { value: 'SINGLE_CHOICE' } })
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      /The first correct answer in the option list will be kept/
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(type).toHaveValue('MULTIPLE_CHOICE')
+    expect(
+      screen.getByRole('checkbox', { name: 'Correct answer option 1' })
+    ).toBeChecked()
+    expect(
+      screen.getByRole('checkbox', { name: 'Correct answer option 2' })
+    ).toBeChecked()
+
+    fireEvent.change(type, { target: { value: 'SINGLE_CHOICE' } })
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      /The first correct answer in the option list will be kept/
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(
+      await screen.findByRole('radio', { name: 'Correct answer option 1' })
+    ).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(learningApi.saveDraft).toHaveBeenCalledTimes(2))
+    expect(learningApi.saveDraft).toHaveBeenLastCalledWith(
+      'test-1',
+      5,
+      expect.objectContaining({
+        groups: [
+          expect.objectContaining({
+            questions: [
+              expect.objectContaining({
+                kind: 'SINGLE_CHOICE',
+                solution: { correctOptionId: 'option-1' },
+              }),
+            ],
+          }),
+        ],
+      })
+    )
+  })
+
+  it('should_confirm_removing_a_question_with_an_answer_even_when_text_is_blank', async () => {
+    const emptyDocument = choiceDocument('')
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          schemaVersion: 1,
+          title: '',
+          description: '',
+          groups: [
+            {
+              groupId: 'group-1',
+              title: '',
+              instruction: emptyDocument,
+              material: emptyDocument,
+              questions: [
+                {
+                  questionId: 'question-1',
+                  kind: 'MULTIPLE_CHOICE',
+                  prompt: emptyDocument,
+                  configuration: {
+                    options: [
+                      { optionId: 'option-1', label: emptyDocument },
+                      { optionId: 'option-2', label: emptyDocument },
+                    ],
+                  },
+                  solution: { correctOptionIds: ['option-1'] },
+                  explanation: emptyDocument,
+                },
+              ],
+            },
+          ],
+        },
+      })
+
+    renderEditor()
+    expect(await screen.findByText('Question 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Remove$/ }))
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Delete this question, its answer options and correct answer?'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Question 1')).toBeInTheDocument()
   })
 
   it('should_keep_local_edits_on_revision_conflict_and_load_latest_only_after_confirmation', async () => {

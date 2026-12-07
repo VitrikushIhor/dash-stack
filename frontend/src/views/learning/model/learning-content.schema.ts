@@ -265,18 +265,34 @@ const matchingResultQuestionSchema = z
       })
     }
   })
-export const learningQuestionSchema = z
-  .object({
-    questionId: z.string().min(1),
-    kind: z.literal('SINGLE_CHOICE'),
-    prompt: documentSchema,
-    options: z.array(learningOptionSchema).max(10),
-    solution: z
-      .object({ correctOptionId: z.string().min(1).nullable() })
-      .strict(),
-    explanation: documentSchema,
-  })
-  .strict()
+export const learningQuestionSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      questionId: z.string().min(1),
+      kind: z.literal('SINGLE_CHOICE'),
+      prompt: documentSchema,
+      options: z.array(learningOptionSchema).max(10),
+      solution: z
+        .object({ correctOptionId: z.string().min(1).nullable() })
+        .strict(),
+      explanation: documentSchema,
+    })
+    .strict(),
+  z
+    .object({
+      questionId: z.string().min(1),
+      kind: z.literal('MULTIPLE_CHOICE'),
+      prompt: documentSchema,
+      configuration: z
+        .object({ options: z.array(learningOptionSchema).max(10) })
+        .strict(),
+      solution: z
+        .object({ correctOptionIds: z.array(z.string().min(1)).max(10) })
+        .strict(),
+      explanation: documentSchema,
+    })
+    .strict(),
+])
 
 export const learningGroupSchema = z
   .object({
@@ -312,13 +328,21 @@ export const learningDraftSchema = z
       })
     }
     for (const question of questions) {
-      const optionIds = new Set(
-        question.options.map((option) => option.optionId)
-      )
+      const options =
+        question.kind === 'SINGLE_CHOICE'
+          ? question.options
+          : question.configuration.options
+      const optionIds = new Set(options.map((option) => option.optionId))
+      const correctOptionIds =
+        question.kind === 'SINGLE_CHOICE'
+          ? question.solution.correctOptionId === null
+            ? []
+            : [question.solution.correctOptionId]
+          : question.solution.correctOptionIds
       if (
-        optionIds.size !== question.options.length ||
-        (question.solution.correctOptionId !== null &&
-          !optionIds.has(question.solution.correctOptionId))
+        optionIds.size !== options.length ||
+        new Set(correctOptionIds).size !== correctOptionIds.length ||
+        correctOptionIds.some((optionId) => !optionIds.has(optionId))
       ) {
         context.addIssue({
           code: 'custom',

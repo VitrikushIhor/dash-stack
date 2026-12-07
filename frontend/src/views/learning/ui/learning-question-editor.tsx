@@ -1,11 +1,13 @@
 'use client'
 
 import { Button } from '@/shared/ui/core/button'
+import { Checkbox } from '@/shared/ui/core/checkbox'
 import { Input } from '@/shared/ui/core/input'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningQuestion,
+  changeQuestionKind,
   documentFromText,
   textFromDocument,
 } from '../model/learning-content'
@@ -34,11 +36,31 @@ export function LearningQuestionEditor({
   onRemove: () => void
   requestConfirmation: RequestLearningConfirmation
 }) {
+  const options =
+    question.kind === 'SINGLE_CHOICE'
+      ? question.options
+      : question.configuration.options
+  const updateOptions = (
+    current: LearningQuestion,
+    update: (currentOptions: typeof options) => typeof options
+  ): LearningQuestion =>
+    current.kind === 'SINGLE_CHOICE'
+      ? { ...current, options: update(current.options) }
+      : {
+          ...current,
+          configuration: { options: update(current.configuration.options) },
+        }
   const remove = () => {
+    const hasCorrectAnswer =
+      question.kind === 'SINGLE_CHOICE'
+        ? question.solution.correctOptionId !== null
+        : question.solution.correctOptionIds.length > 0
     const populated = Boolean(
       textFromDocument(question.prompt) ||
       textFromDocument(question.explanation) ||
-      question.options.some((option) => textFromDocument(option.label))
+      options.some((option) => textFromDocument(option.label)) ||
+      hasCorrectAnswer ||
+      question.kind !== 'SINGLE_CHOICE'
     )
     if (!populated) {
       onRemove()
@@ -52,11 +74,113 @@ export function LearningQuestionEditor({
       onConfirm: onRemove,
     })
   }
+  const renderOptionFields = (
+    option: (typeof options)[number],
+    index: number
+  ) => (
+    <>
+      <Input
+        className='min-w-40 flex-1'
+        aria-label={`Option ${index + 1}`}
+        value={textFromDocument(option.label)}
+        onChange={(event) =>
+          onChange((current) =>
+            updateOptions(current, (currentOptions) =>
+              currentOptions.map((candidate) =>
+                candidate.optionId === option.optionId
+                  ? {
+                      ...candidate,
+                      label: documentFromText(event.target.value),
+                    }
+                  : candidate
+              )
+            )
+          )
+        }
+      />
+      <Button
+        type='button'
+        size='sm'
+        variant='outline'
+        aria-label={`Move option ${index + 1} up`}
+        disabled={index === 0}
+        onClick={() =>
+          onChange((current) =>
+            updateOptions(current, (currentOptions) =>
+              moveLearningItem(currentOptions, index, index - 1)
+            )
+          )
+        }
+      >
+        Move up
+      </Button>
+      <Button
+        type='button'
+        size='sm'
+        variant='outline'
+        aria-label={`Move option ${index + 1} down`}
+        disabled={index === options.length - 1}
+        onClick={() =>
+          onChange((current) =>
+            updateOptions(current, (currentOptions) =>
+              moveLearningItem(currentOptions, index, index + 1)
+            )
+          )
+        }
+      >
+        Move down
+      </Button>
+      <Button
+        type='button'
+        size='sm'
+        variant='ghost'
+        aria-label={`Remove option ${index + 1}`}
+        onClick={() =>
+          onChange((current) => removeLearningOption(current, option.optionId))
+        }
+      >
+        Remove
+      </Button>
+    </>
+  )
 
   return (
     <article className='bg-muted/30 space-y-4 rounded-lg p-4'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <h3 className='font-semibold'>Question {index + 1} · Single choice</h3>
+        <div className='flex flex-wrap items-center gap-3'>
+          <h3 className='font-semibold'>Question {index + 1}</h3>
+          <select
+            aria-label={`Question ${index + 1} type`}
+            className='border-input bg-background h-9 rounded-md border px-2 text-sm'
+            value={question.kind}
+            onChange={(event) => {
+              const kind = event.target.value
+              if (kind === 'SINGLE_CHOICE' || kind === 'MULTIPLE_CHOICE') {
+                if (
+                  kind === 'SINGLE_CHOICE' &&
+                  question.kind === 'MULTIPLE_CHOICE' &&
+                  question.solution.correctOptionIds.length > 1
+                ) {
+                  requestConfirmation({
+                    action: 'change-question-type',
+                    title: 'Change question type?',
+                    description:
+                      'Single choice can keep only one correct answer. The first correct answer in the option list will be kept and the others removed.',
+                    onConfirm: () =>
+                      onChange((current) =>
+                        changeQuestionKind(current, 'SINGLE_CHOICE')
+                      ),
+                  })
+                  return
+                }
+                onChange((current) => changeQuestionKind(current, kind))
+              }
+            }}
+          >
+            <option value='SINGLE_CHOICE'>Single choice</option>
+            <option value='MULTIPLE_CHOICE'>Multiple choice</option>
+          </select>
+        </div>
         <div className='flex flex-wrap gap-2'>
           <Button
             type='button'
@@ -110,113 +234,87 @@ export function LearningQuestionEditor({
       </label>
       <fieldset className='space-y-3'>
         <legend className='text-sm font-medium'>
-          Answer options. Select the radio button for the correct answer.
+          {question.kind === 'SINGLE_CHOICE'
+            ? 'Answer options. Select the radio button for the correct answer.'
+            : 'Answer options. Select every correct answer.'}
         </legend>
-        <RadioGroup
-          value={question.solution.correctOptionId ?? ''}
-          onValueChange={(optionId) =>
-            onChange((current) => ({
-              ...current,
-              solution: { correctOptionId: optionId },
-            }))
-          }
-          aria-label={`Correct answer for question ${index + 1}`}
-        >
-          {question.options.map((option, optionIndex) => (
+        {question.kind === 'SINGLE_CHOICE' ? (
+          <RadioGroup
+            value={question.solution.correctOptionId ?? ''}
+            onValueChange={(optionId) =>
+              onChange((current) =>
+                current.kind === 'SINGLE_CHOICE'
+                  ? { ...current, solution: { correctOptionId: optionId } }
+                  : current
+              )
+            }
+            aria-label={`Correct answer for question ${index + 1}`}
+          >
+            {options.map((option, optionIndex) => (
+              <div
+                key={option.optionId}
+                className='flex flex-wrap items-center gap-3'
+              >
+                <RadioGroupItem
+                  value={option.optionId}
+                  aria-label={`Correct answer option ${optionIndex + 1}`}
+                />
+                {renderOptionFields(option, optionIndex)}
+              </div>
+            ))}
+          </RadioGroup>
+        ) : (
+          options.map((option, optionIndex) => (
             <div
               key={option.optionId}
               className='flex flex-wrap items-center gap-3'
             >
-              <RadioGroupItem
-                value={option.optionId}
+              <Checkbox
+                checked={question.solution.correctOptionIds.includes(
+                  option.optionId
+                )}
                 aria-label={`Correct answer option ${optionIndex + 1}`}
+                onCheckedChange={(checked) => {
+                  if (typeof checked !== 'boolean') return
+                  onChange((current) => {
+                    if (current.kind !== 'MULTIPLE_CHOICE') return current
+                    const correctOptionIds = new Set(
+                      current.solution.correctOptionIds
+                    )
+                    if (checked) correctOptionIds.add(option.optionId)
+                    else correctOptionIds.delete(option.optionId)
+                    return {
+                      ...current,
+                      solution: { correctOptionIds: [...correctOptionIds] },
+                    }
+                  })
+                }}
               />
-              <Input
-                className='min-w-40 flex-1'
-                aria-label={`Option ${optionIndex + 1}`}
-                value={textFromDocument(option.label)}
-                onChange={(event) =>
-                  onChange((current) => ({
-                    ...current,
-                    options: current.options.map((candidate) =>
-                      candidate.optionId === option.optionId
-                        ? {
-                            ...candidate,
-                            label: documentFromText(event.target.value),
-                          }
-                        : candidate
-                    ),
-                  }))
-                }
-              />
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                aria-label={`Move option ${optionIndex + 1} up`}
-                disabled={optionIndex === 0}
-                onClick={() =>
-                  onChange((current) => ({
-                    ...current,
-                    options: moveLearningItem(
-                      current.options,
-                      optionIndex,
-                      optionIndex - 1
-                    ),
-                  }))
-                }
-              >
-                Move up
-              </Button>
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                aria-label={`Move option ${optionIndex + 1} down`}
-                disabled={optionIndex === question.options.length - 1}
-                onClick={() =>
-                  onChange((current) => ({
-                    ...current,
-                    options: moveLearningItem(
-                      current.options,
-                      optionIndex,
-                      optionIndex + 1
-                    ),
-                  }))
-                }
-              >
-                Move down
-              </Button>
-              <Button
-                type='button'
-                size='sm'
-                variant='ghost'
-                aria-label={`Remove option ${optionIndex + 1}`}
-                onClick={() =>
-                  onChange((current) =>
-                    removeLearningOption(current, option.optionId)
-                  )
-                }
-              >
-                Remove
-              </Button>
+              {renderOptionFields(option, optionIndex)}
             </div>
-          ))}
-        </RadioGroup>
+          ))
+        )}
       </fieldset>
       <Button
         type='button'
         size='sm'
         variant='outline'
-        disabled={question.options.length >= 10}
+        disabled={options.length >= 10}
         onClick={() =>
-          onChange((current) => ({
-            ...current,
-            options: [
-              ...current.options,
-              { optionId: crypto.randomUUID(), label: documentFromText('') },
-            ],
-          }))
+          onChange((current) => {
+            const option = {
+              optionId: crypto.randomUUID(),
+              label: documentFromText(''),
+            }
+            return current.kind === 'SINGLE_CHOICE'
+              ? { ...current, options: [...current.options, option] }
+              : {
+                  ...current,
+                  configuration: {
+                    options: [...current.configuration.options, option],
+                  },
+                }
+          })
         }
       >
         Add option
