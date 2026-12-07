@@ -28,6 +28,11 @@ export type LearningTopicCatalogEnglishLevelFilter =
 
 export type LearningTopicCatalogSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
 
+export type LearningTopicExerciseRemovalChoice = 'DELETE' | 'KEEP_PRIVATE'
+
+export type LearningTopicExerciseRemovalResult =
+  'DELETED' | 'KEPT_PRIVATE' | 'REMOVED_FROM_DRAFT'
+
 export type CreateLearningTestMutationVariables = Exact<{
   [key: string]: never
 }>
@@ -296,6 +301,23 @@ export type CopyLearningTestToTopicMutationVariables = Exact<{
 
 export type CopyLearningTestToTopicMutation = {
   copyLearningTestToTopic: { topicId: string; testId: string; revision: number }
+}
+
+export type RemoveLearningTopicExerciseMutationVariables = Exact<{
+  topicId: string
+  testId: string
+  expectedRevision: number
+  choice: LearningTopicExerciseRemovalChoice
+  operationId: string
+}>
+
+export type RemoveLearningTopicExerciseMutation = {
+  removeLearningTopicExercise: {
+    topicId: string
+    testId: string
+    revision: number
+    result: LearningTopicExerciseRemovalResult
+  }
 }
 
 export type LearningTopicCatalogQueryVariables = Exact<{
@@ -701,6 +723,25 @@ export const CopyLearningTestToTopicDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   CopyLearningTestToTopicMutation,
   CopyLearningTestToTopicMutationVariables
+>
+export const RemoveLearningTopicExerciseDocument = new TypedDocumentString(`
+    mutation RemoveLearningTopicExercise($topicId: ID!, $testId: ID!, $expectedRevision: Int!, $choice: LearningTopicExerciseRemovalChoice!, $operationId: String!) {
+  removeLearningTopicExercise(
+    topicId: $topicId
+    testId: $testId
+    expectedRevision: $expectedRevision
+    choice: $choice
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+    result
+  }
+}
+    `) as unknown as TypedDocumentString<
+  RemoveLearningTopicExerciseMutation,
+  RemoveLearningTopicExerciseMutationVariables
 >
 export const LearningTopicCatalogDocument = new TypedDocumentString(`
     query LearningTopicCatalog($search: String!, $englishLevel: LearningTopicCatalogEnglishLevelFilter, $sort: LearningTopicCatalogSort!, $page: Int!, $pageSize: Int!) {

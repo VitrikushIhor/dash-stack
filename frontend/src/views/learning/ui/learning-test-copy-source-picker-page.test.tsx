@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useCopyLearningTestToTopic } from '../api/mutations/use-copy-learning-test-to-topic-mutation'
+import { useRemoveLearningTopicExercise } from '../api/mutations/use-remove-learning-topic-exercise-mutation'
 import { useLearningTestCopySources } from '../api/queries/use-learning-test-copy-sources'
 import { useLearningTopicDraft } from '../api/queries/use-learning-topic-draft'
 import { LearningTestCopySourcePickerPage } from './learning-test-copy-source-picker-page'
@@ -23,6 +24,7 @@ const state = vi.hoisted(() => ({
     sourceRevision: null as number | null,
   },
   setFilters: vi.fn(),
+  removeExercise: vi.fn(),
   query: {
     data: null as {
       items: {
@@ -84,6 +86,13 @@ vi.mock('../api/mutations/use-copy-learning-test-to-topic-mutation', () => ({
   })),
 }))
 
+vi.mock('../api/mutations/use-remove-learning-topic-exercise-mutation', () => ({
+  useRemoveLearningTopicExercise: vi.fn(() => ({
+    mutateAsync: state.removeExercise,
+    isPending: false,
+  })),
+}))
+
 vi.mock('next/navigation', () => ({
   useParams: () => ({ topicId: 'topic-1' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -116,7 +125,7 @@ describe('LearningTestCopySourcePickerPage', () => {
           isPending: false,
           isError: false,
           error: null,
-          refetch: vi.fn(),
+          refetch: vi.fn().mockResolvedValue({ isError: false }),
         }) as unknown as ReturnType<typeof useLearningTopicDraft>
     )
     state.authState = {
@@ -134,6 +143,13 @@ describe('LearningTestCopySourcePickerPage', () => {
     }
     state.setFilters.mockReset()
     state.setFilters.mockResolvedValue(new URLSearchParams())
+    state.removeExercise.mockReset()
+    state.removeExercise.mockResolvedValue({
+      topicId: 'topic-1',
+      testId: 'existing-exercise',
+      revision: 5,
+      result: 'KEPT_PRIVATE',
+    })
     state.query = {
       data: {
         items: [
@@ -167,6 +183,7 @@ describe('LearningTestCopySourcePickerPage', () => {
     }
     vi.mocked(useCurrentUserState).mockClear()
     vi.mocked(useLearningTestCopySources).mockClear()
+    vi.mocked(useRemoveLearningTopicExercise).mockClear()
   })
 
   it('should_require_sign_in_before_loading_copy_sources', () => {
@@ -245,6 +262,255 @@ describe('LearningTestCopySourcePickerPage', () => {
       screen.getByRole('heading', { name: 'Add exercises to My lesson' })
     ).toBeVisible()
     expect(screen.getByText('Already added')).toBeVisible()
+  })
+
+  it('should_remove_a_never_published_exercise_with_the_selected_choice', async () => {
+    const user = userEvent.setup()
+    render(<LearningTestCopySourcePickerPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Remove exercise' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'Choose what happens to this exercise'
+    )
+    await user.click(screen.getByRole('radio', { name: /Delete test/ }))
+    await user.click(screen.getByRole('button', { name: 'Confirm removal' }))
+
+    expect(state.removeExercise).toHaveBeenCalledWith({
+      topicId: 'topic-1',
+      testId: 'existing-exercise',
+      expectedRevision: 4,
+      choice: 'DELETE',
+      operationId: expect.any(String),
+    })
+  })
+
+  it('should_only_detach_a_published_exercise_from_the_draft', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useLearningTopicDraft).mockReturnValue({
+      data: {
+        topicId: 'topic-1',
+        revision: 4,
+        accessRevision: 0,
+        content: { title: 'My lesson' },
+        exercises: [
+          {
+            testId: 'existing-exercise',
+            title: 'Already added',
+            draftPosition: 0,
+            publishedPosition: 0,
+          },
+        ],
+      },
+      isPending: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useLearningTopicDraft>)
+    render(<LearningTestCopySourcePickerPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Remove exercise' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'This exercise is in a published version; it will only be removed from the draft.'
+    )
+    await user.click(screen.getByRole('button', { name: 'Confirm removal' }))
+
+    expect(state.removeExercise).toHaveBeenCalledWith({
+      topicId: 'topic-1',
+      testId: 'existing-exercise',
+      expectedRevision: 4,
+      choice: 'KEEP_PRIVATE',
+      operationId: expect.any(String),
+    })
+  })
+
+  it('should_not_offer_removal_for_an_exercise_already_absent_from_the_draft', () => {
+    vi.mocked(useLearningTopicDraft).mockReturnValue({
+      data: {
+        topicId: 'topic-1',
+        revision: 4,
+        accessRevision: 0,
+        content: { title: 'My lesson' },
+        exercises: [
+          {
+            testId: 'owned-test',
+            title: 'Published exercise',
+            draftPosition: null,
+            publishedPosition: 0,
+          },
+        ],
+      },
+      isPending: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn().mockResolvedValue({ isError: false }),
+    } as unknown as ReturnType<typeof useLearningTopicDraft>)
+    render(<LearningTestCopySourcePickerPage />)
+
+    expect(screen.getByText('Published exercise')).toBeVisible()
+    expect(screen.getByText('Not in the current draft')).toBeVisible()
+    expect(
+      screen.getAllByRole('button', { name: /^Select version$/ })
+    ).toHaveLength(2)
+    expect(
+      screen.queryByRole('button', { name: 'Remove exercise' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('should_close_the_confirmation_and_report_when_removal_and_refresh_fail', async () => {
+    const user = userEvent.setup()
+    state.removeExercise.mockRejectedValueOnce(new Error('Revision conflict'))
+    vi.mocked(useLearningTopicDraft).mockReturnValue({
+      data: {
+        topicId: 'topic-1',
+        revision: 4,
+        accessRevision: 0,
+        content: { title: 'My lesson' },
+        exercises: [
+          {
+            testId: 'existing-exercise',
+            title: 'Already added',
+            draftPosition: 0,
+            publishedPosition: null,
+          },
+        ],
+      },
+      isPending: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn().mockResolvedValue({
+        isError: true,
+        error: new Error('Topic request failed'),
+      }),
+    } as unknown as ReturnType<typeof useLearningTopicDraft>)
+    render(<LearningTestCopySourcePickerPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Remove exercise' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm removal' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Revision conflict The topic could not be reloaded: Topic request failed.'
+    )
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('should_lock_removal_controls_until_the_topic_refresh_finishes', async () => {
+    const user = userEvent.setup()
+    state.removeExercise.mockRejectedValueOnce(new Error('Revision conflict'))
+    let finishRefresh: ((result: { isError: false }) => void) | undefined
+    const refetch = vi.fn(
+      () =>
+        new Promise<{ isError: false }>((resolve) => {
+          finishRefresh = resolve
+        })
+    )
+    vi.mocked(useLearningTopicDraft).mockReturnValue({
+      data: {
+        topicId: 'topic-1',
+        revision: 4,
+        accessRevision: 0,
+        content: { title: 'My lesson' },
+        exercises: [
+          {
+            testId: 'existing-exercise',
+            title: 'Already added',
+            draftPosition: 0,
+            publishedPosition: null,
+          },
+        ],
+      },
+      isPending: false,
+      isError: false,
+      error: null,
+      refetch,
+    } as unknown as ReturnType<typeof useLearningTopicDraft>)
+    render(<LearningTestCopySourcePickerPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Remove exercise' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm removal' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: /Keep private/ })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    })
+    finishRefresh?.({ isError: false })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The topic was reloaded'
+    )
+  })
+
+  it('should_disable_topic_reload_while_a_retry_refresh_is_pending', async () => {
+    const user = userEvent.setup()
+    state.removeExercise.mockRejectedValueOnce(new Error('Revision conflict'))
+    let finishReload: ((result: { isError: false }) => void) | undefined
+    const refetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        isError: true,
+        error: new Error('Initial refresh failed'),
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise<{ isError: false }>((resolve) => {
+            finishReload = resolve
+          })
+      )
+    vi.mocked(useLearningTopicDraft).mockReturnValue({
+      data: {
+        topicId: 'topic-1',
+        revision: 4,
+        accessRevision: 0,
+        content: { title: 'My lesson' },
+        exercises: [
+          {
+            testId: 'existing-exercise',
+            title: 'Already added',
+            draftPosition: 0,
+            publishedPosition: null,
+          },
+        ],
+      },
+      isPending: false,
+      isError: false,
+      error: null,
+      refetch,
+    } as unknown as ReturnType<typeof useLearningTopicDraft>)
+    render(<LearningTestCopySourcePickerPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Remove exercise' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm removal' }))
+    await screen.findByRole('alert')
+    await user.click(screen.getByRole('button', { name: 'Reload topic' }))
+
+    expect(
+      screen.getByRole('button', { name: 'Reloading topic…' })
+    ).toBeDisabled()
+    finishReload?.({ isError: false })
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  })
+
+  it('should_create_a_new_idempotency_key_when_reopening_after_a_failed_removal', async () => {
+    const user = userEvent.setup()
+    state.removeExercise.mockRejectedValueOnce(new Error('Revision conflict'))
+    render(<LearningTestCopySourcePickerPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Remove exercise' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm removal' }))
+    await screen.findByRole('alert')
+    const firstOperationId = state.removeExercise.mock.calls[0]?.[0].operationId
+
+    await user.click(screen.getByRole('button', { name: 'Remove exercise' }))
+    await user.click(screen.getByRole('radio', { name: /Delete test/ }))
+    await user.click(screen.getByRole('button', { name: 'Confirm removal' }))
+
+    expect(state.removeExercise.mock.calls[1]?.[0]).toMatchObject({
+      choice: 'DELETE',
+      operationId: expect.any(String),
+    })
+    expect(state.removeExercise.mock.calls[1]?.[0].operationId).not.toBe(
+      firstOperationId
+    )
   })
 
   it('should_apply_search_filters_and_pagination_through_the_url', async () => {

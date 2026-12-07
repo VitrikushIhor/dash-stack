@@ -70,3 +70,24 @@ mutation CopyLearningTestToTopic(
     revision
   }
 }
+
+mutation RemoveLearningTopicExercise(
+  $topicId: ID!
+  $testId: ID!
+  $expectedRevision: Int!
+  $choice: LearningTopicExerciseRemovalChoice!
+  $operationId: String!
+) {
+  removeLearningTopicExercise(
+    topicId: $topicId
+    testId: $testId
+    expectedRevision: $expectedRevision
+    choice: $choice
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+    result
+  }
+}

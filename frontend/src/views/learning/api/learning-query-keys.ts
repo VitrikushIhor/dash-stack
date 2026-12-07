@@ -12,8 +12,12 @@ export const learningQueryKeys = {
     actorId: string,
     filters: LearningOwnedTestLibraryFilters
   ) => ['learning-owned-test-library', actorId, filters] as const,
+  ownedTestLibraryForActor: (actorId: string) =>
+    ['learning-owned-test-library', actorId] as const,
   testCopySources: (actorId: string, filters: LearningTestCopySourceFilters) =>
     ['learning-test-copy-sources', actorId, filters] as const,
+  testCopySourcesForActor: (actorId: string) =>
+    ['learning-test-copy-sources', actorId] as const,
   topicDraft: (actorId: string | null, topicId: string) =>
     ['learning-topic-draft', actorId, topicId] as const,
   draft: (actorId: string | null, testId: string) =>

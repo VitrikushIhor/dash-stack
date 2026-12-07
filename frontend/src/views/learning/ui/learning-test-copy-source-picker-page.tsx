@@ -3,6 +3,14 @@
 import { type FormEvent, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/core/alert-dialog'
 import { Button } from '@/shared/ui/core/button'
 import {
   Card,
@@ -12,6 +20,7 @@ import {
 } from '@/shared/ui/core/card'
 import { Input } from '@/shared/ui/core/input'
 import { Label } from '@/shared/ui/core/label'
+import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
 import {
   Select,
   SelectContent,
@@ -22,7 +31,9 @@ import {
 import { ErrorFallback } from '@/shared/ui/error-state'
 import { EmptyState, WidgetErrorState } from '@/shared/ui/feedback'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
+import type { LearningTopicExerciseRemovalChoice } from '../api/generated/graphql'
 import { useCopyLearningTestToTopic } from '../api/mutations/use-copy-learning-test-to-topic-mutation'
+import { useRemoveLearningTopicExercise } from '../api/mutations/use-remove-learning-topic-exercise-mutation'
 import { useLearningTestCopySources } from '../api/queries/use-learning-test-copy-sources'
 import { useLearningTopicDraft } from '../api/queries/use-learning-topic-draft'
 import {
@@ -133,6 +144,7 @@ function LearningTestCopySourcePickerSession({
   const sources = useLearningTestCopySources(actorId, sourceFilters)
   const topic = useLearningTopicDraft(actorId, topicId)
   const copyMutation = useCopyLearningTestToTopic(actorId, topicId)
+  const removeMutation = useRemoveLearningTopicExercise(actorId, topicId)
   const totalCount = sources.data?.totalCount ?? 0
   const pageSize = sources.data?.pageSize ?? PAGE_SIZE
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize))
@@ -146,6 +158,16 @@ function LearningTestCopySourcePickerSession({
     selectedSource?.revision ?? parseRevision(filters.sourceRevision)
   const [isSearchPending, setIsSearchPending] = useState(false)
   const [copyError, setCopyError] = useState<string | null>(null)
+  const [removeError, setRemoveError] = useState<string | null>(null)
+  const [isRemovalRecoveryPending, setIsRemovalRecoveryPending] =
+    useState(false)
+  const [isTopicReloadPending, setIsTopicReloadPending] = useState(false)
+  const [pendingRemoval, setPendingRemoval] = useState<{
+    exercise: NonNullable<typeof topic.data>['exercises'][number]
+    choice: LearningTopicExerciseRemovalChoice
+    expectedRevision: number
+    operationId: string
+  } | null>(null)
 
   async function copySource(source: {
     testId: string
@@ -179,6 +201,66 @@ function LearningTestCopySourcePickerSession({
           : 'The selected test could not be added. Reload and try again.'
       )
       await Promise.allSettled([sources.refetch(), topic.refetch()])
+    }
+  }
+
+  async function confirmRemoval() {
+    if (!pendingRemoval) return
+    setRemoveError(null)
+    try {
+      await removeMutation.mutateAsync({
+        topicId,
+        testId: pendingRemoval.exercise.testId,
+        expectedRevision: pendingRemoval.expectedRevision,
+        choice: pendingRemoval.choice,
+        operationId: pendingRemoval.operationId,
+      })
+      setPendingRemoval(null)
+    } catch (error: unknown) {
+      const operationError =
+        error instanceof Error
+          ? error.message
+          : 'The exercise could not be removed.'
+      setIsRemovalRecoveryPending(true)
+      let refreshError: string | null = null
+      try {
+        const refreshResult = await topic.refetch()
+        if (refreshResult.isError) refreshError = refreshResult.error.message
+      } catch (refreshFailure: unknown) {
+        refreshError =
+          refreshFailure instanceof Error
+            ? refreshFailure.message
+            : 'The topic could not be reloaded.'
+      }
+      setPendingRemoval(null)
+      setIsRemovalRecoveryPending(false)
+      setRemoveError(
+        refreshError !== null
+          ? `${operationError} The topic could not be reloaded: ${refreshError}. Reload it before trying again.`
+          : `${operationError} The topic was reloaded. Reopen the confirmation to retry with the latest revision.`
+      )
+    }
+  }
+
+  async function reloadTopicAfterRemovalError() {
+    setIsTopicReloadPending(true)
+    try {
+      const refreshResult = await topic.refetch()
+      if (refreshResult.isError) {
+        setRemoveError(
+          `The topic could not be reloaded: ${refreshResult.error.message}`
+        )
+        return
+      }
+      setRemoveError(null)
+    } catch (error: unknown) {
+      setRemoveError(
+        error instanceof Error
+          ? `The topic could not be reloaded: ${error.message}`
+          : 'The topic could not be reloaded.'
+      )
+    } finally {
+      setIsTopicReloadPending(false)
     }
   }
 
@@ -389,15 +471,140 @@ function LearningTestCopySourcePickerSession({
             No exercises have been added yet.
           </p>
         ) : (
-          <ol className='list-inside list-decimal space-y-1'>
+          <ol className='space-y-2'>
             {topic.data.exercises.map((exercise) => (
-              <li key={exercise.testId}>
-                {exercise.title?.trim() || 'Untitled exercise'}
+              <li
+                key={exercise.testId}
+                className='flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between'
+              >
+                <span>
+                  {exercise.title?.trim() || 'Untitled exercise'}
+                  {exercise.publishedPosition !== null && (
+                    <span className='text-muted-foreground ml-2 text-sm'>
+                      Published
+                    </span>
+                  )}
+                  {exercise.draftPosition === null &&
+                    exercise.publishedPosition !== null && (
+                      <span className='text-muted-foreground ml-2 text-sm'>
+                        Not in the current draft
+                      </span>
+                    )}
+                </span>
+                {exercise.draftPosition !== null && (
+                  <Button
+                    type='button'
+                    variant='outline'
+                    disabled={
+                      removeMutation.isPending || isRemovalRecoveryPending
+                    }
+                    onClick={() => {
+                      setRemoveError(null)
+                      setPendingRemoval({
+                        exercise,
+                        choice: 'KEEP_PRIVATE',
+                        expectedRevision: topic.data.revision,
+                        operationId: globalThis.crypto.randomUUID(),
+                      })
+                    }}
+                  >
+                    Remove exercise
+                  </Button>
+                )}
               </li>
             ))}
           </ol>
         )}
       </section>
+
+      <AlertDialog
+        open={pendingRemoval !== null}
+        onOpenChange={(open) => {
+          if (!open && !removeMutation.isPending && !isRemovalRecoveryPending) {
+            setPendingRemoval(null)
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Remove exercise from this topic?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingRemoval?.exercise.publishedPosition !== null &&
+              pendingRemoval?.exercise.publishedPosition !== undefined
+                ? 'This exercise is in a published version; it will only be removed from the draft.'
+                : 'Choose what happens to this exercise.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {pendingRemoval?.exercise.publishedPosition === null && (
+            <RadioGroup
+              value={pendingRemoval.choice}
+              disabled={isRemovalRecoveryPending}
+              onValueChange={(value) => {
+                if (value !== 'DELETE' && value !== 'KEEP_PRIVATE') return
+                setPendingRemoval((current) =>
+                  current ? { ...current, choice: value } : current
+                )
+              }}
+            >
+              <div className='flex items-start gap-2'>
+                <RadioGroupItem
+                  value='KEEP_PRIVATE'
+                  id='keep-exercise-private'
+                />
+                <Label htmlFor='keep-exercise-private'>
+                  Keep private
+                  <span className='text-muted-foreground block font-normal'>
+                    Remove it from this topic and keep it in your test library.
+                  </span>
+                </Label>
+              </div>
+              <div className='flex items-start gap-2'>
+                <RadioGroupItem value='DELETE' id='delete-exercise' />
+                <Label htmlFor='delete-exercise'>
+                  Delete test
+                  <span className='text-muted-foreground block font-normal'>
+                    Remove it from this topic and your test library.
+                  </span>
+                </Label>
+              </div>
+            </RadioGroup>
+          )}
+          <AlertDialogFooter>
+            <Button
+              variant='outline'
+              disabled={removeMutation.isPending || isRemovalRecoveryPending}
+              onClick={() => setPendingRemoval(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={removeMutation.isPending || isRemovalRecoveryPending}
+              onClick={() => void confirmRemoval()}
+            >
+              {removeMutation.isPending
+                ? 'Removing…'
+                : isRemovalRecoveryPending
+                  ? 'Reloading topic…'
+                  : 'Confirm removal'}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {removeError && pendingRemoval === null && (
+        <div role='alert' className='text-destructive text-sm'>
+          <p>{removeError}</p>
+          <Button
+            variant='outline'
+            disabled={isTopicReloadPending}
+            onClick={() => void reloadTopicAfterRemovalError()}
+          >
+            {isTopicReloadPending ? 'Reloading topic…' : 'Reload topic'}
+          </Button>
+        </div>
+      )}
 
       {copyError && (
         <div role='alert' className='text-destructive text-sm'>
@@ -505,7 +712,9 @@ function LearningTestCopySourcePickerSession({
                         }}
                       >
                         {topic.data.exercises.some(
-                          (exercise) => exercise.testId === source.testId
+                          (exercise) =>
+                            exercise.testId === source.testId &&
+                            exercise.draftPosition !== null
                         )
                           ? 'Selected'
                           : 'Select version'}
