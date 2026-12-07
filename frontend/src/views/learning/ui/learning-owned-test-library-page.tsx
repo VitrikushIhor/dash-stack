@@ -82,6 +82,9 @@ function LearningOwnedTestLibrarySession({ actorId }: { actorId: string }) {
             <Link href='/learning/tests/new'>Create a test</Link>
           </Button>
           <Button asChild variant='outline'>
+            <Link href='/learning/topics/new'>Add tests to a topic</Link>
+          </Button>
+          <Button asChild variant='outline'>
             <Link href='/learning/tests'>Browse tests</Link>
           </Button>
         </div>

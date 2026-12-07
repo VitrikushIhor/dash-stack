@@ -14,6 +14,13 @@ export type LearningTestCatalogEnglishLevelFilter =
 
 export type LearningTestCatalogSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
 
+export type LearningTestCopySnapshot = 'DRAFT' | 'PUBLISHED'
+
+export type LearningTestCopySourceEnglishLevelFilter =
+  'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'NONE'
+
+export type LearningTestCopySourceSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
+
 export type LearningTestVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
 
 export type LearningTopicCatalogEnglishLevelFilter =
@@ -224,6 +231,71 @@ export type LearningTestCatalogQuery = {
       pageOpenCount: number
     }>
   }
+}
+
+export type LearningTestCopySourcesQueryVariables = Exact<{
+  search: string
+  englishLevel?: LearningTestCopySourceEnglishLevelFilter | null | undefined
+  sort: LearningTestCopySourceSort
+  page: number
+  pageSize: number
+}>
+
+export type LearningTestCopySourcesQuery = {
+  learningTestCopySources: {
+    totalCount: number
+    page: number
+    pageSize: number
+    items: Array<{
+      testId: string
+      snapshot: LearningTestCopySnapshot
+      revision: number
+      title: string
+      description: string
+      englishLevel: string | null
+      isOwnedByActor: boolean
+    }>
+  }
+}
+
+export type CreateLearningTopicMutationVariables = Exact<{
+  operationId: string
+}>
+
+export type CreateLearningTopicMutation = {
+  createLearningTopic: { topicId: string; revision: number }
+}
+
+export type LearningTopicDraftQueryVariables = Exact<{
+  topicId: string
+}>
+
+export type LearningTopicDraftQuery = {
+  learningTopicDraft: {
+    topicId: string
+    revision: number
+    accessRevision: number
+    content: unknown
+    exercises: Array<{
+      testId: string
+      title: string | null
+      draftPosition: number | null
+      publishedPosition: number | null
+    }>
+  }
+}
+
+export type CopyLearningTestToTopicMutationVariables = Exact<{
+  topicId: string
+  sourceTestId: string
+  sourceSnapshot: LearningTestCopySnapshot
+  expectedSourceRevision: number
+  expectedTopicRevision: number
+  operationId: string
+}>
+
+export type CopyLearningTestToTopicMutation = {
+  copyLearningTestToTopic: { topicId: string; testId: string; revision: number }
 }
 
 export type LearningTopicCatalogQueryVariables = Exact<{
@@ -553,6 +625,82 @@ export const LearningTestCatalogDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LearningTestCatalogQuery,
   LearningTestCatalogQueryVariables
+>
+export const LearningTestCopySourcesDocument = new TypedDocumentString(`
+    query LearningTestCopySources($search: String!, $englishLevel: LearningTestCopySourceEnglishLevelFilter, $sort: LearningTestCopySourceSort!, $page: Int!, $pageSize: Int!) {
+  learningTestCopySources(
+    search: $search
+    englishLevel: $englishLevel
+    sort: $sort
+    page: $page
+    pageSize: $pageSize
+  ) {
+    items {
+      testId
+      snapshot
+      revision
+      title
+      description
+      englishLevel
+      isOwnedByActor
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningTestCopySourcesQuery,
+  LearningTestCopySourcesQueryVariables
+>
+export const CreateLearningTopicDocument = new TypedDocumentString(`
+    mutation CreateLearningTopic($operationId: String!) {
+  createLearningTopic(operationId: $operationId) {
+    topicId
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  CreateLearningTopicMutation,
+  CreateLearningTopicMutationVariables
+>
+export const LearningTopicDraftDocument = new TypedDocumentString(`
+    query LearningTopicDraft($topicId: ID!) {
+  learningTopicDraft(topicId: $topicId) {
+    topicId
+    revision
+    accessRevision
+    content
+    exercises {
+      testId
+      title
+      draftPosition
+      publishedPosition
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningTopicDraftQuery,
+  LearningTopicDraftQueryVariables
+>
+export const CopyLearningTestToTopicDocument = new TypedDocumentString(`
+    mutation CopyLearningTestToTopic($topicId: ID!, $sourceTestId: ID!, $sourceSnapshot: LearningTestCopySnapshot!, $expectedSourceRevision: Int!, $expectedTopicRevision: Int!, $operationId: String!) {
+  copyLearningTestToTopic(
+    topicId: $topicId
+    sourceTestId: $sourceTestId
+    sourceSnapshot: $sourceSnapshot
+    expectedSourceRevision: $expectedSourceRevision
+    expectedTopicRevision: $expectedTopicRevision
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  CopyLearningTestToTopicMutation,
+  CopyLearningTestToTopicMutationVariables
 >
 export const LearningTopicCatalogDocument = new TypedDocumentString(`
     query LearningTopicCatalog($search: String!, $englishLevel: LearningTopicCatalogEnglishLevelFilter, $sort: LearningTopicCatalogSort!, $page: Int!, $pageSize: Int!) {
