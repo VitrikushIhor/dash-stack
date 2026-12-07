@@ -92,14 +92,31 @@ describe('matching vertical flow', () => {
     expect(question?.kind).toBe(QUESTION_TYPE.MATCHING);
     if (question?.kind !== QUESTION_TYPE.MATCHING) throw new Error('Expected matching question');
     expect(question.configuration.right.map(({ elementId }) => elementId)).toEqual([
-      'r4',
       'r1',
       'r2',
       'r3',
+      'r4',
     ]);
     expect(() => toLearningTestPlayer(published, 'v2:opening-seed-1')).toThrow(
       'Learning presentation version is not supported',
     );
+  });
+
+  it('should_shuffle_matching_questions_independently_when_element_ids_are_reused', () => {
+    const draft = matchingDraft();
+    const firstQuestion = draft.groups[0]!.questions[0]!;
+    draft.groups[0]!.questions.push({ ...firstQuestion, questionId: 'question-2' });
+    const published = publishLearningTestContent(parseLearningTestDraft(draft));
+    const playerContent = toLearningTestPlayer(published, 'opening-seed-1');
+    const firstQuestionPlayer = playerContent.groups[0]!.questions[0]!;
+    const secondQuestionPlayer = playerContent.groups[0]!.questions[1]!;
+
+    const rightIds = (question: typeof firstQuestionPlayer) => {
+      if (question.kind !== QUESTION_TYPE.MATCHING) throw new Error('Expected matching question');
+      return question.configuration.right.map(({ elementId }) => elementId);
+    };
+
+    expect(rightIds(firstQuestionPlayer)).not.toEqual(rightIds(secondQuestionPlayer));
   });
 
   it('should_score_correct_wrong_and_unanswered_left_mappings_independently', () => {

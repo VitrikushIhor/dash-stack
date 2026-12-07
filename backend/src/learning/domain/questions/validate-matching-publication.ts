@@ -27,6 +27,9 @@ export function validateMatchingPublication(question: MatchingDraftContent): voi
 
   const leftIds = new Set(left.map(({ elementId }) => elementId));
   const rightIds = new Set(right.map(({ elementId }) => elementId));
+  if ([...leftIds].some((elementId) => rightIds.has(elementId))) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT);
+  }
   const pairsByLeft = new Map<string, string>();
   const assignedRightIds = new Set<string>();
   for (const pair of question.solution.pairs) {

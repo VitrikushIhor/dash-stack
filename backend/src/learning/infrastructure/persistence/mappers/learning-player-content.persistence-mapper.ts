@@ -119,10 +119,12 @@ const playerContentSchema = z
         if (question.kind !== QUESTION_TYPE.MATCHING) continue;
         const leftIds = question.configuration.left.map(({ elementId }) => elementId);
         const rightIds = question.configuration.right.map(({ elementId }) => elementId);
+        const rightIdSet = new Set(rightIds);
         if (
           leftIds.length !== rightIds.length ||
           new Set(leftIds).size !== leftIds.length ||
-          new Set(rightIds).size !== rightIds.length
+          new Set(rightIds).size !== rightIds.length ||
+          leftIds.some((elementId) => rightIdSet.has(elementId))
         ) {
           context.addIssue({
             code: 'custom',

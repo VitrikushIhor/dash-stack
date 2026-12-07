@@ -78,6 +78,7 @@ function assertPublishedMatchingQuestionIsConsistent(question: MatchingScoringQu
     leftIds.size < 2 ||
     leftIds.size > MATCHING_LIMITS.MAX_PAIRS ||
     rightIds.size !== leftIds.size ||
+    [...leftIds].some((id) => rightIds.has(id)) ||
     rightIds.size !== question.rightIds.length ||
     leftIds.size !== question.leftIds.length ||
     [...leftIds, ...rightIds].some((id) => !id.trim()) ||

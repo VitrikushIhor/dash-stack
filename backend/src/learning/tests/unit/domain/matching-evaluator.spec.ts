@@ -94,4 +94,20 @@ describe('MatchingEvaluator', () => {
       evaluator.evaluate({ ...question, pairs: question.pairs.slice(1) }, undefined),
     ).toThrow(new InternalErrorException(LEARNING_ERRORS.INCONSISTENT_QUESTION));
   });
+
+  it('should_reject_published_questions_with_ids_shared_between_sides', () => {
+    const overlappingIds = {
+      ...question,
+      leftIds: ['l1', 'l2'],
+      rightIds: ['l1', 'r2'],
+      pairs: [
+        { leftId: 'l1', rightId: 'l1' },
+        { leftId: 'l2', rightId: 'r2' },
+      ],
+    } as const;
+
+    expect(() => evaluator.evaluate(overlappingIds, undefined)).toThrow(
+      new InternalErrorException(LEARNING_ERRORS.INCONSISTENT_QUESTION),
+    );
+  });
 });

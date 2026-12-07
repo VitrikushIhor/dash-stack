@@ -14,7 +14,7 @@ export function toMatchingPlayer(
     prompt: question.prompt,
     configuration: {
       left: structuredClone(question.configuration.left),
-      right: shuffleRight(question.configuration.right, presentationSeed),
+      right: shuffleRight(question.configuration.right, presentationSeed, question.questionId),
     },
   };
 }
@@ -22,21 +22,27 @@ export function toMatchingPlayer(
 function shuffleRight<T extends { readonly elementId: string }>(
   elements: readonly T[],
   seed: string,
+  questionId: string,
 ): T[] {
   switch (getPresentationAlgorithmVersion(seed)) {
     case 'v1':
-      return shuffleRightV1(elements, seed);
+      return shuffleRightV1(elements, seed, questionId);
   }
 }
 
 function shuffleRightV1<T extends { readonly elementId: string }>(
   elements: readonly T[],
   seed: string,
+  questionId: string,
 ): T[] {
   return elements
     .map((element) => ({
       element,
-      rank: createHmac('sha256', seed).update(element.elementId).digest('hex'),
+      rank: createHmac('sha256', seed)
+        .update(questionId)
+        .update('\0')
+        .update(element.elementId)
+        .digest('hex'),
     }))
     .sort((left, right) =>
       left.rank === right.rank

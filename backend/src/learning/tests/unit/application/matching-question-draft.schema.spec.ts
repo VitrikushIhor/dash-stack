@@ -56,6 +56,16 @@ describe('parseMatchingQuestionDraft', () => {
     ).toThrow(new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT));
   });
 
+  it('should_reject_element_ids_shared_between_matching_sides', () => {
+    const sharedId = draft();
+    sharedId.configuration.right[0]!.elementId = 'left-a';
+    sharedId.solution.pairs[0]!.rightId = 'left-a';
+
+    expect(() => parseMatchingQuestionDraft(sharedId)).toThrow(
+      new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT),
+    );
+  });
+
   it('should_reject_reusing_a_right_element_in_the_draft_solution', () => {
     expect(() =>
       parseMatchingQuestionDraft({
