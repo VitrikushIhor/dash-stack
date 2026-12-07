@@ -50,6 +50,7 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
             const multipleChoiceAnswer =
               answer?.kind === 'MULTIPLE_CHOICE' ? answer : undefined
             const textAnswer = answer?.kind === 'TEXT' ? answer : undefined
+            const gapAnswer = answer?.kind === 'GAPS' ? answer : undefined
             const selected =
               question.kind === 'SINGLE_CHOICE' && singleAnswer
                 ? question.options.find(
@@ -79,6 +80,15 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                     )
                   )
                 : []
+            const gapResults =
+              question.kind === 'GAPS' && gapAnswer
+                ? question.configuration.gaps.flatMap((gap) => {
+                    const result = gapAnswer.gaps.find(
+                      (candidate) => candidate.gapId === gap.gapId
+                    )
+                    return result ? [{ gap, result }] : []
+                  })
+                : []
             return (
               <article
                 key={question.questionId}
@@ -86,7 +96,17 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
               >
                 <h4 className='font-medium whitespace-pre-wrap'>
                   {questionNumbers.get(question.questionId)}.{' '}
-                  {textFromDocument(question.prompt)}
+                  {question.kind === 'GAPS'
+                    ? question.prompt.content
+                        .map((paragraph) =>
+                          paragraph.content
+                            .map((node) =>
+                              node.type === 'text' ? node.text : '_____'
+                            )
+                            .join('')
+                        )
+                        .join('\n')
+                    : textFromDocument(question.prompt)}
                 </h4>
                 {question.kind === 'SINGLE_CHOICE' && singleAnswer ? (
                   <>
@@ -152,6 +172,69 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                       Correct answers: {textAnswer.acceptedAnswers.join(' · ')}
                     </p>
                   </>
+                ) : question.kind === 'GAPS' && gapAnswer ? (
+                  <div className='space-y-3'>
+                    {gapResults.map(({ gap, result }, gapIndex) => {
+                      const optionLabel = (optionId: string | null) =>
+                        gap.mode === 'SELECT'
+                          ? gap.options.find(
+                              (option) => option.optionId === optionId
+                            )
+                          : undefined
+                      const selectedOption =
+                        result.mode === 'SELECT'
+                          ? optionLabel(result.selectedOptionId)
+                          : undefined
+                      const correctOption =
+                        result.mode === 'SELECT'
+                          ? optionLabel(result.correctOptionId)
+                          : undefined
+                      return (
+                        <div key={gap.gapId} className='border-l-2 pl-3'>
+                          {result.mode === 'TEXT' ? (
+                            <>
+                              <p
+                                className={
+                                  result.isCorrect
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-destructive'
+                                }
+                              >
+                                Gap {gapIndex + 1}: {result.text ?? 'No answer'}{' '}
+                                · {result.isCorrect ? 'Correct' : 'Incorrect'}
+                              </p>
+                              <p className='whitespace-pre-wrap'>
+                                Accepted answers:{' '}
+                                {result.acceptedAnswers.join(' · ')}
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <p
+                                className={
+                                  result.isCorrect
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-destructive'
+                                }
+                              >
+                                Gap {gapIndex + 1}:{' '}
+                                {selectedOption
+                                  ? textFromDocument(selectedOption.label)
+                                  : 'No answer'}{' '}
+                                · {result.isCorrect ? 'Correct' : 'Incorrect'}
+                              </p>
+                              <p className='whitespace-pre-wrap'>
+                                Correct answer:{' '}
+                                {correctOption
+                                  ? textFromDocument(correctOption.label)
+                                  : 'Unavailable'}
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
                 ) : (
                   <p className='text-destructive'>Answer result unavailable.</p>
                 )}

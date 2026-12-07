@@ -14,3 +14,11 @@ export type LearningAnswer =
       kind: 'TEXT'
       text: string
     }
+  | {
+      questionId: string
+      kind: 'GAPS'
+      gaps: Array<
+        | { gapId: string; mode: 'TEXT'; text: string }
+        | { gapId: string; mode: 'SELECT'; selectedOptionId: string | null }
+      >
+    }

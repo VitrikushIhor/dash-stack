@@ -1,4 +1,6 @@
 export const MAX_TEXT_ANSWER_GRAPHEMES = 500
+export type LearningAnswerValue =
+  string | string[] | Readonly<Record<string, string>>
 
 let graphemeSegmenter: Intl.Segmenter | null | undefined
 
@@ -32,6 +34,28 @@ export function tryCountTextAnswerGraphemes(value: string): number | null {
 
 export function normalizeTextAnswer(value: string): string {
   return value.normalize('NFC').trim().toLowerCase().normalize('NFC')
+}
+
+export function readTextAnswer(
+  answers: Readonly<Record<string, LearningAnswerValue>>,
+  questionId: string
+): string {
+  const answer = answers[questionId]
+  return typeof answer === 'string' ? answer : ''
+}
+
+export function readGapAnswerValues(
+  answers: Readonly<Record<string, LearningAnswerValue>>,
+  questionId: string
+): Readonly<Record<string, string>> {
+  const answer = answers[questionId]
+  if (typeof answer !== 'object' || answer === null || Array.isArray(answer))
+    return {}
+  return Object.fromEntries(
+    Object.entries(answer).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string'
+    )
+  )
 }
 
 export function isPersistableTextAnswer(value: string): boolean {

@@ -1,13 +1,23 @@
 import { Checkbox } from '@/shared/ui/core/checkbox'
+import { Input } from '@/shared/ui/core/input'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/core/select'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningPlayerContent as PlayerContentModel,
   textFromDocument,
 } from '../model/learning-content'
 import {
+  type LearningAnswerValue,
   MAX_TEXT_ANSWER_GRAPHEMES,
   isPersistableTextAnswer,
+  readGapAnswerValues,
   tryCountTextAnswerGraphemes,
 } from '../model/learning-text-answer'
 
@@ -15,6 +25,7 @@ export function LearningPlayerContent({
   content,
   onChoose,
   onTextChange,
+  onGapChange,
   answers,
   disabled,
 }: {
@@ -25,7 +36,8 @@ export function LearningPlayerContent({
     kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE'
   ) => void
   onTextChange: (questionId: string, value: string) => void
-  answers: Readonly<Record<string, string | readonly string[]>>
+  onGapChange: (questionId: string, gapId: string, value: string) => void
+  answers: Readonly<Record<string, LearningAnswerValue>>
   disabled: boolean
 }) {
   return (
@@ -69,16 +81,62 @@ export function LearningPlayerContent({
               question.kind === 'TEXT' &&
               textAnswerLength !== null &&
               textAnswerLength > MAX_TEXT_ANSWER_GRAPHEMES
+            const gapAnswers =
+              question.kind === 'GAPS'
+                ? readGapAnswerValues(answers, question.questionId)
+                : {}
             return (
               <fieldset
                 key={question.questionId}
                 className='space-y-3 border-t pt-4'
                 disabled={disabled}
               >
-                <legend className='font-medium whitespace-pre-wrap'>
-                  {number}. {textFromDocument(question.prompt)}
-                </legend>
-                {question.kind === 'SINGLE_CHOICE' ? (
+                {question.kind === 'GAPS' ? (
+                  <legend className='sr-only'>Question {number}</legend>
+                ) : (
+                  <legend className='font-medium whitespace-pre-wrap'>
+                    {number}. {textFromDocument(question.prompt)}
+                  </legend>
+                )}
+                {question.kind === 'GAPS' ? (
+                  <>
+                    <div className='leading-9 font-medium whitespace-pre-wrap'>
+                      {question.prompt.content.map(
+                        (paragraph, paragraphIndex) => (
+                          <p
+                            key={`${question.questionId}-prompt-${paragraphIndex}`}
+                          >
+                            {paragraph.content.map((node) => {
+                              if (node.type === 'text') return node.text
+                              const gapIndex =
+                                question.configuration.gaps.findIndex(
+                                  (gap) => gap.gapId === node.gapId
+                                )
+                              const gap = question.configuration.gaps[gapIndex]
+                              if (!gap) return null
+                              return (
+                                <GapAnswerField
+                                  key={node.gapId}
+                                  gap={gap}
+                                  gapNumber={gapIndex + 1}
+                                  questionNumber={number}
+                                  value={gapAnswers[node.gapId] ?? ''}
+                                  onChange={(value) =>
+                                    onGapChange(
+                                      question.questionId,
+                                      node.gapId,
+                                      value
+                                    )
+                                  }
+                                />
+                              )
+                            })}
+                          </p>
+                        )
+                      )}
+                    </div>
+                  </>
+                ) : question.kind === 'SINGLE_CHOICE' ? (
                   <RadioGroup
                     aria-label={`Answer for question ${number}`}
                     value={
@@ -114,11 +172,9 @@ export function LearningPlayerContent({
                     className='space-y-2'
                   >
                     {question.options.map((option, index) => {
-                      const selectedOptionIds =
-                        typeof selectedAnswer === 'string' ||
-                        selectedAnswer === undefined
-                          ? []
-                          : selectedAnswer
+                      const selectedOptionIds = Array.isArray(selectedAnswer)
+                        ? selectedAnswer
+                        : []
                       return (
                         <label
                           key={option.optionId}
@@ -181,5 +237,63 @@ export function LearningPlayerContent({
         </section>
       ))}
     </div>
+  )
+}
+
+function GapAnswerField({
+  gap,
+  gapNumber,
+  questionNumber,
+  value,
+  onChange,
+}: {
+  gap: Extract<
+    PlayerContentModel['groups'][number]['questions'][number],
+    { kind: 'GAPS' }
+  >['configuration']['gaps'][number]
+  gapNumber: number
+  questionNumber: number
+  value: string
+  onChange: (value: string) => void
+}) {
+  const label = `Answer for gap ${gapNumber} in question ${questionNumber}`
+  if (gap.mode === 'TEXT') {
+    const graphemeCount = tryCountTextAnswerGraphemes(value)
+    return (
+      <span className='mx-1 inline-flex flex-col align-middle'>
+        <Input
+          aria-label={label}
+          className='h-9 w-36'
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <span
+          className={`text-right text-xs ${graphemeCount !== null && graphemeCount > MAX_TEXT_ANSWER_GRAPHEMES ? 'text-destructive' : 'text-muted-foreground'}`}
+          aria-live='polite'
+          aria-atomic='true'
+        >
+          {graphemeCount === null
+            ? 'Update browser to validate length'
+            : `${graphemeCount}/${MAX_TEXT_ANSWER_GRAPHEMES}${graphemeCount > MAX_TEXT_ANSWER_GRAPHEMES ? ' · Maximum length exceeded' : ''}`}
+        </span>
+      </span>
+    )
+  }
+  return (
+    <Select value={value || undefined} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label={label}
+        className='mx-1 inline-flex h-9 w-auto min-w-32 align-middle'
+      >
+        <SelectValue placeholder='Choose…' />
+      </SelectTrigger>
+      <SelectContent>
+        {gap.options.map((option) => (
+          <SelectItem key={option.optionId} value={option.optionId}>
+            {textFromDocument(option.label)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }

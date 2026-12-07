@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
 import type { LearningResult } from './learning-content'
 import { buildLearningTestResultHref } from './learning-result-route'
+import type { LearningAnswerValue } from './learning-text-answer'
 import { useLatestLearningResult } from './use-latest-learning-result'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import { useLearningExpiry } from './use-learning-expiry'
@@ -20,7 +21,9 @@ export function useLearningPlayer(
   requestConfirmation: RequestLearningConfirmation
 ) {
   const router = useRouter()
-  const [answers, setAnswers] = useState<Record<string, string | string[]>>({})
+  const [answers, setAnswers] = useState<Record<string, LearningAnswerValue>>(
+    {}
+  )
   const [result, setResult] = useState<LearningResult | null>(null)
   const { isActive, deactivate } = useLearningPageLifetime()
   const signedIn = authState.status === AUTH_STATE_STATUS.AUTHENTICATED
@@ -148,8 +151,7 @@ export function useLearningPlayer(
           return { ...current, [questionId]: optionId }
 
         const selected = current[questionId]
-        const selectedOptionIds =
-          typeof selected === 'string' || selected === undefined ? [] : selected
+        const selectedOptionIds = Array.isArray(selected) ? selected : []
         const nextOptionIds = selectedOptionIds.includes(optionId)
           ? selectedOptionIds.filter((selectedId) => selectedId !== optionId)
           : [...selectedOptionIds, optionId]
@@ -172,6 +174,29 @@ export function useLearningPlayer(
             ([currentQuestionId]) => currentQuestionId !== questionId
           )
         )
+      })
+    },
+    chooseGapAnswer: (questionId: string, gapId: string, value: string) => {
+      if (!submission.canEdit() || result || deadlineReached) return
+      setAnswers((current) => {
+        const previous = current[questionId]
+        const gapAnswers =
+          typeof previous === 'object' &&
+          previous !== null &&
+          !Array.isArray(previous)
+            ? previous
+            : {}
+        const nextGapAnswers = { ...gapAnswers }
+        if (value.length === 0) delete nextGapAnswers[gapId]
+        else nextGapAnswers[gapId] = value
+        if (Object.keys(nextGapAnswers).length === 0) {
+          return Object.fromEntries(
+            Object.entries(current).filter(
+              ([currentQuestionId]) => currentQuestionId !== questionId
+            )
+          )
+        }
+        return { ...current, [questionId]: nextGapAnswers }
       })
     },
     startAgain,

@@ -241,6 +241,78 @@ const textContent = {
   ],
 } satisfies LearningPlayerContent
 
+const gapsContent = {
+  schemaVersion: 1,
+  title: 'Mixed gaps test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: '',
+      instruction: { schemaVersion: 1, type: 'doc', content: [] },
+      material: { schemaVersion: 1, type: 'doc', content: [] },
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: 'GAPS',
+          prompt: {
+            schemaVersion: 1,
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  { type: 'text', text: 'I ' },
+                  { type: 'gap', gapId: 'gap-text' },
+                  { type: 'text', text: ' and ' },
+                  { type: 'gap', gapId: 'gap-select' },
+                ],
+              },
+            ],
+          },
+          configuration: {
+            gaps: [
+              { gapId: 'gap-text', mode: 'TEXT' },
+              {
+                gapId: 'gap-select',
+                mode: 'SELECT',
+                options: [
+                  {
+                    optionId: 'option-1',
+                    label: {
+                      schemaVersion: 1,
+                      type: 'doc',
+                      content: [
+                        {
+                          type: 'paragraph',
+                          content: [{ type: 'text', text: 'work' }],
+                        },
+                      ],
+                    },
+                  },
+                  {
+                    optionId: 'option-2',
+                    label: {
+                      schemaVersion: 1,
+                      type: 'doc',
+                      content: [
+                        {
+                          type: 'paragraph',
+                          content: [{ type: 'text', text: 'rest' }],
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  ],
+} satisfies LearningPlayerContent
+
 const submittedResult = {
   attemptId: 'attempt-1',
   resultCapability: 'guest-result-capability',
@@ -304,6 +376,44 @@ const textResult = {
   ],
 } satisfies LearningResult
 
+const gapsResult = {
+  attemptId: 'attempt-gaps',
+  resultCapability: 'guest-result-capability',
+  submittedAt: new Date().toISOString(),
+  expiresAt,
+  content: gapsContent,
+  score: { earnedPoints: 2, maxPoints: 2, percentage: 100 },
+  questions: [
+    {
+      questionId: 'question-1',
+      kind: 'GAPS',
+      gaps: [
+        {
+          gapId: 'gap-text',
+          mode: 'TEXT',
+          text: 'worked',
+          acceptedAnswers: ['worked'],
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+        },
+        {
+          gapId: 'gap-select',
+          mode: 'SELECT',
+          selectedOptionId: 'option-1',
+          correctOptionId: 'option-1',
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+        },
+      ],
+      earnedPoints: 2,
+      maxPoints: 2,
+      explanation: null,
+    },
+  ],
+} satisfies LearningResult
+
 function renderPlayer(topicId?: string) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
@@ -350,6 +460,7 @@ describe('LearningPlayer', () => {
   afterEach(() => {
     onlineManager.setOnline(true)
     vi.useRealTimers()
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
   it('should_hide_answer_keys_and_retry_the_same_submission_snapshot', async () => {
@@ -497,6 +608,96 @@ describe('LearningPlayer', () => {
       screen.getByText(/Your answer: Answer 😀 · Correct/u)
     ).toBeInTheDocument()
     expect(screen.getByText('Correct answers: answer 😀')).toBeInTheDocument()
+  })
+
+  it('should_submit_mixed_gap_answers_in_a_topic_exercise', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    mocks.openExercise.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: gapsContent,
+    })
+    mocks.submitTest
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValueOnce(gapsResult)
+
+    renderPlayer('topic-1')
+    fireEvent.change(
+      await screen.findByRole('textbox', {
+        name: 'Answer for gap 1 in question 1',
+      }),
+      { target: { value: 'worked' } }
+    )
+    expect(screen.getByText('6/500')).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Answer for gap 2 in question 1',
+      })
+    )
+    fireEvent.click(await screen.findByRole('option', { name: 'work' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    await screen.findByText('Connection lost')
+    const submittedGaps = [
+      {
+        questionId: 'question-1',
+        kind: 'GAPS',
+        gaps: [
+          { gapId: 'gap-text', mode: 'TEXT', text: 'worked' },
+          {
+            gapId: 'gap-select',
+            mode: 'SELECT',
+            selectedOptionId: 'option-1',
+          },
+        ],
+      },
+    ]
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith(
+      'opening-1',
+      submittedGaps
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same submission' })
+    )
+    expect(await screen.findByText('2 / 2 points')).toBeInTheDocument()
+    expect(mocks.submitTest.mock.calls[1]).toEqual(
+      mocks.submitTest.mock.calls[0]
+    )
+    expect(screen.getByText('Gap 1: worked · Correct')).toBeInTheDocument()
+  })
+
+  it('should_reject_overlong_text_gap_answers_before_requesting_a_ticket', async () => {
+    mocks.openExercise.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: gapsContent,
+    })
+
+    renderPlayer('topic-1')
+    fireEvent.change(
+      await screen.findByRole('textbox', {
+        name: 'Answer for gap 1 in question 1',
+      }),
+      { target: { value: '😀'.repeat(501) } }
+    )
+    expect(
+      screen.getByText('501/500 · Maximum length exceeded')
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    expect(
+      await screen.findByText(
+        'Answer for gap 1 in question 1 must be 500 characters or fewer.'
+      )
+    ).toBeInTheDocument()
+    expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
+    expect(mocks.submitTest).not.toHaveBeenCalled()
   })
 
   it('should_reject_text_answers_over_the_grapheme_limit_before_requesting_a_ticket', async () => {

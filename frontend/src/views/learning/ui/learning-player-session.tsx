@@ -45,6 +45,7 @@ export function LearningPlayerSession({
     retryOpening,
     chooseAnswer,
     chooseTextAnswer,
+    chooseGapAnswer,
     startAgain,
     clearAnswers,
     viewLatest,
@@ -142,6 +143,7 @@ export function LearningPlayerSession({
                 chooseAnswer(questionId, optionId, kind)
               }
               onTextChange={chooseTextAnswer}
+              onGapChange={chooseGapAnswer}
             />
           )}
           {expired && !hasPendingSubmission && (

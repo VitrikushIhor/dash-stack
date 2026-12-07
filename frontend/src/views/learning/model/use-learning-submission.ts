@@ -16,10 +16,13 @@ import {
   learningErrorMessage,
 } from './learning-errors'
 import {
+  type LearningAnswerValue,
   MAX_TEXT_ANSWER_GRAPHEMES,
   canCountTextAnswerGraphemes,
   countTextAnswerGraphemes,
   isPersistableTextAnswer,
+  readGapAnswerValues,
+  readTextAnswer,
 } from './learning-text-answer'
 import type { OpenedLearningTest } from './use-learning-opening'
 
@@ -65,7 +68,7 @@ export function useLearningSubmission({
   })
 
   const submit = async (
-    answers: Readonly<Record<string, string | readonly string[]>>
+    answers: Readonly<Record<string, LearningAnswerValue>>
   ) => {
     if (
       !opened ||
@@ -73,26 +76,46 @@ export function useLearningSubmission({
       (Date.now() >= Date.parse(opened.expiresAt) && operation === null)
     )
       return
-    const invalidTextQuestion = opened.content.groups
-      .flatMap((group) => group.questions)
-      .find((question) => {
-        if (question.kind !== 'TEXT') return false
-        if (!canCountTextAnswerGraphemes()) return true
-        const answer = answers[question.questionId]
-        const value = typeof answer === 'string' ? answer : ''
-        return (
-          !isPersistableTextAnswer(value) ||
-          countTextAnswerGraphemes(value) > MAX_TEXT_ANSWER_GRAPHEMES
-        )
+    const textAnswerValues: Array<{ label: string; value: string }> = []
+    opened.content.groups.forEach((group, groupIndex) => {
+      group.questions.forEach((question, questionIndex) => {
+        const questionNumber =
+          opened.content.groups
+            .slice(0, groupIndex)
+            .reduce((total, previous) => total + previous.questions.length, 0) +
+          questionIndex +
+          1
+        if (question.kind === 'TEXT')
+          textAnswerValues.push({
+            label: 'Text answers',
+            value: readTextAnswer(answers, question.questionId),
+          })
+        if (question.kind === 'GAPS') {
+          const gapAnswers = readGapAnswerValues(answers, question.questionId)
+          question.configuration.gaps.forEach((gap, gapIndex) => {
+            if (gap.mode === 'TEXT')
+              textAnswerValues.push({
+                label: `Answer for gap ${gapIndex + 1} in question ${questionNumber}`,
+                value: gapAnswers[gap.gapId] ?? '',
+              })
+          })
+        }
       })
-    if (invalidTextQuestion?.kind === 'TEXT') {
-      const answer = answers[invalidTextQuestion.questionId]
-      const value = typeof answer === 'string' ? answer : ''
-      const message = !isPersistableTextAnswer(value)
-        ? 'A text answer contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.'
+    })
+    const invalidTextAnswer = textAnswerValues.find(
+      ({ value }) =>
+        !isPersistableTextAnswer(value) ||
+        !canCountTextAnswerGraphemes() ||
+        countTextAnswerGraphemes(value) > MAX_TEXT_ANSWER_GRAPHEMES
+    )
+    if (invalidTextAnswer) {
+      const message = !isPersistableTextAnswer(invalidTextAnswer.value)
+        ? invalidTextAnswer.label === 'Text answers'
+          ? 'A text answer contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.'
+          : `${invalidTextAnswer.label} contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.`
         : !canCountTextAnswerGraphemes()
-          ? 'This browser cannot validate text answer length. Update your browser to submit this answer.'
-          : `Text answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+          ? `This browser cannot validate ${invalidTextAnswer.label.toLowerCase()} length. Update your browser to submit this answer.`
+          : `${invalidTextAnswer.label} must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
       setTicketError(message)
       toast.error(message)
       return
@@ -119,15 +142,36 @@ export function useLearningSubmission({
             questionId: question.questionId,
             kind: question.kind,
             selectedOptionIds:
-              typeof answer === 'string' || answer === undefined
+              typeof answer === 'string' ||
+              answer === undefined ||
+              (typeof answer === 'object' && !Array.isArray(answer))
                 ? []
                 : [...answer],
           }
         }
+        if (question.kind === 'TEXT')
+          return {
+            questionId: question.questionId,
+            kind: question.kind,
+            text: readTextAnswer(answers, question.questionId),
+          }
+        const gapAnswers = readGapAnswerValues(answers, question.questionId)
         return {
           questionId: question.questionId,
           kind: question.kind,
-          text: typeof answer === 'string' ? answer : '',
+          gaps: question.configuration.gaps.map((gap) =>
+            gap.mode === 'TEXT'
+              ? {
+                  gapId: gap.gapId,
+                  mode: gap.mode,
+                  text: gapAnswers[gap.gapId] ?? '',
+                }
+              : {
+                  gapId: gap.gapId,
+                  mode: gap.mode,
+                  selectedOptionId: gapAnswers[gap.gapId] ?? null,
+                }
+          ),
         }
       })
     )

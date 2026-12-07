@@ -20,6 +20,26 @@ const documentSchema = z
   })
   .strict()
 
+const gapNodeSchema = z
+  .object({ type: z.literal('gap'), gapId: z.string().min(1) })
+  .strict()
+const gapPromptSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    type: z.literal('doc'),
+    content: z.array(
+      z
+        .object({
+          type: z.literal('paragraph'),
+          content: z.array(
+            z.discriminatedUnion('type', [textNodeSchema, gapNodeSchema])
+          ),
+        })
+        .strict()
+    ),
+  })
+  .strict()
+
 const learningOptionSchema = z
   .object({
     optionId: z.string().min(1),
@@ -66,6 +86,97 @@ const textAnswerSchema = z.string().superRefine((answer, context) => {
     })
   }
 })
+
+const textGapDefinitionSchema = z
+  .object({ gapId: z.string().min(1), mode: z.literal('TEXT') })
+  .strict()
+const selectGapDefinitionSchema = z
+  .object({
+    gapId: z.string().min(1),
+    mode: z.literal('SELECT'),
+    options: learningOptionsSchema.min(2),
+  })
+  .strict()
+const gapDefinitionSchema = z.discriminatedUnion('mode', [
+  textGapDefinitionSchema,
+  selectGapDefinitionSchema,
+])
+const textGapResultSchema = z
+  .object({
+    gapId: z.string(),
+    mode: z.literal('TEXT'),
+    text: textAnswerSchema.nullable(),
+    acceptedAnswers: z.array(textAnswerSchema).min(1).max(20),
+    isCorrect: z.boolean(),
+    earnedPoints: z.union([z.literal(0), z.literal(1)]),
+    maxPoints: z.literal(1),
+  })
+  .superRefine((gap, context) => {
+    if (gap.text !== null && normalizeTextAnswer(gap.text) === '') {
+      context.addIssue({
+        code: 'custom',
+        path: ['text'],
+        message: 'Empty text answers must be returned as null.',
+      })
+    }
+    const normalizedAccepted = gap.acceptedAnswers.map(normalizeTextAnswer)
+    if (
+      normalizedAccepted.some((answer) => answer.length === 0) ||
+      new Set(normalizedAccepted).size !== normalizedAccepted.length
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['acceptedAnswers'],
+        message:
+          'Accepted text answers must be non-empty and unique after normalization.',
+      })
+    }
+  })
+  .strict()
+const selectGapResultSchema = z
+  .object({
+    gapId: z.string(),
+    mode: z.literal('SELECT'),
+    selectedOptionId: z.string().nullable(),
+    correctOptionId: z.string(),
+    isCorrect: z.boolean(),
+    earnedPoints: z.union([z.literal(0), z.literal(1)]),
+    maxPoints: z.literal(1),
+  })
+  .strict()
+const gapResultSchema = z.discriminatedUnion('mode', [
+  textGapResultSchema,
+  selectGapResultSchema,
+])
+const gapsPlayerQuestionSchema = z
+  .object({
+    questionId: z.string(),
+    kind: z.literal('GAPS'),
+    prompt: gapPromptSchema,
+    configuration: z
+      .object({ gaps: z.array(gapDefinitionSchema).min(1).max(20) })
+      .strict(),
+  })
+  .strict()
+  .superRefine((question, context) => {
+    const gapIds = question.configuration.gaps.map(({ gapId }) => gapId)
+    const promptGapIds = question.prompt.content.flatMap((paragraph) =>
+      paragraph.content.flatMap((node) =>
+        node.type === 'gap' ? [node.gapId] : []
+      )
+    )
+    if (
+      new Set(gapIds).size !== gapIds.length ||
+      new Set(promptGapIds).size !== promptGapIds.length ||
+      gapIds.length !== promptGapIds.length ||
+      gapIds.some((gapId) => !promptGapIds.includes(gapId))
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Player prompt nodes must match the gap configuration.',
+      })
+    }
+  })
 
 export const learningQuestionSchema = z
   .object({
@@ -157,6 +268,7 @@ export const playerContentSchema = z
                   options: learningOptionsSchema,
                 })
                 .strict(),
+              gapsPlayerQuestionSchema,
               z
                 .object({
                   questionId: z.string(),
@@ -226,6 +338,16 @@ export const learningResultSchema = z
             isCorrect: z.boolean(),
             earnedPoints: z.union([z.literal(0), z.literal(1)]),
             maxPoints: z.literal(1),
+            explanation: documentSchema.nullable(),
+          })
+          .strict(),
+        z
+          .object({
+            questionId: z.string(),
+            kind: z.literal('GAPS'),
+            gaps: z.array(gapResultSchema).min(1).max(20),
+            earnedPoints: z.number().int().nonnegative(),
+            maxPoints: z.number().int().positive(),
             explanation: documentSchema.nullable(),
           })
           .strict(),
@@ -304,6 +426,59 @@ export const learningResultSchema = z
             code: 'custom',
             path: ['questions', index],
             message: 'Multiple-choice result IDs must match player options.',
+          })
+        }
+      } else if (answer.kind === 'GAPS') {
+        if (question.kind !== 'GAPS') {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'questionId'],
+            message: 'Result kind and question must match player content.',
+          })
+          return
+        }
+        const definitions = new Map(
+          question.configuration.gaps.map((gap) => [gap.gapId, gap] as const)
+        )
+        if (
+          answer.gaps.length !== definitions.size ||
+          new Set(answer.gaps.map(({ gapId }) => gapId)).size !==
+            answer.gaps.length ||
+          answer.earnedPoints !==
+            answer.gaps.reduce((total, gap) => total + gap.earnedPoints, 0) ||
+          answer.maxPoints !== answer.gaps.length ||
+          answer.gaps.some((gap) => {
+            const definition = definitions.get(gap.gapId)
+            return (
+              !definition ||
+              definition.mode !== gap.mode ||
+              gap.isCorrect !== (gap.earnedPoints === 1) ||
+              (gap.mode === 'TEXT' &&
+                gap.isCorrect !==
+                  (gap.text !== null &&
+                    gap.acceptedAnswers.some(
+                      (accepted) =>
+                        normalizeTextAnswer(accepted) ===
+                        normalizeTextAnswer(gap.text ?? '')
+                    ))) ||
+              (gap.mode === 'SELECT' &&
+                definition.mode === 'SELECT' &&
+                (gap.isCorrect !==
+                  (gap.selectedOptionId === gap.correctOptionId) ||
+                  !definition.options.some(
+                    (option) => option.optionId === gap.correctOptionId
+                  ) ||
+                  (gap.selectedOptionId !== null &&
+                    !definition.options.some(
+                      (option) => option.optionId === gap.selectedOptionId
+                    ))))
+            )
+          })
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'gaps'],
+            message: 'Gaps result IDs and modes must match player question.',
           })
         }
       } else if (answer.kind === 'SINGLE_CHOICE') {
