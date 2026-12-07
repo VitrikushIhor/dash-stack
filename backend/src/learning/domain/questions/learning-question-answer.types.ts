@@ -4,12 +4,6 @@ import type { MultipleChoiceAnswer, MultipleChoiceResult } from './multiple-choi
 import type { GapsAnswer, GapsResult } from './gaps.types';
 
 export type LearningQuestionAnswer =
-  | SingleChoiceAnswer
-  | MultipleChoiceAnswer
-  | TextAnswer
-  | GapsAnswer;
+  SingleChoiceAnswer | MultipleChoiceAnswer | TextAnswer | GapsAnswer;
 export type LearningQuestionResult =
-  | SingleChoiceResult
-  | MultipleChoiceResult
-  | TextAnswerResult
-  | GapsResult;
+  SingleChoiceResult | MultipleChoiceResult | TextAnswerResult | GapsResult;
