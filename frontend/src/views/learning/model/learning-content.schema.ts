@@ -401,6 +401,18 @@ export const playerContentSchema = z
     ),
   })
   .strict()
+  .superRefine((content, context) => {
+    const questionIds = content.groups.flatMap((group) =>
+      group.questions.map((question) => question.questionId)
+    )
+    if (new Set(questionIds).size !== questionIds.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['groups'],
+        message: 'Player question IDs must be unique.',
+      })
+    }
+  })
 
 export const learningResultSchema = z
   .object({
@@ -505,17 +517,31 @@ export const learningResultSchema = z
         .flatMap((group) => group.questions)
         .map((question) => [question.questionId, question] as const)
     )
+    const resultsByQuestionId = new Map<
+      string,
+      (typeof result.questions)[number]
+    >()
+
     result.questions.forEach((answer, index) => {
-      if (answer.kind === 'GAPS') {
-        const question = questionsById.get(answer.questionId)
-        if (question?.kind !== 'GAPS') {
-          context.addIssue({
-            code: 'custom',
-            path: ['questions', index, 'questionId'],
-            message: 'Gaps result must match a player question.',
-          })
-          return
-        }
+      const question = questionsById.get(answer.questionId)
+      if (!question || question.kind !== answer.kind) {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions', index, 'questionId'],
+          message: 'Result must match a player question of the same kind.',
+        })
+      }
+
+      if (resultsByQuestionId.has(answer.questionId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions', index, 'questionId'],
+          message: 'Each player question must have exactly one result.',
+        })
+      }
+      resultsByQuestionId.set(answer.questionId, answer)
+
+      if (answer.kind === 'GAPS' && question?.kind === 'GAPS') {
         const definitions = new Map(
           question.configuration.gaps.map((gap) => [gap.gapId, gap] as const)
         )
@@ -553,16 +579,13 @@ export const learningResultSchema = z
         }
         return
       }
-      if (answer.kind !== 'MULTIPLE_CHOICE') return
-      const question = questionsById.get(answer.questionId)
-      if (question?.kind !== 'MULTIPLE_CHOICE') {
-        context.addIssue({
-          code: 'custom',
-          path: ['questions', index, 'questionId'],
-          message: 'Multiple-choice result must match a player question.',
-        })
+      if (
+        answer.kind !== 'MULTIPLE_CHOICE' ||
+        question?.kind !== 'MULTIPLE_CHOICE'
+      ) {
         return
       }
+
       const optionIds = new Set(
         question.options.map((option) => option.optionId)
       )
@@ -580,37 +603,13 @@ export const learningResultSchema = z
     })
 
     for (const question of questionsById.values()) {
-      if (question.kind === 'GAPS') {
-        const matchingResults = result.questions.filter(
-          (answer) => answer.questionId === question.questionId
-        )
-        if (
-          matchingResults.length !== 1 ||
-          matchingResults[0]?.kind !== 'GAPS'
-        ) {
-          context.addIssue({
-            code: 'custom',
-            path: ['questions'],
-            message:
-              'Every gaps player question must have exactly one matching result.',
-          })
-        }
-        continue
-      }
-      if (question.kind !== 'MULTIPLE_CHOICE') continue
-
-      const matchingResults = result.questions.filter(
-        (answer) => answer.questionId === question.questionId
-      )
-      if (
-        matchingResults.length !== 1 ||
-        matchingResults[0]?.kind !== 'MULTIPLE_CHOICE'
-      ) {
+      const answer = resultsByQuestionId.get(question.questionId)
+      if (!answer || answer.kind !== question.kind) {
         context.addIssue({
           code: 'custom',
           path: ['questions'],
           message:
-            'Every multiple-choice player question must have exactly one matching result.',
+            'Every player question must have exactly one matching result of the same kind.',
         })
       }
     }
