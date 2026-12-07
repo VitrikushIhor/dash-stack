@@ -6,6 +6,7 @@ import {
   isLearningOpeningTicketExpired,
   learningErrorMessage,
 } from './learning-errors'
+import { observeLearningOpening } from './observe-learning-opening'
 
 export type OpenedLearningTopic = Awaited<
   ReturnType<typeof learningTopicPlayerApi.openTopic>
@@ -37,20 +38,20 @@ export function useLearningTopicOpening(
   useEffect(() => {
     if (!enabled) return
     let mounted = true
-    void begin()
-      .then((response) => {
-        if (mounted && isActive()) {
-          setOpened(response)
-          setError(null)
-        }
-      })
-      .catch((failure: unknown) => {
+    observeLearningOpening(begin(), {
+      isMounted: () => mounted,
+      isActive,
+      onSuccess: (response) => {
+        setOpened(response)
+        setError(null)
+      },
+      onFailure: (failure) => {
         if (isLearningOpeningTicketExpired(failure)) ticketRef.current = null
-        if (mounted && isActive())
-          setError(
-            learningErrorMessage(failure, 'The topic could not be opened.')
-          )
-      })
+        setError(
+          learningErrorMessage(failure, 'The topic could not be opened.')
+        )
+      },
+    })
     return () => {
       mounted = false
     }
