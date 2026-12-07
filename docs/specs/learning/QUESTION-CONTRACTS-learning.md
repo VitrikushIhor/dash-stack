@@ -1,7 +1,7 @@
 # Learning — Question, Answer and Result Contracts
 
 - Date: 2026-10-09
-- Updated: 2026-12-07 (TEXT backend support under review)
+- Updated: 2026-12-07 (TEXT frontend under review)
 - Status: Contract proposal; agreed product rules distinguished from remaining decisions
 - Implementation: `SINGLE_CHOICE` and the TEXT backend are implemented. TEXT authoring, player and results are in review in PR #47; `MULTIPLE_CHOICE`, GAPS and MATCHING remain unimplemented.
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
