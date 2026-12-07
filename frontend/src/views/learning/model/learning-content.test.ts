@@ -4,9 +4,109 @@ import {
   documentFromText,
   duplicateQuestion,
 } from './learning-content'
+import {
+  learningResultSchema,
+  playerContentSchema,
+} from './learning-content.schema'
 import { validatePublishableContent } from './validate-learning-publication'
 
 describe('Learning test content', () => {
+  it('should_validate_multiple_choice_player_content_and_result_option_ids', () => {
+    const document = { schemaVersion: 1, type: 'doc', content: [] }
+    const content = {
+      schemaVersion: 1,
+      title: 'Multiple choice test',
+      description: '',
+      groups: [
+        {
+          groupId: 'group-1',
+          title: '',
+          instruction: document,
+          material: document,
+          questions: [
+            {
+              questionId: 'question-1',
+              kind: 'MULTIPLE_CHOICE',
+              prompt: document,
+              options: [
+                { optionId: 'option-1', label: document },
+                { optionId: 'option-2', label: document },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    const result = {
+      attemptId: 'attempt-1',
+      resultCapability: null,
+      submittedAt: '2026-12-07T10:00:00.000Z',
+      expiresAt: '2026-12-10T10:00:00.000Z',
+      content,
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: 'MULTIPLE_CHOICE',
+          selectedOptionIds: ['option-1'],
+          correctOptionIds: ['option-1'],
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+          explanation: null,
+        },
+      ],
+    }
+
+    expect(playerContentSchema.safeParse(content).success).toBe(true)
+    expect(
+      playerContentSchema.safeParse({
+        ...content,
+        groups: [
+          {
+            ...content.groups[0],
+            questions: [
+              ...content.groups[0].questions,
+              content.groups[0].questions[0],
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(learningResultSchema.safeParse(result).success).toBe(true)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            ...result.questions[0],
+            correctOptionIds: ['missing-option'],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({ ...result, questions: [] }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            questionId: 'question-1',
+            kind: 'SINGLE_CHOICE',
+            selectedOptionId: 'option-1',
+            correctOptionId: 'option-1',
+            isCorrect: true,
+            earnedPoints: 1,
+            maxPoints: 1,
+            explanation: null,
+          },
+        ],
+      }).success
+    ).toBe(false)
+  })
+
   it('should_convert_multiline_text_to_the_supported_paragraph_document', () => {
     expect(documentFromText('First line\n\nSecond line')).toEqual({
       schemaVersion: 1,

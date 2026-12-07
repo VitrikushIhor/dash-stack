@@ -58,7 +58,9 @@ export function useLearningSubmission({
     },
   })
 
-  const submit = async (answers: Readonly<Record<string, string>>) => {
+  const submit = async (
+    answers: Readonly<Record<string, string | readonly string[]>>
+  ) => {
     if (
       !opened ||
       busyRef.current ||
@@ -73,11 +75,24 @@ export function useLearningSubmission({
     }
     setIsIssuingTicket(true)
     const snapshot: LearningAnswer[] = opened.content.groups.flatMap((group) =>
-      group.questions.map((question) => ({
-        questionId: question.questionId,
-        kind: 'SINGLE_CHOICE',
-        selectedOptionId: answers[question.questionId] ?? null,
-      }))
+      group.questions.map((question) => {
+        const answer = answers[question.questionId]
+        if (question.kind === 'SINGLE_CHOICE') {
+          return {
+            questionId: question.questionId,
+            kind: question.kind,
+            selectedOptionId: typeof answer === 'string' ? answer : null,
+          }
+        }
+        return {
+          questionId: question.questionId,
+          kind: question.kind,
+          selectedOptionIds:
+            typeof answer === 'string' || answer === undefined
+              ? []
+              : [...answer],
+        }
+      })
     )
     try {
       const { ticket } = await ticketMutation.mutateAsync({

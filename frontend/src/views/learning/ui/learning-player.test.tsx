@@ -153,6 +153,64 @@ const playerContent = {
   ],
 } satisfies LearningPlayerContent
 
+const multipleChoiceContent = {
+  schemaVersion: 1,
+  title: 'Multiple choice test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: '',
+      instruction: { schemaVersion: 1, type: 'doc', content: [] },
+      material: { schemaVersion: 1, type: 'doc', content: [] },
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: 'MULTIPLE_CHOICE',
+          prompt: {
+            schemaVersion: 1,
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Choose all correct answers' }],
+              },
+            ],
+          },
+          options: [
+            {
+              optionId: 'option-1',
+              label: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'First' }],
+                  },
+                ],
+              },
+            },
+            {
+              optionId: 'option-2',
+              label: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Second' }],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+} satisfies LearningPlayerContent
+
 const submittedResult = {
   attemptId: 'attempt-1',
   resultCapability: 'guest-result-capability',
@@ -166,6 +224,27 @@ const submittedResult = {
       kind: 'SINGLE_CHOICE',
       selectedOptionId: 'option-1',
       correctOptionId: 'option-1',
+      isCorrect: true,
+      earnedPoints: 1,
+      maxPoints: 1,
+      explanation: null,
+    },
+  ],
+} satisfies LearningResult
+
+const multipleChoiceResult = {
+  attemptId: 'attempt-multiple-choice',
+  resultCapability: 'guest-result-capability',
+  submittedAt: new Date().toISOString(),
+  expiresAt,
+  content: multipleChoiceContent,
+  score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+  questions: [
+    {
+      questionId: 'question-1',
+      kind: 'MULTIPLE_CHOICE',
+      selectedOptionIds: ['option-1', 'option-2'],
+      correctOptionIds: ['option-1', 'option-2'],
       isCorrect: true,
       earnedPoints: 1,
       maxPoints: 1,
@@ -265,6 +344,70 @@ describe('LearningPlayer', () => {
       mocks.submitTest.mock.calls[0]
     )
     expect(screen.getByText('Correct answer: First')).toBeInTheDocument()
+  })
+
+  it('should_submit_multiple_choice_answers_in_a_topic_exercise', async () => {
+    mocks.openExercise.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: multipleChoiceContent,
+    })
+    mocks.submitTest
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValueOnce(multipleChoiceResult)
+
+    renderPlayer('topic-1')
+    expect(
+      await screen.findByText(/Choose all correct answers/u)
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('A. First'))
+    fireEvent.click(screen.getByLabelText('B. Second'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    await screen.findByText('Connection lost')
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith('opening-1', [
+      {
+        questionId: 'question-1',
+        kind: 'MULTIPLE_CHOICE',
+        selectedOptionIds: ['option-1', 'option-2'],
+      },
+    ])
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same submission' })
+    )
+    expect(await screen.findByText('1 / 1 points')).toBeInTheDocument()
+    expect(
+      screen.getByText('Your answers: First · Second · Correct')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Correct answers: First · Second')
+    ).toBeInTheDocument()
+  })
+
+  it('should_submit_no_multiple_choice_options_after_the_learner_unchecks_all', async () => {
+    mocks.openExercise.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: multipleChoiceContent,
+    })
+
+    renderPlayer('topic-1')
+    fireEvent.click(await screen.findByLabelText('A. First'))
+    fireEvent.click(screen.getByLabelText('A. First'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    await screen.findByText('Connection lost')
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith('opening-1', [
+      {
+        questionId: 'question-1',
+        kind: 'MULTIPLE_CHOICE',
+        selectedOptionIds: [],
+      },
+    ])
   })
 
   it('should_replay_a_pending_submission_after_the_opening_expires', async () => {

@@ -20,7 +20,7 @@ export function useLearningPlayer(
   requestConfirmation: RequestLearningConfirmation
 ) {
   const router = useRouter()
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>({})
   const [result, setResult] = useState<LearningResult | null>(null)
   const { isActive, deactivate } = useLearningPageLifetime()
   const signedIn = authState.status === AUTH_STATE_STATUS.AUTHENTICATED
@@ -137,9 +137,31 @@ export function useLearningPlayer(
     submit: () => {
       if (!result) void submission.submit(answers)
     },
-    chooseAnswer: (questionId: string, optionId: string) => {
-      if (submission.canEdit() && !result && !deadlineReached)
-        setAnswers((current) => ({ ...current, [questionId]: optionId }))
+    chooseAnswer: (
+      questionId: string,
+      optionId: string,
+      kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE'
+    ) => {
+      if (!submission.canEdit() || result || deadlineReached) return
+      setAnswers((current) => {
+        if (kind === 'SINGLE_CHOICE')
+          return { ...current, [questionId]: optionId }
+
+        const selected = current[questionId]
+        const selectedOptionIds =
+          typeof selected === 'string' || selected === undefined ? [] : selected
+        const nextOptionIds = selectedOptionIds.includes(optionId)
+          ? selectedOptionIds.filter((selectedId) => selectedId !== optionId)
+          : [...selectedOptionIds, optionId]
+        if (nextOptionIds.length === 0) {
+          return Object.fromEntries(
+            Object.entries(current).filter(
+              ([currentQuestionId]) => currentQuestionId !== questionId
+            )
+          )
+        }
+        return { ...current, [questionId]: nextOptionIds }
+      })
     },
     startAgain,
     clearAnswers,
