@@ -9,6 +9,11 @@ export type Incremental<T> =
       [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never
     }
 
+export type LearningTestCatalogEnglishLevelFilter =
+  'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'NONE'
+
+export type LearningTestCatalogSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
+
 export type LearningTestVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
 
 export type LearningTopicCatalogEnglishLevelFilter =
@@ -172,6 +177,30 @@ export type LatestLearningTestResultQuery = {
     score: unknown
     questions: unknown
   } | null
+}
+
+export type LearningTestCatalogQueryVariables = Exact<{
+  search: string
+  englishLevel?: LearningTestCatalogEnglishLevelFilter | null | undefined
+  sort: LearningTestCatalogSort
+  page: number
+  pageSize: number
+}>
+
+export type LearningTestCatalogQuery = {
+  learningTestCatalog: {
+    totalCount: number
+    page: number
+    pageSize: number
+    items: Array<{
+      testId: string
+      title: string
+      description: string
+      englishLevel: string | null
+      publishedAt: string
+      pageOpenCount: number
+    }>
+  }
 }
 
 export type LearningTopicCatalogQueryVariables = Exact<{
@@ -453,6 +482,32 @@ export const LatestLearningTestResultDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LatestLearningTestResultQuery,
   LatestLearningTestResultQueryVariables
+>
+export const LearningTestCatalogDocument = new TypedDocumentString(`
+    query LearningTestCatalog($search: String!, $englishLevel: LearningTestCatalogEnglishLevelFilter, $sort: LearningTestCatalogSort!, $page: Int!, $pageSize: Int!) {
+  learningTestCatalog(
+    search: $search
+    englishLevel: $englishLevel
+    sort: $sort
+    page: $page
+    pageSize: $pageSize
+  ) {
+    items {
+      testId
+      title
+      description
+      englishLevel
+      publishedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningTestCatalogQuery,
+  LearningTestCatalogQueryVariables
 >
 export const LearningTopicCatalogDocument = new TypedDocumentString(`
     query LearningTopicCatalog($search: String!, $englishLevel: LearningTopicCatalogEnglishLevelFilter, $sort: LearningTopicCatalogSort!, $page: Int!, $pageSize: Int!) {

@@ -1,9 +1,13 @@
 import { Skeleton } from '@/shared/ui/core/skeleton'
 
-export function LearningTopicCatalogSkeleton() {
+export function LearningTopicCatalogSkeleton({
+  label = 'topics',
+}: {
+  label?: string
+}) {
   return (
     <ul
-      aria-label='Loading topics'
+      aria-label={`Loading ${label}`}
       className='grid gap-4 md:grid-cols-2'
       aria-busy='true'
     >
