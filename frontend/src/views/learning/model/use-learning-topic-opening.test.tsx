@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mockLearningFetch } from './learning-opening-test-helpers'
 import { useLearningTopicOpening } from './use-learning-topic-opening'
 
 function useTopicOpening() {
@@ -12,41 +13,36 @@ describe('useLearningTopicOpening', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('should_open_the_topic_after_issuing_its_ticket', async () => {
-    const fetch = vi
-      .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(
-        Response.json({
-          data: {
-            issueLearningTopicOpeningTicket: {
-              ticket: 'topic-ticket',
-              admissionDeadline: 1_800_000_000_000,
-            },
+    const fetch = mockLearningFetch(
+      {
+        data: {
+          issueLearningTopicOpeningTicket: {
+            ticket: 'topic-ticket',
+            admissionDeadline: 1_800_000_000_000,
           },
-        })
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          data: {
-            openLearningTopic: {
-              topicId: 'topic-1',
-              versionNumber: 2,
-              content: {
+        },
+      },
+      {
+        data: {
+          openLearningTopic: {
+            topicId: 'topic-1',
+            versionNumber: 2,
+            content: {
+              schemaVersion: 1,
+              title: 'Future forms',
+              description: '',
+              englishLevel: null,
+              materials: {
                 schemaVersion: 1,
-                title: 'Future forms',
-                description: '',
-                englishLevel: null,
-                materials: {
-                  schemaVersion: 1,
-                  type: 'doc',
-                  content: [],
-                },
-                exercises: [],
+                type: 'doc',
+                content: [],
               },
+              exercises: [],
             },
           },
-        })
-      )
-    vi.stubGlobal('fetch', fetch)
+        },
+      }
+    )
 
     const { result } = renderHook(useTopicOpening)
 
@@ -61,51 +57,44 @@ describe('useLearningTopicOpening', () => {
   })
 
   it('should_retry_a_transient_open_with_the_same_ticket', async () => {
-    const fetch = vi
-      .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(
-        Response.json({
-          data: {
-            issueLearningTopicOpeningTicket: {
-              ticket: 'topic-ticket',
-              admissionDeadline: 1_800_000_000_000,
-            },
+    const fetch = mockLearningFetch(
+      {
+        data: {
+          issueLearningTopicOpeningTicket: {
+            ticket: 'topic-ticket',
+            admissionDeadline: 1_800_000_000_000,
           },
-        })
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          errors: [
-            {
-              message: 'Temporary failure',
-              extensions: { code: 'INTERNAL_SERVER_ERROR' },
-            },
-          ],
-        })
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          data: {
-            openLearningTopic: {
-              topicId: 'topic-1',
-              versionNumber: 2,
-              content: {
+        },
+      },
+      {
+        errors: [
+          {
+            message: 'Temporary failure',
+            extensions: { code: 'INTERNAL_SERVER_ERROR' },
+          },
+        ],
+      },
+      {
+        data: {
+          openLearningTopic: {
+            topicId: 'topic-1',
+            versionNumber: 2,
+            content: {
+              schemaVersion: 1,
+              title: 'Future forms',
+              description: '',
+              englishLevel: null,
+              materials: {
                 schemaVersion: 1,
-                title: 'Future forms',
-                description: '',
-                englishLevel: null,
-                materials: {
-                  schemaVersion: 1,
-                  type: 'doc',
-                  content: [],
-                },
-                exercises: [],
+                type: 'doc',
+                content: [],
               },
+              exercises: [],
             },
           },
-        })
-      )
-    vi.stubGlobal('fetch', fetch)
+        },
+      }
+    )
 
     const { result } = renderHook(useTopicOpening)
     await waitFor(() => expect(result.current.error).toBe('Temporary failure'))
