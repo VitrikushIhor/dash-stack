@@ -36,6 +36,12 @@ import type {
   LearningGraphqlContext,
 } from './learning-graphql-context';
 import { shouldExcludeFromLearningViewCount } from './learning-view-count-exclusion';
+import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/search-learning-test-catalog.use-case';
+import {
+  LearningTestCatalogEnglishLevelFilterGraphqlEnum,
+  LearningTestCatalogPageGraphqlDto,
+  LearningTestCatalogSortGraphqlEnum,
+} from './learning-test-catalog.graphql.dto';
 
 @Resolver()
 export class LearningTestResolver {
@@ -51,7 +57,35 @@ export class LearningTestResolver {
     private readonly issueLearningTestSubmissionTicketUseCase: IssueLearningTestSubmissionTicketUseCase,
     private readonly submitLearningTestUseCase: SubmitLearningTestUseCase,
     private readonly getLearningTestResultUseCase: GetLearningTestResultUseCase,
+    private readonly searchLearningTestCatalogUseCase: SearchLearningTestCatalogUseCase,
   ) {}
+
+  @Query(() => LearningTestCatalogPageGraphqlDto)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  learningTestCatalog(
+    @Args('search', { type: () => String, defaultValue: '' }) search: string,
+    @Args('englishLevel', {
+      type: () => LearningTestCatalogEnglishLevelFilterGraphqlEnum,
+      nullable: true,
+    })
+    englishLevel: string | undefined,
+    @Args('sort', {
+      type: () => LearningTestCatalogSortGraphqlEnum,
+      defaultValue: 'NEWEST',
+    })
+    sort: string,
+    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+    @Args('pageSize', { type: () => Int, defaultValue: 20 }) pageSize: number,
+  ): ReturnType<SearchLearningTestCatalogUseCase['execute']> {
+    return this.searchLearningTestCatalogUseCase.execute({
+      search,
+      englishLevel,
+      sort,
+      page,
+      pageSize,
+    });
+  }
 
   @Mutation(() => CreatedLearningTestGraphqlDto)
   @UseGuards(GqlJwtAuthGuard)

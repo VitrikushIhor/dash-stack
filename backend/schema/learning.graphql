@@ -40,6 +40,38 @@ type LearningTestAuthoringTicket {
   ticket: String!
 }
 
+enum LearningTestCatalogEnglishLevelFilter {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+  NONE
+}
+
+type LearningTestCatalogItem {
+  description: String!
+  englishLevel: String
+  pageOpenCount: Float!
+  publishedAt: DateTime!
+  testId: ID!
+  title: String!
+}
+
+type LearningTestCatalogPage {
+  items: [LearningTestCatalogItem!]!
+  page: Int!
+  pageSize: Int!
+  totalCount: Float!
+}
+
+enum LearningTestCatalogSort {
+  MOST_VIEWED
+  NEWEST
+  TITLE
+}
+
 enum LearningTestCopySnapshot {
   DRAFT
   PUBLISHED
@@ -290,6 +322,13 @@ type PublishedLearningTopic {
 
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
+  learningTestCatalog(
+    englishLevel: LearningTestCatalogEnglishLevelFilter
+    page: Int! = 1
+    pageSize: Int! = 20
+    search: String! = ""
+    sort: LearningTestCatalogSort! = NEWEST
+  ): LearningTestCatalogPage!
   learningTestCopySources(
     englishLevel: LearningTestCopySourceEnglishLevelFilter
     page: Int! = 1
