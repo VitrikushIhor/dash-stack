@@ -211,6 +211,36 @@ const multipleChoiceContent = {
   ],
 } satisfies LearningPlayerContent
 
+const textContent = {
+  schemaVersion: 1,
+  title: 'Text test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: '',
+      instruction: { schemaVersion: 1, type: 'doc', content: [] },
+      material: { schemaVersion: 1, type: 'doc', content: [] },
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: 'TEXT',
+          prompt: {
+            schemaVersion: 1,
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Write the answer' }],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  ],
+} satisfies LearningPlayerContent
+
 const submittedResult = {
   attemptId: 'attempt-1',
   resultCapability: 'guest-result-capability',
@@ -245,6 +275,27 @@ const multipleChoiceResult = {
       kind: 'MULTIPLE_CHOICE',
       selectedOptionIds: ['option-1', 'option-2'],
       correctOptionIds: ['option-1', 'option-2'],
+      isCorrect: true,
+      earnedPoints: 1,
+      maxPoints: 1,
+      explanation: null,
+    },
+  ],
+} satisfies LearningResult
+
+const textResult = {
+  attemptId: 'attempt-text',
+  resultCapability: 'guest-result-capability',
+  submittedAt: new Date().toISOString(),
+  expiresAt,
+  content: textContent,
+  score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+  questions: [
+    {
+      questionId: 'question-1',
+      kind: 'TEXT',
+      text: 'Answer 😀',
+      acceptedAnswers: ['answer 😀'],
       isCorrect: true,
       earnedPoints: 1,
       maxPoints: 1,
@@ -408,6 +459,92 @@ describe('LearningPlayer', () => {
         selectedOptionIds: [],
       },
     ])
+  })
+
+  it('should_submit_text_answers_in_a_topic_exercise', async () => {
+    mocks.openExercise.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: textContent,
+    })
+    mocks.submitTest
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValueOnce(textResult)
+
+    renderPlayer('topic-1')
+    const answer = await screen.findByRole('textbox', {
+      name: 'Text answer for question 1',
+    })
+    fireEvent.change(answer, { target: { value: '  Answer 😀 ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    await screen.findByText('Connection lost')
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith('opening-1', [
+      {
+        questionId: 'question-1',
+        kind: 'TEXT',
+        text: '  Answer 😀 ',
+      },
+    ])
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same submission' })
+    )
+    expect(await screen.findByText('1 / 1 points')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Your answer: Answer 😀 · Correct/u)
+    ).toBeInTheDocument()
+    expect(screen.getByText('Correct answers: answer 😀')).toBeInTheDocument()
+  })
+
+  it('should_reject_text_answers_over_the_grapheme_limit_before_requesting_a_ticket', async () => {
+    mocks.openExercise.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: textContent,
+    })
+
+    renderPlayer('topic-1')
+    fireEvent.change(
+      await screen.findByRole('textbox', {
+        name: 'Text answer for question 1',
+      }),
+      { target: { value: '😀'.repeat(501) } }
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    expect(
+      await screen.findByText('Text answers must be 500 characters or fewer.')
+    ).toBeInTheDocument()
+    expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
+    expect(mocks.submitTest).not.toHaveBeenCalled()
+  })
+
+  it('should_reject_unpersistable_text_answers_before_requesting_a_ticket', async () => {
+    mocks.openExercise.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: textContent,
+    })
+
+    renderPlayer('topic-1')
+    fireEvent.change(
+      await screen.findByRole('textbox', {
+        name: 'Text answer for question 1',
+      }),
+      { target: { value: '\u0000' } }
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    expect(
+      await screen.findByText(/A text answer contains unsupported characters/u)
+    ).toBeInTheDocument()
+    expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
+    expect(mocks.submitTest).not.toHaveBeenCalled()
   })
 
   it('should_replay_a_pending_submission_after_the_opening_expires', async () => {

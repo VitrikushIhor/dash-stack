@@ -200,6 +200,52 @@ describe('Learning topic player API', () => {
     ).resolves.toMatchObject({ content: multipleChoiceContent })
   })
 
+  it('should_accept_text_questions_in_a_topic_exercise', async () => {
+    const textContent = {
+      schemaVersion: 1,
+      title: 'Exercise 1',
+      description: '',
+      groups: [
+        {
+          groupId: 'group-1',
+          title: '',
+          instruction: { schemaVersion: 1, type: 'doc', content: [] },
+          material: { schemaVersion: 1, type: 'doc', content: [] },
+          questions: [
+            {
+              questionId: 'question-1',
+              kind: 'TEXT',
+              prompt: { schemaVersion: 1, type: 'doc', content: [] },
+            },
+          ],
+        },
+      ],
+    } as const
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        Response.json({
+          data: {
+            openLearningTopicExercise: {
+              openingId: 'opening-1',
+              openingCapability: null,
+              expiresAt: '2026-12-06T12:00:00.000Z',
+              content: textContent,
+            },
+          },
+        })
+      )
+    )
+
+    await expect(
+      learningTopicPlayerApi.openExercise(
+        'topic-1',
+        'test-1',
+        'exercise-ticket'
+      )
+    ).resolves.toMatchObject({ content: textContent })
+  })
+
   it('should_reject_topic_content_that_does_not_match_the_player_contract', async () => {
     vi.stubGlobal(
       'fetch',

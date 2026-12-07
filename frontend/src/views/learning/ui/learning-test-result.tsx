@@ -49,6 +49,7 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
               answer?.kind === 'SINGLE_CHOICE' ? answer : undefined
             const multipleChoiceAnswer =
               answer?.kind === 'MULTIPLE_CHOICE' ? answer : undefined
+            const textAnswer = answer?.kind === 'TEXT' ? answer : undefined
             const selected =
               question.kind === 'SINGLE_CHOICE' && singleAnswer
                 ? question.options.find(
@@ -133,6 +134,22 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                       {correctMultiple
                         .map((option) => textFromDocument(option.label))
                         .join(' · ') || 'Unavailable'}
+                    </p>
+                  </>
+                ) : question.kind === 'TEXT' && textAnswer ? (
+                  <>
+                    <p
+                      className={
+                        textAnswer.isCorrect
+                          ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
+                          : 'text-destructive whitespace-pre-wrap'
+                      }
+                    >
+                      Your answer: {textAnswer.text ?? 'No answer'} ·{' '}
+                      {textAnswer.isCorrect ? 'Correct' : 'Incorrect'}
+                    </p>
+                    <p className='whitespace-pre-wrap'>
+                      Correct answers: {textAnswer.acceptedAnswers.join(' · ')}
                     </p>
                   </>
                 ) : (

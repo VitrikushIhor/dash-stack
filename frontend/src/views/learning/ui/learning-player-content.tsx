@@ -1,13 +1,20 @@
 import { Checkbox } from '@/shared/ui/core/checkbox'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
+import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningPlayerContent as PlayerContentModel,
   textFromDocument,
 } from '../model/learning-content'
+import {
+  MAX_TEXT_ANSWER_GRAPHEMES,
+  isPersistableTextAnswer,
+  tryCountTextAnswerGraphemes,
+} from '../model/learning-text-answer'
 
 export function LearningPlayerContent({
   content,
   onChoose,
+  onTextChange,
   answers,
   disabled,
 }: {
@@ -17,6 +24,7 @@ export function LearningPlayerContent({
     optionId: string,
     kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE'
   ) => void
+  onTextChange: (questionId: string, value: string) => void
   answers: Readonly<Record<string, string | readonly string[]>>
   disabled: boolean
 }) {
@@ -51,6 +59,16 @@ export function LearningPlayerContent({
               questionIndex +
               1
             const selectedAnswer = answers[question.questionId]
+            const textAnswer =
+              typeof selectedAnswer === 'string' ? selectedAnswer : ''
+            const textAnswerLength =
+              question.kind === 'TEXT'
+                ? tryCountTextAnswerGraphemes(textAnswer)
+                : null
+            const textAnswerTooLong =
+              question.kind === 'TEXT' &&
+              textAnswerLength !== null &&
+              textAnswerLength > MAX_TEXT_ANSWER_GRAPHEMES
             return (
               <fieldset
                 key={question.questionId}
@@ -89,7 +107,7 @@ export function LearningPlayerContent({
                       </label>
                     ))}
                   </RadioGroup>
-                ) : (
+                ) : question.kind === 'MULTIPLE_CHOICE' ? (
                   <div
                     role='group'
                     aria-label={`Select all that apply for question ${number}`}
@@ -129,6 +147,32 @@ export function LearningPlayerContent({
                         </label>
                       )
                     })}
+                  </div>
+                ) : (
+                  <div className='space-y-1'>
+                    <Textarea
+                      aria-label={`Text answer for question ${number}`}
+                      value={textAnswer}
+                      rows={2}
+                      onChange={(event) =>
+                        onTextChange(question.questionId, event.target.value)
+                      }
+                      placeholder='Type your answer'
+                    />
+                    <p
+                      className={`text-right text-xs ${textAnswerTooLong ? 'text-destructive' : 'text-muted-foreground'}`}
+                      aria-live='polite'
+                      aria-atomic='true'
+                    >
+                      {textAnswerLength === null
+                        ? 'This browser cannot validate text answer length. Update your browser to submit this answer.'
+                        : `${textAnswerLength}/${MAX_TEXT_ANSWER_GRAPHEMES}${textAnswerTooLong ? ' · Maximum length exceeded' : ''}`}
+                    </p>
+                    {!isPersistableTextAnswer(textAnswer) && (
+                      <p role='alert' className='text-destructive text-xs'>
+                        Remove unsupported NUL or invalid Unicode characters.
+                      </p>
+                    )}
                   </div>
                 )}
               </fieldset>

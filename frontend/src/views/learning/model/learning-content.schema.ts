@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import {
+  MAX_TEXT_ANSWER_GRAPHEMES,
+  isPersistableTextAnswer,
+  normalizeTextAnswer,
+  tryCountTextAnswerGraphemes,
+} from './learning-text-answer'
 
 const textNodeSchema = z
   .object({ type: z.literal('text'), text: z.string() })
@@ -44,6 +50,22 @@ const optionIdsSchema = z
         message: 'Option IDs must be unique.',
       })
   })
+
+const textAnswerSchema = z.string().superRefine((answer, context) => {
+  if (!isPersistableTextAnswer(answer)) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Text answers contain unsupported Unicode characters.',
+    })
+  }
+  const graphemeCount = tryCountTextAnswerGraphemes(answer)
+  if (graphemeCount !== null && graphemeCount > MAX_TEXT_ANSWER_GRAPHEMES) {
+    context.addIssue({
+      code: 'custom',
+      message: `Text answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} graphemes or fewer.`,
+    })
+  }
+})
 
 export const learningQuestionSchema = z
   .object({
@@ -143,6 +165,13 @@ export const playerContentSchema = z
                   options: learningOptionsSchema.min(2),
                 })
                 .strict(),
+              z
+                .object({
+                  questionId: z.string(),
+                  kind: z.literal('TEXT'),
+                  prompt: documentSchema,
+                })
+                .strict(),
             ])
           ),
         })
@@ -212,6 +241,18 @@ export const learningResultSchema = z
             explanation: documentSchema.nullable(),
           })
           .strict(),
+        z
+          .object({
+            questionId: z.string(),
+            kind: z.literal('TEXT'),
+            text: textAnswerSchema.nullable(),
+            acceptedAnswers: z.array(textAnswerSchema).min(1).max(20),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+            explanation: documentSchema.nullable(),
+          })
+          .strict(),
       ])
     ),
   })
@@ -234,7 +275,7 @@ export const learningResultSchema = z
       }
       answersById.set(answer.questionId, answer)
       const question = questionsById.get(answer.questionId)
-      if (!question || question.kind !== answer.kind) {
+      if (!question) {
         context.addIssue({
           code: 'custom',
           path: ['questions', index, 'questionId'],
@@ -242,10 +283,18 @@ export const learningResultSchema = z
         })
         return
       }
-      const optionIds = new Set(
-        question.options.map((option) => option.optionId)
-      )
       if (answer.kind === 'MULTIPLE_CHOICE') {
+        if (question.kind !== 'MULTIPLE_CHOICE') {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'questionId'],
+            message: 'Result kind and question must match player content.',
+          })
+          return
+        }
+        const optionIds = new Set(
+          question.options.map((option) => option.optionId)
+        )
         if (
           [...answer.selectedOptionIds, ...answer.correctOptionIds].some(
             (optionId) => !optionIds.has(optionId)
@@ -257,16 +306,57 @@ export const learningResultSchema = z
             message: 'Multiple-choice result IDs must match player options.',
           })
         }
-      } else if (
-        (answer.selectedOptionId !== null &&
-          !optionIds.has(answer.selectedOptionId)) ||
-        !optionIds.has(answer.correctOptionId)
-      ) {
+      } else if (answer.kind === 'SINGLE_CHOICE') {
+        if (question.kind !== 'SINGLE_CHOICE') {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'questionId'],
+            message: 'Result kind and question must match player content.',
+          })
+          return
+        }
+        const optionIds = new Set(
+          question.options.map((option) => option.optionId)
+        )
+        if (
+          (answer.selectedOptionId !== null &&
+            !optionIds.has(answer.selectedOptionId)) ||
+          !optionIds.has(answer.correctOptionId)
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index],
+            message: 'Single-choice result IDs must match player options.',
+          })
+        }
+      } else if (question.kind !== 'TEXT') {
         context.addIssue({
           code: 'custom',
-          path: ['questions', index],
-          message: 'Single-choice result IDs must match player options.',
+          path: ['questions', index, 'questionId'],
+          message: 'Result kind and question must match player content.',
         })
+      } else {
+        const normalizedAcceptedAnswers =
+          answer.acceptedAnswers.map(normalizeTextAnswer)
+        if (answer.text !== null && normalizeTextAnswer(answer.text) === '') {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'text'],
+            message: 'Empty text answers must be returned as null.',
+          })
+        }
+        if (
+          normalizedAcceptedAnswers.some((accepted) => accepted.length === 0) ||
+          new Set(normalizedAcceptedAnswers).size !==
+            normalizedAcceptedAnswers.length
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'acceptedAnswers'],
+            message:
+              'Accepted text answers must be non-empty and unique after normalization.',
+          })
+        }
       }
     })
     for (const questionId of questionsById.keys()) {

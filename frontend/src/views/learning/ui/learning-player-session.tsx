@@ -44,6 +44,7 @@ export function LearningPlayerSession({
     submit,
     retryOpening,
     chooseAnswer,
+    chooseTextAnswer,
     startAgain,
     clearAnswers,
     viewLatest,
@@ -140,6 +141,7 @@ export function LearningPlayerSession({
               onChoose={(questionId, optionId, kind) =>
                 chooseAnswer(questionId, optionId, kind)
               }
+              onTextChange={chooseTextAnswer}
             />
           )}
           {expired && !hasPendingSubmission && (

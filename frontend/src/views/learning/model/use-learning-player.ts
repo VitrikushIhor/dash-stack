@@ -163,6 +163,17 @@ export function useLearningPlayer(
         return { ...current, [questionId]: nextOptionIds }
       })
     },
+    chooseTextAnswer: (questionId: string, value: string) => {
+      if (!submission.canEdit() || result || deadlineReached) return
+      setAnswers((current) => {
+        if (value.length > 0) return { ...current, [questionId]: value }
+        return Object.fromEntries(
+          Object.entries(current).filter(
+            ([currentQuestionId]) => currentQuestionId !== questionId
+          )
+        )
+      })
+    },
     startAgain,
     clearAnswers,
     viewLatest,

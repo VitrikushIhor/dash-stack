@@ -9,3 +9,8 @@ export type LearningAnswer =
       kind: 'MULTIPLE_CHOICE'
       selectedOptionIds: string[]
     }
+  | {
+      questionId: string
+      kind: 'TEXT'
+      text: string
+    }

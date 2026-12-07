@@ -15,6 +15,12 @@ import {
   isLearningReceiptExpired,
   learningErrorMessage,
 } from './learning-errors'
+import {
+  MAX_TEXT_ANSWER_GRAPHEMES,
+  canCountTextAnswerGraphemes,
+  countTextAnswerGraphemes,
+  isPersistableTextAnswer,
+} from './learning-text-answer'
 import type { OpenedLearningTest } from './use-learning-opening'
 
 export function useLearningSubmission({
@@ -67,6 +73,30 @@ export function useLearningSubmission({
       (Date.now() >= Date.parse(opened.expiresAt) && operation === null)
     )
       return
+    const invalidTextQuestion = opened.content.groups
+      .flatMap((group) => group.questions)
+      .find((question) => {
+        if (question.kind !== 'TEXT') return false
+        if (!canCountTextAnswerGraphemes()) return true
+        const answer = answers[question.questionId]
+        const value = typeof answer === 'string' ? answer : ''
+        return (
+          !isPersistableTextAnswer(value) ||
+          countTextAnswerGraphemes(value) > MAX_TEXT_ANSWER_GRAPHEMES
+        )
+      })
+    if (invalidTextQuestion?.kind === 'TEXT') {
+      const answer = answers[invalidTextQuestion.questionId]
+      const value = typeof answer === 'string' ? answer : ''
+      const message = !isPersistableTextAnswer(value)
+        ? 'A text answer contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.'
+        : !canCountTextAnswerGraphemes()
+          ? 'This browser cannot validate text answer length. Update your browser to submit this answer.'
+          : `Text answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+      setTicketError(message)
+      toast.error(message)
+      return
+    }
     busyRef.current = true
     setTicketError(null)
     if (operation) {
@@ -84,13 +114,20 @@ export function useLearningSubmission({
             selectedOptionId: typeof answer === 'string' ? answer : null,
           }
         }
+        if (question.kind === 'MULTIPLE_CHOICE') {
+          return {
+            questionId: question.questionId,
+            kind: question.kind,
+            selectedOptionIds:
+              typeof answer === 'string' || answer === undefined
+                ? []
+                : [...answer],
+          }
+        }
         return {
           questionId: question.questionId,
           kind: question.kind,
-          selectedOptionIds:
-            typeof answer === 'string' || answer === undefined
-              ? []
-              : [...answer],
+          text: typeof answer === 'string' ? answer : '',
         }
       })
     )

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createEmptyDraft,
   documentFromText,
@@ -11,6 +11,138 @@ import {
 import { validatePublishableContent } from './validate-learning-publication'
 
 describe('Learning test content', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('should_validate_text_player_content_and_answer_limits', () => {
+    const document = { schemaVersion: 1, type: 'doc', content: [] }
+    const content = {
+      schemaVersion: 1,
+      title: 'Text test',
+      description: '',
+      groups: [
+        {
+          groupId: 'group-1',
+          title: '',
+          instruction: document,
+          material: document,
+          questions: [
+            {
+              questionId: 'question-1',
+              kind: 'TEXT',
+              prompt: document,
+            },
+          ],
+        },
+      ],
+    }
+    const result = {
+      attemptId: 'attempt-1',
+      resultCapability: null,
+      submittedAt: '2026-12-07T10:00:00.000Z',
+      expiresAt: '2026-12-10T10:00:00.000Z',
+      content,
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: 'TEXT',
+          text: 'Answer',
+          acceptedAnswers: ['Answer'],
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+          explanation: null,
+        },
+      ],
+    }
+
+    expect(playerContentSchema.safeParse(content).success).toBe(true)
+    expect(learningResultSchema.safeParse(result).success).toBe(true)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [{ ...result.questions[0], text: null }],
+      }).success
+    ).toBe(true)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [{ ...result.questions[0], text: '   ' }],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [{ ...result.questions[0], acceptedAnswers: ['  '] }],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            ...result.questions[0],
+            acceptedAnswers: ['answer', ' ANSWER '],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [{ ...result.questions[0], text: '😀'.repeat(501) }],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [{ ...result.questions[0], text: '\u0000' }],
+      }).success
+    ).toBe(false)
+  })
+
+  it('should_parse_text_results_when_grapheme_validation_is_unavailable', () => {
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+    const document = { schemaVersion: 1, type: 'doc', content: [] }
+    const content = {
+      schemaVersion: 1,
+      title: 'Text test',
+      description: '',
+      groups: [
+        {
+          groupId: 'group-1',
+          title: '',
+          instruction: document,
+          material: document,
+          questions: [
+            { questionId: 'question-1', kind: 'TEXT', prompt: document },
+          ],
+        },
+      ],
+    }
+    const result = {
+      attemptId: 'attempt-1',
+      resultCapability: null,
+      submittedAt: '2026-12-07T10:00:00.000Z',
+      expiresAt: '2026-12-10T10:00:00.000Z',
+      content,
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: 'TEXT',
+          text: 'Answer',
+          acceptedAnswers: ['Answer'],
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+          explanation: null,
+        },
+      ],
+    }
+    expect(learningResultSchema.safeParse(result).success).toBe(true)
+  })
+
   it('should_validate_multiple_choice_player_content_and_result_option_ids', () => {
     const document = { schemaVersion: 1, type: 'doc', content: [] }
     const content = {
