@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
@@ -73,15 +74,7 @@ export function LearningPlayerSession({
   }
   if (result)
     return (
-      <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
-        <LearningConfirmationDialog confirmation={confirmation} />
-        {topicId && (
-          <Button variant='link' asChild>
-            <Link href={`/learning/topics/${encodeURIComponent(topicId)}`}>
-              Back to topic
-            </Link>
-          </Button>
-        )}
+      <LearningPlayerShell topicId={topicId} confirmation={confirmation}>
         <h1 className='text-3xl font-semibold'>{result.content.title}</h1>
         <LearningTestResult result={result} />
         <Button onClick={startAgain}>Take the test again</Button>
@@ -90,19 +83,11 @@ export function LearningPlayerSession({
             This guest result will be lost when you leave or reload this page.
           </p>
         )}
-      </main>
+      </LearningPlayerShell>
     )
 
   return (
-    <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
-      <LearningConfirmationDialog confirmation={confirmation} />
-      {topicId && (
-        <Button variant='link' asChild>
-          <Link href={`/learning/topics/${encodeURIComponent(topicId)}`}>
-            Back to topic
-          </Link>
-        </Button>
-      )}
+    <LearningPlayerShell topicId={topicId} confirmation={confirmation}>
       <header>
         <p className='text-muted-foreground text-sm'>Learning test</p>
         <h1 className='mt-1 text-3xl font-semibold'>
@@ -155,13 +140,7 @@ export function LearningPlayerSession({
             >
               This opening expired after 24 hours. Open the test again to start
               a new attempt.
-              <Button
-                className='ml-3'
-                variant='outline'
-                onClick={() => void startAgain()}
-              >
-                Open a new attempt
-              </Button>
+              <StartNewAttemptButton onStart={startAgain} />
             </p>
           )}
           {expired && hasPendingSubmission && (
@@ -180,13 +159,7 @@ export function LearningPlayerSession({
             >
               The result recovery window expired. Open a new attempt to
               continue.
-              <Button
-                className='ml-3'
-                variant='outline'
-                onClick={() => void startAgain()}
-              >
-                Open a new attempt
-              </Button>
+              <StartNewAttemptButton onStart={startAgain} />
             </p>
           )}
           {submissionError && (
@@ -267,6 +240,38 @@ export function LearningPlayerSession({
           . Guest answers and results are not transferred.
         </p>
       )}
+    </LearningPlayerShell>
+  )
+}
+
+function LearningPlayerShell({
+  topicId,
+  confirmation,
+  children,
+}: {
+  topicId: string | undefined
+  confirmation: ReturnType<typeof useLearningConfirmation>
+  children: ReactNode
+}) {
+  return (
+    <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
+      <LearningConfirmationDialog confirmation={confirmation} />
+      {topicId && (
+        <Button variant='link' asChild>
+          <Link href={`/learning/topics/${encodeURIComponent(topicId)}`}>
+            Back to topic
+          </Link>
+        </Button>
+      )}
+      {children}
     </main>
+  )
+}
+
+function StartNewAttemptButton({ onStart }: { onStart: () => void }) {
+  return (
+    <Button className='ml-3' variant='outline' onClick={() => void onStart()}>
+      Open a new attempt
+    </Button>
   )
 }

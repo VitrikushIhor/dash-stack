@@ -402,6 +402,14 @@ export const playerContentSchema = z
     })
   })
 
+const binaryScoreResultShape = {
+  questionId: z.string(),
+  isCorrect: z.boolean(),
+  earnedPoints: z.union([z.literal(0), z.literal(1)]),
+  maxPoints: z.literal(1),
+  explanation: documentSchema.nullable(),
+}
+
 export const learningResultSchema = z
   .object({
     attemptId: z.string(),
@@ -420,14 +428,10 @@ export const learningResultSchema = z
       z.discriminatedUnion('kind', [
         z
           .object({
-            questionId: z.string(),
+            ...binaryScoreResultShape,
             kind: z.literal('SINGLE_CHOICE'),
             selectedOptionId: z.string().nullable(),
             correctOptionId: z.string(),
-            isCorrect: z.boolean(),
-            earnedPoints: z.union([z.literal(0), z.literal(1)]),
-            maxPoints: z.literal(1),
-            explanation: documentSchema.nullable(),
           })
           .strict(),
         z
@@ -442,26 +446,18 @@ export const learningResultSchema = z
           .strict(),
         z
           .object({
-            questionId: z.string(),
+            ...binaryScoreResultShape,
             kind: z.literal('MULTIPLE_CHOICE'),
             selectedOptionIds: optionIdsSchema,
             correctOptionIds: optionIdsSchema.min(1),
-            isCorrect: z.boolean(),
-            earnedPoints: z.union([z.literal(0), z.literal(1)]),
-            maxPoints: z.literal(1),
-            explanation: documentSchema.nullable(),
           })
           .strict(),
         z
           .object({
-            questionId: z.string(),
+            ...binaryScoreResultShape,
             kind: z.literal('TEXT'),
             text: textAnswerSchema.nullable(),
             acceptedAnswers: z.array(textAnswerSchema).min(1).max(20),
-            isCorrect: z.boolean(),
-            earnedPoints: z.union([z.literal(0), z.literal(1)]),
-            maxPoints: z.literal(1),
-            explanation: documentSchema.nullable(),
           })
           .strict(),
         matchingResultQuestionSchema,

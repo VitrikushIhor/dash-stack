@@ -24,16 +24,7 @@ import {
 } from '../model/learning-text-answer'
 import { LearningGroupMaterial } from './learning-group-material'
 
-export function LearningPlayerContent({
-  content,
-  onChoose,
-  onTextChange,
-  onGapChange,
-  onMatchingChange,
-  answers,
-  disabled,
-}: {
-  content: PlayerContentModel
+type LearningPlayerHandlers = {
   onChoose: (
     questionId: string,
     optionId: string,
@@ -46,12 +37,31 @@ export function LearningPlayerContent({
     leftId: string,
     rightId: string | null
   ) => void
+}
+
+type LearningPlayerContentProps = LearningPlayerHandlers & {
+  content: PlayerContentModel
   answers: Readonly<Record<string, LearningAnswerValue>>
   disabled: boolean
-}) {
+}
+
+export function LearningPlayerContent({
+  content,
+  onChoose,
+  onTextChange,
+  onGapChange,
+  onMatchingChange,
+  answers,
+  disabled,
+}: LearningPlayerContentProps) {
+  const questionNumbers = new Map(
+    content.groups
+      .flatMap((group) => group.questions)
+      .map((question, index) => [question.questionId, index + 1])
+  )
   return (
     <div className='space-y-5'>
-      {content.groups.map((group, groupIndex) => (
+      {content.groups.map((group) => (
         <section
           key={group.groupId}
           className='space-y-4 rounded-xl border p-5'
@@ -63,194 +73,328 @@ export function LearningPlayerContent({
             instruction={group.instruction}
             material={group.material}
           />
-          {group.questions.map((question, questionIndex) => {
-            const number =
-              content.groups
-                .slice(0, groupIndex)
-                .reduce(
-                  (total, previous) => total + previous.questions.length,
-                  0
-                ) +
-              questionIndex +
-              1
-            const selectedAnswer = answers[question.questionId]
-            const textAnswer =
-              typeof selectedAnswer === 'string' ? selectedAnswer : ''
-            const textAnswerLength =
-              question.kind === 'TEXT'
-                ? tryCountTextAnswerGraphemes(textAnswer)
-                : null
-            const textAnswerTooLong =
-              question.kind === 'TEXT' &&
-              textAnswerLength !== null &&
-              textAnswerLength > MAX_TEXT_ANSWER_GRAPHEMES
-            const gapAnswers =
-              question.kind === 'GAPS'
-                ? readGapAnswerValues(answers, question.questionId)
-                : {}
-            const matchingAnswers =
-              question.kind === 'MATCHING'
-                ? readMatchingAnswerValues(answers, question.questionId)
-                : {}
-            return (
-              <fieldset
-                key={question.questionId}
-                className='space-y-3 border-t pt-4'
-                disabled={disabled}
-              >
-                {question.kind === 'GAPS' ? (
-                  <legend className='sr-only'>Question {number}</legend>
-                ) : (
-                  <legend className='font-medium whitespace-pre-wrap'>
-                    {number}. {textFromDocument(question.prompt)}
-                  </legend>
-                )}
-                {question.kind === 'GAPS' ? (
-                  <>
-                    <div className='leading-9 font-medium whitespace-pre-wrap'>
-                      {question.prompt.content.map(
-                        (paragraph, paragraphIndex) => (
-                          <p
-                            key={`${question.questionId}-prompt-${paragraphIndex}`}
-                          >
-                            {paragraph.content.map((node) => {
-                              if (node.type === 'text') return node.text
-                              const gapIndex =
-                                question.configuration.gaps.findIndex(
-                                  (gap) => gap.gapId === node.gapId
-                                )
-                              const gap = question.configuration.gaps[gapIndex]
-                              if (!gap) return null
-                              return (
-                                <GapAnswerField
-                                  key={node.gapId}
-                                  gap={gap}
-                                  gapNumber={gapIndex + 1}
-                                  questionNumber={number}
-                                  value={gapAnswers[node.gapId] ?? ''}
-                                  onChange={(value) =>
-                                    onGapChange(
-                                      question.questionId,
-                                      node.gapId,
-                                      value
-                                    )
-                                  }
-                                />
-                              )
-                            })}
-                          </p>
-                        )
-                      )}
-                    </div>
-                  </>
-                ) : question.kind === 'SINGLE_CHOICE' ? (
-                  <RadioGroup
-                    aria-label={`Answer for question ${number}`}
-                    value={
-                      typeof selectedAnswer === 'string' ? selectedAnswer : ''
-                    }
-                    disabled={disabled}
-                    onValueChange={(optionId) =>
-                      onChoose(question.questionId, optionId, question.kind)
-                    }
-                  >
-                    {question.options.map((option, index) => (
-                      <label
-                        key={option.optionId}
-                        htmlFor={`answer-${question.questionId}-${option.optionId}`}
-                        className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
-                      >
-                        <RadioGroupItem
-                          id={`answer-${question.questionId}-${option.optionId}`}
-                          className='mt-1'
-                          value={option.optionId}
-                        />
-                        <span className='whitespace-pre-wrap'>
-                          {String.fromCharCode(65 + index)}.{' '}
-                          {textFromDocument(option.label)}
-                        </span>
-                      </label>
-                    ))}
-                  </RadioGroup>
-                ) : question.kind === 'MATCHING' ? (
-                  <MatchingQuestionAnswer
-                    question={question}
-                    questionNumber={number}
-                    selected={matchingAnswers}
-                    disabled={disabled}
-                    onChange={onMatchingChange}
-                  />
-                ) : question.kind === 'MULTIPLE_CHOICE' ? (
-                  <div
-                    role='group'
-                    aria-label={`Select all that apply for question ${number}`}
-                    className='space-y-2'
-                  >
-                    {question.options.map((option, index) => {
-                      const selectedOptionIds = Array.isArray(selectedAnswer)
-                        ? selectedAnswer
-                        : []
-                      return (
-                        <label
-                          key={option.optionId}
-                          htmlFor={`answer-${question.questionId}-${option.optionId}`}
-                          className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
-                        >
-                          <Checkbox
-                            id={`answer-${question.questionId}-${option.optionId}`}
-                            className='mt-1'
-                            checked={selectedOptionIds.includes(
-                              option.optionId
-                            )}
-                            disabled={disabled}
-                            onCheckedChange={() =>
-                              onChoose(
-                                question.questionId,
-                                option.optionId,
-                                question.kind
-                              )
-                            }
-                          />
-                          <span className='whitespace-pre-wrap'>
-                            {String.fromCharCode(65 + index)}.{' '}
-                            {textFromDocument(option.label)}
-                          </span>
-                        </label>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className='space-y-1'>
-                    <Textarea
-                      aria-label={`Text answer for question ${number}`}
-                      value={textAnswer}
-                      rows={2}
-                      onChange={(event) =>
-                        onTextChange(question.questionId, event.target.value)
-                      }
-                      placeholder='Type your answer'
-                    />
-                    <p
-                      className={`text-right text-xs ${textAnswerTooLong ? 'text-destructive' : 'text-muted-foreground'}`}
-                      aria-live='polite'
-                      aria-atomic='true'
-                    >
-                      {textAnswerLength === null
-                        ? 'This browser cannot validate text answer length. Update your browser to submit this answer.'
-                        : `${textAnswerLength}/${MAX_TEXT_ANSWER_GRAPHEMES}${textAnswerTooLong ? ' · Maximum length exceeded' : ''}`}
-                    </p>
-                    {!isPersistableTextAnswer(textAnswer) && (
-                      <p role='alert' className='text-destructive text-xs'>
-                        Remove unsupported NUL or invalid Unicode characters.
-                      </p>
-                    )}
-                  </div>
-                )}
-              </fieldset>
-            )
-          })}
+          {group.questions.map((question) => (
+            <PlayerQuestion
+              key={question.questionId}
+              question={question}
+              questionNumber={questionNumbers.get(question.questionId) ?? 0}
+              answers={answers}
+              onChoose={onChoose}
+              onTextChange={onTextChange}
+              onGapChange={onGapChange}
+              onMatchingChange={onMatchingChange}
+              disabled={disabled}
+            />
+          ))}
         </section>
       ))}
+    </div>
+  )
+}
+
+type PlayerQuestion = PlayerContentModel['groups'][number]['questions'][number]
+
+function PlayerQuestion({
+  question,
+  questionNumber,
+  answers,
+  onChoose,
+  onTextChange,
+  onGapChange,
+  onMatchingChange,
+  disabled,
+}: LearningPlayerHandlers & {
+  question: PlayerQuestion
+  questionNumber: number
+  answers: Readonly<Record<string, LearningAnswerValue>>
+  disabled: boolean
+}) {
+  const selectedAnswer = answers[question.questionId]
+  const textAnswer = typeof selectedAnswer === 'string' ? selectedAnswer : ''
+  const textAnswerLength =
+    question.kind === 'TEXT' ? tryCountTextAnswerGraphemes(textAnswer) : null
+  const gapAnswers =
+    question.kind === 'GAPS'
+      ? readGapAnswerValues(answers, question.questionId)
+      : {}
+  const matchingAnswers =
+    question.kind === 'MATCHING'
+      ? readMatchingAnswerValues(answers, question.questionId)
+      : {}
+
+  return (
+    <fieldset className='space-y-3 border-t pt-4' disabled={disabled}>
+      {question.kind === 'GAPS' ? (
+        <legend className='sr-only'>Question {questionNumber}</legend>
+      ) : (
+        <legend className='font-medium whitespace-pre-wrap'>
+          {questionNumber}. {textFromDocument(question.prompt)}
+        </legend>
+      )}
+      <QuestionAnswerInput
+        question={question}
+        questionNumber={questionNumber}
+        selectedAnswer={selectedAnswer}
+        textAnswer={textAnswer}
+        textAnswerLength={textAnswerLength}
+        gapAnswers={gapAnswers}
+        matchingAnswers={matchingAnswers}
+        onChoose={onChoose}
+        onTextChange={onTextChange}
+        onGapChange={onGapChange}
+        onMatchingChange={onMatchingChange}
+        disabled={disabled}
+      />
+    </fieldset>
+  )
+}
+
+function QuestionAnswerInput({
+  question,
+  questionNumber,
+  selectedAnswer,
+  textAnswer,
+  textAnswerLength,
+  gapAnswers,
+  matchingAnswers,
+  onChoose,
+  onTextChange,
+  onGapChange,
+  onMatchingChange,
+  disabled,
+}: LearningPlayerHandlers & {
+  question: PlayerQuestion
+  questionNumber: number
+  selectedAnswer: LearningAnswerValue | undefined
+  textAnswer: string
+  textAnswerLength: number | null
+  gapAnswers: Readonly<Record<string, string>>
+  matchingAnswers: Readonly<Record<string, string>>
+  disabled: boolean
+}) {
+  switch (question.kind) {
+    case 'GAPS':
+      return (
+        <GapQuestionAnswer
+          question={question}
+          questionNumber={questionNumber}
+          answers={gapAnswers}
+          onChange={onGapChange}
+        />
+      )
+    case 'SINGLE_CHOICE':
+      return (
+        <SingleChoiceAnswer
+          question={question}
+          questionNumber={questionNumber}
+          selectedAnswer={selectedAnswer}
+          onChoose={onChoose}
+          disabled={disabled}
+        />
+      )
+    case 'MULTIPLE_CHOICE':
+      return (
+        <MultipleChoiceAnswer
+          question={question}
+          selectedAnswer={selectedAnswer}
+          onChoose={onChoose}
+          disabled={disabled}
+        />
+      )
+    case 'TEXT':
+      return (
+        <TextQuestionAnswer
+          question={question}
+          questionNumber={questionNumber}
+          value={textAnswer}
+          graphemeCount={textAnswerLength}
+          onChange={onTextChange}
+        />
+      )
+    case 'MATCHING':
+      return (
+        <MatchingQuestionAnswer
+          question={question}
+          questionNumber={questionNumber}
+          selected={matchingAnswers}
+          disabled={disabled}
+          onChange={onMatchingChange}
+        />
+      )
+  }
+}
+
+function GapQuestionAnswer({
+  question,
+  questionNumber,
+  answers,
+  onChange,
+}: {
+  question: Extract<PlayerQuestion, { kind: 'GAPS' }>
+  questionNumber: number
+  answers: Readonly<Record<string, string>>
+  onChange: (questionId: string, gapId: string, value: string) => void
+}) {
+  return (
+    <div className='leading-9 font-medium whitespace-pre-wrap'>
+      {question.prompt.content.map((paragraph, paragraphIndex) => (
+        <p key={`${question.questionId}-prompt-${paragraphIndex}`}>
+          {paragraph.content.map((node) => {
+            if (node.type === 'text') return node.text
+            const gapIndex = question.configuration.gaps.findIndex(
+              (gap) => gap.gapId === node.gapId
+            )
+            const gap = question.configuration.gaps[gapIndex]
+            if (!gap) return null
+            return (
+              <GapAnswerField
+                key={node.gapId}
+                gap={gap}
+                gapNumber={gapIndex + 1}
+                questionNumber={questionNumber}
+                value={answers[node.gapId] ?? ''}
+                onChange={(value) =>
+                  onChange(question.questionId, node.gapId, value)
+                }
+              />
+            )
+          })}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+function SingleChoiceAnswer({
+  question,
+  questionNumber,
+  selectedAnswer,
+  onChoose,
+  disabled,
+}: {
+  question: Extract<PlayerQuestion, { kind: 'SINGLE_CHOICE' }>
+  questionNumber: number
+  selectedAnswer: LearningAnswerValue | undefined
+  onChoose: (
+    questionId: string,
+    optionId: string,
+    kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE'
+  ) => void
+  disabled: boolean
+}) {
+  return (
+    <RadioGroup
+      aria-label={`Answer for question ${questionNumber}`}
+      value={typeof selectedAnswer === 'string' ? selectedAnswer : ''}
+      disabled={disabled}
+      onValueChange={(optionId) =>
+        onChoose(question.questionId, optionId, question.kind)
+      }
+    >
+      {question.options.map((option, index) => (
+        <label
+          key={option.optionId}
+          htmlFor={`answer-${question.questionId}-${option.optionId}`}
+          className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
+        >
+          <RadioGroupItem
+            id={`answer-${question.questionId}-${option.optionId}`}
+            className='mt-1'
+            value={option.optionId}
+          />
+          <span className='whitespace-pre-wrap'>
+            {String.fromCharCode(65 + index)}. {textFromDocument(option.label)}
+          </span>
+        </label>
+      ))}
+    </RadioGroup>
+  )
+}
+
+function MultipleChoiceAnswer({
+  question,
+  selectedAnswer,
+  onChoose,
+  disabled,
+}: {
+  question: Extract<PlayerQuestion, { kind: 'MULTIPLE_CHOICE' }>
+  selectedAnswer: LearningAnswerValue | undefined
+  onChoose: (
+    questionId: string,
+    optionId: string,
+    kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE'
+  ) => void
+  disabled: boolean
+}) {
+  const selectedOptionIds = Array.isArray(selectedAnswer) ? selectedAnswer : []
+  return (
+    <fieldset className='space-y-2'>
+      <legend className='sr-only'>Select all that apply</legend>
+      <div>
+        {question.options.map((option, index) => (
+          <label
+            key={option.optionId}
+            htmlFor={`answer-${question.questionId}-${option.optionId}`}
+            className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
+          >
+            <Checkbox
+              id={`answer-${question.questionId}-${option.optionId}`}
+              className='mt-1'
+              checked={selectedOptionIds.includes(option.optionId)}
+              disabled={disabled}
+              onCheckedChange={() =>
+                onChoose(question.questionId, option.optionId, question.kind)
+              }
+            />
+            <span className='whitespace-pre-wrap'>
+              {String.fromCharCode(65 + index)}.{' '}
+              {textFromDocument(option.label)}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function TextQuestionAnswer({
+  question,
+  questionNumber,
+  value,
+  graphemeCount,
+  onChange,
+}: {
+  question: Extract<PlayerQuestion, { kind: 'TEXT' }>
+  questionNumber: number
+  value: string
+  graphemeCount: number | null
+  onChange: (questionId: string, value: string) => void
+}) {
+  const tooLong =
+    graphemeCount !== null && graphemeCount > MAX_TEXT_ANSWER_GRAPHEMES
+  return (
+    <div className='space-y-1'>
+      <Textarea
+        aria-label={`Text answer for question ${questionNumber}`}
+        value={value}
+        rows={2}
+        onChange={(event) => onChange(question.questionId, event.target.value)}
+        placeholder='Type your answer'
+      />
+      <p
+        className={`text-right text-xs ${tooLong ? 'text-destructive' : 'text-muted-foreground'}`}
+        aria-live='polite'
+        aria-atomic='true'
+      >
+        {graphemeCount === null
+          ? 'This browser cannot validate text answer length. Update your browser to submit this answer.'
+          : `${graphemeCount}/${MAX_TEXT_ANSWER_GRAPHEMES}${tooLong ? ' · Maximum length exceeded' : ''}`}
+      </p>
+      {!isPersistableTextAnswer(value) && (
+        <p role='alert' className='text-destructive text-xs'>
+          Remove unsupported NUL or invalid Unicode characters.
+        </p>
+      )}
     </div>
   )
 }
