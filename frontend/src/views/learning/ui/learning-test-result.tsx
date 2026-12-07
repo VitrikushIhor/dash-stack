@@ -3,6 +3,7 @@ import {
   type LearningResult,
   textFromDocument,
 } from '../model/learning-content'
+import { LearningGroupMaterial } from './learning-group-material'
 
 type PlayerQuestion =
   LearningResult['content']['groups'][number]['questions'][number]
@@ -37,16 +38,10 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
           <h3 className='text-xl font-semibold'>
             {group.title || 'Questions'}
           </h3>
-          {textFromDocument(group.instruction) && (
-            <p className='text-sm whitespace-pre-wrap'>
-              {textFromDocument(group.instruction)}
-            </p>
-          )}
-          {textFromDocument(group.material) && (
-            <div className='bg-muted/50 rounded-lg p-4 whitespace-pre-wrap'>
-              {textFromDocument(group.material)}
-            </div>
-          )}
+          <LearningGroupMaterial
+            instruction={group.instruction}
+            material={group.material}
+          />
           {group.questions.map((question) => {
             return (
               <QuestionResultCard

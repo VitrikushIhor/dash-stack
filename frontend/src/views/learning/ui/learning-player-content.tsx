@@ -22,6 +22,7 @@ import {
   readGapAnswerValues,
   tryCountTextAnswerGraphemes,
 } from '../model/learning-text-answer'
+import { LearningGroupMaterial } from './learning-group-material'
 
 export function LearningPlayerContent({
   content,
@@ -58,16 +59,10 @@ export function LearningPlayerContent({
           {group.title && (
             <h2 className='text-xl font-semibold'>{group.title}</h2>
           )}
-          {textFromDocument(group.instruction) && (
-            <p className='text-sm whitespace-pre-wrap'>
-              {textFromDocument(group.instruction)}
-            </p>
-          )}
-          {textFromDocument(group.material) && (
-            <div className='bg-muted/50 rounded-lg p-4 whitespace-pre-wrap'>
-              {textFromDocument(group.material)}
-            </div>
-          )}
+          <LearningGroupMaterial
+            instruction={group.instruction}
+            material={group.material}
+          />
           {group.questions.map((question, questionIndex) => {
             const number =
               content.groups
