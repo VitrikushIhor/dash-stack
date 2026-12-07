@@ -10,9 +10,10 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthState } from '@/entities/user'
 import { type LearningAnswer, LearningApiError } from '../api/learning-api'
-import type {
-  LearningPlayerContent,
-  LearningResult,
+import {
+  type LearningPlayerContent,
+  type LearningResult,
+  documentFromText,
 } from '../model/learning-content'
 import {
   isLearningOperationTerminal,
@@ -119,29 +120,11 @@ const playerContent = {
           options: [
             {
               optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
+              label: documentFromText('First'),
             },
             {
               optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
+              label: documentFromText('Second'),
             },
           ],
         },
