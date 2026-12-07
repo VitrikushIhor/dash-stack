@@ -1,9 +1,9 @@
 # Learning — Question, Answer and Result Contracts
 
 - Date: 2026-10-09
-- Updated: 2026-12-05 (TEXT payload shape approved)
+- Updated: 2026-12-07 (TEXT backend support under review)
 - Status: Contract proposal; agreed product rules distinguished from remaining decisions
-- Implementation: TEXT backend support is in progress; other question kinds and TEXT UI remain unimplemented
+- Implementation: `SINGLE_CHOICE` is implemented. TEXT backend support is in review; `MULTIPLE_CHOICE`, GAPS, MATCHING, and the TEXT authoring/player UI remain unimplemented.
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
 - Persistence proposal: [Schema and dependencies](SCHEMA-AND-DEPENDENCIES-learning.md)
