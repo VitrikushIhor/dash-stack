@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
 import type { LearningResult } from './learning-content'
+import {
+  readMatchingAnswerValues,
+  updateMatchingAnswer,
+} from './learning-matching-answer'
 import { buildLearningTestResultHref } from './learning-result-route'
 import type { LearningAnswerValue } from './learning-text-answer'
 import { useLatestLearningResult } from './use-latest-learning-result'
@@ -197,6 +201,25 @@ export function useLearningPlayer(
           )
         }
         return { ...current, [questionId]: nextGapAnswers }
+      })
+    },
+    chooseMatchingAnswer: (
+      questionId: string,
+      leftId: string,
+      rightId: string | null
+    ) => {
+      if (!submission.canEdit() || result || deadlineReached) return
+      setAnswers((current) => {
+        const previous = readMatchingAnswerValues(current, questionId)
+        const next = updateMatchingAnswer(previous, leftId, rightId)
+        if (Object.keys(next).length === 0) {
+          return Object.fromEntries(
+            Object.entries(current).filter(
+              ([currentQuestionId]) => currentQuestionId !== questionId
+            )
+          )
+        }
+        return { ...current, [questionId]: next }
       })
     },
     startAgain,

@@ -16,6 +16,10 @@ import {
   learningErrorMessage,
 } from './learning-errors'
 import {
+  readMatchingAnswerValues,
+  toMatchingAnswerPairs,
+} from './learning-matching-answer'
+import {
   type LearningAnswerValue,
   MAX_TEXT_ANSWER_GRAPHEMES,
   canCountTextAnswerGraphemes,
@@ -90,6 +94,7 @@ export function useLearningSubmission({
             label: 'Text answers',
             value: readTextAnswer(answers, question.questionId),
           })
+        if (question.kind === 'MATCHING') return
         if (question.kind === 'GAPS') {
           const gapAnswers = readGapAnswerValues(answers, question.questionId)
           question.configuration.gaps.forEach((gap, gapIndex) => {
@@ -155,22 +160,32 @@ export function useLearningSubmission({
             kind: question.kind,
             text: readTextAnswer(answers, question.questionId),
           }
-        const gapAnswers = readGapAnswerValues(answers, question.questionId)
+        if (question.kind === 'GAPS') {
+          const gapAnswers = readGapAnswerValues(answers, question.questionId)
+          return {
+            questionId: question.questionId,
+            kind: question.kind,
+            gaps: question.configuration.gaps.map((gap) =>
+              gap.mode === 'TEXT'
+                ? {
+                    gapId: gap.gapId,
+                    mode: gap.mode,
+                    text: gapAnswers[gap.gapId] ?? '',
+                  }
+                : {
+                    gapId: gap.gapId,
+                    mode: gap.mode,
+                    selectedOptionId: gapAnswers[gap.gapId] ?? null,
+                  }
+            ),
+          }
+        }
         return {
           questionId: question.questionId,
           kind: question.kind,
-          gaps: question.configuration.gaps.map((gap) =>
-            gap.mode === 'TEXT'
-              ? {
-                  gapId: gap.gapId,
-                  mode: gap.mode,
-                  text: gapAnswers[gap.gapId] ?? '',
-                }
-              : {
-                  gapId: gap.gapId,
-                  mode: gap.mode,
-                  selectedOptionId: gapAnswers[gap.gapId] ?? null,
-                }
+          pairs: toMatchingAnswerPairs(
+            question.configuration.left.map(({ elementId }) => elementId),
+            readMatchingAnswerValues(answers, question.questionId)
           ),
         }
       })

@@ -1,3 +1,4 @@
+import { Button } from '@/shared/ui/core/button'
 import { Checkbox } from '@/shared/ui/core/checkbox'
 import { Input } from '@/shared/ui/core/input'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
@@ -13,6 +14,7 @@ import {
   type LearningPlayerContent as PlayerContentModel,
   textFromDocument,
 } from '../model/learning-content'
+import { readMatchingAnswerValues } from '../model/learning-matching-answer'
 import {
   type LearningAnswerValue,
   MAX_TEXT_ANSWER_GRAPHEMES,
@@ -26,6 +28,7 @@ export function LearningPlayerContent({
   onChoose,
   onTextChange,
   onGapChange,
+  onMatchingChange,
   answers,
   disabled,
 }: {
@@ -37,6 +40,11 @@ export function LearningPlayerContent({
   ) => void
   onTextChange: (questionId: string, value: string) => void
   onGapChange: (questionId: string, gapId: string, value: string) => void
+  onMatchingChange: (
+    questionId: string,
+    leftId: string,
+    rightId: string | null
+  ) => void
   answers: Readonly<Record<string, LearningAnswerValue>>
   disabled: boolean
 }) {
@@ -84,6 +92,10 @@ export function LearningPlayerContent({
             const gapAnswers =
               question.kind === 'GAPS'
                 ? readGapAnswerValues(answers, question.questionId)
+                : {}
+            const matchingAnswers =
+              question.kind === 'MATCHING'
+                ? readMatchingAnswerValues(answers, question.questionId)
                 : {}
             return (
               <fieldset
@@ -165,6 +177,92 @@ export function LearningPlayerContent({
                       </label>
                     ))}
                   </RadioGroup>
+                ) : question.kind === 'MATCHING' ? (
+                  <div
+                    role='group'
+                    aria-label={`Match each item for question ${number}`}
+                    className='space-y-3'
+                  >
+                    <p
+                      className='text-muted-foreground text-sm'
+                      aria-live='polite'
+                    >
+                      {Object.keys(matchingAnswers).length} of{' '}
+                      {question.configuration.left.length} matches selected
+                    </p>
+                    {question.configuration.left.map((leftElement) => {
+                      const selectedRightId =
+                        matchingAnswers[leftElement.elementId]
+                      const selectedRightIds = new Set(
+                        Object.entries(matchingAnswers)
+                          .filter(
+                            ([leftId]) => leftId !== leftElement.elementId
+                          )
+                          .map(([, rightId]) => rightId)
+                      )
+                      return (
+                        <div
+                          key={leftElement.elementId}
+                          className='flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center'
+                        >
+                          <span className='min-w-0 flex-1 whitespace-pre-wrap'>
+                            {textFromDocument(leftElement.label)}
+                          </span>
+                          <Select
+                            value={selectedRightId ?? ''}
+                            disabled={disabled}
+                            onValueChange={(rightId) =>
+                              onMatchingChange(
+                                question.questionId,
+                                leftElement.elementId,
+                                rightId
+                              )
+                            }
+                          >
+                            <SelectTrigger
+                              aria-label={`Match for ${textFromDocument(leftElement.label)}`}
+                              className='w-full sm:w-64'
+                            >
+                              <SelectValue placeholder='Choose a match…' />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {question.configuration.right.map(
+                                (rightElement) => (
+                                  <SelectItem
+                                    key={rightElement.elementId}
+                                    value={rightElement.elementId}
+                                    disabled={selectedRightIds.has(
+                                      rightElement.elementId
+                                    )}
+                                  >
+                                    {textFromDocument(rightElement.label)}
+                                  </SelectItem>
+                                )
+                              )}
+                            </SelectContent>
+                          </Select>
+                          {selectedRightId && (
+                            <Button
+                              type='button'
+                              variant='ghost'
+                              size='sm'
+                              disabled={disabled}
+                              aria-label={`Clear match for ${textFromDocument(leftElement.label)}`}
+                              onClick={() =>
+                                onMatchingChange(
+                                  question.questionId,
+                                  leftElement.elementId,
+                                  null
+                                )
+                              }
+                            >
+                              Clear
+                            </Button>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
                 ) : question.kind === 'MULTIPLE_CHOICE' ? (
                   <div
                     role='group'

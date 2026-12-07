@@ -313,6 +313,94 @@ const gapsContent = {
   ],
 } satisfies LearningPlayerContent
 
+const matchingContent = {
+  schemaVersion: 1,
+  title: 'Matching test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: '',
+      instruction: { schemaVersion: 1, type: 'doc', content: [] },
+      material: { schemaVersion: 1, type: 'doc', content: [] },
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: 'MATCHING',
+          prompt: {
+            schemaVersion: 1,
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Match each item' }],
+              },
+            ],
+          },
+          configuration: {
+            left: [
+              {
+                elementId: 'left-1',
+                label: {
+                  schemaVersion: 1,
+                  type: 'doc',
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'text', text: 'One' }],
+                    },
+                  ],
+                },
+              },
+              {
+                elementId: 'left-2',
+                label: {
+                  schemaVersion: 1,
+                  type: 'doc',
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'text', text: 'Two' }],
+                    },
+                  ],
+                },
+              },
+            ],
+            right: [
+              {
+                elementId: 'right-1',
+                label: {
+                  schemaVersion: 1,
+                  type: 'doc',
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'text', text: 'First' }],
+                    },
+                  ],
+                },
+              },
+              {
+                elementId: 'right-2',
+                label: {
+                  schemaVersion: 1,
+                  type: 'doc',
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'text', text: 'Second' }],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  ],
+} satisfies LearningPlayerContent
+
 const submittedResult = {
   attemptId: 'attempt-1',
   resultCapability: 'guest-result-capability',
@@ -408,6 +496,42 @@ const gapsResult = {
         },
       ],
       earnedPoints: 2,
+      maxPoints: 2,
+      explanation: null,
+    },
+  ],
+} satisfies LearningResult
+
+const matchingResult = {
+  attemptId: 'attempt-matching',
+  resultCapability: 'guest-result-capability',
+  submittedAt: new Date().toISOString(),
+  expiresAt,
+  content: matchingContent,
+  score: { earnedPoints: 1, maxPoints: 2, percentage: 50 },
+  questions: [
+    {
+      questionId: 'question-1',
+      kind: 'MATCHING',
+      pairs: [
+        {
+          leftId: 'left-1',
+          selectedRightId: 'right-1',
+          correctRightId: 'right-1',
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+        },
+        {
+          leftId: 'left-2',
+          selectedRightId: null,
+          correctRightId: 'right-2',
+          isCorrect: false,
+          earnedPoints: 0,
+          maxPoints: 1,
+        },
+      ],
+      earnedPoints: 1,
       maxPoints: 2,
       explanation: null,
     },
@@ -669,6 +793,60 @@ describe('LearningPlayer', () => {
       mocks.submitTest.mock.calls[0]
     )
     expect(screen.getByText('Gap 1: worked · Correct')).toBeInTheDocument()
+  })
+
+  it('should_submit_partial_matching_pairs_and_render_results_in_a_topic_exercise', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    mocks.openExercise.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: matchingContent,
+    })
+    mocks.submitTest
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValueOnce(matchingResult)
+
+    renderPlayer('topic-1')
+    expect(await screen.findByText(/Match each item/u)).toBeInTheDocument()
+    expect(screen.queryByText('Correct match:')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Match for One' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'First' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear match for One' }))
+    expect(screen.getByText('0 of 2 matches selected')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Match for One' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'First' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Match for Two' }))
+    expect(
+      await screen.findByRole('option', { name: 'First' })
+    ).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    await screen.findByText('Connection lost')
+    expect(
+      screen.getByRole('combobox', { name: 'Match for One' })
+    ).toBeDisabled()
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith('opening-1', [
+      {
+        questionId: 'question-1',
+        kind: 'MATCHING',
+        pairs: [{ leftId: 'left-1', rightId: 'right-1' }],
+      },
+    ])
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same submission' })
+    )
+    expect(await screen.findByText('1 / 2 points')).toBeInTheDocument()
+    expect(screen.getByText('One → First · Correct')).toBeInTheDocument()
+    expect(screen.getByText('Two → No match · Incorrect')).toBeInTheDocument()
+    expect(screen.getByText('Correct match: Second')).toBeInTheDocument()
   })
 
   it('should_reject_overlong_text_gap_answers_before_requesting_a_ticket', async () => {

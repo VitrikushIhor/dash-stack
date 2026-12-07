@@ -51,6 +51,8 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
               answer?.kind === 'MULTIPLE_CHOICE' ? answer : undefined
             const textAnswer = answer?.kind === 'TEXT' ? answer : undefined
             const gapAnswer = answer?.kind === 'GAPS' ? answer : undefined
+            const matchingAnswer =
+              answer?.kind === 'MATCHING' ? answer : undefined
             const selected =
               question.kind === 'SINGLE_CHOICE' && singleAnswer
                 ? question.options.find(
@@ -87,6 +89,26 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                       (candidate) => candidate.gapId === gap.gapId
                     )
                     return result ? [{ gap, result }] : []
+                  })
+                : []
+            const matchingPairResults =
+              question.kind === 'MATCHING' && matchingAnswer
+                ? question.configuration.left.flatMap((leftElement) => {
+                    const pair = matchingAnswer.pairs.find(
+                      (candidate) => candidate.leftId === leftElement.elementId
+                    )
+                    if (!pair) return []
+                    const selectedRight =
+                      pair.selectedRightId === null
+                        ? undefined
+                        : question.configuration.right.find(
+                            ({ elementId }) =>
+                              elementId === pair.selectedRightId
+                          )
+                    const correctRight = question.configuration.right.find(
+                      ({ elementId }) => elementId === pair.correctRightId
+                    )
+                    return [{ leftElement, pair, selectedRight, correctRight }]
                   })
                 : []
             return (
@@ -234,6 +256,37 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                         </div>
                       )
                     })}
+                  </div>
+                ) : question.kind === 'MATCHING' && matchingAnswer ? (
+                  <div className='space-y-3'>
+                    {matchingPairResults.map(
+                      ({ leftElement, pair, selectedRight, correctRight }) => (
+                        <div
+                          key={pair.leftId}
+                          className='space-y-1 border-l-2 pl-3'
+                        >
+                          <p
+                            className={
+                              pair.isCorrect
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-destructive'
+                            }
+                          >
+                            {textFromDocument(leftElement.label)} →{' '}
+                            {selectedRight
+                              ? textFromDocument(selectedRight.label)
+                              : 'No match'}{' '}
+                            · {pair.isCorrect ? 'Correct' : 'Incorrect'}
+                          </p>
+                          <p className='whitespace-pre-wrap'>
+                            Correct match:{' '}
+                            {correctRight
+                              ? textFromDocument(correctRight.label)
+                              : 'Unavailable'}
+                          </p>
+                        </div>
+                      )
+                    )}
                   </div>
                 ) : (
                   <p className='text-destructive'>Answer result unavailable.</p>

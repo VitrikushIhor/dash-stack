@@ -178,6 +178,94 @@ const gapsPlayerQuestionSchema = z
     }
   })
 
+const matchingElementsSchema = z
+  .array(
+    z.object({ elementId: z.string().min(1), label: documentSchema }).strict()
+  )
+  .min(2)
+  .max(20)
+  .superRefine((elements, context) => {
+    if (
+      new Set(elements.map(({ elementId }) => elementId)).size !==
+      elements.length
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Element IDs must be unique.',
+      })
+    }
+  })
+
+const matchingPlayerQuestionSchema = z
+  .object({
+    questionId: z.string().min(1),
+    kind: z.literal('MATCHING'),
+    prompt: documentSchema,
+    configuration: z
+      .object({ left: matchingElementsSchema, right: matchingElementsSchema })
+      .strict(),
+  })
+  .strict()
+  .superRefine((question, context) => {
+    if (
+      question.configuration.left.length !== question.configuration.right.length
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['configuration', 'right'],
+        message: 'Matching sides must have the same number of elements.',
+      })
+    }
+  })
+
+const matchingPairResultSchema = z
+  .object({
+    leftId: z.string().min(1),
+    selectedRightId: z.string().min(1).nullable(),
+    correctRightId: z.string().min(1),
+    isCorrect: z.boolean(),
+    earnedPoints: z.union([z.literal(0), z.literal(1)]),
+    maxPoints: z.literal(1),
+  })
+  .strict()
+
+const matchingResultQuestionSchema = z
+  .object({
+    questionId: z.string().min(1),
+    kind: z.literal('MATCHING'),
+    pairs: z.array(matchingPairResultSchema).min(2).max(20),
+    earnedPoints: z.number().int().nonnegative(),
+    maxPoints: z.number().int().positive(),
+    explanation: documentSchema.nullable(),
+  })
+  .strict()
+  .superRefine((result, context) => {
+    const leftIds = result.pairs.map(({ leftId }) => leftId)
+    const rightIds = result.pairs.map(({ correctRightId }) => correctRightId)
+    const selectedRightIds = result.pairs.flatMap(({ selectedRightId }) =>
+      selectedRightId === null ? [] : [selectedRightId]
+    )
+    if (
+      new Set(leftIds).size !== leftIds.length ||
+      new Set(rightIds).size !== rightIds.length ||
+      new Set(selectedRightIds).size !== selectedRightIds.length ||
+      result.pairs.some(
+        (pair) =>
+          pair.isCorrect !== (pair.selectedRightId === pair.correctRightId) ||
+          pair.earnedPoints !== (pair.isCorrect ? 1 : 0)
+      ) ||
+      result.earnedPoints !==
+        result.pairs.reduce((total, pair) => total + pair.earnedPoints, 0) ||
+      result.maxPoints !== result.pairs.length
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['pairs'],
+        message: 'Matching results must contain unique, consistent pairs.',
+      })
+    }
+  })
+
 export const learningQuestionSchema = z
   .object({
     questionId: z.string().min(1),
@@ -269,6 +357,7 @@ export const playerContentSchema = z
                 })
                 .strict(),
               gapsPlayerQuestionSchema,
+              matchingPlayerQuestionSchema,
               z
                 .object({
                   questionId: z.string(),
@@ -375,11 +464,32 @@ export const learningResultSchema = z
             explanation: documentSchema.nullable(),
           })
           .strict(),
+        matchingResultQuestionSchema,
       ])
     ),
   })
   .strict()
   .superRefine((result, context) => {
+    const earnedPoints = result.questions.reduce(
+      (total, question) => total + question.earnedPoints,
+      0
+    )
+    const maxPoints = result.questions.reduce(
+      (total, question) => total + question.maxPoints,
+      0
+    )
+    if (
+      result.score.earnedPoints !== earnedPoints ||
+      result.score.maxPoints !== maxPoints ||
+      result.score.percentage !== Math.round((earnedPoints / maxPoints) * 100)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['score'],
+        message: 'Result score must match the question result totals.',
+      })
+    }
+
     const questionsById = new Map(
       result.content.groups
         .flatMap((group) => group.questions)
@@ -502,6 +612,37 @@ export const learningResultSchema = z
             code: 'custom',
             path: ['questions', index],
             message: 'Single-choice result IDs must match player options.',
+          })
+        }
+      } else if (answer.kind === 'MATCHING') {
+        if (question.kind !== 'MATCHING') {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'questionId'],
+            message: 'Result kind and question must match player content.',
+          })
+          return
+        }
+        const leftIds = new Set(
+          question.configuration.left.map(({ elementId }) => elementId)
+        )
+        const rightIds = new Set(
+          question.configuration.right.map(({ elementId }) => elementId)
+        )
+        if (
+          answer.pairs.length !== leftIds.size ||
+          answer.pairs.some(
+            (pair) =>
+              !leftIds.has(pair.leftId) ||
+              !rightIds.has(pair.correctRightId) ||
+              (pair.selectedRightId !== null &&
+                !rightIds.has(pair.selectedRightId))
+          )
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'pairs'],
+            message: 'Matching result IDs must match the player question.',
           })
         }
       } else if (question.kind !== 'TEXT') {
