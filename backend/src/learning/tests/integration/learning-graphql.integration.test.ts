@@ -45,6 +45,7 @@ import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-case
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
 import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learning-topic.use-case';
 import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
+import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/search-learning-topic-catalog.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -108,6 +109,9 @@ describe('Learning GraphQL operations', () => {
     IssueLearningTopicOpeningTicketUseCase['execute']
   > = jest.fn();
   const openTopicExecute: jest.MockedFunction<OpenLearningTopicUseCase['execute']> = jest.fn();
+  const searchTopicCatalogExecute: jest.MockedFunction<
+    SearchLearningTopicCatalogUseCase['execute']
+  > = jest.fn();
   const issueTopicExerciseOpeningTicketExecute: jest.MockedFunction<
     IssueLearningTopicExerciseOpeningTicketUseCase['execute']
   > = jest.fn();
@@ -192,6 +196,10 @@ describe('Learning GraphQL operations', () => {
           useValue: { execute: issueTopicOpeningTicketExecute },
         },
         { provide: OpenLearningTopicUseCase, useValue: { execute: openTopicExecute } },
+        {
+          provide: SearchLearningTopicCatalogUseCase,
+          useValue: { execute: searchTopicCatalogExecute },
+        },
         {
           provide: IssueLearningTopicExerciseOpeningTicketUseCase,
           useValue: { execute: issueTopicExerciseOpeningTicketExecute },
@@ -477,6 +485,58 @@ describe('Learning GraphQL operations', () => {
       search: 'future',
       englishLevel: 'B1',
       sort: 'TITLE',
+      page: 2,
+      pageSize: 10,
+    });
+  });
+
+  it('should_search_the_public_topic_catalog_without_authentication', async () => {
+    const publishedAt = new Date('2026-12-01T12:30:00.000Z');
+    searchTopicCatalogExecute.mockResolvedValue({
+      items: [
+        {
+          topicId: 'public-topic',
+          title: 'Future forms',
+          description: 'Predictions and plans',
+          englishLevel: 'B1',
+          publishedAt,
+          pageOpenCount: 17,
+        },
+      ],
+      totalCount: 1,
+      page: 2,
+      pageSize: 10,
+    });
+
+    const response = await execute(
+      'query TopicCatalog($search: String!, $englishLevel: LearningTopicCatalogEnglishLevelFilter, $sort: LearningTopicCatalogSort!, $page: Int!, $pageSize: Int!) { learningTopicCatalog(search: $search, englishLevel: $englishLevel, sort: $sort, page: $page, pageSize: $pageSize) { items { topicId title description englishLevel publishedAt pageOpenCount } totalCount page pageSize } }',
+      { search: 'plans', englishLevel: 'B1', sort: 'MOST_VIEWED', page: 2, pageSize: 10 },
+      false,
+    );
+
+    expect(response.payload).toEqual({
+      data: {
+        learningTopicCatalog: {
+          items: [
+            {
+              topicId: 'public-topic',
+              title: 'Future forms',
+              description: 'Predictions and plans',
+              englishLevel: 'B1',
+              publishedAt: publishedAt.toISOString(),
+              pageOpenCount: 17,
+            },
+          ],
+          totalCount: 1,
+          page: 2,
+          pageSize: 10,
+        },
+      },
+    });
+    expect(searchTopicCatalogExecute).toHaveBeenCalledWith({
+      search: 'plans',
+      englishLevel: 'B1',
+      sort: 'MOST_VIEWED',
       page: 2,
       pageSize: 10,
     });

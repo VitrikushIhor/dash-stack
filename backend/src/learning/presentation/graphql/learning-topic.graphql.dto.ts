@@ -1,4 +1,12 @@
-import { Field, Float, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
+import {
+  Field,
+  Float,
+  GraphQLISODateTime,
+  ID,
+  Int,
+  ObjectType,
+  registerEnumType,
+} from '@nestjs/graphql';
 import type { CreatedLearningTopic } from '../../application/ports/learning-topic-creation.repository.port';
 import type { SavedLearningTopicDraft } from '../../application/ports/learning-topic-draft.repository.port';
 import {
@@ -21,6 +29,10 @@ import {
   LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
   type RemovedLearningTopicExercise,
 } from '../../application/ports/learning-topic-exercise-removal.repository.port';
+import type {
+  LearningTopicCatalogItem,
+  LearningTopicCatalogPage,
+} from '../../application/ports/learning-topic-catalog.reader.port';
 
 @ObjectType('LearningTopicAuthoringTicket')
 export class LearningTopicAuthoringTicketGraphqlDto implements IssuedLearningOperationTicket {
@@ -93,6 +105,62 @@ registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL, {
 registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT, {
   name: 'LearningTopicExerciseRemovalResult',
 });
+
+export const LearningTopicCatalogEnglishLevelFilterGraphqlEnum = {
+  A1: 'A1',
+  A2: 'A2',
+  B1: 'B1',
+  B2: 'B2',
+  C1: 'C1',
+  C2: 'C2',
+  NONE: 'NONE',
+} as const;
+registerEnumType(LearningTopicCatalogEnglishLevelFilterGraphqlEnum, {
+  name: 'LearningTopicCatalogEnglishLevelFilter',
+});
+
+export const LearningTopicCatalogSortGraphqlEnum = {
+  NEWEST: 'NEWEST',
+  MOST_VIEWED: 'MOST_VIEWED',
+  TITLE: 'TITLE',
+} as const;
+registerEnumType(LearningTopicCatalogSortGraphqlEnum, { name: 'LearningTopicCatalogSort' });
+
+@ObjectType('LearningTopicCatalogItem')
+export class LearningTopicCatalogItemGraphqlDto implements LearningTopicCatalogItem {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field()
+  title!: string;
+
+  @Field()
+  description!: string;
+
+  @Field(() => String, { nullable: true })
+  englishLevel!: LearningTopicCatalogItem['englishLevel'];
+
+  @Field(() => GraphQLISODateTime)
+  publishedAt!: Date;
+
+  @Field(() => Float)
+  pageOpenCount!: number;
+}
+
+@ObjectType('LearningTopicCatalogPage')
+export class LearningTopicCatalogPageGraphqlDto implements LearningTopicCatalogPage {
+  @Field(() => [LearningTopicCatalogItemGraphqlDto])
+  items!: readonly LearningTopicCatalogItemGraphqlDto[];
+
+  @Field(() => Float)
+  totalCount!: number;
+
+  @Field(() => Int)
+  page!: number;
+
+  @Field(() => Int)
+  pageSize!: number;
+}
 
 @ObjectType('CreatedLearningTopic')
 export class CreatedLearningTopicGraphqlDto implements CreatedLearningTopic {

@@ -26,6 +26,9 @@ import {
   LearningTopicOpeningTicketGraphqlDto,
   LearningTopicExerciseOpeningTicketGraphqlDto,
   OpenedLearningTopicGraphqlDto,
+  LearningTopicCatalogEnglishLevelFilterGraphqlEnum,
+  LearningTopicCatalogSortGraphqlEnum,
+  LearningTopicCatalogPageGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import type { LearningTestCopySnapshot } from '../../domain/enums/learning-test-copy-snapshot';
@@ -50,6 +53,7 @@ import {
   LearningTestCopySourceSortGraphqlEnum,
   LearningTestCopySourcesPageGraphqlDto,
 } from './learning-test-copy-source.graphql.dto';
+import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/search-learning-topic-catalog.use-case';
 
 @Resolver()
 export class LearningTopicResolver {
@@ -67,7 +71,35 @@ export class LearningTopicResolver {
     private readonly openLearningTopicUseCase: OpenLearningTopicUseCase,
     private readonly issueLearningTopicExerciseOpeningTicketUseCase: IssueLearningTopicExerciseOpeningTicketUseCase,
     private readonly openLearningTestUseCase: OpenLearningTestUseCase,
+    private readonly searchLearningTopicCatalogUseCase: SearchLearningTopicCatalogUseCase,
   ) {}
+
+  @Query(() => LearningTopicCatalogPageGraphqlDto)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  learningTopicCatalog(
+    @Args('search', { type: () => String, defaultValue: '' }) search: string,
+    @Args('englishLevel', {
+      type: () => LearningTopicCatalogEnglishLevelFilterGraphqlEnum,
+      nullable: true,
+    })
+    englishLevel: string | undefined,
+    @Args('sort', {
+      type: () => LearningTopicCatalogSortGraphqlEnum,
+      defaultValue: 'NEWEST',
+    })
+    sort: string,
+    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+    @Args('pageSize', { type: () => Int, defaultValue: 20 }) pageSize: number,
+  ): ReturnType<SearchLearningTopicCatalogUseCase['execute']> {
+    return this.searchLearningTopicCatalogUseCase.execute({
+      search,
+      englishLevel,
+      sort,
+      page,
+      pageSize,
+    });
+  }
 
   @Query(() => LearningTestCopySourcesPageGraphqlDto)
   @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)

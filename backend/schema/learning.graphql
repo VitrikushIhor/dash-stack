@@ -104,6 +104,38 @@ type LearningTopicAuthoringTicket {
   ticket: String!
 }
 
+enum LearningTopicCatalogEnglishLevelFilter {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+  NONE
+}
+
+type LearningTopicCatalogItem {
+  description: String!
+  englishLevel: String
+  pageOpenCount: Float!
+  publishedAt: DateTime!
+  title: String!
+  topicId: ID!
+}
+
+type LearningTopicCatalogPage {
+  items: [LearningTopicCatalogItem!]!
+  page: Int!
+  pageSize: Int!
+  totalCount: Float!
+}
+
+enum LearningTopicCatalogSort {
+  MOST_VIEWED
+  NEWEST
+  TITLE
+}
+
 type LearningTopicDraft {
   accessRevision: Int!
   content: LearningJSON!
@@ -266,6 +298,13 @@ type Query {
     sort: LearningTestCopySourceSort! = NEWEST
   ): LearningTestCopySourcesPage!
   learningTestDraft(testId: ID!): LearningTestDraft!
+  learningTopicCatalog(
+    englishLevel: LearningTopicCatalogEnglishLevelFilter
+    page: Int! = 1
+    pageSize: Int! = 20
+    search: String! = ""
+    sort: LearningTopicCatalogSort! = NEWEST
+  ): LearningTopicCatalogPage!
   learningTopicDraft(topicId: ID!): LearningTopicDraft!
 }
 
