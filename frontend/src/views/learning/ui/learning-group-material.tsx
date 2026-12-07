@@ -10,16 +10,17 @@ export function LearningGroupMaterial({
   instruction: LearningDocument
   material: LearningDocument
 }) {
+  const instructionText = textFromDocument(instruction)
+  const materialText = textFromDocument(material)
+
   return (
     <>
-      {textFromDocument(instruction) && (
-        <p className='text-sm whitespace-pre-wrap'>
-          {textFromDocument(instruction)}
-        </p>
+      {instructionText && (
+        <p className='text-sm whitespace-pre-wrap'>{instructionText}</p>
       )}
-      {textFromDocument(material) && (
+      {materialText && (
         <div className='bg-muted/50 rounded-lg p-4 whitespace-pre-wrap'>
-          {textFromDocument(material)}
+          {materialText}
         </div>
       )}
     </>

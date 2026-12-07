@@ -265,7 +265,6 @@ const matchingResultQuestionSchema = z
       })
     }
   })
-
 export const learningQuestionSchema = z
   .object({
     questionId: z.string().min(1),
@@ -402,14 +401,6 @@ export const playerContentSchema = z
     })
   })
 
-const binaryScoreResultShape = {
-  questionId: z.string(),
-  isCorrect: z.boolean(),
-  earnedPoints: z.union([z.literal(0), z.literal(1)]),
-  maxPoints: z.literal(1),
-  explanation: documentSchema.nullable(),
-}
-
 export const learningResultSchema = z
   .object({
     attemptId: z.string(),
@@ -428,10 +419,14 @@ export const learningResultSchema = z
       z.discriminatedUnion('kind', [
         z
           .object({
-            ...binaryScoreResultShape,
+            questionId: z.string(),
             kind: z.literal('SINGLE_CHOICE'),
             selectedOptionId: z.string().nullable(),
             correctOptionId: z.string(),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+            explanation: documentSchema.nullable(),
           })
           .strict(),
         z
@@ -446,18 +441,26 @@ export const learningResultSchema = z
           .strict(),
         z
           .object({
-            ...binaryScoreResultShape,
+            questionId: z.string(),
             kind: z.literal('MULTIPLE_CHOICE'),
             selectedOptionIds: optionIdsSchema,
             correctOptionIds: optionIdsSchema.min(1),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+            explanation: documentSchema.nullable(),
           })
           .strict(),
         z
           .object({
-            ...binaryScoreResultShape,
+            questionId: z.string(),
             kind: z.literal('TEXT'),
             text: textAnswerSchema.nullable(),
             acceptedAnswers: z.array(textAnswerSchema).min(1).max(20),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+            explanation: documentSchema.nullable(),
           })
           .strict(),
         matchingResultQuestionSchema,
@@ -511,7 +514,7 @@ export const learningResultSchema = z
         })
         return
       }
-      validateQuestionResultAgainstPlayer(answer, question, index, context)
+      validateQuestionResult(answer, question, index, context)
     })
     for (const questionId of questionsById.keys()) {
       if (!answersById.has(questionId)) {
@@ -524,185 +527,197 @@ export const learningResultSchema = z
     }
   })
 
-type LearningResultQuestion = z.infer<
-  typeof learningResultSchema
->['questions'][number]
-type LearningPlayerQuestion = z.infer<
-  typeof playerContentSchema
->['groups'][number]['questions'][number]
+export type LearningPlayerContent = z.infer<typeof playerContentSchema>
+export type LearningResult = z.infer<typeof learningResultSchema>
 
-function addQuestionResultIssue(
-  context: z.RefinementCtx,
-  index: number,
-  message: string,
-  path: Array<string | number> = ['questions', index]
-) {
-  context.addIssue({ code: 'custom', path, message })
-}
+export type LearningDocument = z.infer<typeof documentSchema>
 
-function addQuestionKindMismatch(context: z.RefinementCtx, index: number) {
-  addQuestionResultIssue(
-    context,
-    index,
-    'Result kind and question must match player content.',
-    ['questions', index, 'questionId']
-  )
-}
-
-function validateQuestionResultAgainstPlayer(
-  answer: LearningResultQuestion,
-  question: LearningPlayerQuestion,
+function validateQuestionResult(
+  answer: LearningResult['questions'][number],
+  question: LearningPlayerContent['groups'][number]['questions'][number],
   index: number,
   context: z.RefinementCtx
 ) {
   if (answer.kind !== question.kind) {
-    addQuestionKindMismatch(context, index)
+    addResultIssue(context, index, 'questionId')
     return
   }
-  switch (answer.kind) {
+
+  switch (question.kind) {
     case 'SINGLE_CHOICE':
-      if (question.kind === 'SINGLE_CHOICE') {
+      if (answer.kind === 'SINGLE_CHOICE')
         validateSingleChoiceResult(answer, question, index, context)
-      }
       return
     case 'MULTIPLE_CHOICE':
-      if (question.kind === 'MULTIPLE_CHOICE') {
+      if (answer.kind === 'MULTIPLE_CHOICE')
         validateMultipleChoiceResult(answer, question, index, context)
-      }
-      return
-    case 'GAPS':
-      if (question.kind === 'GAPS') {
-        validateGapsResult(answer, question, index, context)
-      }
-      return
-    case 'MATCHING':
-      if (question.kind === 'MATCHING') {
-        validateMatchingResult(answer, question, index, context)
-      }
       return
     case 'TEXT':
-      validateTextResult(answer, index, context)
-  }
-}
-
-function validateOptionResultIds(
-  options: ReadonlyArray<{ optionId: string }>,
-  referencedIds: ReadonlyArray<string>,
-  index: number,
-  message: string,
-  context: z.RefinementCtx
-) {
-  const optionIds = new Set(options.map(({ optionId }) => optionId))
-  if (referencedIds.some((optionId) => !optionIds.has(optionId))) {
-    addQuestionResultIssue(context, index, message)
+      if (answer.kind === 'TEXT') validateTextResult(answer, index, context)
+      return
+    case 'GAPS':
+      if (answer.kind === 'GAPS')
+        validateGapsResult(answer, question, index, context)
+      return
+    case 'MATCHING':
+      if (answer.kind === 'MATCHING')
+        validateMatchingResult(answer, question, index, context)
   }
 }
 
 function validateSingleChoiceResult(
-  answer: Extract<LearningResultQuestion, { kind: 'SINGLE_CHOICE' }>,
-  question: Extract<LearningPlayerQuestion, { kind: 'SINGLE_CHOICE' }>,
+  answer: Extract<
+    LearningResult['questions'][number],
+    { kind: 'SINGLE_CHOICE' }
+  >,
+  question: Extract<
+    LearningPlayerContent['groups'][number]['questions'][number],
+    { kind: 'SINGLE_CHOICE' }
+  >,
   index: number,
   context: z.RefinementCtx
 ) {
-  validateOptionResultIds(
-    question.options,
-    [
-      ...(answer.selectedOptionId === null ? [] : [answer.selectedOptionId]),
-      answer.correctOptionId,
-    ],
-    index,
-    'Single-choice result IDs must match player options.',
-    context
-  )
+  const optionIds = new Set(question.options.map((option) => option.optionId))
+  if (
+    (answer.selectedOptionId !== null &&
+      !optionIds.has(answer.selectedOptionId)) ||
+    !optionIds.has(answer.correctOptionId)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['questions', index],
+      message: 'Single-choice result IDs must match player options.',
+    })
+  }
 }
 
 function validateMultipleChoiceResult(
-  answer: Extract<LearningResultQuestion, { kind: 'MULTIPLE_CHOICE' }>,
-  question: Extract<LearningPlayerQuestion, { kind: 'MULTIPLE_CHOICE' }>,
+  answer: Extract<
+    LearningResult['questions'][number],
+    { kind: 'MULTIPLE_CHOICE' }
+  >,
+  question: Extract<
+    LearningPlayerContent['groups'][number]['questions'][number],
+    { kind: 'MULTIPLE_CHOICE' }
+  >,
   index: number,
   context: z.RefinementCtx
 ) {
-  validateOptionResultIds(
-    question.options,
-    [...answer.selectedOptionIds, ...answer.correctOptionIds],
-    index,
-    'Multiple-choice result IDs must match player options.',
-    context
-  )
+  const optionIds = new Set(question.options.map((option) => option.optionId))
+  const resultIds = [...answer.selectedOptionIds, ...answer.correctOptionIds]
+  if (resultIds.some((optionId) => !optionIds.has(optionId))) {
+    context.addIssue({
+      code: 'custom',
+      path: ['questions', index],
+      message: 'Multiple-choice result IDs must match player options.',
+    })
+  }
+}
+
+function validateTextResult(
+  answer: Extract<LearningResult['questions'][number], { kind: 'TEXT' }>,
+  index: number,
+  context: z.RefinementCtx
+) {
+  const normalizedAcceptedAnswers =
+    answer.acceptedAnswers.map(normalizeTextAnswer)
+  if (answer.text !== null && normalizeTextAnswer(answer.text) === '') {
+    context.addIssue({
+      code: 'custom',
+      path: ['questions', index, 'text'],
+      message: 'Empty text answers must be returned as null.',
+    })
+  }
+  if (
+    normalizedAcceptedAnswers.some((accepted) => accepted.length === 0) ||
+    new Set(normalizedAcceptedAnswers).size !== normalizedAcceptedAnswers.length
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['questions', index, 'acceptedAnswers'],
+      message:
+        'Accepted text answers must be non-empty and unique after normalization.',
+    })
+  }
 }
 
 function validateGapsResult(
-  answer: Extract<LearningResultQuestion, { kind: 'GAPS' }>,
-  question: Extract<LearningPlayerQuestion, { kind: 'GAPS' }>,
+  answer: Extract<LearningResult['questions'][number], { kind: 'GAPS' }>,
+  question: Extract<
+    LearningPlayerContent['groups'][number]['questions'][number],
+    { kind: 'GAPS' }
+  >,
   index: number,
   context: z.RefinementCtx
 ) {
   const definitions = new Map(
     question.configuration.gaps.map((gap) => [gap.gapId, gap] as const)
   )
-  const hasDuplicateGapIds =
-    new Set(answer.gaps.map(({ gapId }) => gapId)).size !== answer.gaps.length
-  const pointsDoNotMatch =
+  const hasInvalidGap = answer.gaps.some((gap) => {
+    const definition = definitions.get(gap.gapId)
+    return (
+      !definition ||
+      definition.mode !== gap.mode ||
+      !isGapResultConsistent(gap, definition)
+    )
+  })
+  const hasInvalidTotals =
+    answer.gaps.length !== definitions.size ||
+    new Set(answer.gaps.map(({ gapId }) => gapId)).size !==
+      answer.gaps.length ||
     answer.earnedPoints !==
       answer.gaps.reduce((total, gap) => total + gap.earnedPoints, 0) ||
     answer.maxPoints !== answer.gaps.length
-  if (
-    answer.gaps.length !== definitions.size ||
-    hasDuplicateGapIds ||
-    pointsDoNotMatch ||
-    answer.gaps.some(
-      (gap) => !isGapResultConsistent(gap, definitions.get(gap.gapId))
-    )
-  ) {
-    addQuestionResultIssue(
-      context,
-      index,
-      'Gaps result IDs and modes must match player question.',
-      ['questions', index, 'gaps']
-    )
+  if (hasInvalidGap || hasInvalidTotals) {
+    context.addIssue({
+      code: 'custom',
+      path: ['questions', index, 'gaps'],
+      message: 'Gaps result IDs and modes must match player question.',
+    })
   }
 }
 
 function isGapResultConsistent(
-  gap: z.infer<typeof gapResultSchema>,
-  definition: z.infer<typeof gapDefinitionSchema> | undefined
-) {
-  if (!definition || definition.mode !== gap.mode) return false
-  if (gap.isCorrect !== (gap.earnedPoints === 1)) return false
-  if (gap.mode === 'TEXT') return isTextGapResultConsistent(gap)
+  answer: Extract<
+    LearningResult['questions'][number],
+    { kind: 'GAPS' }
+  >['gaps'][number],
+  definition: Extract<
+    LearningPlayerContent['groups'][number]['questions'][number],
+    { kind: 'GAPS' }
+  >['configuration']['gaps'][number]
+): boolean {
+  if (answer.isCorrect !== (answer.earnedPoints === 1)) return false
+  if (answer.mode === 'TEXT') {
+    return (
+      answer.isCorrect ===
+      (answer.text !== null &&
+        answer.acceptedAnswers.some(
+          (accepted) =>
+            normalizeTextAnswer(accepted) ===
+            normalizeTextAnswer(answer.text ?? '')
+        ))
+    )
+  }
+  if (definition.mode !== 'SELECT') return false
   return (
-    definition.mode === 'SELECT' && isSelectGapResultConsistent(gap, definition)
-  )
-}
-
-function isTextGapResultConsistent(
-  gap: Extract<z.infer<typeof gapResultSchema>, { mode: 'TEXT' }>
-) {
-  return (
-    gap.isCorrect ===
-    (gap.text !== null &&
-      gap.acceptedAnswers.some(
-        (accepted) =>
-          normalizeTextAnswer(accepted) === normalizeTextAnswer(gap.text ?? '')
+    answer.isCorrect === (answer.selectedOptionId === answer.correctOptionId) &&
+    definition.options.some(
+      (option) => option.optionId === answer.correctOptionId
+    ) &&
+    (answer.selectedOptionId === null ||
+      definition.options.some(
+        (option) => option.optionId === answer.selectedOptionId
       ))
   )
 }
 
-function isSelectGapResultConsistent(
-  gap: Extract<z.infer<typeof gapResultSchema>, { mode: 'SELECT' }>,
-  definition: Extract<z.infer<typeof gapDefinitionSchema>, { mode: 'SELECT' }>
-) {
-  const optionIds = new Set(definition.options.map(({ optionId }) => optionId))
-  return (
-    gap.isCorrect === (gap.selectedOptionId === gap.correctOptionId) &&
-    optionIds.has(gap.correctOptionId) &&
-    (gap.selectedOptionId === null || optionIds.has(gap.selectedOptionId))
-  )
-}
-
 function validateMatchingResult(
-  answer: Extract<LearningResultQuestion, { kind: 'MATCHING' }>,
-  question: Extract<LearningPlayerQuestion, { kind: 'MATCHING' }>,
+  answer: Extract<LearningResult['questions'][number], { kind: 'MATCHING' }>,
+  question: Extract<
+    LearningPlayerContent['groups'][number]['questions'][number],
+    { kind: 'MATCHING' }
+  >,
   index: number,
   context: z.RefinementCtx
 ) {
@@ -712,51 +727,29 @@ function validateMatchingResult(
   const rightIds = new Set(
     question.configuration.right.map(({ elementId }) => elementId)
   )
-  const containsUnknownPairId = answer.pairs.some(
+  const hasUnknownPairId = answer.pairs.some(
     (pair) =>
       !leftIds.has(pair.leftId) ||
       !rightIds.has(pair.correctRightId) ||
       (pair.selectedRightId !== null && !rightIds.has(pair.selectedRightId))
   )
-  if (answer.pairs.length !== leftIds.size || containsUnknownPairId) {
-    addQuestionResultIssue(
-      context,
-      index,
-      'Matching result IDs must match the player question.',
-      ['questions', index, 'pairs']
-    )
+  if (answer.pairs.length !== leftIds.size || hasUnknownPairId) {
+    context.addIssue({
+      code: 'custom',
+      path: ['questions', index, 'pairs'],
+      message: 'Matching result IDs must match the player question.',
+    })
   }
 }
 
-function validateTextResult(
-  answer: Extract<LearningResultQuestion, { kind: 'TEXT' }>,
+function addResultIssue(
+  context: z.RefinementCtx,
   index: number,
-  context: z.RefinementCtx
+  field: string
 ) {
-  if (answer.text !== null && normalizeTextAnswer(answer.text) === '') {
-    addQuestionResultIssue(
-      context,
-      index,
-      'Empty text answers must be returned as null.',
-      ['questions', index, 'text']
-    )
-  }
-  const normalizedAcceptedAnswers =
-    answer.acceptedAnswers.map(normalizeTextAnswer)
-  if (
-    normalizedAcceptedAnswers.some((accepted) => accepted.length === 0) ||
-    new Set(normalizedAcceptedAnswers).size !== normalizedAcceptedAnswers.length
-  ) {
-    addQuestionResultIssue(
-      context,
-      index,
-      'Accepted text answers must be non-empty and unique after normalization.',
-      ['questions', index, 'acceptedAnswers']
-    )
-  }
+  context.addIssue({
+    code: 'custom',
+    path: ['questions', index, field],
+    message: 'Result kind and question must match player content.',
+  })
 }
-
-export type LearningPlayerContent = z.infer<typeof playerContentSchema>
-export type LearningResult = z.infer<typeof learningResultSchema>
-
-export type LearningDocument = z.infer<typeof documentSchema>

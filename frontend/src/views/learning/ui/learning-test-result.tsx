@@ -1,23 +1,25 @@
 import type { ReactNode } from 'react'
 import {
+  type LearningDocument,
+  type LearningPlayerContent,
   type LearningResult,
   textFromDocument,
 } from '../model/learning-content'
-import { LearningGroupMaterial } from './learning-group-material'
 
 type PlayerQuestion =
-  LearningResult['content']['groups'][number]['questions'][number]
-type SubmittedQuestion = LearningResult['questions'][number]
+  LearningPlayerContent['groups'][number]['questions'][number]
+type QuestionResult = LearningResult['questions'][number]
 
 export function LearningTestResult({ result }: { result: LearningResult }) {
-  const questions = new Map(
-    result.questions.map((question) => [question.questionId, question])
-  )
   const questionNumbers = new Map(
     result.content.groups
       .flatMap((group) => group.questions)
       .map((question, index) => [question.questionId, index + 1])
   )
+  const answers = new Map(
+    result.questions.map((answer) => [answer.questionId, answer])
+  )
+
   return (
     <section className='space-y-5' aria-labelledby='result-heading'>
       <header className='rounded-xl border p-5'>
@@ -38,52 +40,60 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
           <h3 className='text-xl font-semibold'>
             {group.title || 'Questions'}
           </h3>
-          <LearningGroupMaterial
-            instruction={group.instruction}
-            material={group.material}
+          <LearningGroupResultMaterial
+            instruction={textFromDocument(group.instruction)}
+            material={textFromDocument(group.material)}
           />
-          {group.questions.map((question) => {
-            return (
-              <QuestionResultCard
-                key={question.questionId}
-                question={question}
-                answer={questions.get(question.questionId)}
-                number={questionNumbers.get(question.questionId) ?? 0}
-              />
-            )
-          })}
+          {group.questions.map((question) => (
+            <LearningQuestionResult
+              key={question.questionId}
+              question={question}
+              questionNumber={questionNumbers.get(question.questionId) ?? 0}
+              answer={answers.get(question.questionId)}
+            />
+          ))}
         </section>
       ))}
     </section>
   )
 }
 
-function QuestionResultCard({
+function LearningGroupResultMaterial({
+  instruction,
+  material,
+}: {
+  instruction: string
+  material: string
+}) {
+  return (
+    <>
+      {instruction && (
+        <p className='text-sm whitespace-pre-wrap'>{instruction}</p>
+      )}
+      {material && (
+        <div className='bg-muted/50 rounded-lg p-4 whitespace-pre-wrap'>
+          {material}
+        </div>
+      )}
+    </>
+  )
+}
+
+function LearningQuestionResult({
   question,
+  questionNumber,
   answer,
-  number,
 }: {
   question: PlayerQuestion
-  answer: SubmittedQuestion | undefined
-  number: number
+  questionNumber: number
+  answer: QuestionResult | undefined
 }) {
-  const prompt =
-    question.kind === 'GAPS'
-      ? question.prompt.content
-          .map((paragraph) =>
-            paragraph.content
-              .map((node) => (node.type === 'text' ? node.text : '_____'))
-              .join('')
-          )
-          .join('\n')
-      : textFromDocument(question.prompt)
-
   return (
     <article className='space-y-2 border-t pt-4'>
       <h4 className='font-medium whitespace-pre-wrap'>
-        {number}. {prompt}
+        {questionNumber}. {getQuestionPrompt(question)}
       </h4>
-      <QuestionFeedback question={question} answer={answer} />
+      <QuestionAnswerResult question={question} answer={answer} />
       {answer?.explanation && textFromDocument(answer.explanation) && (
         <p className='bg-muted rounded-md p-3 text-sm whitespace-pre-wrap'>
           Explanation: {textFromDocument(answer.explanation)}
@@ -93,54 +103,71 @@ function QuestionResultCard({
   )
 }
 
-function QuestionFeedback({
+function getQuestionPrompt(question: PlayerQuestion): string {
+  if (question.kind !== 'GAPS') return textFromDocument(question.prompt)
+  return question.prompt.content
+    .map((paragraph) =>
+      paragraph.content
+        .map((node) => (node.type === 'text' ? node.text : '_____'))
+        .join('')
+    )
+    .join('\n')
+}
+
+function QuestionAnswerResult({
   question,
   answer,
 }: {
   question: PlayerQuestion
-  answer: SubmittedQuestion | undefined
+  answer: QuestionResult | undefined
 }) {
-  if (!answer || question.kind !== answer.kind) return <UnavailableResult />
+  if (!answer || question.kind !== answer.kind)
+    return <p className='text-destructive'>Answer result unavailable.</p>
+
   switch (question.kind) {
     case 'SINGLE_CHOICE':
       return answer.kind === 'SINGLE_CHOICE' ? (
-        <SingleChoiceResult question={question} answer={answer} />
+        <ChoiceQuestionResult question={question} answer={answer} />
       ) : (
-        <UnavailableResult />
+        <UnavailableAnswerResult />
       )
     case 'MULTIPLE_CHOICE':
       return answer.kind === 'MULTIPLE_CHOICE' ? (
-        <MultipleChoiceResult question={question} answer={answer} />
+        <MultipleChoiceQuestionResult question={question} answer={answer} />
       ) : (
-        <UnavailableResult />
+        <UnavailableAnswerResult />
       )
     case 'TEXT':
       return answer.kind === 'TEXT' ? (
-        <TextResult answer={answer} />
+        <TextQuestionResult answer={answer} />
       ) : (
-        <UnavailableResult />
+        <UnavailableAnswerResult />
       )
     case 'GAPS':
       return answer.kind === 'GAPS' ? (
-        <GapsResult question={question} answer={answer} />
+        <GapQuestionResult question={question} answer={answer} />
       ) : (
-        <UnavailableResult />
+        <UnavailableAnswerResult />
       )
     case 'MATCHING':
       return answer.kind === 'MATCHING' ? (
-        <MatchingResult question={question} answer={answer} />
+        <MatchingQuestionResult question={question} answer={answer} />
       ) : (
-        <UnavailableResult />
+        <UnavailableAnswerResult />
       )
   }
 }
 
-function SingleChoiceResult({
+function UnavailableAnswerResult() {
+  return <p className='text-destructive'>Answer result unavailable.</p>
+}
+
+function ChoiceQuestionResult({
   question,
   answer,
 }: {
   question: Extract<PlayerQuestion, { kind: 'SINGLE_CHOICE' }>
-  answer: Extract<SubmittedQuestion, { kind: 'SINGLE_CHOICE' }>
+  answer: Extract<QuestionResult, { kind: 'SINGLE_CHOICE' }>
 }) {
   const selected = question.options.find(
     (option) => option.optionId === answer.selectedOptionId
@@ -161,12 +188,12 @@ function SingleChoiceResult({
   )
 }
 
-function MultipleChoiceResult({
+function MultipleChoiceQuestionResult({
   question,
   answer,
 }: {
   question: Extract<PlayerQuestion, { kind: 'MULTIPLE_CHOICE' }>
-  answer: Extract<SubmittedQuestion, { kind: 'MULTIPLE_CHOICE' }>
+  answer: Extract<QuestionResult, { kind: 'MULTIPLE_CHOICE' }>
 }) {
   const selected = question.options.filter((option) =>
     answer.selectedOptionIds.includes(option.optionId)
@@ -177,23 +204,23 @@ function MultipleChoiceResult({
   return (
     <>
       <AnswerStatus isCorrect={answer.isCorrect}>
-        Your answers:{' '}
-        {selected.map((option) => textFromDocument(option.label)).join(' · ') ||
-          'No answer'}
+        Your answers: {formatLabels(selected.map((option) => option.label))}
       </AnswerStatus>
       <p className='whitespace-pre-wrap'>
         Correct answers:{' '}
-        {correct.map((option) => textFromDocument(option.label)).join(' · ') ||
-          'Unavailable'}
+        {formatLabels(
+          correct.map((option) => option.label),
+          'Unavailable'
+        )}
       </p>
     </>
   )
 }
 
-function TextResult({
+function TextQuestionResult({
   answer,
 }: {
-  answer: Extract<SubmittedQuestion, { kind: 'TEXT' }>
+  answer: Extract<QuestionResult, { kind: 'TEXT' }>
 }) {
   return (
     <>
@@ -207,71 +234,92 @@ function TextResult({
   )
 }
 
-function GapsResult({
+function GapQuestionResult({
   question,
   answer,
 }: {
   question: Extract<PlayerQuestion, { kind: 'GAPS' }>
-  answer: Extract<SubmittedQuestion, { kind: 'GAPS' }>
+  answer: Extract<QuestionResult, { kind: 'GAPS' }>
 }) {
   return (
     <div className='space-y-3'>
-      {question.configuration.gaps.map((gap, gapIndex) => {
-        const result = answer.gaps.find(
+      {question.configuration.gaps.map((gap, index) => {
+        const gapAnswer = answer.gaps.find(
           (candidate) => candidate.gapId === gap.gapId
         )
-        if (!result) return null
-        if (result.mode === 'TEXT') {
-          return (
-            <div key={gap.gapId} className='border-l-2 pl-3'>
-              <AnswerStatus isCorrect={result.isCorrect}>
-                Gap {gapIndex + 1}: {result.text ?? 'No answer'}
-              </AnswerStatus>
-              <p className='whitespace-pre-wrap'>
-                Accepted answers: {result.acceptedAnswers.join(' · ')}
-              </p>
-            </div>
-          )
-        }
-        const selected =
-          gap.mode === 'SELECT'
-            ? gap.options.find(
-                (option) => option.optionId === result.selectedOptionId
-              )
-            : undefined
-        const correct =
-          gap.mode === 'SELECT'
-            ? gap.options.find(
-                (option) => option.optionId === result.correctOptionId
-              )
-            : undefined
-        return (
-          <div key={gap.gapId} className='border-l-2 pl-3'>
-            <AnswerStatus isCorrect={result.isCorrect}>
-              Gap {gapIndex + 1}:{' '}
-              {selected ? textFromDocument(selected.label) : 'No answer'}
-            </AnswerStatus>
-            <p className='whitespace-pre-wrap'>
-              Correct answer:{' '}
-              {correct ? textFromDocument(correct.label) : 'Unavailable'}
-            </p>
-          </div>
-        )
+        return gapAnswer ? (
+          <GapAnswerResult
+            key={gap.gapId}
+            gap={gap}
+            answer={gapAnswer}
+            number={index + 1}
+          />
+        ) : null
       })}
     </div>
   )
 }
 
-function MatchingResult({
+function GapAnswerResult({
+  gap,
+  answer,
+  number,
+}: {
+  gap: Extract<
+    PlayerQuestion,
+    { kind: 'GAPS' }
+  >['configuration']['gaps'][number]
+  answer: Extract<QuestionResult, { kind: 'GAPS' }>['gaps'][number]
+  number: number
+}) {
+  if (answer.mode === 'TEXT') {
+    return (
+      <div className='border-l-2 pl-3'>
+        <AnswerStatus isCorrect={answer.isCorrect}>
+          Gap {number}: {answer.text ?? 'No answer'}
+        </AnswerStatus>
+        <p className='whitespace-pre-wrap'>
+          Accepted answers: {answer.acceptedAnswers.join(' · ')}
+        </p>
+      </div>
+    )
+  }
+
+  const options = gap.mode === 'SELECT' ? gap.options : []
+  const selected = options.find(
+    (option) => option.optionId === answer.selectedOptionId
+  )
+  const correct = options.find(
+    (option) => option.optionId === answer.correctOptionId
+  )
+  return (
+    <div className='border-l-2 pl-3'>
+      <AnswerStatus isCorrect={answer.isCorrect}>
+        Gap {number}:{' '}
+        {selected ? textFromDocument(selected.label) : 'No answer'}
+      </AnswerStatus>
+      <p className='whitespace-pre-wrap'>
+        Correct answer:{' '}
+        {correct ? textFromDocument(correct.label) : 'Unavailable'}
+      </p>
+    </div>
+  )
+}
+
+function MatchingQuestionResult({
   question,
   answer,
 }: {
   question: Extract<PlayerQuestion, { kind: 'MATCHING' }>
-  answer: Extract<SubmittedQuestion, { kind: 'MATCHING' }>
+  answer: Extract<QuestionResult, { kind: 'MATCHING' }>
 }) {
-  const pairsByLeftId = new Map(answer.pairs.map((pair) => [pair.leftId, pair]))
+  const pairsByLeftId = new Map(
+    answer.pairs.map((pair) => [pair.leftId, pair] as const)
+  )
   const rightById = new Map(
-    question.configuration.right.map((element) => [element.elementId, element])
+    question.configuration.right.map(
+      (element) => [element.elementId, element] as const
+    )
   )
   return (
     <div className='space-y-3'>
@@ -323,6 +371,9 @@ function AnswerStatus({
   )
 }
 
-function UnavailableResult() {
-  return <p className='text-destructive'>Answer result unavailable.</p>
+function formatLabels(
+  labels: readonly LearningDocument[],
+  emptyLabel = 'No answer'
+): string {
+  return labels.map(textFromDocument).join(' · ') || emptyLabel
 }
