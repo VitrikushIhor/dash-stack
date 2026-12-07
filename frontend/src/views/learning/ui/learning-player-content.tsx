@@ -266,7 +266,7 @@ function ChoiceOption({
     >
       {control}
       <span className='whitespace-pre-wrap'>
-        {String.fromCharCode(65 + index)}. {label}
+        {String.fromCodePoint(65 + index)}. {label}
       </span>
     </label>
   )
@@ -377,15 +377,19 @@ function TextAnswerLengthCounter({
 }) {
   const tooLong =
     graphemeCount !== null && graphemeCount > MAX_TEXT_ANSWER_GRAPHEMES
+  const countLabel =
+    graphemeCount === null
+      ? unavailableMessage
+      : `${graphemeCount}/${MAX_TEXT_ANSWER_GRAPHEMES}`
+  const overflowLabel = tooLong ? ' · Maximum length exceeded' : ''
   return (
     <span
       className={`${className} text-right text-xs ${tooLong ? 'text-destructive' : 'text-muted-foreground'}`}
       aria-live='polite'
       aria-atomic='true'
     >
-      {graphemeCount === null
-        ? unavailableMessage
-        : `${graphemeCount}/${MAX_TEXT_ANSWER_GRAPHEMES}${tooLong ? ' · Maximum length exceeded' : ''}`}
+      {countLabel}
+      {overflowLabel}
     </span>
   )
 }
