@@ -119,6 +119,7 @@ export function LearningPlayerSession({
           {!accessDenied && (
             <LearningPlayerContent
               content={opened.content}
+              openingId={opened.openingId}
               answers={answers}
               disabled={locked}
               onAnswer={(questionId, answer) =>

@@ -102,4 +102,46 @@ describe('MatchingQuestionFields', () => {
     )
     expect(add.solution.pairs).toEqual(question.solution.pairs)
   })
+
+  it('should_assign_a_right_element_that_matches_the_preferred_placeholder', () => {
+    const source = populatedMatchingQuestion()
+    const firstRight = source.configuration.right[0]
+    if (!firstRight) throw new Error('Expected a right matching element')
+    const question = {
+      ...source,
+      configuration: {
+        ...source.configuration,
+        right: [
+          { ...firstRight, elementId: '__unassigned__' },
+          source.configuration.right[1]!,
+        ],
+      },
+      solution: {
+        pairs: [
+          {
+            leftId: source.configuration.left[0]!.elementId,
+            rightId: source.configuration.right[1]!.elementId,
+          },
+        ],
+      },
+    }
+    const onChange =
+      vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
+    render(<MatchingQuestionFields question={question} onChange={onChange} />)
+
+    fireEvent.click(
+      screen.getByRole('combobox', { name: 'Correct match for left item 2' })
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'кіт' }))
+    const update = onChange.mock.calls[0]?.[0]
+    if (!update) throw new Error('Expected matching update')
+    const changed = update(question)
+
+    if (changed.kind !== 'MATCHING')
+      throw new Error('Expected a matching question')
+    expect(changed.solution.pairs).toContainEqual({
+      leftId: question.configuration.left[1]?.elementId,
+      rightId: '__unassigned__',
+    })
+  })
 })

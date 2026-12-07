@@ -15,6 +15,10 @@ import {
   textFromDocument,
 } from '../model/learning-content'
 import {
+  createMatchingPlaceholderValue,
+  shuffleMatchingElementsForOpening,
+} from '../model/learning-matching-options'
+import {
   MAX_TEXT_ANSWER_GRAPHEMES,
   countTextAnswerGraphemes,
   isPersistableTextAnswer,
@@ -27,11 +31,13 @@ const UNANSWERED_MATCHING_PAIR = '__unanswered__'
 
 export function LearningPlayerContent({
   content,
+  openingId,
   onAnswer,
   answers,
   disabled,
 }: {
   content: PlayerContentModel
+  openingId: string
   onAnswer: (questionId: string, answer: LearningAnswerValue) => void
   answers: Readonly<Record<string, LearningAnswerValue>>
   disabled: boolean
@@ -86,6 +92,15 @@ export function LearningPlayerContent({
               question.kind === 'MATCHING'
                 ? readMatchingAnswerValues(answers, question.questionId)
                 : {}
+            const unansweredMatchingValue =
+              question.kind === 'MATCHING'
+                ? createMatchingPlaceholderValue(
+                    question.configuration.right.map(
+                      ({ elementId }) => elementId
+                    ),
+                    UNANSWERED_MATCHING_PAIR
+                  )
+                : UNANSWERED_MATCHING_PAIR
             return (
               <fieldset
                 key={question.questionId}
@@ -160,11 +175,11 @@ export function LearningPlayerContent({
                             <Select
                               value={
                                 matchingAnswers[leftElement.elementId] ||
-                                UNANSWERED_MATCHING_PAIR
+                                unansweredMatchingValue
                               }
                               onValueChange={(rightId) => {
                                 const nextAnswers = { ...matchingAnswers }
-                                if (rightId === UNANSWERED_MATCHING_PAIR)
+                                if (rightId === unansweredMatchingValue)
                                   delete nextAnswers[leftElement.elementId]
                                 else
                                   nextAnswers[leftElement.elementId] = rightId
@@ -178,22 +193,24 @@ export function LearningPlayerContent({
                                 <SelectValue placeholder='Choose a match' />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value={UNANSWERED_MATCHING_PAIR}>
+                                <SelectItem value={unansweredMatchingValue}>
                                   Unanswered
                                 </SelectItem>
-                                {question.configuration.right.map(
-                                  (rightElement) => (
-                                    <SelectItem
-                                      key={rightElement.elementId}
-                                      value={rightElement.elementId}
-                                      disabled={assignedElsewhere.has(
-                                        rightElement.elementId
-                                      )}
-                                    >
-                                      {textFromDocument(rightElement.label)}
-                                    </SelectItem>
-                                  )
-                                )}
+                                {shuffleMatchingElementsForOpening(
+                                  question.configuration.right,
+                                  openingId,
+                                  question.questionId
+                                ).map((rightElement) => (
+                                  <SelectItem
+                                    key={rightElement.elementId}
+                                    value={rightElement.elementId}
+                                    disabled={assignedElsewhere.has(
+                                      rightElement.elementId
+                                    )}
+                                  >
+                                    {textFromDocument(rightElement.label)}
+                                  </SelectItem>
+                                ))}
                               </SelectContent>
                             </Select>
                           </div>

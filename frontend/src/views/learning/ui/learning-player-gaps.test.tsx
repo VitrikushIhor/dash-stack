@@ -4,9 +4,10 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthState } from '@/entities/user'
 import type { LearningAnswer } from '../api/learning-types'
-import type {
-  LearningPlayerContent,
-  LearningResult,
+import {
+  type LearningPlayerContent,
+  type LearningResult,
+  documentFromText,
 } from '../model/learning-content'
 import { LearningPlayer } from './learning-player'
 
@@ -116,29 +117,11 @@ const content = {
                 options: [
                   {
                     optionId: 'option-have',
-                    label: {
-                      schemaVersion: 1,
-                      type: 'doc',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [{ type: 'text', text: 'have' }],
-                        },
-                      ],
-                    },
+                    label: documentFromText('have'),
                   },
                   {
                     optionId: 'option-had',
-                    label: {
-                      schemaVersion: 1,
-                      type: 'doc',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [{ type: 'text', text: 'had' }],
-                        },
-                      ],
-                    },
+                    label: documentFromText('had'),
                   },
                 ],
               },

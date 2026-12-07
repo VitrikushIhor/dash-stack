@@ -10,14 +10,17 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthState } from '@/entities/user'
 import { type LearningAnswer, LearningApiError } from '../api/learning-api'
-import type {
-  LearningPlayerContent,
-  LearningResult,
+import {
+  type LearningPlayerContent,
+  type LearningResult,
+  documentFromText,
+  textFromDocument,
 } from '../model/learning-content'
 import {
   isLearningOperationTerminal,
   isLearningReceiptExpired,
 } from '../model/learning-errors'
+import { shuffleMatchingElementsForOpening } from '../model/learning-matching-options'
 import { LearningPlayer } from './learning-player'
 
 type MultipleChoicePlayerQuestion = Extract<
@@ -119,29 +122,11 @@ const playerContent = {
           options: [
             {
               optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
+              label: documentFromText('First'),
             },
             {
               optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
+              label: documentFromText('Second'),
             },
           ],
         },
@@ -599,12 +584,47 @@ describe('LearningPlayer', () => {
     renderPlayer()
     expect(await screen.findByText(/Choose one/u)).toBeInTheDocument()
 
+    const expectedChoiceOrder = shuffleMatchingElementsForOpening(
+      content.groups[0]!.questions[0]!.kind === 'MATCHING'
+        ? content.groups[0]!.questions[0]!.configuration.right
+        : [],
+      'opening-1',
+      'question-matching'
+    ).map((element) => textFromDocument(element.label))
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 1',
+      })
+    )
+    const initialChoiceOrder = screen
+      .getAllByRole('option')
+      .filter((option) => option.textContent !== 'Unanswered')
+      .map((option) => option.textContent)
+    expect(initialChoiceOrder).toEqual(expectedChoiceOrder)
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
+
     fireEvent.click(
       screen.getByRole('combobox', {
         name: 'Match for left item 1 in question 1',
       })
     )
     fireEvent.click(await screen.findByRole('option', { name: 'Second' }))
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 1',
+      })
+    )
+    expect(
+      screen
+        .getAllByRole('option')
+        .filter((option) => option.textContent !== 'Unanswered')
+        .map((option) => option.textContent)
+    ).toEqual(initialChoiceOrder)
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
     fireEvent.click(
       screen.getByRole('combobox', {
         name: 'Match for left item 2 in question 1',
@@ -651,6 +671,56 @@ describe('LearningPlayer', () => {
     expect(screen.getByText('Second → First · Correct')).toBeInTheDocument()
     expect(screen.getByText('Correct match: First')).toBeInTheDocument()
     expect(screen.getByText('Correct match: Second')).toBeInTheDocument()
+  })
+
+  it('should_allow_a_right_element_that_matches_the_preferred_placeholder', async () => {
+    const source = createMatchingContent()
+    const question = source.groups[0]?.questions[0]
+    if (question?.kind !== 'MATCHING')
+      throw new Error('Expected a matching player question')
+    const rightElement = question.configuration.right[0]
+    if (!rightElement) throw new Error('Expected a right matching element')
+    const content: LearningPlayerContent = {
+      ...source,
+      groups: [
+        {
+          ...source.groups[0]!,
+          questions: [
+            {
+              ...question,
+              configuration: {
+                ...question.configuration,
+                right: [
+                  { ...rightElement, elementId: '__unanswered__' },
+                  question.configuration.right[1]!,
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    }
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content,
+    })
+    renderPlayer()
+    expect(await screen.findByText(/Choose one/u)).toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 1',
+      })
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'First' }))
+
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 1',
+      })
+    ).toHaveTextContent('First')
   })
 
   it('should_submit_skipped_text_with_an_empty_string_and_keep_ticket_retry_identical', async () => {

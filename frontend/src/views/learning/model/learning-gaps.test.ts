@@ -13,6 +13,7 @@ import {
   learningResultSchema,
   playerContentSchema,
 } from './learning-content.schema'
+import { createSelectGapQuestion } from './learning-gaps.test-fixtures'
 import { validatePublishableContent } from './validate-learning-publication'
 
 describe('Learning GAPS content', () => {
@@ -70,41 +71,7 @@ describe('Learning GAPS content', () => {
   })
 
   it('should_remap_gap_and_select_option_ids_when_a_question_is_duplicated', () => {
-    const source = createEmptyGapsQuestion()
-    const question = {
-      ...source,
-      prompt: {
-        schemaVersion: 1 as const,
-        type: 'doc' as const,
-        content: [
-          {
-            type: 'paragraph' as const,
-            content: [{ type: 'gap' as const, gapId: 'gap-1' }],
-          },
-        ],
-      },
-      configuration: {
-        gaps: [
-          {
-            gapId: 'gap-1',
-            mode: 'SELECT' as const,
-            options: [
-              { optionId: 'option-1', label: documentFromText('will') },
-              { optionId: 'option-2', label: documentFromText('would') },
-            ],
-          },
-        ],
-      },
-      solution: {
-        gaps: [
-          {
-            gapId: 'gap-1',
-            mode: 'SELECT' as const,
-            correctOptionId: 'option-2',
-          },
-        ],
-      },
-    }
+    const question = createSelectGapQuestion()
 
     const duplicated = duplicateQuestion(question)
     expect(duplicated.kind).toBe('GAPS')

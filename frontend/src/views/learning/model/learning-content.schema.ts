@@ -216,6 +216,13 @@ const matchingQuestionSchema = z
         message: 'Matching element IDs must be unique within each side.',
       })
     }
+    if (leftElementIds.some((elementId) => rightIds.has(elementId))) {
+      context.addIssue({
+        code: 'custom',
+        path: ['configuration'],
+        message: 'Matching element IDs must be unique across both sides.',
+      })
+    }
     const assignedLeftIds = new Set<string>()
     const assignedRightIds = new Set<string>()
     question.solution.pairs.forEach((pair, index) => {
@@ -306,6 +313,20 @@ const matchingPlayerQuestionSchema = z
   })
   .strict()
   .superRefine((question, context) => {
+    const leftIds = new Set(
+      question.configuration.left.map(({ elementId }) => elementId)
+    )
+    if (
+      question.configuration.right.some(({ elementId }) =>
+        leftIds.has(elementId)
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['configuration'],
+        message: 'Matching element IDs must be unique across both sides.',
+      })
+    }
     if (
       question.configuration.left.length !== question.configuration.right.length
     )
@@ -501,6 +522,18 @@ export const playerContentSchema = z
     ),
   })
   .strict()
+  .superRefine((content, context) => {
+    const questionIds = content.groups.flatMap((group) =>
+      group.questions.map((question) => question.questionId)
+    )
+    if (new Set(questionIds).size !== questionIds.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['groups'],
+        message: 'Player question IDs must be unique.',
+      })
+    }
+  })
 
 export const learningResultSchema = z
   .object({
@@ -626,17 +659,31 @@ export const learningResultSchema = z
         .flatMap((group) => group.questions)
         .map((question) => [question.questionId, question] as const)
     )
+    const resultsByQuestionId = new Map<
+      string,
+      (typeof result.questions)[number]
+    >()
+
     result.questions.forEach((answer, index) => {
-      if (answer.kind === 'GAPS') {
-        const question = questionsById.get(answer.questionId)
-        if (question?.kind !== 'GAPS') {
-          context.addIssue({
-            code: 'custom',
-            path: ['questions', index, 'questionId'],
-            message: 'Gaps result must match a player question.',
-          })
-          return
-        }
+      const question = questionsById.get(answer.questionId)
+      if (!question || question.kind !== answer.kind) {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions', index, 'questionId'],
+          message: 'Result must match a player question of the same kind.',
+        })
+      }
+
+      if (resultsByQuestionId.has(answer.questionId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions', index, 'questionId'],
+          message: 'Each player question must have exactly one result.',
+        })
+      }
+      resultsByQuestionId.set(answer.questionId, answer)
+
+      if (answer.kind === 'GAPS' && question?.kind === 'GAPS') {
         const definitions = new Map(
           question.configuration.gaps.map((gap) => [gap.gapId, gap] as const)
         )
@@ -674,16 +721,7 @@ export const learningResultSchema = z
         }
         return
       }
-      if (answer.kind === 'MATCHING') {
-        const question = questionsById.get(answer.questionId)
-        if (question?.kind !== 'MATCHING') {
-          context.addIssue({
-            code: 'custom',
-            path: ['questions', index, 'questionId'],
-            message: 'Matching result must match a player question.',
-          })
-          return
-        }
+      if (answer.kind === 'MATCHING' && question?.kind === 'MATCHING') {
         const leftIds = new Set(
           question.configuration.left.map(({ elementId }) => elementId)
         )
@@ -730,16 +768,13 @@ export const learningResultSchema = z
         }
         return
       }
-      if (answer.kind !== 'MULTIPLE_CHOICE') return
-      const question = questionsById.get(answer.questionId)
-      if (question?.kind !== 'MULTIPLE_CHOICE') {
-        context.addIssue({
-          code: 'custom',
-          path: ['questions', index, 'questionId'],
-          message: 'Multiple-choice result must match a player question.',
-        })
+      if (
+        answer.kind !== 'MULTIPLE_CHOICE' ||
+        question?.kind !== 'MULTIPLE_CHOICE'
+      ) {
         return
       }
+
       const optionIds = new Set(
         question.options.map((option) => option.optionId)
       )
@@ -757,40 +792,19 @@ export const learningResultSchema = z
     })
 
     for (const question of questionsById.values()) {
-      if (question.kind === 'GAPS') {
-        const matchingResults = result.questions.filter(
-          (answer) => answer.questionId === question.questionId
-        )
-        if (
-          matchingResults.length !== 1 ||
-          matchingResults[0]?.kind !== 'GAPS'
-        ) {
-          context.addIssue({
-            code: 'custom',
-            path: ['questions'],
-            message:
-              'Every gaps player question must have exactly one matching result.',
-          })
-        }
+      const answer = resultsByQuestionId.get(question.questionId)
+      if (!answer || answer.kind !== question.kind) {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions'],
+          message:
+            'Every player question must have exactly one matching result of the same kind.',
+        })
         continue
       }
-      if (question.kind === 'MATCHING') {
-        const matchingResults = result.questions.filter(
-          (answer) => answer.questionId === question.questionId
-        )
-        if (
-          matchingResults.length !== 1 ||
-          matchingResults[0]?.kind !== 'MATCHING'
-        ) {
-          context.addIssue({
-            code: 'custom',
-            path: ['questions'],
-            message:
-              'Every matching player question must have exactly one matching result.',
-          })
-          continue
-        }
-        const correctRightIds = matchingResults[0].pairs.map(
+
+      if (question.kind === 'MATCHING' && answer.kind === 'MATCHING') {
+        const correctRightIds = answer.pairs.map(
           ({ correctRightId }) => correctRightId
         )
         const configuredRightIds = question.configuration.right.map(
@@ -806,23 +820,6 @@ export const learningResultSchema = z
             message: 'Matching result must expose each correct target once.',
           })
         }
-        continue
-      }
-      if (question.kind !== 'MULTIPLE_CHOICE') continue
-
-      const matchingResults = result.questions.filter(
-        (answer) => answer.questionId === question.questionId
-      )
-      if (
-        matchingResults.length !== 1 ||
-        matchingResults[0]?.kind !== 'MULTIPLE_CHOICE'
-      ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['questions'],
-          message:
-            'Every multiple-choice player question must have exactly one matching result.',
-        })
       }
     }
   })

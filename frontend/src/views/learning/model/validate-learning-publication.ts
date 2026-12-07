@@ -131,6 +131,10 @@ export function validatePublishableContent(content: LearningDraft): string[] {
       validateSide('right', right)
       const leftIds = new Set(left.map(({ elementId }) => elementId))
       const rightIds = new Set(right.map(({ elementId }) => elementId))
+      if (left.some(({ elementId }) => rightIds.has(elementId)))
+        issues.push(
+          `${label}: matching item IDs must be unique across both sides.`
+        )
       const assignedLeftIds = new Set<string>()
       const assignedRightIds = new Set<string>()
       for (const pair of question.solution.pairs) {

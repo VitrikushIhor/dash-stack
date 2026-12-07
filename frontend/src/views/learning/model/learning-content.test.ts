@@ -171,6 +171,55 @@ describe('Learning test content', () => {
       ],
     }
     expect(learningResultSchema.safeParse(result).success).toBe(true)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            questionId: 'text-1',
+            kind: 'SINGLE_CHOICE',
+            selectedOptionId: null,
+            correctOptionId: 'option-1',
+            isCorrect: false,
+            earnedPoints: 0,
+            maxPoints: 1,
+            explanation: null,
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({ ...result, questions: [] }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [{ ...result.questions[0]!, questionId: 'unknown' }],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [...result.questions, result.questions[0]],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        content: {
+          ...player,
+          groups: [
+            {
+              ...player.groups[0]!,
+              questions: [
+                ...player.groups[0]!.questions,
+                player.groups[0]!.questions[0]!,
+              ],
+            },
+          ],
+        },
+      }).success
+    ).toBe(false)
   })
 
   it('should_keep_multiple_choice_solutions_private_until_the_result', () => {

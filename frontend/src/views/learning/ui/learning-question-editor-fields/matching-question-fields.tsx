@@ -14,6 +14,7 @@ import {
   documentFromText,
   textFromDocument,
 } from '../../model/learning-content'
+import { createMatchingPlaceholderValue } from '../../model/learning-matching-options'
 import { removeMatchingElement } from '../../model/learning-question-editing'
 import { moveLearningItem } from '../../model/move-learning-item'
 
@@ -201,6 +202,10 @@ function MatchingPairFields({
   question: MatchingQuestion
   onChange: (update: (question: LearningQuestion) => LearningQuestion) => void
 }) {
+  const unassignedValue = createMatchingPlaceholderValue(
+    question.configuration.right.map(({ elementId }) => elementId),
+    UNASSIGNED_MATCHING_PAIR
+  )
   return (
     <section className='space-y-3'>
       <h4 className='font-medium'>Correct pairs</h4>
@@ -223,12 +228,12 @@ function MatchingPairFields({
               {textFromDocument(leftElement.label) || 'Empty left item'}
             </p>
             <Select
-              value={currentPair?.rightId ?? UNASSIGNED_MATCHING_PAIR}
+              value={currentPair?.rightId ?? unassignedValue}
               onValueChange={(rightId) =>
                 onChange((current) => {
                   if (current.kind !== 'MATCHING') return current
                   if (
-                    rightId !== UNASSIGNED_MATCHING_PAIR &&
+                    rightId !== unassignedValue &&
                     current.solution.pairs.some(
                       (pair) =>
                         pair.leftId !== leftElement.elementId &&
@@ -239,7 +244,7 @@ function MatchingPairFields({
                   const pairs = current.solution.pairs.filter(
                     (pair) => pair.leftId !== leftElement.elementId
                   )
-                  if (rightId !== UNASSIGNED_MATCHING_PAIR)
+                  if (rightId !== unassignedValue)
                     pairs.push({ leftId: leftElement.elementId, rightId })
                   return { ...current, solution: { pairs } }
                 })
@@ -251,9 +256,7 @@ function MatchingPairFields({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={UNASSIGNED_MATCHING_PAIR}>
-                  Unassigned
-                </SelectItem>
+                <SelectItem value={unassignedValue}>Unassigned</SelectItem>
                 {question.configuration.right.map((rightElement) => (
                   <SelectItem
                     key={rightElement.elementId}

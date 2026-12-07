@@ -3,8 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   type LearningQuestion,
   createEmptyGapsQuestion,
-  documentFromText,
 } from '../../model/learning-content'
+import {
+  createSelectGapQuestion,
+  createTextGapQuestion,
+} from '../../model/learning-gaps.test-fixtures'
 import { GapsQuestionFields } from './gaps-question-fields'
 
 describe('GapsQuestionFields', () => {
@@ -56,30 +59,7 @@ describe('GapsQuestionFields', () => {
   })
 
   it('should_remove_gap_settings_when_its_prompt_marker_is_deleted', () => {
-    const question = createEmptyGapsQuestion()
-    const gapQuestion = {
-      ...question,
-      prompt: {
-        schemaVersion: 1 as const,
-        type: 'doc' as const,
-        content: [
-          {
-            type: 'paragraph' as const,
-            content: [
-              { type: 'text' as const, text: 'I ' },
-              { type: 'gap' as const, gapId: 'gap-1' },
-              { type: 'text' as const, text: ' call.' },
-            ],
-          },
-        ],
-      },
-      configuration: { gaps: [{ gapId: 'gap-1', mode: 'TEXT' as const }] },
-      solution: {
-        gaps: [
-          { gapId: 'gap-1', mode: 'TEXT' as const, acceptedAnswers: ['will'] },
-        ],
-      },
-    }
+    const gapQuestion = createTextGapQuestion()
     const onChange =
       vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
     render(<GapsQuestionFields question={gapQuestion} onChange={onChange} />)
@@ -106,37 +86,7 @@ describe('GapsQuestionFields', () => {
   })
 
   it('should_preserve_the_correct_option_when_a_gap_option_moves', () => {
-    const question = createEmptyGapsQuestion()
-    const selectGapQuestion = {
-      ...question,
-      prompt: {
-        schemaVersion: 1 as const,
-        type: 'doc' as const,
-        content: [
-          {
-            type: 'paragraph' as const,
-            content: [{ type: 'gap' as const, gapId: 'gap-1' }],
-          },
-        ],
-      },
-      configuration: {
-        gaps: [
-          {
-            gapId: 'gap-1',
-            mode: 'SELECT' as const,
-            options: [
-              { optionId: 'opt-a', label: documentFromText('will') },
-              { optionId: 'opt-b', label: documentFromText('would') },
-            ],
-          },
-        ],
-      },
-      solution: {
-        gaps: [
-          { gapId: 'gap-1', mode: 'SELECT' as const, correctOptionId: 'opt-b' },
-        ],
-      },
-    }
+    const selectGapQuestion = createSelectGapQuestion()
     const onChange =
       vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
     render(
@@ -152,9 +102,9 @@ describe('GapsQuestionFields', () => {
     const gap = reordered.configuration.gaps[0]
     expect(
       gap?.mode === 'SELECT' && gap.options.map(({ optionId }) => optionId)
-    ).toEqual(['opt-b', 'opt-a'])
+    ).toEqual(['option-2', 'option-1'])
     expect(reordered.solution.gaps[0]).toMatchObject({
-      correctOptionId: 'opt-b',
+      correctOptionId: 'option-2',
     })
   })
 })
