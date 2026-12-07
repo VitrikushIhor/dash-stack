@@ -4,6 +4,12 @@ import type {
   LearningMaterialList,
 } from '../model/learning-topic-player.schema'
 
+const headingTags: Readonly<Record<number, 'h2' | 'h3' | 'h4'>> = {
+  1: 'h2',
+  2: 'h3',
+  3: 'h4',
+}
+
 function renderInlineNode(node: LearningMaterialInlineNode, key: string) {
   if (node.type === 'hardBreak') return <br key={key} />
 
@@ -71,7 +77,7 @@ function renderMaterialBlock(block: LearningMaterialBlock, index: number) {
     case 'paragraph':
       return renderParagraph(block, key)
     case 'heading': {
-      const Tag = block.level === 1 ? 'h2' : block.level === 2 ? 'h3' : 'h4'
+      const Tag = headingTags[block.level]
       return (
         <Tag key={key} className='text-xl font-semibold'>
           {block.content.map((node, nodeIndex) =>

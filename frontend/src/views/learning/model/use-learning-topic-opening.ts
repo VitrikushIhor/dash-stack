@@ -77,11 +77,11 @@ export function useLearningTopicOpening(
       .then((response) => {
         if (isActive()) setOpened(response)
       })
-      .catch((failure: unknown) => {
-        if (isLearningOpeningTicketExpired(failure)) ticketRef.current = null
+      .catch((error_: unknown) => {
+        if (isLearningOpeningTicketExpired(error_)) ticketRef.current = null
         if (isActive())
           setError(
-            learningErrorMessage(failure, 'The topic could not be opened.')
+            learningErrorMessage(error_, 'The topic could not be opened.')
           )
       })
   }, [begin, isActive])

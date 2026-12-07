@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { buildLearningTestResultHref } from './learning-result-route'
+import {
+  buildLearningTestHref,
+  buildLearningTestResultHref,
+} from './learning-result-route'
+
+describe('buildLearningTestHref', () => {
+  it('should_open_an_embedded_test_from_its_topic', () => {
+    expect(buildLearningTestHref('test 1', 'topic 1')).toBe(
+      '/learning/topics/topic%201/exercises/test%201'
+    )
+  })
+
+  it('should_open_a_standalone_test_without_topic_context', () => {
+    expect(buildLearningTestHref('test 1')).toBe('/learning/tests/test%201')
+  })
+})
 
 describe('buildLearningTestResultHref', () => {
   it('should_preserve_the_topic_context_for_an_embedded_test_result', () => {

@@ -44,15 +44,15 @@ const materialHeadingSchema = z
   })
   .strict()
 
-type MaterialList = {
+export type LearningMaterialList = {
   type: 'bulletList' | 'orderedList'
   content: {
     type: 'listItem'
-    content: (z.infer<typeof materialParagraphSchema> | MaterialList)[]
+    content: (z.infer<typeof materialParagraphSchema> | LearningMaterialList)[]
   }[]
 }
 
-const materialListSchema: z.ZodType<MaterialList> = z.lazy(() => {
+const materialListSchema: z.ZodType<LearningMaterialList> = z.lazy(() => {
   const listItemSchema = z
     .object({
       type: z.literal('listItem'),
@@ -148,7 +148,6 @@ export type LearningTopicPlayerContent = z.infer<
 export type LearningTopicPlayerExercise =
   LearningTopicPlayerContent['exercises'][number]
 export type LearningMaterialBlock = z.infer<typeof materialBlockSchema>
-export type LearningMaterialList = MaterialList
 export type LearningMaterialInlineNode = z.infer<
   typeof materialInlineNodeSchema
 >

@@ -14,8 +14,8 @@ export function observeLearningOpening<T>(
       if (observer.isMounted() && observer.isActive())
         observer.onSuccess(response)
     })
-    .catch((failure: unknown) => {
+    .catch((error_: unknown) => {
       if (observer.isMounted() && observer.isActive())
-        observer.onFailure(failure)
+        observer.onFailure(error_)
     })
 }
