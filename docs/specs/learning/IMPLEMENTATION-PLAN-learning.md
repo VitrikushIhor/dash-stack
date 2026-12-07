@@ -1,7 +1,7 @@
 # Learning Tests and Topics — Implementation Plan
 
 - Created: 2026-10-07
-- Updated: 2026-12-05
+- Updated: 2026-12-07
 - Status: Standalone single-choice test flow implemented and merged in PR #44; remaining v1 scope is in progress
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture proposal: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
@@ -15,6 +15,14 @@ Deliver the agreed module in complete, testable increments. First finalize contr
 In: every v1 requirement in the specification, including images, all question types, platform roles, and deletion choices. Out: courses, organizations, personal history/progress UI, audio, AI, REST migration, and a configurable role builder. An intermediate working slice is not completion of v1.
 
 The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exact first backend/schema approval scope, deferred frontend environment prerequisite and remaining engineering checks.
+
+## Current implementation notes
+
+- The single-choice backend and frontend vertical flow is merged to `dev`.
+- The TEXT backend increment is in review as PR #46 on `feat/learning-text-answer`: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Backend unit/type/lint/build checks and the isolated PostgreSQL integration CI job pass; Antigravity QA passed the focused use-case (15 tests) and GraphQL integration suite (22 tests). Local PostgreSQL verification remains unconfigured because `LEARNING_TEST_DATABASE_URL` is absent from this checkout.
+- TEXT authoring and learner UI, then the remaining question kinds, topics/copies/media, moderation, discovery and release verification are still outstanding. A backend-only TEXT increment does not make the question type usable end to end.
+
+These notes describe delivered or in-progress slices and do not mark a plan phase complete until its full exit evidence is met.
 
 ## Execution checklist
 

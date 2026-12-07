@@ -1,11 +1,14 @@
 import { BadRequestException } from '@common/exceptions/domain.exception';
-import { type SingleChoiceAnswer } from '../../domain/questions/single-choice.types';
+import { z } from 'zod';
+import type { LearningQuestionAnswer } from '../../domain/questions/learning-question-answer.types';
 import { parseSingleChoiceAnswer } from './single-choice-answer.schema';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { parseTextAnswer } from './text-answer.schema';
 
 const MAX_ANSWERS = 100;
 
-export function parseLearningTestAnswers(input: unknown): readonly SingleChoiceAnswer[] {
+export function parseLearningTestAnswers(input: unknown): readonly LearningQuestionAnswer[] {
   if (!Array.isArray(input)) {
     throw new BadRequestException(LEARNING_ERRORS.INVALID_ANSWERS_ARRAY);
   }
@@ -14,5 +17,10 @@ export function parseLearningTestAnswers(input: unknown): readonly SingleChoiceA
     throw new BadRequestException(LEARNING_ERRORS.TOO_MANY_ANSWERS(MAX_ANSWERS));
   }
 
-  return input.map((answer) => parseSingleChoiceAnswer(answer));
+  return input.map((answer) => {
+    const record = z.record(z.string(), z.unknown()).safeParse(answer);
+    return record.success && record.data.kind === QUESTION_TYPE.TEXT
+      ? parseTextAnswer(answer)
+      : parseSingleChoiceAnswer(answer);
+  });
 }

@@ -1,5 +1,6 @@
 import { BadRequestException } from '../../../../common/exceptions/domain.exception';
 import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 
 function document(text = '') {
@@ -39,6 +40,98 @@ describe('parseLearningTestDraft', () => {
 
     expect(parseLearningTestDraft(input)).toEqual(input);
     expect(parseLearningTestDraft(emptyDraft)).toEqual(emptyDraft);
+  });
+
+  it('should_preserve_incomplete_text_answers_and_normalized_duplicates_in_a_draft', () => {
+    const textQuestion = {
+      questionId: 'q-text',
+      kind: QUESTION_TYPE.TEXT,
+      prompt: document('Write the negative form.'),
+      configuration: {},
+      solution: { acceptedAnswers: ['', 'Will', ' will '] },
+      explanation: document(),
+    };
+    const input = {
+      ...emptyDraft,
+      groups: [{ ...group('g'), questions: [textQuestion] }],
+    };
+
+    expect(parseLearningTestDraft(input).groups[0]?.questions[0]).toEqual(textQuestion);
+  });
+
+  it('should_allow_up_to_20_text_answer_alternatives_in_a_draft', () => {
+    const textQuestion = {
+      questionId: 'q-text',
+      kind: QUESTION_TYPE.TEXT,
+      prompt: document('Write the answer.'),
+      configuration: {},
+      solution: { acceptedAnswers: Array.from({ length: 20 }, (_, index) => `answer ${index}`) },
+      explanation: document(),
+    };
+
+    expect(() =>
+      parseLearningTestDraft({
+        ...emptyDraft,
+        groups: [{ ...group('g'), questions: [textQuestion] }],
+      }),
+    ).not.toThrow();
+  });
+
+  it('should_reject_more_than_20_text_answer_alternatives_in_a_draft', () => {
+    const textQuestion = {
+      questionId: 'q-text',
+      kind: QUESTION_TYPE.TEXT,
+      prompt: document('Write the answer.'),
+      configuration: {},
+      solution: { acceptedAnswers: Array.from({ length: 21 }, (_, index) => `answer ${index}`) },
+      explanation: document(),
+    };
+
+    expect(() =>
+      parseLearningTestDraft({
+        ...emptyDraft,
+        groups: [{ ...group('g'), questions: [textQuestion] }],
+      }),
+    ).toThrow(LEARNING_ERRORS.TOO_MANY_TEXT_ACCEPTED_ANSWERS);
+  });
+
+  it.each([
+    { reason: 'nul', text: '\u0000' },
+    { reason: 'unpaired_high_surrogate', text: '\ud800' },
+    { reason: 'unpaired_low_surrogate', text: '\udfff' },
+  ])('should_reject_unpersistable_text_alternative_$reason', ({ text }) => {
+    const textQuestion = {
+      questionId: 'q-text',
+      kind: QUESTION_TYPE.TEXT,
+      prompt: document('Write the answer.'),
+      configuration: {},
+      solution: { acceptedAnswers: [text] },
+      explanation: document(),
+    };
+
+    expect(() =>
+      parseLearningTestDraft({
+        ...emptyDraft,
+        groups: [{ ...group('g'), questions: [textQuestion] }],
+      }),
+    ).toThrow(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
+  });
+
+  it('should_count_text_answer_limits_in_graphemes_and_reject_overflow', () => {
+    const textQuestion = {
+      questionId: 'q-text',
+      kind: QUESTION_TYPE.TEXT,
+      prompt: document('Write the answer.'),
+      configuration: {},
+      solution: { acceptedAnswers: ['😀'.repeat(501)] },
+      explanation: document(),
+    };
+    const input = {
+      ...emptyDraft,
+      groups: [{ ...group('g'), questions: [textQuestion] }],
+    };
+
+    expect(() => parseLearningTestDraft(input)).toThrow(BadRequestException);
   });
 
   it('should_preserve_order_and_return_decoded_objects_when_groups_contain_questions', () => {

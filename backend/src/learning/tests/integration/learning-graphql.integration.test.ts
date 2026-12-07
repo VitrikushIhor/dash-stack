@@ -168,7 +168,10 @@ describe('Learning GraphQL operations', () => {
 
   it('should_issue_a_submission_ticket_and_forward_the_whole_answer_snapshot', async () => {
     issueSubmissionTicketExecute.mockReturnValue({ ticket: 'submit-ticket' });
-    const answers = [{ questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' }];
+    const answers = [
+      { questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' },
+      { questionId: 'q2', kind: 'TEXT', text: ' learner answer ' },
+    ];
 
     const response = await execute(
       'mutation SubmitTicket($answers: LearningJSON!) { issueLearningTestSubmissionTicket(openingId: "opening-1", answers: $answers) { ticket } }',
@@ -231,7 +234,10 @@ describe('Learning GraphQL operations', () => {
       score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
       questions: [],
     });
-    const answers = [{ questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' }];
+    const answers = [
+      { questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' },
+      { questionId: 'q2', kind: 'TEXT', text: ' learner answer ' },
+    ];
 
     const response = await execute(
       'mutation Submit($answers: LearningJSON!) { submitLearningTest(openingId: "opening-2", ticket: "ticket", openingCapability: "opening-secret", answers: $answers) { attemptId resultCapability score } }',

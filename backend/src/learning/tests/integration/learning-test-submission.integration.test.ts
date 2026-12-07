@@ -23,6 +23,7 @@ import { OpenLearningTestUseCase } from '../../application/use-cases/open-learni
 import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
 import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error('LEARNING_TEST_DATABASE_URL is required');
@@ -68,6 +69,29 @@ const content = {
     },
   ],
 } as const;
+const textContent = {
+  schemaVersion: 1,
+  title: 'Text submission test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: 'First group',
+      instruction: doc('Answer'),
+      material: doc('Read'),
+      questions: [
+        {
+          questionId: 'question-text',
+          kind: QUESTION_TYPE.TEXT,
+          prompt: doc('Write the negative form of do.'),
+          configuration: {},
+          solution: { acceptedAnswers: ["don't", 'do not'] },
+          explanation: doc('Both alternatives are accepted.'),
+        },
+      ],
+    },
+  ],
+} satisfies LearningTestDraftContent;
 const answers = [
   { questionId: 'question-1', kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId: 'a' },
 ] as const;
@@ -80,6 +104,7 @@ describe('Learning test submission PostgreSQL', () => {
   let submitter: SubmitLearningTestUseCase;
   let resultReader: GetLearningTestResultUseCase;
   const issuer = new IssueLearningTestSubmissionTicketUseCase(tickets);
+  let ownerId: string;
   let testId: string;
 
   beforeAll(async () => {
@@ -101,7 +126,7 @@ describe('Learning test submission PostgreSQL', () => {
   afterAll(async () => database?.close());
 
   beforeEach(async () => {
-    const ownerId = randomUUID();
+    ownerId = randomUUID();
     testId = randomUUID();
     const lineageId = randomUUID();
     await prisma.user.create({ data: { id: ownerId, email: `${ownerId}@example.test` } });
@@ -154,6 +179,60 @@ describe('Learning test submission PostgreSQL', () => {
     expect(first.expiresAt.getTime() - first.submittedAt.getTime()).toBe(24 * 60 * 60 * 1000);
     expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
     expect(await prisma.learningReceipt.count({ where: { operationName: 'SUBMIT_TEST' } })).toBe(1);
+  });
+
+  it('should_save_publish_submit_and_read_a_text_answer_without_leaking_the_solution_to_the_player', async () => {
+    const draft = await new PrismaLearningTestDraftRepository(prisma).saveOwnedDraft({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: 1,
+      content: textContent,
+    });
+    await new PrismaLearningTestPublicationRepository(prisma).publishOwnedTest({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: draft.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TEST', testId, revision: draft.revision },
+        ownerId,
+      ),
+    });
+
+    const opened = await openGuest();
+    expect(opened.content.groups[0]?.questions[0]).toEqual({
+      questionId: 'question-text',
+      kind: QUESTION_TYPE.TEXT,
+      prompt: doc('Write the negative form of do.'),
+    });
+    const textAnswers = [
+      {
+        questionId: 'question-text',
+        kind: QUESTION_TYPE.TEXT,
+        text: '  DO NOT  ',
+      },
+    ] as const;
+    const ticket = issuer.execute({ openingId: opened.openingId, answers: textAnswers }).ticket;
+    const submitted = await submitter.execute({
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers: textAnswers,
+      ticket,
+    });
+    const result = await resultReader.execute({
+      attemptId: submitted.attemptId,
+      resultCapability: submitted.resultCapability ?? undefined,
+    });
+
+    expect(result.score).toEqual({ earnedPoints: 1, maxPoints: 1, percentage: 100 });
+    expect(result.questions[0]).toMatchObject({
+      kind: QUESTION_TYPE.TEXT,
+      text: '  DO NOT  ',
+      acceptedAnswers: ["don't", 'do not'],
+      isCorrect: true,
+    });
+    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('solution');
+    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('explanation');
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
   });
 
   it('should_reject_a_new_submit_operation_for_an_already_completed_opening', async () => {

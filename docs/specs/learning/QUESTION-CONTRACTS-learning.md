@@ -1,9 +1,9 @@
 # Learning — Question, Answer and Result Contracts
 
 - Date: 2026-10-09
-- Updated: 2026-10-12 (normalization, duplicate answers and publication minima agreed)
+- Updated: 2026-12-07 (TEXT backend support under review)
 - Status: Contract proposal; agreed product rules distinguished from remaining decisions
-- Implementation: Documentation only; no runtime types, GraphQL schema or database changes
+- Implementation: `SINGLE_CHOICE` is implemented. TEXT backend support is in review; `MULTIPLE_CHOICE`, GAPS, MATCHING, and the TEXT authoring/player UI remain unimplemented.
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
 - Persistence proposal: [Schema and dependencies](SCHEMA-AND-DEPENDENCIES-learning.md)
@@ -21,7 +21,9 @@ The user confirmed on 2026-10-09:
 
 Also confirmed on 2026-10-12: canonically equivalent composed/decomposed letters compare equally; normalized duplicate accepted text answers must be corrected before publication while drafts remain saveable; publication requires at least two choice options, two matching pairs and one gap in a gap question.
 
-Whole-test submission, zero for skipped units, exact-set multiple choice, one point per gap/pair, and post-submission explanations remain unchanged. This document proposes concrete field shapes; it does not finalize the rich-document node schema or transport SDL. Rendered-text extraction and grapheme counting are specified in the feature and schema contracts. Author drafts use explicit saving and the conflict flow in the feature specification.
+On 2026-12-05, the user approved the TEXT persistence shape below: `configuration: {}` and `solution: { acceptedAnswers: string[] }`, with no more than 20 accepted alternatives per question. Draft saves preserve incomplete and duplicate alternatives; publication rejects blank and normalized duplicates. A learner submits `{ questionId, kind: "TEXT", text }`.
+
+Whole-test submission, zero for skipped units, exact-set multiple choice, one point per gap/pair, and post-submission explanations remain unchanged. Other concrete field shapes remain proposals; the rich-document node schema and transport SDL are not finalized here. Rendered-text extraction and grapheme counting are specified in the feature and schema contracts. Author drafts use explicit saving and the conflict flow in the feature specification.
 
 ## 2. Separate boundaries
 
