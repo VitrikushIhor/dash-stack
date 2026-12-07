@@ -12,6 +12,9 @@ export function LearningTestsPage() {
       <Button asChild>
         <Link href='/learning/tests/new'>Create a test</Link>
       </Button>
+      <Button asChild variant='outline'>
+        <Link href='/learning/topics'>Browse topics</Link>
+      </Button>
     </main>
   )
 }

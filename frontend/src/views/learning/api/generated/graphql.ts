@@ -11,6 +11,11 @@ export type Incremental<T> =
 
 export type LearningTestVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
 
+export type LearningTopicCatalogEnglishLevelFilter =
+  'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'NONE'
+
+export type LearningTopicCatalogSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
+
 export type CreateLearningTestMutationVariables = Exact<{
   [key: string]: never
 }>
@@ -167,6 +172,30 @@ export type LatestLearningTestResultQuery = {
     score: unknown
     questions: unknown
   } | null
+}
+
+export type LearningTopicCatalogQueryVariables = Exact<{
+  search: string
+  englishLevel?: LearningTopicCatalogEnglishLevelFilter | null | undefined
+  sort: LearningTopicCatalogSort
+  page: number
+  pageSize: number
+}>
+
+export type LearningTopicCatalogQuery = {
+  learningTopicCatalog: {
+    totalCount: number
+    page: number
+    pageSize: number
+    items: Array<{
+      topicId: string
+      title: string
+      description: string
+      englishLevel: string | null
+      publishedAt: string
+      pageOpenCount: number
+    }>
+  }
 }
 
 export type IssueLearningTopicOpeningTicketMutationVariables = Exact<{
@@ -424,6 +453,32 @@ export const LatestLearningTestResultDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LatestLearningTestResultQuery,
   LatestLearningTestResultQueryVariables
+>
+export const LearningTopicCatalogDocument = new TypedDocumentString(`
+    query LearningTopicCatalog($search: String!, $englishLevel: LearningTopicCatalogEnglishLevelFilter, $sort: LearningTopicCatalogSort!, $page: Int!, $pageSize: Int!) {
+  learningTopicCatalog(
+    search: $search
+    englishLevel: $englishLevel
+    sort: $sort
+    page: $page
+    pageSize: $pageSize
+  ) {
+    items {
+      topicId
+      title
+      description
+      englishLevel
+      publishedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningTopicCatalogQuery,
+  LearningTopicCatalogQueryVariables
 >
 export const IssueLearningTopicOpeningTicketDocument = new TypedDocumentString(`
     mutation IssueLearningTopicOpeningTicket($topicId: ID!) {
