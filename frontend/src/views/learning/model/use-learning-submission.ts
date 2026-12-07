@@ -15,6 +15,13 @@ import {
   isLearningReceiptExpired,
   learningErrorMessage,
 } from './learning-errors'
+import {
+  MAX_TEXT_ANSWER_GRAPHEMES,
+  countTextAnswerGraphemes,
+  hasAnswerValue,
+  isPersistableTextAnswer,
+  readAnswerValue,
+} from './learning-text-answer'
 import type { OpenedLearningTest } from './use-learning-opening'
 
 export function useLearningSubmission({
@@ -65,6 +72,30 @@ export function useLearningSubmission({
       (Date.now() >= Date.parse(opened.expiresAt) && operation === null)
     )
       return
+    const invalidTextAnswer = opened.content.groups
+      .flatMap((group) => group.questions)
+      .find(
+        (question) =>
+          question.kind === 'TEXT' &&
+          (!isPersistableTextAnswer(
+            readAnswerValue(answers, question.questionId)
+          ) ||
+            countTextAnswerGraphemes(
+              readAnswerValue(answers, question.questionId)
+            ) > MAX_TEXT_ANSWER_GRAPHEMES)
+      )
+    if (invalidTextAnswer) {
+      const message =
+        invalidTextAnswer.kind === 'TEXT' &&
+        !isPersistableTextAnswer(
+          readAnswerValue(answers, invalidTextAnswer.questionId)
+        )
+          ? 'A text answer contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.'
+          : `Text answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+      setTicketError(message)
+      toast.error(message)
+      return
+    }
     busyRef.current = true
     setTicketError(null)
     if (operation) {
@@ -73,11 +104,21 @@ export function useLearningSubmission({
     }
     setIsIssuingTicket(true)
     const snapshot: LearningAnswer[] = opened.content.groups.flatMap((group) =>
-      group.questions.map((question) => ({
-        questionId: question.questionId,
-        kind: 'SINGLE_CHOICE',
-        selectedOptionId: answers[question.questionId] ?? null,
-      }))
+      group.questions.map((question): LearningAnswer =>
+        question.kind === 'TEXT'
+          ? {
+              questionId: question.questionId,
+              kind: 'TEXT',
+              text: readAnswerValue(answers, question.questionId),
+            }
+          : {
+              questionId: question.questionId,
+              kind: 'SINGLE_CHOICE',
+              selectedOptionId: hasAnswerValue(answers, question.questionId)
+                ? (answers[question.questionId] ?? null)
+                : null,
+            }
+      )
     )
     try {
       const { ticket } = await ticketMutation.mutateAsync({

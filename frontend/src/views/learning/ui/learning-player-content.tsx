@@ -1,17 +1,24 @@
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
+import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningPlayerContent as PlayerContentModel,
   textFromDocument,
 } from '../model/learning-content'
+import {
+  MAX_TEXT_ANSWER_GRAPHEMES,
+  countTextAnswerGraphemes,
+  isPersistableTextAnswer,
+  readAnswerValue,
+} from '../model/learning-text-answer'
 
 export function LearningPlayerContent({
   content,
-  onChoose,
+  onAnswer,
   answers,
   disabled,
 }: {
   content: PlayerContentModel
-  onChoose: (questionId: string, optionId: string) => void
+  onAnswer: (questionId: string, answer: string) => void
   answers: Readonly<Record<string, string>>
   disabled: boolean
 }) {
@@ -45,6 +52,17 @@ export function LearningPlayerContent({
                 ) +
               questionIndex +
               1
+            const textAnswer =
+              question.kind === 'TEXT'
+                ? readAnswerValue(answers, question.questionId)
+                : ''
+            const textAnswerLength =
+              question.kind === 'TEXT'
+                ? countTextAnswerGraphemes(textAnswer)
+                : 0
+            const textAnswerTooLong =
+              textAnswerLength > MAX_TEXT_ANSWER_GRAPHEMES
+            const textAnswerPersistable = isPersistableTextAnswer(textAnswer)
             return (
               <fieldset
                 key={question.questionId}
@@ -54,32 +72,58 @@ export function LearningPlayerContent({
                 <legend className='font-medium whitespace-pre-wrap'>
                   {number}. {textFromDocument(question.prompt)}
                 </legend>
-                <RadioGroup
-                  aria-label={`Answer for question ${number}`}
-                  value={answers[question.questionId] ?? ''}
-                  disabled={disabled}
-                  onValueChange={(optionId) =>
-                    onChoose(question.questionId, optionId)
-                  }
-                >
-                  {question.options.map((option, index) => (
-                    <label
-                      key={option.optionId}
-                      htmlFor={`answer-${question.questionId}-${option.optionId}`}
-                      className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
+                {question.kind === 'SINGLE_CHOICE' ? (
+                  <RadioGroup
+                    aria-label={`Answer for question ${number}`}
+                    value={answers[question.questionId] ?? ''}
+                    disabled={disabled}
+                    onValueChange={(optionId) =>
+                      onAnswer(question.questionId, optionId)
+                    }
+                  >
+                    {question.options.map((option, index) => (
+                      <label
+                        key={option.optionId}
+                        htmlFor={`answer-${question.questionId}-${option.optionId}`}
+                        className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
+                      >
+                        <RadioGroupItem
+                          id={`answer-${question.questionId}-${option.optionId}`}
+                          className='mt-1'
+                          value={option.optionId}
+                        />
+                        <span className='whitespace-pre-wrap'>
+                          {String.fromCharCode(65 + index)}.{' '}
+                          {textFromDocument(option.label)}
+                        </span>
+                      </label>
+                    ))}
+                  </RadioGroup>
+                ) : (
+                  <div className='space-y-1'>
+                    <Textarea
+                      aria-label={`Text answer for question ${number}`}
+                      value={textAnswer}
+                      rows={2}
+                      onChange={(event) =>
+                        onAnswer(question.questionId, event.target.value)
+                      }
+                      placeholder='Type your answer'
+                    />
+                    <p
+                      className={`text-right text-xs ${textAnswerTooLong ? 'text-destructive' : 'text-muted-foreground'}`}
+                      role={textAnswerTooLong ? 'alert' : undefined}
                     >
-                      <RadioGroupItem
-                        id={`answer-${question.questionId}-${option.optionId}`}
-                        className='mt-1'
-                        value={option.optionId}
-                      />
-                      <span className='whitespace-pre-wrap'>
-                        {String.fromCharCode(65 + index)}.{' '}
-                        {textFromDocument(option.label)}
-                      </span>
-                    </label>
-                  ))}
-                </RadioGroup>
+                      {textAnswerLength}/{MAX_TEXT_ANSWER_GRAPHEMES}
+                      {textAnswerTooLong && ' · Maximum length exceeded'}
+                    </p>
+                    {!textAnswerPersistable && (
+                      <p role='alert' className='text-destructive text-xs'>
+                        Remove unsupported NUL or invalid Unicode characters.
+                      </p>
+                    )}
+                  </div>
+                )}
               </fieldset>
             )
           })}

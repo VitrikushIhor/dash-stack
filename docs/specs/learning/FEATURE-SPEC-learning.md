@@ -1,9 +1,9 @@
 # Learning Tests and Topics — Feature Specification
 
 - Version: v0.8
-- Updated: 2026-10-12
-- Status: Agreed product baseline; implementation details remain open
-- Implementation: Not started
+- Updated: 2026-12-05
+- Status: Agreed product baseline; v1 implementation is in progress
+- Implementation: Standalone single-choice test flow merged in PR #44; remaining v1 scope is tracked in the [implementation plan](IMPLEMENTATION-PLAN-learning.md)
 - Architecture: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
 - Delivery: [Implementation plan](IMPLEMENTATION-PLAN-learning.md)
 - Question contracts: [Author, player, answers and results](QUESTION-CONTRACTS-learning.md)
