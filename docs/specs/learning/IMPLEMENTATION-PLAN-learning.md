@@ -19,8 +19,8 @@ The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exa
 ## Current implementation notes
 
 - The single-choice backend and frontend vertical flow is merged to `dev`.
-- The TEXT backend increment is in review as PR #46 on `feat/learning-text-answer`: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Backend unit/type/lint/build checks and the isolated PostgreSQL integration CI job pass; Antigravity QA passed the focused use-case (15 tests) and GraphQL integration suite (22 tests). Local PostgreSQL verification remains unconfigured because `LEARNING_TEST_DATABASE_URL` is absent from this checkout.
-- TEXT authoring and learner UI, then the remaining question kinds, topics/copies/media, moderation, discovery and release verification are still outstanding. A backend-only TEXT increment does not make the question type usable end to end.
+- The TEXT backend increment merged to `dev` through PR #46: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Backend unit/type/lint/build checks and the isolated PostgreSQL integration CI job passed; Antigravity QA passed the focused use-case (15 tests) and GraphQL integration suite (22 tests). Local PostgreSQL verification remains unconfigured because `LEARNING_TEST_DATABASE_URL` is absent from this checkout.
+- The TEXT frontend increment is in review as PR #47 from `feat/learning-text-answer-frontend`, now targeting `dev`: authoring, player, submission and result flows. Its previous validation passed 227 frontend test files / 1,019 tests, frontend validation and production build; Antigravity QA on the updated head passed 4 focused files / 38 tests. No live browser-to-backend test was run. `MULTIPLE_CHOICE`, GAPS and MATCHING, topics/copies/media, moderation, discovery and full release verification remain outstanding.
 
 These notes describe delivered or in-progress slices and do not mark a plan phase complete until its full exit evidence is met.
 
@@ -30,7 +30,7 @@ These notes describe delivered or in-progress slices and do not mark a plan phas
 - [x] 2. Review and implement the initial schema/dependency/CI scope in the merged Learning foundation. Future schema, dependency, or infrastructure changes still require their own approval.
 - [x] 3. Integrate GraphQL, session handling, and the same-origin frontend transport for the standalone test flow.
 - [x] 4. Deliver the standalone single-choice flow: create/save/publish, open, submit once, and read the result. The main browser path passed manual QA; expiry-boundary browser cases remain untested, so this is not a v1 release sign-off.
-- [ ] 5. Complete all question types and the authoring experience. The current builder/player/scoring support is single choice; multiple choice, text, gaps, and matching remain.
+- [ ] 5. Complete all question types and the authoring experience. `SINGLE_CHOICE` and TEXT backend support are implemented; TEXT authoring/player/results are in PR #47. `MULTIPLE_CHOICE`, GAPS, MATCHING and remaining shared authoring capabilities are still outstanding.
 - [ ] 6. Implement topic authoring, independent copies, protected media, and atomic topic publication. The database schema foundation exists, but these workflows are not implemented.
 - [ ] 7. Implement platform role operations, moderation, deletion, account-deletion integration, and retention cleanup. Schema foundations and access checks do not complete these workflows.
 - [ ] 8. Complete paginated discovery/catalogs, topic counters, and release verification. Standalone test opening counts exist; catalog, Learning-specific Playwright coverage, and full v1 release evidence remain.

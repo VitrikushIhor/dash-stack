@@ -136,7 +136,14 @@ export function useLearningPlayer(
     },
     chooseAnswer: (questionId: string, optionId: string) => {
       if (submission.canEdit() && !result && !deadlineReached)
-        setAnswers((current) => ({ ...current, [questionId]: optionId }))
+        setAnswers((current) => {
+          if (optionId === '') {
+            const remaining = { ...current }
+            delete remaining[questionId]
+            return remaining
+          }
+          return { ...current, [questionId]: optionId }
+        })
     },
     startAgain,
     clearAnswers,

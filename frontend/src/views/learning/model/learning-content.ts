@@ -56,6 +56,17 @@ export function createEmptyQuestion(): LearningQuestion {
   }
 }
 
+export function createEmptyTextQuestion(): LearningQuestion {
+  return {
+    questionId: crypto.randomUUID(),
+    kind: 'TEXT',
+    prompt: emptyDocument(),
+    configuration: {},
+    solution: { acceptedAnswers: [''] },
+    explanation: emptyDocument(),
+  }
+}
+
 export function createEmptyGroup(): LearningGroup {
   return {
     groupId: crypto.randomUUID(),
@@ -78,6 +89,9 @@ export function createEmptyDraft(): LearningDraft {
 export function duplicateQuestion(
   question: LearningQuestion
 ): LearningQuestion {
+  if (question.kind === 'TEXT') {
+    return { ...structuredClone(question), questionId: crypto.randomUUID() }
+  }
   const optionIds = new Map(
     question.options.map(
       (option) => [option.optionId, crypto.randomUUID()] as const
