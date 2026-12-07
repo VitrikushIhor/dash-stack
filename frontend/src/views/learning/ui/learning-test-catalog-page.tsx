@@ -81,6 +81,9 @@ export function LearningTestCatalogPage() {
           <Button asChild variant='outline'>
             <Link href='/learning/topics'>Browse topics</Link>
           </Button>
+          <Button asChild variant='outline'>
+            <Link href='/learning/tests/mine'>My tests</Link>
+          </Button>
         </div>
       </header>
 
