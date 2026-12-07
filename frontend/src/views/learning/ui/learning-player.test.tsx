@@ -22,6 +22,10 @@ import {
   createCorrectMixedGapsResult,
   mixedGapsContent,
 } from '../model/learning-gaps-test-fixtures'
+import {
+  createMatchingResult,
+  matchingPlayerContent,
+} from '../model/learning-matching-test-fixtures'
 import { LearningPlayer } from './learning-player'
 
 type OpenedTest = {
@@ -99,239 +103,76 @@ vi.mock('../api/learning-api', () => ({
   },
 }))
 
-const playerContent = {
-  schemaVersion: 1,
-  title: 'Starter test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'SINGLE_CHOICE',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Choose one' }],
-              },
-            ],
-          },
-          options: [
-            {
-              optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
-            },
-            {
-              optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
+type PlayerQuestion =
+  LearningPlayerContent['groups'][number]['questions'][number]
 
-const multipleChoiceContent = {
+const emptyDocument: LearningPlayerContent['groups'][number]['instruction'] = {
   schemaVersion: 1,
-  title: 'Multiple choice test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'MULTIPLE_CHOICE',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Choose all correct answers' }],
-              },
-            ],
-          },
-          options: [
-            {
-              optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
-            },
-            {
-              optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
+  type: 'doc',
+  content: [],
+}
 
-const textContent = {
-  schemaVersion: 1,
-  title: 'Text test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'TEXT',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Write the answer' }],
-              },
-            ],
-          },
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
+function textDocument(
+  text: string
+): LearningPlayerContent['groups'][number]['instruction'] {
+  return {
+    schemaVersion: 1,
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  }
+}
 
-const matchingContent = {
-  schemaVersion: 1,
-  title: 'Matching test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'MATCHING',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Match each item' }],
-              },
-            ],
-          },
-          configuration: {
-            left: [
-              {
-                elementId: 'left-1',
-                label: {
-                  schemaVersion: 1,
-                  type: 'doc',
-                  content: [
-                    {
-                      type: 'paragraph',
-                      content: [{ type: 'text', text: 'One' }],
-                    },
-                  ],
-                },
-              },
-              {
-                elementId: 'left-2',
-                label: {
-                  schemaVersion: 1,
-                  type: 'doc',
-                  content: [
-                    {
-                      type: 'paragraph',
-                      content: [{ type: 'text', text: 'Two' }],
-                    },
-                  ],
-                },
-              },
-            ],
-            right: [
-              {
-                elementId: 'right-1',
-                label: {
-                  schemaVersion: 1,
-                  type: 'doc',
-                  content: [
-                    {
-                      type: 'paragraph',
-                      content: [{ type: 'text', text: 'First' }],
-                    },
-                  ],
-                },
-              },
-              {
-                elementId: 'right-2',
-                label: {
-                  schemaVersion: 1,
-                  type: 'doc',
-                  content: [
-                    {
-                      type: 'paragraph',
-                      content: [{ type: 'text', text: 'Second' }],
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
+function createPlayerContent(
+  title: string,
+  question: PlayerQuestion
+): LearningPlayerContent {
+  return {
+    schemaVersion: 1,
+    title,
+    description: '',
+    groups: [
+      {
+        groupId: 'group-1',
+        title: '',
+        instruction: emptyDocument,
+        material: emptyDocument,
+        questions: [question],
+      },
+    ],
+  }
+}
+
+function createChoiceQuestion(
+  kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE',
+  prompt: string
+) {
+  const question = {
+    questionId: 'question-1',
+    prompt: textDocument(prompt),
+    options: [
+      { optionId: 'option-1', label: textDocument('First') },
+      { optionId: 'option-2', label: textDocument('Second') },
+    ],
+  }
+  return kind === 'SINGLE_CHOICE'
+    ? { ...question, kind: 'SINGLE_CHOICE' as const }
+    : { ...question, kind: 'MULTIPLE_CHOICE' as const }
+}
+
+const playerContent = createPlayerContent(
+  'Starter test',
+  createChoiceQuestion('SINGLE_CHOICE', 'Choose one')
+)
+const multipleChoiceContent = createPlayerContent(
+  'Multiple choice test',
+  createChoiceQuestion('MULTIPLE_CHOICE', 'Choose all correct answers')
+)
+const textContent = createPlayerContent('Text test', {
+  questionId: 'question-1',
+  kind: 'TEXT',
+  prompt: textDocument('Write the answer'),
+})
+const matchingContent = matchingPlayerContent
 
 const submittedResult = {
   attemptId: 'attempt-1',
@@ -401,41 +242,12 @@ const gapsResult = createCorrectMixedGapsResult({
   resultCapability: 'guest-result-capability',
 })
 
-const matchingResult = {
+const matchingResult = createMatchingResult({
   attemptId: 'attempt-matching',
   resultCapability: 'guest-result-capability',
   submittedAt: new Date().toISOString(),
   expiresAt,
-  content: matchingContent,
-  score: { earnedPoints: 1, maxPoints: 2, percentage: 50 },
-  questions: [
-    {
-      questionId: 'question-1',
-      kind: 'MATCHING',
-      pairs: [
-        {
-          leftId: 'left-1',
-          selectedRightId: 'right-1',
-          correctRightId: 'right-1',
-          isCorrect: true,
-          earnedPoints: 1,
-          maxPoints: 1,
-        },
-        {
-          leftId: 'left-2',
-          selectedRightId: null,
-          correctRightId: 'right-2',
-          isCorrect: false,
-          earnedPoints: 0,
-          maxPoints: 1,
-        },
-      ],
-      earnedPoints: 1,
-      maxPoints: 2,
-      explanation: null,
-    },
-  ],
-} satisfies LearningResult
+})
 
 function renderPlayer(topicId?: string) {
   const client = new QueryClient({
