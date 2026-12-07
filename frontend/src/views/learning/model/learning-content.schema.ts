@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import {
+  MAX_TEXT_ANSWER_ALTERNATIVES,
+  MAX_TEXT_ANSWER_GRAPHEMES,
+  countTextAnswerGraphemes,
+  isPersistableTextAnswer,
+} from './learning-text-answer'
 
 const textNodeSchema = z
   .object({ type: z.literal('text'), text: z.string() })
@@ -21,7 +27,22 @@ const learningOptionSchema = z
   })
   .strict()
 
-export const learningQuestionSchema = z
+const textAlternativeSchema = z.string().superRefine((answer, context) => {
+  if (!isPersistableTextAnswer(answer)) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Text answers contain unsupported Unicode characters.',
+    })
+  }
+  if (countTextAnswerGraphemes(answer) > MAX_TEXT_ANSWER_GRAPHEMES) {
+    context.addIssue({
+      code: 'custom',
+      message: `Text answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} graphemes or fewer.`,
+    })
+  }
+})
+
+const singleChoiceQuestionSchema = z
   .object({
     questionId: z.string().min(1),
     kind: z.literal('SINGLE_CHOICE'),
@@ -33,6 +54,28 @@ export const learningQuestionSchema = z
     explanation: documentSchema,
   })
   .strict()
+
+const textQuestionSchema = z
+  .object({
+    questionId: z.string().min(1),
+    kind: z.literal('TEXT'),
+    prompt: documentSchema,
+    configuration: z.object({}).strict(),
+    solution: z
+      .object({
+        acceptedAnswers: z
+          .array(textAlternativeSchema)
+          .max(MAX_TEXT_ANSWER_ALTERNATIVES),
+      })
+      .strict(),
+    explanation: documentSchema,
+  })
+  .strict()
+
+export const learningQuestionSchema = z.discriminatedUnion('kind', [
+  singleChoiceQuestionSchema,
+  textQuestionSchema,
+])
 
 export const learningGroupSchema = z
   .object({
@@ -68,6 +111,7 @@ export const learningDraftSchema = z
       })
     }
     for (const question of questions) {
+      if (question.kind === 'TEXT') continue
       const optionIds = new Set(
         question.options.map((option) => option.optionId)
       )
@@ -102,14 +146,23 @@ export const playerContentSchema = z
           instruction: documentSchema,
           material: documentSchema,
           questions: z.array(
-            z
-              .object({
-                questionId: z.string(),
-                kind: z.literal('SINGLE_CHOICE'),
-                prompt: documentSchema,
-                options: z.array(learningOptionSchema),
-              })
-              .strict()
+            z.discriminatedUnion('kind', [
+              z
+                .object({
+                  questionId: z.string(),
+                  kind: z.literal('SINGLE_CHOICE'),
+                  prompt: documentSchema,
+                  options: z.array(learningOptionSchema),
+                })
+                .strict(),
+              z
+                .object({
+                  questionId: z.string(),
+                  kind: z.literal('TEXT'),
+                  prompt: documentSchema,
+                })
+                .strict(),
+            ])
           ),
         })
         .strict()
@@ -132,16 +185,35 @@ export const learningResultSchema = z
       percentage: z.number().int().min(0).max(100),
     }),
     questions: z.array(
-      z.object({
-        questionId: z.string(),
-        kind: z.literal('SINGLE_CHOICE'),
-        selectedOptionId: z.string().nullable(),
-        correctOptionId: z.string(),
-        isCorrect: z.boolean(),
-        earnedPoints: z.union([z.literal(0), z.literal(1)]),
-        maxPoints: z.literal(1),
-        explanation: documentSchema.nullable(),
-      })
+      z.discriminatedUnion('kind', [
+        z
+          .object({
+            questionId: z.string(),
+            kind: z.literal('SINGLE_CHOICE'),
+            selectedOptionId: z.string().nullable(),
+            correctOptionId: z.string(),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+            explanation: documentSchema.nullable(),
+          })
+          .strict(),
+        z
+          .object({
+            questionId: z.string(),
+            kind: z.literal('TEXT'),
+            text: z.string().nullable(),
+            acceptedAnswers: z
+              .array(textAlternativeSchema)
+              .min(1)
+              .max(MAX_TEXT_ANSWER_ALTERNATIVES),
+            isCorrect: z.boolean(),
+            earnedPoints: z.union([z.literal(0), z.literal(1)]),
+            maxPoints: z.literal(1),
+            explanation: documentSchema.nullable(),
+          })
+          .strict(),
+      ])
     ),
   })
   .strict()

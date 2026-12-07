@@ -1,7 +1,7 @@
 # Learning Tests and Topics — Implementation Plan
 
 - Created: 2026-10-07
-- Updated: 2026-12-05
+- Updated: 2026-12-07
 - Status: Standalone single-choice test flow implemented and merged in PR #44; remaining v1 scope is in progress
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture proposal: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
@@ -19,27 +19,29 @@ The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exa
 ## Current implementation notes
 
 - The single-choice backend and frontend vertical flow is merged to `dev`.
-- The TEXT backend increment is in progress on `feat/learning-text-answer`: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Unit tests, TypeScript and ESLint pass. PostgreSQL integration verification remains pending because `LEARNING_TEST_DATABASE_URL` is not configured in this checkout.
-- TEXT authoring and learner UI, then the remaining question kinds, topics/copies/media, moderation, discovery and release verification are still outstanding. A backend-only TEXT increment does not make the question type usable end to end.
+- The TEXT backend increment merged to `dev` through PR #46: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Backend unit/type/lint/build checks and the isolated PostgreSQL integration CI job passed; Antigravity QA passed the focused use-case (15 tests) and GraphQL integration suite (22 tests). Local PostgreSQL verification remains unconfigured because `LEARNING_TEST_DATABASE_URL` is absent from this checkout.
+- The TEXT frontend increment merged to `dev` through PR #47: authoring, player, submission and result flows. Its final frontend checks and Antigravity focused QA passed; no live browser-to-backend test was run.
+- The MULTIPLE_CHOICE backend is under review in PR #48 targeting `dev`. Antigravity QA passed the focused use-case (3 tests), Learning GraphQL integration (22 tests), and full backend validation (183 suites / 1,315 tests), lint, and build. SonarCloud passed; CodeRabbit was skipped and the GitHub Lint PR workflow failed at startup. The PostgreSQL submission integration scenario was not run locally because its isolated database URL is unavailable; no passing backend CI result is available yet.
+- The MULTIPLE_CHOICE frontend is in PR #49. GAPS, MATCHING, topics/copies/media, moderation, discovery and full release verification remain outstanding.
 
 These notes describe delivered or in-progress slices and do not mark a plan phase complete until its full exit evidence is met.
 
 ## Execution checklist
 
-- [ ] 1. Finalize state transitions and typed contracts.
-- [ ] 2. Present and obtain approval for schema, dependency, and any infrastructure changes.
-- [ ] 3. Integrate GraphQL with the existing session and frontend transport boundaries.
-- [ ] 4. Implement and verify a standalone test through draft, publication, attempt, and result.
-- [ ] 5. Complete all question types and the authoring experience.
-- [ ] 6. Implement independent copies, protected media, and atomic topic publication.
-- [ ] 7. Implement platform roles, moderation, deletion, and retention workflows.
-- [ ] 8. Complete discovery, view counting, and release verification.
+- [x] 1. Resolve the product lifecycle decisions and agreed product rules. Exact payload/transport shapes for the remaining question types are still engineering gates documented in the question and lifecycle contracts.
+- [x] 2. Review and implement the initial schema/dependency/CI scope in the merged Learning foundation. Future schema, dependency, or infrastructure changes still require their own approval.
+- [x] 3. Integrate GraphQL, session handling, and the same-origin frontend transport for the standalone test flow.
+- [x] 4. Deliver the standalone single-choice flow: create/save/publish, open, submit once, and read the result. The main browser path passed manual QA; expiry-boundary browser cases remain untested, so this is not a v1 release sign-off.
+- [ ] 5. Complete all question types and the authoring experience. `SINGLE_CHOICE` and TEXT are merged; MULTIPLE_CHOICE backend is under review in PR #48 and its frontend is in PR #49. GAPS, MATCHING and remaining shared authoring capabilities are still outstanding.
+- [ ] 6. Implement topic authoring, independent copies, protected media, and atomic topic publication. The database schema foundation exists, but these workflows are not implemented.
+- [ ] 7. Implement platform role operations, moderation, deletion, account-deletion integration, and retention cleanup. Schema foundations and access checks do not complete these workflows.
+- [ ] 8. Complete paginated discovery/catalogs, topic counters, and release verification. Standalone test opening counts exist; catalog, Learning-specific Playwright coverage, and full v1 release evidence remain.
 
 ## 1. Finalize state transitions and contracts
 
-Apply the resolved O-09 source/removal choices, finish O-10 and define exact draft/publication/player/result schemas. Map each mutation to caller permissions, expected revisions, repeat behavior, current-access checks, and error codes. Define ownership versus current/draft composition and the visibility/deletion/blocking precedence table. Include new, never-published, pending-removal and detached exercises.
+The product-level lifecycle and O-09 source/removal choices are resolved. Exact shapes for the remaining question types and some transport contracts remain engineering gates; settle them before implementing each dependent type. Map each mutation to caller permissions, expected revisions, repeat behavior, current-access checks, and error codes. Define ownership versus current/draft composition and the visibility/deletion/blocking precedence table. Include new, never-published, pending-removal and detached exercises.
 
-The question contract proposal supplies draft payloads, learner answer shapes, publication invariants, per-unit result fields and examples for all five kinds. The lifecycle contract adds ordinary/privileged access matrices, composition and attempt transitions, denial precedence, replay/concurrency rules and SA-01–29 verification scenarios. Never-published exercise keep/delete, own unpublished draft copying and metadata-only deletion of eligible blocked tests are confirmed. Finalize the remaining question/document/transport and lifecycle choices explicitly listed in those documents. These are partial phase-1 artifacts, not a completed phase or executable Learning validation.
+The question contract supplies draft payloads, learner answer shapes, publication invariants, per-unit result fields and examples for all five kinds, but marks some concrete shapes as proposals. The lifecycle contract adds ordinary/privileged access matrices, composition and attempt transitions, denial precedence, replay/concurrency rules and SA-01–29 verification scenarios. Never-published exercise keep/delete, own unpublished draft copying and metadata-only deletion of eligible blocked tests are confirmed. Implement and verify each remaining technical contract with its feature; do not treat documentation examples as executable validation.
 
 Specify revision coordination for topic/exercise edits, submit-only attempt creation, frozen scoring, guest authorization, and the copy/block and reference/cleanup consistency protocols. Apply authenticated result retention (three days since submission) and guest page-only behavior with a 24-hour fixed opening-binding expiry. Implement the agreed signed-ticket/HMAC retry protocol and verify its admission, receipt, key-rotation and cleanup boundaries before implementing storage lifecycle. Identify moderation-specific gates without assuming access for an existing organization administrator.
 
@@ -103,7 +105,7 @@ Exit evidence: role matrix API tests, stale privilege/revocation checks, owner b
 
 Add paginated Tests/Topics catalogs and owner libraries without embedded duplicate cards. Implement agreed title/short-description search, optional English A1–C2/no-level filtering, and newest/most-views/title sorting with first-publication default ordering. Implement independent topic/test opening counters with agreed retry/exclusion rules; finalize bounded pagination and stable transport ordering. Ensure private, blocked and deleted resources do not leak through lists, totals, errors or media access. Reuse shared loading/error/empty states and keep public routes independent of organizations.
 
-Run typecheck, lint, FSD checks, focused/full unit suites, database integration and critical real-browser scenarios. Check production builds separately. Assess bounded queries, moderation impact pagination, draft/submit payload limits and media cleanup eligibility under expected load. Verify migrations/rollback in an isolated environment only after approval.
+Run typecheck, lint, FSD checks, focused/full unit suites, database integration and Learning-specific Playwright scenarios for critical real-browser flows. Check production builds separately. Assess bounded queries, moderation impact pagination, draft/submit payload limits and media cleanup eligibility under expected load. Verify migrations/rollback in an isolated environment only after approval.
 
 Exit evidence: every v1 acceptance criterion has a result; unresolved security/data-lifecycle gates block release. Record NOT RUN and remaining failures honestly. Commit/push/deployment require their own applicable authorization.
 
@@ -126,6 +128,8 @@ Typed tests use boundary ports/adapters, behavior-based assertions, AAA and `sho
 
 The specification's decision register is canonical. O-09 product choices are resolved. Authenticated three-day result retention and submit-only persistence, guest reset/sign-in behavior and 24-hour fixed opening-binding expiry, seed bootstrap, listed limits, removal choices and blocked-test/topic deletion rules are agreed. Product policy is agreed. The consolidated schema/dependency proposal section 14 now supplies concrete opening bindings, receipt enforcement, document/request budgets, protected media and moderation coordination for review; these engineering proposals require approval and future implementation evidence. Revisit the proposed ADR when resolving a policy changes the architecture.
 
-## Current evidence
+## Current evidence (2026-12-05)
 
-These documents record planning only. No Learning schema, dependency, role, endpoint, migration, storage integration, or UI has been implemented by this documentation change. Existing repository checks, if run, validate the existing applications rather than the future feature.
+PR [#44](https://github.com/VitrikushIhor/dash-stack/pull/44) is merged into `dev` at `578b28ca`. It delivers the Learning backend and frontend for standalone single-choice authoring and taking: draft creation/save/read, publication and visibility, ticketed opening, whole-test submission, and result retrieval. CI passed backend/frontend builds, lint, tests, integration, Docker builds, security audit, SonarCloud, and Vocabulary Browser E2E. Manual browser QA passed the exercised main flow; expiry-boundary scenarios were explicitly not tested.
+
+The Learning Prisma models include topic, media, copy/provenance, and moderation foundations, but those do not represent working topic/media/moderation product flows. The handoff document tracks remaining work and known limits. Do not mark v1 complete until every required type and topic/moderation/catalog lifecycle is implemented and its acceptance evidence is recorded.
