@@ -161,6 +161,17 @@ describe('parseLearningTestAnswers', () => {
           ...input[0],
           pairs: [
             { leftId: 'left-a', rightId: 'right-a' },
+            { leftId: 'left-a', rightId: 'right-b' },
+          ],
+        },
+      ]),
+    ).toThrow(LEARNING_ERRORS.INVALID_MATCHING_ANSWER);
+    expect(() =>
+      parseLearningTestAnswers([
+        {
+          ...input[0],
+          pairs: [
+            { leftId: 'left-a', rightId: 'right-a' },
             { leftId: 'left-b', rightId: 'right-a' },
           ],
         },

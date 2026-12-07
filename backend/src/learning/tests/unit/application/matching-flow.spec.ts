@@ -6,12 +6,18 @@ import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';
 
+type MatchingElementFixture = readonly [elementId: string, label: string];
+
 function document(text = '') {
   return {
     schemaVersion: 1,
     type: 'doc',
     content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }],
   };
+}
+
+function matchingElements(elements: readonly MatchingElementFixture[]) {
+  return elements.map(([elementId, label]) => ({ elementId, label: document(label) }));
 }
 
 function matchingDraft() {
@@ -31,18 +37,18 @@ function matchingDraft() {
             kind: QUESTION_TYPE.MATCHING,
             prompt: document(),
             configuration: {
-              left: [
-                { elementId: 'l1', label: document('cat') },
-                { elementId: 'l2', label: document('dog') },
-                { elementId: 'l3', label: document('bird') },
-                { elementId: 'l4', label: document('fish') },
-              ],
-              right: [
-                { elementId: 'r1', label: document('кіт') },
-                { elementId: 'r2', label: document('собака') },
-                { elementId: 'r3', label: document('птах') },
-                { elementId: 'r4', label: document('риба') },
-              ],
+              left: matchingElements([
+                ['l1', 'cat'],
+                ['l2', 'dog'],
+                ['l3', 'bird'],
+                ['l4', 'fish'],
+              ]),
+              right: matchingElements([
+                ['r1', 'кіт'],
+                ['r2', 'собака'],
+                ['r3', 'птах'],
+                ['r4', 'риба'],
+              ]),
             },
             solution: {
               pairs: [

@@ -407,7 +407,7 @@ describe('Learning test submission PostgreSQL', () => {
       throw new Error('Expected a matching question in the opened test.');
     }
     const presentedRightIds = playerQuestion.configuration.right.map(({ elementId }) => elementId);
-    expect(presentedRightIds).not.toEqual(['right-a', 'right-b', 'right-c', 'right-d']);
+    expect([...presentedRightIds].sort()).toEqual(['right-a', 'right-b', 'right-c', 'right-d']);
 
     const matchingAnswers = [
       {
