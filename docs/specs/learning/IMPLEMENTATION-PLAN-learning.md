@@ -128,8 +128,10 @@ Typed tests use boundary ports/adapters, behavior-based assertions, AAA and `sho
 
 The specification's decision register is canonical. O-09 product choices are resolved. Authenticated three-day result retention and submit-only persistence, guest reset/sign-in behavior and 24-hour fixed opening-binding expiry, seed bootstrap, listed limits, removal choices and blocked-test/topic deletion rules are agreed. Product policy is agreed. The consolidated schema/dependency proposal section 14 now supplies concrete opening bindings, receipt enforcement, document/request budgets, protected media and moderation coordination for review; these engineering proposals require approval and future implementation evidence. Revisit the proposed ADR when resolving a policy changes the architecture.
 
-## Current evidence (2026-12-05)
+## Current evidence (2026-12-07)
 
 PR [#44](https://github.com/VitrikushIhor/dash-stack/pull/44) is merged into `dev` at `578b28ca`. It delivers the Learning backend and frontend for standalone single-choice authoring and taking: draft creation/save/read, publication and visibility, ticketed opening, whole-test submission, and result retrieval. CI passed backend/frontend builds, lint, tests, integration, Docker builds, security audit, SonarCloud, and Vocabulary Browser E2E. Manual browser QA passed the exercised main flow; expiry-boundary scenarios were explicitly not tested.
 
 The Learning Prisma models include topic, media, copy/provenance, and moderation foundations, but those do not represent working topic/media/moderation product flows. The handoff document tracks remaining work and known limits. Do not mark v1 complete until every required type and topic/moderation/catalog lifecycle is implemented and its acceptance evidence is recorded.
+
+PRs #46 and #47 are merged into `dev`. PR #48 adds MULTIPLE_CHOICE backend support and is under review; its full backend validation, lint, build, and focused Antigravity QA passed. PostgreSQL submission integration was not run locally, and the PR's Lint PR workflow failed before job startup, so isolated database integration CI remains pending.
