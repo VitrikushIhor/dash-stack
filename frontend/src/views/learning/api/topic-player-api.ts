@@ -21,7 +21,98 @@ const openedTestSchema = z.object({
   content: z.unknown(),
 })
 
+const allowedTopicMediaTypes = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+])
+const maxTopicMediaBytes = 5 * 1024 * 1024
+
+async function readBoundedImage(response: Response): Promise<Blob> {
+  const contentType = response.headers
+    .get('content-type')
+    ?.split(';', 1)[0]
+    .trim()
+    .toLowerCase()
+  if (!contentType || !allowedTopicMediaTypes.has(contentType))
+    throw new LearningApiError(
+      'The topic image has an unsupported format.',
+      'INVALID_RESPONSE',
+      response.status
+    )
+
+  const reader = response.body?.getReader()
+  if (!reader)
+    throw new LearningApiError(
+      'The topic image response was empty.',
+      'INVALID_RESPONSE',
+      response.status
+    )
+
+  const chunks: BlobPart[] = []
+  let totalBytes = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      totalBytes += value.byteLength
+      if (totalBytes > maxTopicMediaBytes) {
+        await reader.cancel()
+        throw new LearningApiError(
+          'The topic image exceeds the supported size.',
+          'INVALID_RESPONSE',
+          response.status
+        )
+      }
+      const chunk = new ArrayBuffer(value.byteLength)
+      new Uint8Array(chunk).set(value)
+      chunks.push(chunk)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+
+  return new Blob(chunks, { type: contentType })
+}
+
 export const learningTopicPlayerApi = {
+  readTopicMedia: async (
+    topicId: string,
+    assetId: string,
+    ticket: string,
+    signal?: AbortSignal
+  ): Promise<Blob> => {
+    let response: Response
+    try {
+      response = await fetch(
+        `/api/proxy/learning/topics/${encodeURIComponent(topicId)}/media/${encodeURIComponent(assetId)}`,
+        {
+          method: 'GET',
+          headers: {
+            'x-learning-topic-ticket': ticket,
+            Accept: 'image/jpeg, image/png, image/webp',
+          },
+          cache: 'no-store',
+          credentials: 'same-origin',
+          signal: AbortSignal.any([
+            signal ?? new AbortController().signal,
+            AbortSignal.timeout(35_000),
+          ]),
+        }
+      )
+    } catch {
+      throw new LearningApiError(
+        'The topic image could not be loaded. Retry when the connection is restored.'
+      )
+    }
+    if (!response.ok)
+      throw new LearningApiError(
+        'The topic image is unavailable.',
+        undefined,
+        response.status
+      )
+    return readBoundedImage(response)
+  },
   issueTopicOpeningTicket: (topicId: string) =>
     executeLearningOperation(
       IssueLearningTopicOpeningTicketDocument,

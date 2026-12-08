@@ -29,6 +29,23 @@ export async function createProxyRequestContext(
     ...(token && { Authorization: `Bearer ${token}` }),
   }
 
+  const topicMediaTicket = req.headers.get('x-learning-topic-ticket')
+  const isTopicMediaRead =
+    req.method === 'GET' &&
+    normalizedPath.length === 5 &&
+    normalizedPath[0] === 'learning' &&
+    normalizedPath[1] === 'topics' &&
+    normalizedPath[2].length > 0 &&
+    normalizedPath[3] === 'media' &&
+    normalizedPath[4].length > 0
+  if (
+    isTopicMediaRead &&
+    topicMediaTicket !== null &&
+    topicMediaTicket.length <= 8_192
+  ) {
+    headers['X-Learning-Topic-Ticket'] = topicMediaTicket
+  }
+
   let body: ArrayBuffer | undefined
 
   if (!BODY_LESS_PROXY_METHODS.includes(req.method)) {

@@ -18,6 +18,7 @@ export function useLearningTopicOpening(
   isActive: () => boolean
 ) {
   const [opened, setOpened] = useState<OpenedLearningTopic | null>(null)
+  const [openingTicket, setOpeningTicket] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const ticketRef = useRef<string | null>(null)
   const requestRef = useRef<Promise<OpenedLearningTopic> | null>(null)
@@ -29,6 +30,7 @@ export function useLearningTopicOpening(
           ticketRef.current ??
           (await learningTopicPlayerApi.issueTopicOpeningTicket(topicId)).ticket
         ticketRef.current = ticket
+        setOpeningTicket(ticket)
         return learningTopicPlayerApi.openTopic(topicId, ticket)
       })()
     }
@@ -46,7 +48,10 @@ export function useLearningTopicOpening(
         setError(null)
       },
       onFailure: (failure) => {
-        if (isLearningOpeningTicketExpired(failure)) ticketRef.current = null
+        if (isLearningOpeningTicketExpired(failure)) {
+          ticketRef.current = null
+          setOpeningTicket(null)
+        }
         setError(
           learningErrorMessage(failure, 'The topic could not be opened.')
         )
@@ -78,7 +83,10 @@ export function useLearningTopicOpening(
         if (isActive()) setOpened(response)
       })
       .catch((error_: unknown) => {
-        if (isLearningOpeningTicketExpired(error_)) ticketRef.current = null
+        if (isLearningOpeningTicketExpired(error_)) {
+          ticketRef.current = null
+          setOpeningTicket(null)
+        }
         if (isActive())
           setError(
             learningErrorMessage(error_, 'The topic could not be opened.')
@@ -88,6 +96,7 @@ export function useLearningTopicOpening(
 
   return {
     opened,
+    openingTicket,
     error,
     isLoading: enabled && !opened && !error,
     retry,
