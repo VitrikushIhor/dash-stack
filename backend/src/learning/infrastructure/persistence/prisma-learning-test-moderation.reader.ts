@@ -12,7 +12,7 @@ import type {
 } from '../../application/ports/learning-test-moderation-reader.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
-import { isValidReviewReason } from '../../application/use-cases/review-learning-test.use-case';
+import { isValidModerationReviewReason } from '../../domain/moderation/is-valid-review-reason';
 import { LEARNING_PLATFORM_ROLE_LOCK_KEY } from './learning-platform-role-lock';
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
 import { toPublishedLearningTestVersionFromPersistence } from './mappers/learning-test-content.persistence-mapper';
@@ -60,7 +60,7 @@ export class PrismaLearningTestModerationReader implements LearningTestModeratio
         }
         if (
           visibility === LEARNING_TEST_VISIBILITY.PRIVATE &&
-          !isValidReviewReason(input.reason ?? '')
+          !isValidModerationReviewReason(input.reason ?? '')
         ) {
           throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REASON);
         }

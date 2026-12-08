@@ -46,6 +46,8 @@ import { ManageLearningPlatformRoleUseCase } from '../../application/use-cases/m
 import { LearningPlatformRoleResolver } from '../../presentation/graphql/learning-platform-role.resolver';
 import { ReviewLearningTestUseCase } from '../../application/use-cases/review-learning-test.use-case';
 import { LearningTestModerationResolver } from '../../presentation/graphql/learning-test-moderation.resolver';
+import { ReviewLearningTopicUseCase } from '../../application/use-cases/review-learning-topic.use-case';
+import { LearningTopicModerationResolver } from '../../presentation/graphql/learning-topic-moderation.resolver';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -115,6 +117,8 @@ describe('Learning GraphQL operations', () => {
     jest.fn();
   const reviewLearningTestExecute: jest.MockedFunction<ReviewLearningTestUseCase['execute']> =
     jest.fn();
+  const reviewLearningTopicExecute: jest.MockedFunction<ReviewLearningTopicUseCase['execute']> =
+    jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -142,6 +146,7 @@ describe('Learning GraphQL operations', () => {
         LearningTopicResolver,
         LearningPlatformRoleResolver,
         LearningTestModerationResolver,
+        LearningTopicModerationResolver,
         {
           provide: IssueLearningAuthoringTicketUseCase,
           useValue: { execute: authoringTicketExecute },
@@ -202,6 +207,7 @@ describe('Learning GraphQL operations', () => {
           },
         },
         { provide: ReviewLearningTestUseCase, useValue: { execute: reviewLearningTestExecute } },
+        { provide: ReviewLearningTopicUseCase, useValue: { execute: reviewLearningTopicExecute } },
       ],
     }).compile();
 
@@ -425,6 +431,49 @@ describe('Learning GraphQL operations', () => {
     expect(reviewLearningTestExecute.mock.calls[0]?.[0].requestId).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu,
     );
+  });
+
+  it('should_require_authentication_before_reviewing_a_published_topic', async () => {
+    const response = await execute(
+      'query { reviewLearningTopic(topicId: "topic-1") { topicId versionNumber } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(reviewLearningTopicExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_forward_authenticated_topic_review_and_private_reason', async () => {
+    reviewLearningTopicExecute.mockResolvedValue({
+      topicId: 'topic-1',
+      versionNumber: 4,
+      visibility: 'PRIVATE',
+      isRestricted: false,
+      content: {
+        schemaVersion: 1,
+        title: 'Private topic',
+        description: '',
+        englishLevel: null,
+        materials: { schemaVersion: 1, type: 'doc', content: [] },
+      },
+      exercises: [],
+    });
+
+    const response = await execute(
+      'query ReviewTopic($reason: String) { reviewLearningTopic(topicId: "topic-1", reason: $reason) { topicId versionNumber visibility isRestricted content exercises { testId versionNumber isRestricted content } } }',
+      { reason: 'Policy investigation' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('Private topic');
+    expect(reviewLearningTopicExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      topicId: 'topic-1',
+      reason: 'Policy investigation',
+      requestId: expect.any(String),
+    });
   });
 
   it('should_create_a_test_using_the_authenticated_user_from_context', async () => {
