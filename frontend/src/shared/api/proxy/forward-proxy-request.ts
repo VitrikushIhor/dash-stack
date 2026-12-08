@@ -7,6 +7,26 @@ import { sendUpstreamRequest } from './proxy-upstream'
 import { isTrustedMutation, normalizePath } from './request/proxy-request'
 import { createProxyRequestContext } from './request/proxy-request-context'
 
+const MAX_TOPIC_MEDIA_RESPONSE_BYTES = 5 * 1024 * 1024
+
+function responseBodyLimitFor(
+  method: string,
+  path: string[]
+): number | undefined {
+  if (
+    method === 'GET' &&
+    path.length === 5 &&
+    path[0] === 'learning' &&
+    path[1] === 'topics' &&
+    path[2].length > 0 &&
+    path[3] === 'media' &&
+    path[4].length > 0
+  )
+    return MAX_TOPIC_MEDIA_RESPONSE_BYTES
+
+  return undefined
+}
+
 export async function forwardProxyRequestFacade(
   req: NextRequest,
   path: string[]
@@ -39,6 +59,7 @@ export async function forwardProxyRequestFacade(
     session.response,
     context.requestId,
     session.cookiesToSet,
-    session.cookiesToDelete
+    session.cookiesToDelete,
+    responseBodyLimitFor(req.method, context.normalizedPath)
   )
 }
