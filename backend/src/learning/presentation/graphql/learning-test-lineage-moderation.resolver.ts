@@ -4,10 +4,12 @@ import { GqlJwtAuthGuard } from '../../../auth/presentation/guards/gql-jwt-auth.
 import { createHttpRequestId } from '../../../common/configs/http-log-serializers';
 import { PreviewLearningTestLineageBlockImpactUseCase } from '../../application/use-cases/preview-learning-test-lineage-block-impact.use-case';
 import { BlockLearningTestLineageUseCase } from '../../application/use-cases/block-learning-test-lineage.use-case';
+import { ResolveLearningModerationCaseUseCase } from '../../application/use-cases/resolve-learning-moderation-case.use-case';
 import type { AuthenticatedLearningGraphqlContext } from './learning-graphql-context';
 import {
   BlockedLearningTestLineageGraphqlDto,
   LearningTestLineageImpactPreviewGraphqlDto,
+  ResolvedLearningModerationCaseGraphqlDto,
 } from './learning-test-lineage-moderation.graphql.dto';
 
 @Resolver()
@@ -15,6 +17,7 @@ export class LearningTestLineageModerationResolver {
   constructor(
     private readonly previewLearningTestLineageBlockImpactUseCase: PreviewLearningTestLineageBlockImpactUseCase,
     private readonly blockLearningTestLineageUseCase: BlockLearningTestLineageUseCase,
+    private readonly resolveLearningModerationCaseUseCase: ResolveLearningModerationCaseUseCase,
   ) {}
 
   @Query(() => LearningTestLineageImpactPreviewGraphqlDto)
@@ -52,6 +55,25 @@ export class LearningTestLineageModerationResolver {
       actorUserId: context.req.user.id,
       testId,
       expectedScopeRevision,
+      reason,
+      confirmation,
+      idempotencyKey,
+      requestId: createHttpRequestId(context.req),
+    });
+  }
+
+  @Mutation(() => ResolvedLearningModerationCaseGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard)
+  resolveLearningModerationCase(
+    @Args('caseId', { type: () => ID }) caseId: string,
+    @Args('reason') reason: string,
+    @Args('confirmation') confirmation: string,
+    @Args('idempotencyKey') idempotencyKey: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<ResolvedLearningModerationCaseGraphqlDto> {
+    return this.resolveLearningModerationCaseUseCase.execute({
+      actorUserId: context.req.user.id,
+      caseId,
       reason,
       confirmation,
       idempotencyKey,

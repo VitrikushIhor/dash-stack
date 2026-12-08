@@ -61,6 +61,8 @@ import { PrismaLearningTestLineageImpactPreviewReader } from './infrastructure/p
 import { LearningTestLineageModerationResolver } from './presentation/graphql/learning-test-lineage-moderation.resolver';
 import { BlockLearningTestLineageUseCase } from './application/use-cases/block-learning-test-lineage.use-case';
 import { PrismaLearningTestLineageBlocker } from './infrastructure/persistence/prisma-learning-test-lineage-blocker.repository';
+import { ResolveLearningModerationCaseUseCase } from './application/use-cases/resolve-learning-moderation-case.use-case';
+import { PrismaLearningModerationCaseResolverRepository } from './infrastructure/persistence/prisma-learning-moderation-case-resolver.repository';
 
 @Module({
   imports: [AuthModule],
@@ -129,6 +131,18 @@ import { PrismaLearningTestLineageBlocker } from './infrastructure/persistence/p
     LearningTestModerationResolver,
     LearningTopicModerationResolver,
     LearningTestLineageModerationResolver,
+    {
+      provide: PrismaLearningModerationCaseResolverRepository,
+      useFactory: (prisma: PrismaService) =>
+        new PrismaLearningModerationCaseResolverRepository(prisma),
+      inject: [PrismaService],
+    },
+    {
+      provide: ResolveLearningModerationCaseUseCase,
+      useFactory: (resolver: PrismaLearningModerationCaseResolverRepository) =>
+        new ResolveLearningModerationCaseUseCase(resolver),
+      inject: [PrismaLearningModerationCaseResolverRepository],
+    },
     {
       provide: PrismaLearningTestLineageBlocker,
       useFactory: (prisma: PrismaService) => new PrismaLearningTestLineageBlocker(prisma),
