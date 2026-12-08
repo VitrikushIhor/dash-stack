@@ -32,7 +32,8 @@ export function validatePublishableContent(content: LearningDraft): string[] {
       question.kind === 'GAPS'
         ? textFromGapPrompt(question.prompt)
         : textFromDocument(question.prompt)
-    if (!promptText.trim()) issues.push(`${label}: enter a prompt.`)
+    if (question.kind !== 'MATCHING' && !promptText.trim())
+      issues.push(`${label}: enter a prompt.`)
     if (graphemes(promptText) > 10_000)
       issues.push(`${label}: prompt must be 10000 characters or fewer.`)
     if (graphemes(textFromDocument(question.explanation)) > 10_000)
@@ -49,6 +50,10 @@ export function validatePublishableContent(content: LearningDraft): string[] {
     }
     if (question.kind === 'GAPS') {
       validateGapsPublication(question, label, issues, graphemes)
+      continue
+    }
+    if (question.kind === 'MATCHING') {
+      validateMatchingPublication(question, label, issues, graphemes)
       continue
     }
     const options =
@@ -99,6 +104,59 @@ export function validatePublishableContent(content: LearningDraft): string[] {
     }
   }
   return issues
+}
+
+function validateMatchingPublication(
+  question: Extract<LearningQuestion, { kind: 'MATCHING' }>,
+  label: string,
+  issues: string[],
+  graphemes: (value: string) => number
+) {
+  const { left, right } = question.configuration
+  if (
+    left.length < 2 ||
+    right.length < 2 ||
+    left.length > 20 ||
+    right.length > 20 ||
+    left.length !== right.length
+  ) {
+    issues.push(`${label}: add between 2 and 20 pairs.`)
+  }
+  const leftLabels = left.map(({ label: value }) => textFromDocument(value))
+  const rightLabels = right.map(({ label: value }) => textFromDocument(value))
+  if ([...leftLabels, ...rightLabels].some((value) => graphemes(value) > 1_000))
+    issues.push(
+      `${label}: matching element text must be 1000 characters or fewer.`
+    )
+  if ([...leftLabels, ...rightLabels].some((value) => !value.trim()))
+    issues.push(`${label}: every matching element needs text.`)
+  const normalizeLabel = (value: string) =>
+    value.normalize('NFC').trim().replace(/ +/gu, ' ')
+  if (
+    hasDuplicates(leftLabels.map(normalizeLabel)) ||
+    hasDuplicates(rightLabels.map(normalizeLabel))
+  ) {
+    issues.push(`${label}: labels on each matching side must be unique.`)
+  }
+  const leftIds = new Set(left.map(({ elementId }) => elementId))
+  const rightIds = new Set(right.map(({ elementId }) => elementId))
+  const pairedLeftIds = question.solution.pairs.map(({ leftId }) => leftId)
+  const pairedRightIds = question.solution.pairs.map(({ rightId }) => rightId)
+  if (
+    question.solution.pairs.length !== left.length ||
+    pairedLeftIds.length !== leftIds.size ||
+    pairedRightIds.length !== rightIds.size ||
+    pairedLeftIds.some((id) => !leftIds.has(id)) ||
+    pairedRightIds.some((id) => !rightIds.has(id)) ||
+    hasDuplicates(pairedLeftIds) ||
+    hasDuplicates(pairedRightIds)
+  ) {
+    issues.push(`${label}: complete every matching pair.`)
+  }
+}
+
+function hasDuplicates(values: readonly string[]): boolean {
+  return new Set(values).size !== values.length
 }
 
 function validateGapsPublication(

@@ -4,7 +4,12 @@ export function removeLearningOption(
   question: LearningQuestion,
   optionId: string
 ): LearningQuestion {
-  if (question.kind === 'TEXT' || question.kind === 'GAPS') return question
+  if (
+    question.kind === 'TEXT' ||
+    question.kind === 'GAPS' ||
+    question.kind === 'MATCHING'
+  )
+    return question
   if (question.kind === 'MULTIPLE_CHOICE') {
     return {
       ...question,

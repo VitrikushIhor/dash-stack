@@ -159,6 +159,75 @@ const draftGapSolutionSchema = z.discriminatedUnion('mode', [
   draftSelectGapSolutionSchema,
 ])
 
+const draftMatchingElementSchema = z
+  .object({ elementId: learningIdentifierSchema, label: documentSchema })
+  .strict()
+const draftMatchingElementsSchema = z
+  .array(draftMatchingElementSchema)
+  .max(20)
+  .superRefine((elements, context) => {
+    if (
+      new Set(elements.map(({ elementId }) => elementId)).size !==
+      elements.length
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Matching element IDs must be unique on each side.',
+      })
+    }
+  })
+const draftMatchingQuestionSchema = z
+  .object({
+    questionId: learningIdentifierSchema,
+    kind: z.literal('MATCHING'),
+    prompt: documentSchema,
+    configuration: z
+      .object({
+        left: draftMatchingElementsSchema,
+        right: draftMatchingElementsSchema,
+      })
+      .strict(),
+    solution: z
+      .object({
+        pairs: z
+          .array(
+            z
+              .object({
+                leftId: learningIdentifierSchema,
+                rightId: learningIdentifierSchema,
+              })
+              .strict()
+          )
+          .max(20),
+      })
+      .strict(),
+    explanation: documentSchema,
+  })
+  .strict()
+  .superRefine((question, context) => {
+    const leftIds = new Set(
+      question.configuration.left.map(({ elementId }) => elementId)
+    )
+    const rightIds = new Set(
+      question.configuration.right.map(({ elementId }) => elementId)
+    )
+    const pairedLeftIds = question.solution.pairs.map(({ leftId }) => leftId)
+    const pairedRightIds = question.solution.pairs.map(({ rightId }) => rightId)
+    if (
+      pairedLeftIds.some((id) => !leftIds.has(id)) ||
+      pairedRightIds.some((id) => !rightIds.has(id)) ||
+      new Set(pairedLeftIds).size !== pairedLeftIds.length ||
+      new Set(pairedRightIds).size !== pairedRightIds.length
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['solution', 'pairs'],
+        message:
+          'Matching solutions must reference existing elements without reusing either side.',
+      })
+    }
+  })
+
 const textGapDefinitionSchema = z
   .object({ gapId: z.string().min(1), mode: z.literal('TEXT') })
   .strict()
@@ -391,6 +460,7 @@ export const learningQuestionSchema = z.discriminatedUnion('kind', [
       explanation: documentSchema,
     })
     .strict(),
+  draftMatchingQuestionSchema,
 ])
 
 export const learningGroupSchema = z
@@ -427,7 +497,7 @@ export const learningDraftSchema = z
       })
     }
     for (const question of questions) {
-      if (question.kind === 'TEXT') continue
+      if (question.kind === 'TEXT' || question.kind === 'MATCHING') continue
       if (question.kind === 'GAPS') {
         const definitions = question.configuration.gaps
         const solutions = question.solution.gaps

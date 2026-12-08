@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  type LearningDraft,
   type LearningQuestion,
   changeQuestionKind,
   createEmptyDraft,
@@ -230,6 +231,125 @@ describe('Learning test content', () => {
     }
 
     expect(learningDraftSchema.safeParse(input).success).toBe(true)
+  })
+
+  it('should_accept_incomplete_matching_pairs_in_a_saved_draft', () => {
+    const emptyDocument = documentFromText('')
+    const input: unknown = {
+      schemaVersion: 1,
+      title: 'Matching draft',
+      description: '',
+      groups: [
+        {
+          groupId: 'group-1',
+          title: '',
+          instruction: emptyDocument,
+          material: emptyDocument,
+          questions: [
+            {
+              questionId: 'question-match',
+              kind: 'MATCHING',
+              prompt: emptyDocument,
+              configuration: {
+                left: [{ elementId: 'left-1', label: emptyDocument }],
+                right: [{ elementId: 'right-1', label: emptyDocument }],
+              },
+              solution: { pairs: [] },
+              explanation: emptyDocument,
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(input).success).toBe(true)
+  })
+
+  it('should_duplicate_matching_questions_with_fresh_element_ids_and_pairs', () => {
+    let nextId = 1
+    vi.stubGlobal('crypto', {
+      randomUUID: vi.fn(() => `generated-${nextId++}`),
+    })
+    const question: LearningQuestion = {
+      questionId: 'question-match',
+      kind: 'MATCHING',
+      prompt: documentFromText('Match the pairs.'),
+      configuration: {
+        left: [
+          { elementId: 'left-1', label: documentFromText('one') },
+          { elementId: 'left-2', label: documentFromText('two') },
+        ],
+        right: [
+          { elementId: 'right-1', label: documentFromText('uno') },
+          { elementId: 'right-2', label: documentFromText('dos') },
+        ],
+      },
+      solution: {
+        pairs: [
+          { leftId: 'left-1', rightId: 'right-2' },
+          { leftId: 'left-2', rightId: 'right-1' },
+        ],
+      },
+      explanation: documentFromText(''),
+    }
+
+    const duplicate = duplicateQuestion(question)
+
+    expect(duplicate).toMatchObject({
+      questionId: 'generated-5',
+      kind: 'MATCHING',
+      configuration: {
+        left: [{ elementId: 'generated-1' }, { elementId: 'generated-2' }],
+        right: [{ elementId: 'generated-3' }, { elementId: 'generated-4' }],
+      },
+      solution: {
+        pairs: [
+          { leftId: 'generated-1', rightId: 'generated-4' },
+          { leftId: 'generated-2', rightId: 'generated-3' },
+        ],
+      },
+    })
+  })
+
+  it('should_reject_matching_duplicates_with_unknown_pair_references', () => {
+    const question: LearningQuestion = {
+      questionId: 'matching-question',
+      kind: 'MATCHING',
+      prompt: documentFromText('Match these.'),
+      configuration: {
+        left: [{ elementId: 'left-1', label: documentFromText('one') }],
+        right: [{ elementId: 'right-1', label: documentFromText('uno') }],
+      },
+      solution: {
+        pairs: [{ leftId: 'missing-left', rightId: 'right-1' }],
+      },
+      explanation: documentFromText(''),
+    }
+
+    expect(() => duplicateQuestion(question)).toThrow(
+      'Cannot duplicate a matching question with unknown element IDs.'
+    )
+  })
+
+  it('should_change_matching_questions_to_text_and_preserve_prompt', () => {
+    const question: LearningQuestion = {
+      questionId: 'question-match',
+      kind: 'MATCHING',
+      prompt: documentFromText('Match the pairs.'),
+      configuration: { left: [], right: [] },
+      solution: { pairs: [] },
+      explanation: documentFromText('Explanation'),
+    }
+
+    const textQuestion = changeQuestionKind(question, 'TEXT')
+
+    expect(textQuestion).toMatchObject({
+      questionId: 'question-match',
+      kind: 'TEXT',
+      prompt: documentFromText('Match the pairs.'),
+      solution: { acceptedAnswers: [''] },
+      explanation: documentFromText('Explanation'),
+    })
   })
 
   it('should_accept_gap_markers_inside_list_item_paragraphs', () => {
@@ -828,6 +948,93 @@ describe('Learning test content', () => {
       'Question 1: gap 2 needs between 2 and 10 options.',
       'Question 1: choose the correct option for gap 2.',
     ])
+  })
+
+  it('should_validate_matching_pairs_and_allow_no_redundant_prompt', () => {
+    const base = createEmptyDraft()
+    const matchingQuestion: LearningQuestion = {
+      questionId: 'matching-question',
+      kind: 'MATCHING',
+      prompt: documentFromText('Match each word.'),
+      configuration: {
+        left: [
+          { elementId: 'left-1', label: documentFromText('one') },
+          { elementId: 'left-2', label: documentFromText('two') },
+        ],
+        right: [
+          { elementId: 'right-1', label: documentFromText('uno') },
+          { elementId: 'right-2', label: documentFromText('dos') },
+        ],
+      },
+      solution: {
+        pairs: [
+          { leftId: 'left-1', rightId: 'right-2' },
+          { leftId: 'left-2', rightId: 'right-1' },
+        ],
+      },
+      explanation: documentFromText(''),
+    }
+    const content: LearningDraft = {
+      ...base,
+      title: 'Matching test',
+      groups: [
+        {
+          ...base.groups[0]!,
+          questions: [matchingQuestion],
+        },
+      ],
+    }
+
+    expect(validatePublishableContent(content)).toEqual([])
+    expect(
+      validatePublishableContent({
+        ...content,
+        groups: [
+          {
+            ...content.groups[0]!,
+            questions: [{ ...matchingQuestion, prompt: documentFromText('') }],
+          },
+        ],
+      })
+    ).toEqual([])
+    expect(
+      validatePublishableContent({
+        ...content,
+        groups: [
+          {
+            ...content.groups[0]!,
+            questions: [
+              {
+                ...matchingQuestion,
+                solution: { pairs: [matchingQuestion.solution.pairs[0]!] },
+              },
+            ],
+          },
+        ],
+      })
+    ).toContain('Question 1: complete every matching pair.')
+    expect(
+      validatePublishableContent({
+        ...content,
+        groups: [
+          {
+            ...content.groups[0]!,
+            questions: [
+              {
+                ...matchingQuestion,
+                configuration: {
+                  ...matchingQuestion.configuration,
+                  left: [
+                    { elementId: 'left-1', label: documentFromText('same') },
+                    { elementId: 'left-2', label: documentFromText(' same ') },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      })
+    ).toContain('Question 1: labels on each matching side must be unique.')
   })
 
   it('should_create_two_unanswered_choice_options_when_converting_text_questions', () => {

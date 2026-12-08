@@ -15,6 +15,10 @@ export type {
 } from './learning-content.schema'
 
 export type LearningGapsQuestion = Extract<LearningQuestion, { kind: 'GAPS' }>
+export type LearningMatchingQuestion = Extract<
+  LearningQuestion,
+  { kind: 'MATCHING' }
+>
 type GapPromptParagraph = Extract<
   LearningGapsQuestion['prompt']['content'][number],
   { type: 'paragraph' }
@@ -199,6 +203,17 @@ function createEmptyGapsQuestion(): LearningGapsQuestion {
   }
 }
 
+function createEmptyMatchingQuestion(): LearningMatchingQuestion {
+  return {
+    questionId: crypto.randomUUID(),
+    kind: 'MATCHING',
+    prompt: emptyDocument(),
+    configuration: { left: [], right: [] },
+    solution: { pairs: [] },
+    explanation: emptyDocument(),
+  }
+}
+
 export function createEmptyQuestion(): LearningQuestion {
   const firstOptionId = crypto.randomUUID()
   return {
@@ -236,6 +251,43 @@ export function createEmptyDraft(): LearningDraft {
 export function duplicateQuestion(
   question: LearningQuestion
 ): LearningQuestion {
+  if (question.kind === 'MATCHING') {
+    const leftIds = new Map(
+      question.configuration.left.map(
+        ({ elementId }) => [elementId, crypto.randomUUID()] as const
+      )
+    )
+    const rightIds = new Map(
+      question.configuration.right.map(
+        ({ elementId }) => [elementId, crypto.randomUUID()] as const
+      )
+    )
+    return {
+      ...structuredClone(question),
+      questionId: crypto.randomUUID(),
+      configuration: {
+        left: question.configuration.left.map((element) => ({
+          ...structuredClone(element),
+          elementId: leftIds.get(element.elementId) ?? crypto.randomUUID(),
+        })),
+        right: question.configuration.right.map((element) => ({
+          ...structuredClone(element),
+          elementId: rightIds.get(element.elementId) ?? crypto.randomUUID(),
+        })),
+      },
+      solution: {
+        pairs: question.solution.pairs.map((pair) => {
+          const leftId = leftIds.get(pair.leftId)
+          const rightId = rightIds.get(pair.rightId)
+          if (!leftId || !rightId)
+            throw new Error(
+              'Cannot duplicate a matching question with unknown element IDs.'
+            )
+          return { leftId, rightId }
+        }),
+      },
+    }
+  }
   if (question.kind === 'GAPS') {
     const gapIds = new Map(
       question.configuration.gaps.map(
@@ -357,6 +409,31 @@ export function changeQuestionKind(
   kind: LearningQuestion['kind']
 ): LearningQuestion {
   if (question.kind === kind) return question
+  if (kind === 'MATCHING') {
+    const prompt =
+      question.kind === 'GAPS'
+        ? documentFromText(textFromGapPrompt(question.prompt))
+        : structuredClone(question.prompt)
+    return {
+      ...createEmptyMatchingQuestion(),
+      questionId: question.questionId,
+      prompt,
+      explanation: question.explanation,
+    }
+  }
+  if (question.kind === 'MATCHING') {
+    return changeQuestionKind(
+      {
+        questionId: question.questionId,
+        kind: 'TEXT',
+        prompt: question.prompt,
+        configuration: {},
+        solution: { acceptedAnswers: [''] },
+        explanation: question.explanation,
+      },
+      kind
+    )
+  }
   if (kind === 'GAPS') {
     const prompt =
       question.kind === 'GAPS'

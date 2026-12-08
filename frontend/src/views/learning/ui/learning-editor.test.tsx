@@ -84,6 +84,146 @@ describe('LearningEditor', () => {
     )
   })
 
+  it('should_save_a_matching_question_using_the_backend_draft_contract', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          schemaVersion: 1,
+          title: 'Initial title',
+          description: '',
+          groups: [
+            {
+              groupId: 'group-1',
+              title: '',
+              instruction: choiceDocument(''),
+              material: choiceDocument(''),
+              questions: [
+                {
+                  questionId: 'matching-1',
+                  kind: 'MATCHING',
+                  prompt: choiceDocument('Match these.'),
+                  configuration: { left: [], right: [] },
+                  solution: { pairs: [] },
+                  explanation: choiceDocument(''),
+                },
+              ],
+            },
+          ],
+        },
+      })
+    vi.mocked(learningApi.saveDraft).mockResolvedValue({
+      testId: 'test-1',
+      revision: 5,
+    })
+
+    renderEditor()
+
+    expect(await screen.findAllByText('Matching pairs')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Add left item' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add right item' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Left item 1' }), {
+      target: { value: 'one' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Right item 1' }), {
+      target: { value: 'uno' },
+    })
+    const rightItemId = screen
+      .getByRole('option', { name: 'Right item 1: uno' })
+      .getAttribute('value')
+    if (!rightItemId) throw new Error('Expected a generated right item ID')
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Match left item 1' }),
+      { target: { value: rightItemId } }
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    await waitFor(() => expect(learningApi.saveDraft).toHaveBeenCalled())
+    const savedDraft = vi.mocked(learningApi.saveDraft).mock.calls[0]?.[2]
+    const savedQuestion = savedDraft?.groups[0]?.questions[0]
+    if (savedQuestion?.kind !== 'MATCHING')
+      throw new Error('Expected the saved question to be MATCHING')
+    expect(savedQuestion.configuration.left).toEqual([
+      expect.objectContaining({ label: choiceDocument('one') }),
+    ])
+    expect(savedQuestion.configuration.right).toEqual([
+      expect.objectContaining({ label: choiceDocument('uno') }),
+    ])
+    expect(savedQuestion.solution.pairs).toEqual([
+      {
+        leftId: savedQuestion.configuration.left[0]?.elementId,
+        rightId: rightItemId,
+      },
+    ])
+  })
+
+  it('should_confirm_list_formatting_loss_when_changing_gap_prompt_to_matching', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          schemaVersion: 1,
+          title: 'Initial title',
+          description: '',
+          groups: [
+            {
+              groupId: 'group-1',
+              title: '',
+              instruction: choiceDocument(''),
+              material: choiceDocument(''),
+              questions: [
+                {
+                  questionId: 'gaps-1',
+                  kind: 'GAPS',
+                  prompt: {
+                    schemaVersion: 1,
+                    type: 'doc',
+                    content: [
+                      {
+                        type: 'orderedList',
+                        content: [
+                          {
+                            type: 'listItem',
+                            content: [
+                              {
+                                type: 'paragraph',
+                                content: [
+                                  { type: 'text', text: 'List context' },
+                                ],
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                  configuration: { gaps: [] },
+                  solution: { gaps: [] },
+                  explanation: choiceDocument(''),
+                },
+              ],
+            },
+          ],
+        },
+      })
+
+    renderEditor()
+    fireEvent.change(
+      await screen.findByRole('combobox', { name: 'Question 1 type' }),
+      { target: { value: 'MATCHING' } }
+    )
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Bullet and ordered list formatting becomes plain paragraphs.'
+    )
+  })
+
   it('should_save_a_mixed_gap_question_using_the_backend_draft_contract', async () => {
     vi.mocked(learningApi.getDraft)
       .mockReset()
