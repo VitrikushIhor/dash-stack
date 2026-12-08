@@ -20,6 +20,11 @@ import {
 } from '../model/learning-errors'
 import { LearningPlayer } from './learning-player'
 
+type MultipleChoicePlayerQuestion = Extract<
+  LearningPlayerContent['groups'][number]['questions'][number],
+  { kind: 'MULTIPLE_CHOICE' }
+>
+
 type OpenedTest = {
   openingId: string
   openingCapability: string | null
@@ -166,6 +171,51 @@ const submittedResult = {
   ],
 } satisfies LearningResult
 
+function createMultipleChoiceContent(): LearningPlayerContent {
+  const group = playerContent.groups[0]
+  const sourceQuestion = group?.questions[0]
+  if (!group || sourceQuestion?.kind !== 'SINGLE_CHOICE')
+    throw new Error('Expected a single-choice fixture question')
+  const question: MultipleChoicePlayerQuestion = {
+    questionId: 'question-multiple',
+    kind: 'MULTIPLE_CHOICE',
+    prompt: sourceQuestion.prompt,
+    options: sourceQuestion.options,
+  }
+  return {
+    ...playerContent,
+    groups: [{ ...group, questions: [question] }],
+  }
+}
+
+function createMultipleChoiceResult(
+  content: LearningPlayerContent,
+  selectedOptionIds: string[],
+  isCorrect: boolean
+): LearningResult {
+  return {
+    ...submittedResult,
+    content,
+    score: {
+      earnedPoints: isCorrect ? 1 : 0,
+      maxPoints: 1,
+      percentage: isCorrect ? 100 : 0,
+    },
+    questions: [
+      {
+        questionId: 'question-multiple',
+        kind: 'MULTIPLE_CHOICE',
+        selectedOptionIds,
+        correctOptionIds: ['option-1', 'option-2'],
+        isCorrect,
+        earnedPoints: isCorrect ? 1 : 0,
+        maxPoints: 1,
+        explanation: null,
+      },
+    ],
+  }
+}
+
 function renderPlayer() {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
@@ -249,6 +299,107 @@ describe('LearningPlayer', () => {
     )
     expect(screen.getByText('Correct answer: First')).toBeInTheDocument()
   })
+
+  it('should_submit_multiple_choice_as_an_exact_selection_set_and_show_the_key_after_submission', async () => {
+    const multipleContent = createMultipleChoiceContent()
+    const result = createMultipleChoiceResult(
+      multipleContent,
+      ['option-1', 'option-2'],
+      true
+    )
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: multipleContent,
+    })
+    mocks.submitTest
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValueOnce(result)
+    renderPlayer()
+    expect(await screen.findByText(/Choose one/u)).toBeInTheDocument()
+    expect(screen.queryByText(/Correct answers:/u)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('A. First'))
+    fireEvent.click(screen.getByLabelText('B. Second'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+    await screen.findByText('Connection lost')
+    const answers: LearningAnswer[] = [
+      {
+        questionId: 'question-multiple',
+        kind: 'MULTIPLE_CHOICE',
+        selectedOptionIds: ['option-1', 'option-2'],
+      },
+    ]
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith(
+      'opening-1',
+      answers
+    )
+    expect(mocks.submitTest).toHaveBeenNthCalledWith(
+      1,
+      'opening-1',
+      'submission-ticket',
+      answers,
+      'guest-opening-capability'
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same submission' })
+    )
+    expect(await screen.findByText('1 / 1 points')).toBeInTheDocument()
+    expect(mocks.submitTest.mock.calls[1]).toEqual(
+      mocks.submitTest.mock.calls[0]
+    )
+    expect(
+      screen.getByText('Correct answers: First · Second')
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    { selection: 'unanswered', selectedIds: [] },
+    { selection: 'partial', selectedIds: ['option-1'] },
+  ])(
+    'should_submit_a_$selection_multiple_choice_response_and_show_it_as_incorrect',
+    async ({ selectedIds }) => {
+      const content = createMultipleChoiceContent()
+      const result = createMultipleChoiceResult(content, selectedIds, false)
+      mocks.openTest.mockResolvedValue({
+        openingId: 'opening-1',
+        openingCapability: 'guest-opening-capability',
+        expiresAt,
+        content,
+      })
+      mocks.submitTest
+        .mockReset()
+        .mockRejectedValueOnce(new Error('Connection lost'))
+        .mockResolvedValueOnce(result)
+      renderPlayer()
+      await screen.findByText(/Choose one/u)
+      if (selectedIds.includes('option-1'))
+        fireEvent.click(screen.getByLabelText('A. First'))
+      fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+      await screen.findByText('Connection lost')
+      expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith('opening-1', [
+        {
+          questionId: 'question-multiple',
+          kind: 'MULTIPLE_CHOICE',
+          selectedOptionIds: selectedIds,
+        },
+      ])
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Retry same submission' })
+      )
+      expect(await screen.findByText('0 / 1 points')).toBeInTheDocument()
+      expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
+      expect(mocks.submitTest.mock.calls[1]).toEqual(
+        mocks.submitTest.mock.calls[0]
+      )
+      expect(screen.getByText(/Your answers:/u)).toBeInTheDocument()
+      expect(
+        screen.getByText('Correct answers: First · Second')
+      ).toBeInTheDocument()
+    }
+  )
 
   it('should_submit_text_answers_without_exposing_the_solution_before_submission', async () => {
     const textContent: LearningPlayerContent = {
