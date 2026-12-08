@@ -19,6 +19,7 @@ import {
   PublishedLearningTopicGraphqlDto,
   RemovedLearningTopicExerciseGraphqlDto,
   RestoredLearningTopicExerciseGraphqlDto,
+  DeletedLearningTopicGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import type { LearningTestCopySnapshot } from '../../domain/enums/learning-test-copy-snapshot';
@@ -26,8 +27,10 @@ import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
 import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/restore-learning-topic-exercise.use-case';
+import { DeleteLearningTopicUseCase } from '../../application/use-cases/delete-learning-topic.use-case';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
+import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/delete-learning-topic.command';
 import {
   LearningTestCopySourceEnglishLevelFilterGraphqlEnum,
   LearningTestCopySourceSortGraphqlEnum,
@@ -46,6 +49,7 @@ export class LearningTopicResolver {
     private readonly removeLearningTopicExerciseUseCase: RemoveLearningTopicExerciseUseCase,
     private readonly searchLearningTestCopySourcesUseCase: SearchLearningTestCopySourcesUseCase,
     private readonly restoreLearningTopicExerciseUseCase: RestoreLearningTopicExerciseUseCase,
+    private readonly deleteLearningTopicUseCase: DeleteLearningTopicUseCase,
   ) {}
 
   @Query(() => LearningTestCopySourcesPageGraphqlDto)
@@ -179,6 +183,26 @@ export class LearningTopicResolver {
       topicId,
       testId,
       expectedRevision,
+      operationId,
+    });
+  }
+
+  @Mutation(() => DeletedLearningTopicGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  deleteLearningTopic(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
+    @Args('choice', { type: () => LEARNING_TOPIC_DELETION_CHOICE })
+    choice: keyof typeof LEARNING_TOPIC_DELETION_CHOICE,
+    @Args('operationId', { type: () => String }) operationId: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<DeletedLearningTopicGraphqlDto> {
+    return this.deleteLearningTopicUseCase.execute({
+      actorUserId: context.req.user.id,
+      topicId,
+      expectedRevision,
+      choice: LEARNING_TOPIC_DELETION_CHOICE[choice],
       operationId,
     });
   }

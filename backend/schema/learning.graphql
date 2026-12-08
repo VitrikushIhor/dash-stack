@@ -37,6 +37,13 @@ type DeletedBlockedLearningTest {
   testId: ID!
 }
 
+type DeletedLearningTopic {
+  deletedAt: DateTime!
+  deletedExerciseCount: Int!
+  detachedExerciseCount: Int!
+  topicId: ID!
+}
+
 """
 JSON input and output used by versioned learning content
 """
@@ -157,6 +164,11 @@ type LearningTopicAuthoringTicket {
   ticket: String!
 }
 
+enum LearningTopicDeletionChoice {
+  DELETE
+  KEEP_PRIVATE
+}
+
 type LearningTopicDraft {
   accessRevision: Int!
   content: LearningJSON!
@@ -230,6 +242,12 @@ type Mutation {
   createLearningTest: CreatedLearningTest!
   createLearningTopic(operationId: String!): CreatedLearningTopic!
   deleteBlockedLearningTest(operationId: String!, testId: ID!): DeletedBlockedLearningTest!
+  deleteLearningTopic(
+    choice: LearningTopicDeletionChoice!
+    expectedRevision: Int!
+    operationId: String!
+    topicId: ID!
+  ): DeletedLearningTopic!
   issueLearningTestOpeningTicket(testId: ID!): LearningTestOpeningTicket!
   issueLearningTestPublicationTicket(
     expectedRevision: Int!

@@ -1,4 +1,12 @@
-import { Field, Float, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
+import {
+  Field,
+  Float,
+  GraphQLISODateTime,
+  ID,
+  Int,
+  ObjectType,
+  registerEnumType,
+} from '@nestjs/graphql';
 import type { CreatedLearningTopic } from '../../application/ports/learning-topic-creation.repository.port';
 import type { SavedLearningTopicDraft } from '../../application/ports/learning-topic-draft.repository.port';
 import {
@@ -13,6 +21,8 @@ import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-co
 import type { PublishedLearningTopic } from '../../application/ports/learning-topic-publication.repository.port';
 import type { IssuedLearningOperationTicket } from '../../application/ports/learning-operation-ticket.port';
 import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
+import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/delete-learning-topic.command';
+import type { DeletedLearningTopic } from '../../application/ports/learning-topic-deletion.port';
 import {
   LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
   type RemovedLearningTopicExercise,
@@ -48,6 +58,7 @@ registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL, {
 registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT, {
   name: 'LearningTopicExerciseRemovalResult',
 });
+registerEnumType(LEARNING_TOPIC_DELETION_CHOICE, { name: 'LearningTopicDeletionChoice' });
 
 @ObjectType('CreatedLearningTopic')
 export class CreatedLearningTopicGraphqlDto implements CreatedLearningTopic {
@@ -140,4 +151,19 @@ export class RestoredLearningTopicExerciseGraphqlDto implements RestoredLearning
 
   @Field(() => Int)
   revision!: number;
+}
+
+@ObjectType('DeletedLearningTopic')
+export class DeletedLearningTopicGraphqlDto implements DeletedLearningTopic {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field(() => GraphQLISODateTime)
+  deletedAt!: Date;
+
+  @Field(() => Int)
+  detachedExerciseCount!: number;
+
+  @Field(() => Int)
+  deletedExerciseCount!: number;
 }

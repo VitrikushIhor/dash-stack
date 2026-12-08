@@ -45,6 +45,8 @@ import { PublishLearningTopicUseCase } from './application/use-cases/publish-lea
 import { PrismaLearningTopicExerciseRemovalRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
 import { RemoveLearningTopicExerciseUseCase } from './application/use-cases/remove-learning-topic-exercise.use-case';
 import { RestoreLearningTopicExerciseUseCase } from './application/use-cases/restore-learning-topic-exercise.use-case';
+import { DeleteLearningTopicUseCase } from './application/use-cases/delete-learning-topic.use-case';
+import { PrismaLearningTopicDeletionRepository } from './infrastructure/persistence/prisma-learning-topic-deletion.repository';
 import { PrismaLearningTestCopySourceReader } from './infrastructure/persistence/prisma-learning-test-copy-source.reader';
 import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/search-learning-test-copy-sources.use-case';
 import { LearningPlatformRoleResolver } from './presentation/graphql/learning-platform-role.resolver';
@@ -83,6 +85,7 @@ import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete
     PrismaLearningTopicExerciseCopyRepository,
     PrismaLearningTopicPublicationRepository,
     PrismaLearningTopicExerciseRemovalRepository,
+    PrismaLearningTopicDeletionRepository,
     PrismaLearningBlockedTestDeletionRepository,
     PrismaLearningTestCopySourceReader,
     PrismaLearningMediaRepository,
@@ -267,6 +270,12 @@ import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete
       useFactory: (repository: PrismaLearningTopicExerciseRemovalRepository) =>
         new RestoreLearningTopicExerciseUseCase(repository),
       inject: [PrismaLearningTopicExerciseRemovalRepository],
+    },
+    {
+      provide: DeleteLearningTopicUseCase,
+      useFactory: (repository: PrismaLearningTopicDeletionRepository) =>
+        new DeleteLearningTopicUseCase(repository),
+      inject: [PrismaLearningTopicDeletionRepository],
     },
     {
       provide: SearchLearningTestCopySourcesUseCase,
