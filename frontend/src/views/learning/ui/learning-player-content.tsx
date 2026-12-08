@@ -392,32 +392,87 @@ function GapQuestionAnswer({
   answers: Readonly<Record<string, string>>
   onChange: (questionId: string, gapId: string, value: string) => void
 }) {
+  const promptOrder = new Map<string, number>()
+  question.prompt.content.forEach((block) => {
+    if (block.type === 'paragraph') {
+      block.content.forEach((node) => {
+        if (node.type === 'gap' && !promptOrder.has(node.gapId))
+          promptOrder.set(node.gapId, promptOrder.size)
+      })
+      return
+    }
+    block.content.forEach((item) =>
+      item.content.forEach((paragraph) =>
+        paragraph.content.forEach((node) => {
+          if (node.type === 'gap' && !promptOrder.has(node.gapId))
+            promptOrder.set(node.gapId, promptOrder.size)
+        })
+      )
+    )
+  })
+  const renderParagraph = (
+    paragraph: Extract<
+      Extract<PlayerQuestion, { kind: 'GAPS' }>['prompt']['content'][number],
+      { type: 'paragraph' }
+    >,
+    key: string
+  ) => (
+    <p key={key}>
+      {paragraph.content.map((node, nodeIndex) => {
+        if (node.type === 'text') return node.text
+        const gapIndex = question.configuration.gaps.findIndex(
+          (gap) => gap.gapId === node.gapId
+        )
+        const gap = question.configuration.gaps[gapIndex]
+        if (!gap) return null
+        return (
+          <GapAnswerField
+            key={node.gapId}
+            gap={gap}
+            gapNumber={(promptOrder.get(node.gapId) ?? nodeIndex) + 1}
+            questionNumber={questionNumber}
+            value={answers[node.gapId] ?? ''}
+            onChange={(value) =>
+              onChange(question.questionId, node.gapId, value)
+            }
+          />
+        )
+      })}
+    </p>
+  )
   return (
     <div className='leading-9 font-medium whitespace-pre-wrap'>
-      {question.prompt.content.map((paragraph, paragraphIndex) => (
-        <p key={`${question.questionId}-prompt-${paragraphIndex}`}>
-          {paragraph.content.map((node) => {
-            if (node.type === 'text') return node.text
-            const gapIndex = question.configuration.gaps.findIndex(
-              (gap) => gap.gapId === node.gapId
-            )
-            const gap = question.configuration.gaps[gapIndex]
-            if (!gap) return null
-            return (
-              <GapAnswerField
-                key={node.gapId}
-                gap={gap}
-                gapNumber={gapIndex + 1}
-                questionNumber={questionNumber}
-                value={answers[node.gapId] ?? ''}
-                onChange={(value) =>
-                  onChange(question.questionId, node.gapId, value)
-                }
-              />
-            )
-          })}
-        </p>
-      ))}
+      {question.prompt.content.map((block, blockIndex) =>
+        block.type === 'paragraph' ? (
+          renderParagraph(block, `prompt-${blockIndex}`)
+        ) : block.type === 'bulletList' ? (
+          <ul key={`prompt-list-${blockIndex}`} className='list-disc pl-6'>
+            {block.content.map((item, itemIndex) => (
+              <li key={`prompt-list-${blockIndex}-item-${itemIndex}`}>
+                {item.content.map((paragraph, paragraphIndex) =>
+                  renderParagraph(
+                    paragraph,
+                    `prompt-${blockIndex}-${itemIndex}-${paragraphIndex}`
+                  )
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ol key={`prompt-list-${blockIndex}`} className='list-decimal pl-6'>
+            {block.content.map((item, itemIndex) => (
+              <li key={`prompt-list-${blockIndex}-item-${itemIndex}`}>
+                {item.content.map((paragraph, paragraphIndex) =>
+                  renderParagraph(
+                    paragraph,
+                    `prompt-${blockIndex}-${itemIndex}-${paragraphIndex}`
+                  )
+                )}
+              </li>
+            ))}
+          </ol>
+        )
+      )}
     </div>
   )
 }

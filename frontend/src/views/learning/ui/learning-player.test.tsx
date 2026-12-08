@@ -242,6 +242,52 @@ const gapsResult = createCorrectMixedGapsResult({
   resultCapability: 'guest-result-capability',
 })
 
+const listGapContent: LearningPlayerContent = {
+  schemaVersion: 1,
+  title: 'List gap test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: '',
+      instruction: emptyDocument,
+      material: emptyDocument,
+      questions: [
+        {
+          questionId: 'question-list-gap',
+          kind: 'GAPS',
+          prompt: {
+            schemaVersion: 1,
+            type: 'doc',
+            content: [
+              {
+                type: 'bulletList',
+                content: [
+                  {
+                    type: 'listItem',
+                    content: [
+                      {
+                        type: 'paragraph',
+                        content: [
+                          { type: 'text', text: 'First, ' },
+                          { type: 'gap', gapId: 'gap-list' },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          configuration: {
+            gaps: [{ gapId: 'gap-list', mode: 'TEXT' }],
+          },
+        },
+      ],
+    },
+  ],
+}
+
 const matchingResult = createMatchingResult({
   attemptId: 'attempt-matching',
   resultCapability: 'guest-result-capability',
@@ -504,6 +550,23 @@ describe('LearningPlayer', () => {
       mocks.submitTest.mock.calls[0]
     )
     expect(screen.getByText('Gap 1: worked · Correct')).toBeInTheDocument()
+  })
+
+  it('should_render_gap_inputs_inside_list_item_paragraphs', async () => {
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: null,
+      expiresAt,
+      content: listGapContent,
+    })
+
+    renderPlayer()
+
+    expect(await screen.findByRole('listitem')).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: 'Answer for gap 1 in question 1' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent('First,')
   })
 
   it('should_submit_partial_matching_pairs_and_render_results_in_a_topic_exercise', async () => {

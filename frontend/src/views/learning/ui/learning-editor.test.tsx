@@ -84,6 +84,129 @@ describe('LearningEditor', () => {
     )
   })
 
+  it('should_save_a_mixed_gap_question_using_the_backend_draft_contract', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          schemaVersion: 1,
+          title: 'Initial title',
+          description: '',
+          groups: [
+            {
+              groupId: 'group-1',
+              title: '',
+              instruction: choiceDocument(''),
+              material: choiceDocument(''),
+              questions: [
+                {
+                  questionId: 'question-1',
+                  kind: 'SINGLE_CHOICE',
+                  prompt: choiceDocument(''),
+                  options: [
+                    { optionId: 'option-1', label: choiceDocument('') },
+                    { optionId: 'option-2', label: choiceDocument('') },
+                  ],
+                  solution: { correctOptionId: null },
+                  explanation: choiceDocument(''),
+                },
+              ],
+            },
+          ],
+        },
+      })
+    vi.mocked(learningApi.saveDraft).mockResolvedValue({
+      testId: 'test-1',
+      revision: 5,
+    })
+
+    renderEditor()
+    fireEvent.change(
+      await screen.findByRole('combobox', { name: 'Question 1 type' }),
+      { target: { value: 'GAPS' } }
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Add text segment' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Prompt text 1.1' }), {
+      target: { value: 'I ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add gap' }))
+    const firstMode = screen.getByRole('combobox', {
+      name: 'Gap 1 answer mode',
+    })
+    fireEvent.change(firstMode, { target: { value: 'SELECT' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Gap 1 option 1' }), {
+      target: { value: 'when' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Gap 1 option 2' }), {
+      target: { value: 'until' },
+    })
+    fireEvent.click(
+      screen.getByRole('radio', {
+        name: 'Correct option 1 for gap 1',
+      })
+    )
+    fireEvent.change(firstMode, { target: { value: 'TEXT' } })
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Changing this gap to a typed answer will remove its options and selected answer.'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(firstMode).toHaveValue('SELECT')
+    fireEvent.click(screen.getByRole('button', { name: 'Add gap' }))
+    fireEvent.change(
+      screen.getByRole('textbox', {
+        name: 'Gap 2 accepted answer 1',
+      }),
+      { target: { value: 'will' } }
+    )
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove gap' })[0]!)
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Removing this gap also deletes its options and accepted answers.'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move gap 2 up' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    await waitFor(() => expect(learningApi.saveDraft).toHaveBeenCalled())
+    const savedDraft = vi.mocked(learningApi.saveDraft).mock.calls[0]?.[2]
+    const savedQuestion = savedDraft?.groups[0]?.questions[0]
+    if (savedQuestion?.kind !== 'GAPS')
+      throw new Error('Expected the saved question to be GAPS')
+    const [firstGap, secondGap] = savedQuestion.configuration.gaps
+    const [firstSolution, secondSolution] = savedQuestion.solution.gaps
+    expect(firstGap).toMatchObject({
+      mode: 'TEXT',
+    })
+    expect(secondGap).toMatchObject({
+      mode: 'SELECT',
+      options: [
+        expect.objectContaining({ label: choiceDocument('when') }),
+        expect.objectContaining({ label: choiceDocument('until') }),
+      ],
+    })
+    expect([firstSolution?.gapId, secondSolution?.gapId]).toEqual([
+      firstGap?.gapId,
+      secondGap?.gapId,
+    ])
+    expect(firstSolution).toEqual({
+      gapId: firstGap?.gapId,
+      mode: 'TEXT',
+      acceptedAnswers: ['will'],
+    })
+    expect(secondSolution).toMatchObject({
+      gapId: secondGap?.gapId,
+      mode: 'SELECT',
+      correctOptionId: expect.any(String),
+    })
+    expect(savedQuestion.prompt.content[0]?.content).toEqual([
+      { type: 'text', text: 'I ' },
+      { type: 'gap', gapId: firstGap?.gapId },
+      { type: 'gap', gapId: secondGap?.gapId },
+    ])
+  })
+
   it('should_save_multiple_choice_authoring_with_the_backend_contract', async () => {
     vi.mocked(learningApi.getDraft)
       .mockReset()

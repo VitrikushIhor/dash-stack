@@ -55,4 +55,39 @@ describe('removeLearningOption', () => {
       solution: question.solution,
     })
   })
+
+  it('should_leave_gap_options_to_their_gap_editor', () => {
+    const gapsQuestion: LearningQuestion = {
+      questionId: 'gaps-question',
+      kind: 'GAPS',
+      prompt: {
+        schemaVersion: 1,
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'gap', gapId: 'gap-1' }],
+          },
+        ],
+      },
+      configuration: {
+        gaps: [
+          {
+            gapId: 'gap-1',
+            mode: 'SELECT',
+            options: [
+              { optionId: 'option-1', label: question.prompt },
+              { optionId: 'option-2', label: question.prompt },
+            ],
+          },
+        ],
+      },
+      solution: {
+        gaps: [{ gapId: 'gap-1', mode: 'SELECT', correctOptionId: 'option-1' }],
+      },
+      explanation: question.explanation,
+    }
+
+    expect(removeLearningOption(gapsQuestion, 'option-1')).toBe(gapsQuestion)
+  })
 })

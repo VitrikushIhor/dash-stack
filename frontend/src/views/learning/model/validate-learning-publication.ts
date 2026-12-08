@@ -1,4 +1,9 @@
-import { type LearningDraft, textFromDocument } from './learning-content'
+import {
+  type LearningDraft,
+  type LearningQuestion,
+  textFromDocument,
+  textFromGapPrompt,
+} from './learning-content'
 import { normalizeTextAnswer } from './learning-text-answer'
 
 export function validatePublishableContent(content: LearningDraft): string[] {
@@ -23,9 +28,12 @@ export function validatePublishableContent(content: LearningDraft): string[] {
 
   for (const [index, question] of questions.entries()) {
     const label = `Question ${index + 1}`
-    if (!textFromDocument(question.prompt).trim())
-      issues.push(`${label}: enter a prompt.`)
-    if (graphemes(textFromDocument(question.prompt)) > 10_000)
+    const promptText =
+      question.kind === 'GAPS'
+        ? textFromGapPrompt(question.prompt)
+        : textFromDocument(question.prompt)
+    if (!promptText.trim()) issues.push(`${label}: enter a prompt.`)
+    if (graphemes(promptText) > 10_000)
       issues.push(`${label}: prompt must be 10000 characters or fewer.`)
     if (graphemes(textFromDocument(question.explanation)) > 10_000)
       issues.push(`${label}: explanation must be 10000 characters or fewer.`)
@@ -37,6 +45,10 @@ export function validatePublishableContent(content: LearningDraft): string[] {
         issues.push(`${label}: accepted answers must not be blank.`)
       if (new Set(answers).size !== answers.length)
         issues.push(`${label}: accepted answers must be unique.`)
+      continue
+    }
+    if (question.kind === 'GAPS') {
+      validateGapsPublication(question, label, issues, graphemes)
       continue
     }
     const options =
@@ -87,4 +99,64 @@ export function validatePublishableContent(content: LearningDraft): string[] {
     }
   }
   return issues
+}
+
+function validateGapsPublication(
+  question: Extract<LearningQuestion, { kind: 'GAPS' }>,
+  label: string,
+  issues: string[],
+  graphemes: (value: string) => number
+) {
+  if (question.configuration.gaps.length === 0)
+    issues.push(`${label}: add at least one gap.`)
+  for (const [index, gap] of question.configuration.gaps.entries()) {
+    const solution = question.solution.gaps.find(
+      (candidate) => candidate.gapId === gap.gapId
+    )
+    if (!solution || solution.mode !== gap.mode) {
+      issues.push(`${label}: complete every gap answer.`)
+      continue
+    }
+    if (gap.mode === 'TEXT' && solution.mode === 'TEXT') {
+      const answers = solution.acceptedAnswers.map(normalizeTextAnswer)
+      if (answers.length === 0)
+        issues.push(`${label}: add an accepted answer for gap ${index + 1}.`)
+      else if (answers.some((answer) => answer.length === 0))
+        issues.push(
+          `${label}: gap ${index + 1} accepted answers must not be blank.`
+        )
+      if (new Set(answers).size !== answers.length)
+        issues.push(
+          `${label}: gap ${index + 1} accepted answers must be unique.`
+        )
+      continue
+    }
+    if (gap.mode !== 'SELECT' || solution.mode !== 'SELECT') continue
+    if (gap.options.length < 2 || gap.options.length > 10)
+      issues.push(`${label}: gap ${index + 1} needs between 2 and 10 options.`)
+    const optionLabels = gap.options.map((option) =>
+      textFromDocument(option.label).trim()
+    )
+    if (optionLabels.some((optionLabel) => graphemes(optionLabel) > 1_000))
+      issues.push(
+        `${label}: gap ${index + 1} option text must be 1000 characters or fewer.`
+      )
+    if (optionLabels.some((optionLabel) => !optionLabel))
+      issues.push(`${label}: gap ${index + 1} every option needs text.`)
+    if (
+      new Set(
+        optionLabels.map((optionLabel) =>
+          optionLabel.normalize('NFC').trim().replace(/ +/gu, ' ')
+        )
+      ).size !== optionLabels.length
+    )
+      issues.push(`${label}: gap ${index + 1} option text must be unique.`)
+    if (
+      solution.correctOptionId === null ||
+      !gap.options.some(
+        (option) => option.optionId === solution.correctOptionId
+      )
+    )
+      issues.push(`${label}: choose the correct option for gap ${index + 1}.`)
+  }
 }
