@@ -7,6 +7,7 @@ import {
   gapIdsFromDocument,
   parseGapPrompt,
   renderGapPrompt,
+  stripGapNodes,
 } from './learning-content'
 import {
   learningDraftSchema,
@@ -28,6 +29,101 @@ describe('Learning GAPS content', () => {
     expect(learningDraftSchema.safeParse(draft).success).toBe(true)
     expect(validatePublishableContent(draft)).toContain(
       'Question 1: add at least one gap.'
+    )
+  })
+
+  it('should_allow_gap_nodes_inside_paragraphs_in_list_items', () => {
+    const question = createSelectGapQuestion()
+    const draft = {
+      ...createEmptyDraft(),
+      groups: [
+        {
+          ...createEmptyDraft().groups[0]!,
+          questions: [
+            {
+              ...question,
+              prompt: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'bulletList',
+                    content: [
+                      {
+                        type: 'listItem',
+                        content: [
+                          {
+                            type: 'paragraph',
+                            content: [
+                              { type: 'text', text: 'I ' },
+                              { type: 'gap', gapId: 'gap-1' },
+                              { type: 'text', text: ' call.' },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(draft).success).toBe(true)
+  })
+
+  it('should_reject_empty_list_blocks_in_gap_prompts', () => {
+    const question = createEmptyGapsQuestion()
+    const draft = {
+      ...createEmptyDraft(),
+      groups: [
+        {
+          ...createEmptyDraft().groups[0]!,
+          questions: [
+            {
+              ...question,
+              prompt: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [{ type: 'bulletList', content: [] }],
+              },
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(draft).success).toBe(false)
+  })
+
+  it('should_exclude_gap_metadata_from_visible_prompt_character_limits', () => {
+    const question = {
+      ...createSelectGapQuestion(),
+      prompt: {
+        schemaVersion: 1 as const,
+        type: 'doc' as const,
+        content: [
+          {
+            type: 'paragraph' as const,
+            content: [
+              { type: 'text' as const, text: 'a'.repeat(10_000) },
+              { type: 'gap' as const, gapId: 'gap-1' },
+            ],
+          },
+        ],
+      },
+    }
+    const draft = {
+      ...createEmptyDraft(),
+      title: 'Gaps',
+      groups: [{ ...createEmptyDraft().groups[0]!, questions: [question] }],
+    }
+
+    expect(validatePublishableContent(draft)).not.toContain(
+      'Question 1: prompt must be 10000 characters or fewer.'
     )
   })
 
@@ -68,6 +164,78 @@ describe('Learning GAPS content', () => {
       { type: 'gap', gapId: 'gap-1' },
       { type: 'text', text: ' will call.' },
     ])
+  })
+
+  it('should_round_trip_gap_prompts_inside_bullet_list_items', () => {
+    const prompt = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'bulletList' as const,
+          content: [
+            {
+              type: 'listItem' as const,
+              content: [
+                {
+                  type: 'paragraph' as const,
+                  content: [
+                    { type: 'text' as const, text: 'I ' },
+                    { type: 'gap' as const, gapId: 'gap-1' },
+                    { type: 'text' as const, text: ' call.' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+
+    const rendered = renderGapPrompt(prompt)
+    expect(rendered).toBe('- I [Gap 1] call.')
+    expect(parseGapPrompt(rendered, prompt)).toEqual(prompt)
+  })
+
+  it('should_preserve_list_markers_when_converting_a_gap_prompt_to_plain_text', () => {
+    const prompt = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'bulletList' as const,
+          content: [
+            {
+              type: 'listItem' as const,
+              content: [
+                {
+                  type: 'paragraph' as const,
+                  content: [
+                    { type: 'text' as const, text: 'I ' },
+                    { type: 'gap' as const, gapId: 'gap-1' },
+                    { type: 'text' as const, text: ' call.' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(stripGapNodes(prompt)).toEqual({
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: '- I ' },
+            { type: 'text', text: ' call.' },
+          ],
+        },
+      ],
+    })
   })
 
   it('should_remap_gap_and_select_option_ids_when_a_question_is_duplicated', () => {

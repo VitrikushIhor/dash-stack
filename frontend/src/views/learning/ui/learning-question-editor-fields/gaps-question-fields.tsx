@@ -118,6 +118,9 @@ export function GapsQuestionFields({
         onChange={(event) => updatePrompt(event.target.value)}
         rows={3}
       />
+      <p className='text-muted-foreground text-xs'>
+        Start a line with “- ” for a bullet or “1. ” for a numbered list.
+      </p>
       <p className='text-muted-foreground text-sm'>
         Place the cursor where a blank belongs, then insert it. Removing a blank
         also removes its answer settings.
