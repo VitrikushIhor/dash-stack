@@ -6,9 +6,9 @@ import type {
   LearningPlatformBootstrapRepositoryPort,
   LearningPlatformBootstrapResult,
 } from '../../application/ports/learning-platform-bootstrap.repository.port';
+import { LEARNING_PLATFORM_ROLE_LOCK_KEY } from './learning-platform-role-lock';
 
 const BOOTSTRAP_KEY = 'FIRST_PLATFORM_ADMIN';
-const BOOTSTRAP_LOCK_KEY = 'learning-platform-role-management';
 
 export class PrismaLearningPlatformBootstrapRepository implements LearningPlatformBootstrapRepositoryPort {
   constructor(private readonly prisma: PrismaClient) {}
@@ -20,7 +20,7 @@ export class PrismaLearningPlatformBootstrapRepository implements LearningPlatfo
     const selectedAccountKey = createHash('sha256').update(userId).digest('hex');
 
     return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${BOOTSTRAP_LOCK_KEY}, 0))`;
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${LEARNING_PLATFORM_ROLE_LOCK_KEY}, 0))`;
 
       const completedBootstrap = await transaction.platformBootstrap.findUnique({
         where: { key: BOOTSTRAP_KEY },

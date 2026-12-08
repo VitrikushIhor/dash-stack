@@ -47,12 +47,21 @@ import { RemoveLearningTopicExerciseUseCase } from './application/use-cases/remo
 import { RestoreLearningTopicExerciseUseCase } from './application/use-cases/restore-learning-topic-exercise.use-case';
 import { PrismaLearningTestCopySourceReader } from './infrastructure/persistence/prisma-learning-test-copy-source.reader';
 import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/search-learning-test-copy-sources.use-case';
+import { LearningPlatformRoleResolver } from './presentation/graphql/learning-platform-role.resolver';
+import { PrismaLearningPlatformRoleManagementRepository } from './infrastructure/persistence/prisma-learning-platform-role-management.repository';
+import { ManageLearningPlatformRoleUseCase } from './application/use-cases/manage-learning-platform-role.use-case';
 
 @Module({
   imports: [AuthModule],
   controllers: [LearningMediaController],
   providers: [
     PrismaLearningTestCreationRepository,
+    {
+      provide: PrismaLearningPlatformRoleManagementRepository,
+      useFactory: (prisma: PrismaService) =>
+        new PrismaLearningPlatformRoleManagementRepository(prisma),
+      inject: [PrismaService],
+    },
     PrismaLearningTopicCreationRepository,
     PrismaLearningTopicDraftReader,
     PrismaLearningTopicDraftRepository,
@@ -105,6 +114,13 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
     },
     LearningTestResolver,
     LearningTopicResolver,
+    LearningPlatformRoleResolver,
+    {
+      provide: ManageLearningPlatformRoleUseCase,
+      useFactory: (repository: PrismaLearningPlatformRoleManagementRepository) =>
+        new ManageLearningPlatformRoleUseCase(repository),
+      inject: [PrismaLearningPlatformRoleManagementRepository],
+    },
     {
       provide: UploadLearningMediaUseCase,
       useFactory: (

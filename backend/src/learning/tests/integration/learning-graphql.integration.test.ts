@@ -42,6 +42,8 @@ import { PublishLearningTopicUseCase } from '../../application/use-cases/publish
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
 import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/restore-learning-topic-exercise.use-case';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
+import { ManageLearningPlatformRoleUseCase } from '../../application/use-cases/manage-learning-platform-role.use-case';
+import { LearningPlatformRoleResolver } from '../../presentation/graphql/learning-platform-role.resolver';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -101,6 +103,14 @@ describe('Learning GraphQL operations', () => {
   const searchCopySourcesExecute: jest.MockedFunction<
     SearchLearningTestCopySourcesUseCase['execute']
   > = jest.fn();
+  const changePlatformRoleExecute: jest.MockedFunction<
+    ManageLearningPlatformRoleUseCase['change']
+  > = jest.fn();
+  const revokePlatformRoleExecute: jest.MockedFunction<
+    ManageLearningPlatformRoleUseCase['revoke']
+  > = jest.fn();
+  const listPlatformRolesExecute: jest.MockedFunction<ManageLearningPlatformRoleUseCase['list']> =
+    jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -126,6 +136,7 @@ describe('Learning GraphQL operations', () => {
       providers: [
         LearningTestResolver,
         LearningTopicResolver,
+        LearningPlatformRoleResolver,
         {
           provide: IssueLearningAuthoringTicketUseCase,
           useValue: { execute: authoringTicketExecute },
@@ -176,6 +187,14 @@ describe('Learning GraphQL operations', () => {
         {
           provide: SearchLearningTestCopySourcesUseCase,
           useValue: { execute: searchCopySourcesExecute },
+        },
+        {
+          provide: ManageLearningPlatformRoleUseCase,
+          useValue: {
+            list: listPlatformRolesExecute,
+            change: changePlatformRoleExecute,
+            revoke: revokePlatformRoleExecute,
+          },
         },
       ],
     }).compile();
@@ -379,6 +398,88 @@ describe('Learning GraphQL operations', () => {
         .parse(response.payload),
     ).toEqual({ data: { createLearningTest: { testId: 'test-1', revision: 0 } } });
     expect(createExecute).toHaveBeenCalledWith({ actorUserId: authenticatedUser.id });
+  });
+
+  it('should_require_authentication_for_platform_role_management', async () => {
+    const response = await execute(
+      'mutation { changeLearningPlatformRole(targetUserId: "user-2", role: MODERATOR, expectedRevision: null, reason: "Approved moderator appointment", confirmation: "CONFIRM_PLATFORM_ROLE_CHANGE", idempotencyKey: "fa323cf9-c5bb-4386-9887-2b1a9f39381e") { targetUserId role revision changed } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(changePlatformRoleExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_require_authentication_to_list_platform_role_assignments', async () => {
+    const response = await execute(
+      'query { learningPlatformRoleAssignments(first: 20) { assignments { userId role revision } endCursor hasNextPage } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(listPlatformRolesExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_forward_a_bounded_role_assignment_page_for_the_authenticated_admin', async () => {
+    listPlatformRolesExecute.mockResolvedValue({
+      assignments: [{ userId: 'user-2', role: 'MODERATOR', revision: 3 }],
+      endCursor: 'user-2',
+      hasNextPage: false,
+    });
+    const response = await execute(
+      'query { learningPlatformRoleAssignments(first: 20) { assignments { userId role revision } endCursor hasNextPage } }',
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        learningPlatformRoleAssignments: {
+          assignments: [{ userId: 'user-2', role: 'MODERATOR', revision: 3 }],
+          endCursor: 'user-2',
+          hasNextPage: false,
+        },
+      },
+    });
+    expect(listPlatformRolesExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      first: 20,
+      afterUserId: null,
+    });
+  });
+
+  it('should_forward_confirmed_role_management_with_authenticated_actor_and_request_id', async () => {
+    changePlatformRoleExecute.mockResolvedValue({ role: 'MODERATOR', revision: 0, changed: true });
+    const response = await execute(
+      'mutation { changeLearningPlatformRole(targetUserId: "user-2", role: MODERATOR, expectedRevision: null, reason: "Approved moderator appointment", confirmation: "CONFIRM_PLATFORM_ROLE_CHANGE", idempotencyKey: "fa323cf9-c5bb-4386-9887-2b1a9f39381e") { targetUserId role revision changed } }',
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        changeLearningPlatformRole: {
+          targetUserId: 'user-2',
+          role: 'MODERATOR',
+          revision: 0,
+          changed: true,
+        },
+      },
+    });
+    expect(changePlatformRoleExecute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorUserId: authenticatedUser.id,
+        targetUserId: 'user-2',
+        role: 'MODERATOR',
+        expectedRevision: null,
+        reason: 'Approved moderator appointment',
+        confirmation: 'CONFIRM_PLATFORM_ROLE_CHANGE',
+        idempotencyKey: 'fa323cf9-c5bb-4386-9887-2b1a9f39381e',
+        requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      }),
+    );
   });
 
   it('should_create_a_topic_using_the_authenticated_user_from_context', async () => {

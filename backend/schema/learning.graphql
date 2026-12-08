@@ -30,6 +30,24 @@ JSON input and output used by versioned learning content
 """
 scalar LearningJSON
 
+enum LearningPlatformRole {
+  MODERATOR
+  PLATFORM_ADMIN
+  SENIOR_MODERATOR
+}
+
+type LearningPlatformRoleAssignment {
+  revision: Int!
+  role: LearningPlatformRole!
+  userId: ID!
+}
+
+type LearningPlatformRoleAssignmentPage {
+  assignments: [LearningPlatformRoleAssignment!]!
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
 type LearningTestAuthoringTicket {
   ticket: String!
 }
@@ -132,7 +150,22 @@ enum LearningTopicExerciseRemovalResult {
   REMOVED_FROM_DRAFT
 }
 
+type ManagedLearningPlatformRole {
+  changed: Boolean!
+  revision: Int
+  role: LearningPlatformRole
+  targetUserId: ID!
+}
+
 type Mutation {
+  changeLearningPlatformRole(
+    confirmation: String!
+    expectedRevision: Int = null
+    idempotencyKey: String!
+    reason: String!
+    role: LearningPlatformRole!
+    targetUserId: ID!
+  ): ManagedLearningPlatformRole!
   changeLearningTestVisibility(
     expectedAccessRevision: Int!
     testId: ID!
@@ -188,6 +221,13 @@ type Mutation {
     testId: ID!
     topicId: ID!
   ): RestoredLearningTopicExercise!
+  revokeLearningPlatformRole(
+    confirmation: String!
+    expectedRevision: Int!
+    idempotencyKey: String!
+    reason: String!
+    targetUserId: ID!
+  ): ManagedLearningPlatformRole!
   saveLearningTestDraft(
     content: LearningJSON!
     expectedRevision: Int!
@@ -226,6 +266,10 @@ type PublishedLearningTopic {
 
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
+  learningPlatformRoleAssignments(
+    afterUserId: ID = null
+    first: Int! = 50
+  ): LearningPlatformRoleAssignmentPage!
   learningTestCopySources(
     englishLevel: LearningTestCopySourceEnglishLevelFilter
     page: Int! = 1

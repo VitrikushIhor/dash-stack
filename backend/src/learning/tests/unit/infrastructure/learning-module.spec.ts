@@ -12,6 +12,8 @@ import { PrismaLearningMediaCleanupRepository } from '../../../infrastructure/pe
 import { LearningMediaStorageAdapter } from '../../../infrastructure/media/learning-media-storage.adapter';
 import { CopyLearningTestToTopicUseCase } from '../../../application/use-cases/copy-learning-test-to-topic.use-case';
 import { PrismaLearningTopicExerciseCopyRepository } from '../../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
+import { ManageLearningPlatformRoleUseCase } from '../../../application/use-cases/manage-learning-platform-role.use-case';
+import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrastructure/persistence/prisma-learning-platform-role-management.repository';
 
 @Global()
 @Module({
@@ -54,6 +56,12 @@ describe('LearningModule', () => {
       );
       expect(module.get(PrismaLearningTopicExerciseCopyRepository)).toBeInstanceOf(
         PrismaLearningTopicExerciseCopyRepository,
+      );
+      expect(module.get(ManageLearningPlatformRoleUseCase)).toBeInstanceOf(
+        ManageLearningPlatformRoleUseCase,
+      );
+      expect(module.get(PrismaLearningPlatformRoleManagementRepository)).toBeInstanceOf(
+        PrismaLearningPlatformRoleManagementRepository,
       );
       expect(module.get('LearningMediaCleanupRepositoryPort')).toBeInstanceOf(
         PrismaLearningMediaCleanupRepository,
