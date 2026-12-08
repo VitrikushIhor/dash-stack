@@ -4,6 +4,7 @@ export function removeLearningOption(
   question: LearningQuestion,
   optionId: string
 ): LearningQuestion {
+  if (question.kind === 'TEXT') return question
   if (question.kind === 'MULTIPLE_CHOICE') {
     return {
       ...question,

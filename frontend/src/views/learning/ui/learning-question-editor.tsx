@@ -39,22 +39,31 @@ export function LearningQuestionEditor({
   const options =
     question.kind === 'SINGLE_CHOICE'
       ? question.options
-      : question.configuration.options
+      : question.kind === 'MULTIPLE_CHOICE'
+        ? question.configuration.options
+        : []
   const updateOptions = (
     current: LearningQuestion,
     update: (currentOptions: typeof options) => typeof options
-  ): LearningQuestion =>
-    current.kind === 'SINGLE_CHOICE'
-      ? { ...current, options: update(current.options) }
-      : {
-          ...current,
-          configuration: { options: update(current.configuration.options) },
-        }
+  ): LearningQuestion => {
+    if (current.kind === 'SINGLE_CHOICE')
+      return { ...current, options: update(current.options) }
+    if (current.kind === 'MULTIPLE_CHOICE')
+      return {
+        ...current,
+        configuration: { options: update(current.configuration.options) },
+      }
+    return current
+  }
   const remove = () => {
     const hasCorrectAnswer =
       question.kind === 'SINGLE_CHOICE'
         ? question.solution.correctOptionId !== null
-        : question.solution.correctOptionIds.length > 0
+        : question.kind === 'MULTIPLE_CHOICE'
+          ? question.solution.correctOptionIds.length > 0
+          : question.solution.acceptedAnswers.some(
+              (answer) => answer.length > 0
+            )
     const populated = Boolean(
       textFromDocument(question.prompt) ||
       textFromDocument(question.explanation) ||
@@ -155,30 +164,53 @@ export function LearningQuestionEditor({
             value={question.kind}
             onChange={(event) => {
               const kind = event.target.value
-              if (kind === 'SINGLE_CHOICE' || kind === 'MULTIPLE_CHOICE') {
-                if (
-                  kind === 'SINGLE_CHOICE' &&
-                  question.kind === 'MULTIPLE_CHOICE' &&
-                  question.solution.correctOptionIds.length > 1
-                ) {
-                  requestConfirmation({
-                    action: 'change-question-type',
-                    title: 'Change question type?',
-                    description:
-                      'Single choice can keep only one correct answer. The first correct answer in the option list will be kept and the others removed.',
-                    onConfirm: () =>
-                      onChange((current) =>
-                        changeQuestionKind(current, 'SINGLE_CHOICE')
-                      ),
-                  })
-                  return
-                }
-                onChange((current) => changeQuestionKind(current, kind))
+              if (
+                kind !== 'SINGLE_CHOICE' &&
+                kind !== 'MULTIPLE_CHOICE' &&
+                kind !== 'TEXT'
+              )
+                return
+              const hasChoiceContent =
+                question.kind !== 'TEXT' &&
+                (options.some(
+                  (option) => textFromDocument(option.label).length > 0
+                ) ||
+                  (question.kind === 'SINGLE_CHOICE'
+                    ? question.solution.correctOptionId !== null
+                    : question.solution.correctOptionIds.length > 0))
+              const hasTextAnswerContent =
+                question.kind === 'TEXT' &&
+                question.solution.acceptedAnswers.some(
+                  (answer) => answer.length > 0
+                )
+              const convertsMultipleAnswersToSingle =
+                kind === 'SINGLE_CHOICE' &&
+                question.kind === 'MULTIPLE_CHOICE' &&
+                question.solution.correctOptionIds.length > 1
+              if (
+                (kind === 'TEXT' && hasChoiceContent) ||
+                (kind !== 'TEXT' && hasTextAnswerContent) ||
+                convertsMultipleAnswersToSingle
+              ) {
+                requestConfirmation({
+                  action: 'change-question-type',
+                  title: 'Change question type?',
+                  description: convertsMultipleAnswersToSingle
+                    ? 'Single choice can keep only one correct answer. The first correct answer in the option list will be kept and the others removed.'
+                    : question.kind === 'TEXT'
+                      ? 'Changing this question to a choice type will remove its accepted text answers.'
+                      : 'Changing this question to a text answer will remove its choice options and selected answer.',
+                  onConfirm: () =>
+                    onChange((current) => changeQuestionKind(current, kind)),
+                })
+                return
               }
+              onChange((current) => changeQuestionKind(current, kind))
             }}
           >
             <option value='SINGLE_CHOICE'>Single choice</option>
             <option value='MULTIPLE_CHOICE'>Multiple choice</option>
+            <option value='TEXT'>Text answer</option>
           </select>
         </div>
         <div className='flex flex-wrap gap-2'>
@@ -236,9 +268,118 @@ export function LearningQuestionEditor({
         <legend className='text-sm font-medium'>
           {question.kind === 'SINGLE_CHOICE'
             ? 'Answer options. Select the radio button for the correct answer.'
-            : 'Answer options. Select every correct answer.'}
+            : question.kind === 'MULTIPLE_CHOICE'
+              ? 'Answer options. Select every correct answer.'
+              : 'Accepted text answers. Add alternatives that should also be accepted.'}
         </legend>
-        {question.kind === 'SINGLE_CHOICE' ? (
+        {question.kind === 'TEXT' ? (
+          question.solution.acceptedAnswers.map((answer, answerIndex) => (
+            <div
+              key={answerIndex}
+              className='flex flex-wrap items-center gap-3'
+            >
+              <Input
+                className='min-w-40 flex-1'
+                aria-label={`Accepted answer ${answerIndex + 1}`}
+                value={answer}
+                onChange={(event) =>
+                  onChange((current) =>
+                    current.kind === 'TEXT'
+                      ? {
+                          ...current,
+                          solution: {
+                            acceptedAnswers:
+                              current.solution.acceptedAnswers.map(
+                                (candidate, candidateIndex) =>
+                                  candidateIndex === answerIndex
+                                    ? event.target.value
+                                    : candidate
+                              ),
+                          },
+                        }
+                      : current
+                  )
+                }
+              />
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                aria-label={`Move accepted answer ${answerIndex + 1} up`}
+                disabled={answerIndex === 0}
+                onClick={() =>
+                  onChange((current) =>
+                    current.kind === 'TEXT'
+                      ? {
+                          ...current,
+                          solution: {
+                            acceptedAnswers: moveLearningItem(
+                              current.solution.acceptedAnswers,
+                              answerIndex,
+                              answerIndex - 1
+                            ),
+                          },
+                        }
+                      : current
+                  )
+                }
+              >
+                Move up
+              </Button>
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                aria-label={`Move accepted answer ${answerIndex + 1} down`}
+                disabled={
+                  answerIndex === question.solution.acceptedAnswers.length - 1
+                }
+                onClick={() =>
+                  onChange((current) =>
+                    current.kind === 'TEXT'
+                      ? {
+                          ...current,
+                          solution: {
+                            acceptedAnswers: moveLearningItem(
+                              current.solution.acceptedAnswers,
+                              answerIndex,
+                              answerIndex + 1
+                            ),
+                          },
+                        }
+                      : current
+                  )
+                }
+              >
+                Move down
+              </Button>
+              <Button
+                type='button'
+                size='sm'
+                variant='ghost'
+                aria-label={`Remove accepted answer ${answerIndex + 1}`}
+                onClick={() =>
+                  onChange((current) =>
+                    current.kind === 'TEXT'
+                      ? {
+                          ...current,
+                          solution: {
+                            acceptedAnswers:
+                              current.solution.acceptedAnswers.filter(
+                                (_, candidateIndex) =>
+                                  candidateIndex !== answerIndex
+                              ),
+                          },
+                        }
+                      : current
+                  )
+                }
+              >
+                Remove
+              </Button>
+            </div>
+          ))
+        ) : question.kind === 'SINGLE_CHOICE' ? (
           <RadioGroup
             value={question.solution.correctOptionId ?? ''}
             onValueChange={(optionId) =>
@@ -295,30 +436,58 @@ export function LearningQuestionEditor({
           ))
         )}
       </fieldset>
-      <Button
-        type='button'
-        size='sm'
-        variant='outline'
-        disabled={options.length >= 10}
-        onClick={() =>
-          onChange((current) => {
-            const option = {
-              optionId: crypto.randomUUID(),
-              label: documentFromText(''),
-            }
-            return current.kind === 'SINGLE_CHOICE'
-              ? { ...current, options: [...current.options, option] }
-              : {
-                  ...current,
-                  configuration: {
-                    options: [...current.configuration.options, option],
-                  },
-                }
-          })
-        }
-      >
-        Add option
-      </Button>
+      {question.kind === 'TEXT' ? (
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          disabled={question.solution.acceptedAnswers.length >= 20}
+          onClick={() =>
+            onChange((current) =>
+              current.kind === 'TEXT'
+                ? {
+                    ...current,
+                    solution: {
+                      acceptedAnswers: [
+                        ...current.solution.acceptedAnswers,
+                        '',
+                      ],
+                    },
+                  }
+                : current
+            )
+          }
+        >
+          Add accepted answer
+        </Button>
+      ) : (
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          disabled={options.length >= 10}
+          onClick={() =>
+            onChange((current) => {
+              const option = {
+                optionId: crypto.randomUUID(),
+                label: documentFromText(''),
+              }
+              return current.kind === 'SINGLE_CHOICE'
+                ? { ...current, options: [...current.options, option] }
+                : current.kind === 'MULTIPLE_CHOICE'
+                  ? {
+                      ...current,
+                      configuration: {
+                        options: [...current.configuration.options, option],
+                      },
+                    }
+                  : current
+            })
+          }
+        >
+          Add option
+        </Button>
+      )}
       <label className='block space-y-1.5 text-sm font-medium'>
         Explanation after submission
         <Textarea

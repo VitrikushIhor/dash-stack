@@ -202,6 +202,229 @@ describe('LearningEditor', () => {
     )
   })
 
+  it('should_save_text_authoring_and_confirm_before_discarding_accepted_answers', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          schemaVersion: 1,
+          title: 'Initial title',
+          description: '',
+          groups: [
+            {
+              groupId: 'group-1',
+              title: '',
+              instruction: choiceDocument(''),
+              material: choiceDocument(''),
+              questions: [
+                {
+                  questionId: 'question-1',
+                  kind: 'SINGLE_CHOICE',
+                  prompt: choiceDocument('Write a word.'),
+                  options: [
+                    { optionId: 'option-1', label: choiceDocument('') },
+                    { optionId: 'option-2', label: choiceDocument('') },
+                  ],
+                  solution: { correctOptionId: null },
+                  explanation: choiceDocument(''),
+                },
+              ],
+            },
+          ],
+        },
+      })
+    vi.mocked(learningApi.saveDraft).mockResolvedValue({
+      testId: 'test-1',
+      revision: 5,
+    })
+
+    renderEditor()
+    const type = await screen.findByRole('combobox', {
+      name: 'Question 1 type',
+    })
+    fireEvent.change(type, { target: { value: 'TEXT' } })
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Accepted answer 1' }),
+      {
+        target: { value: "don't" },
+      }
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Add accepted answer' }))
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Accepted answer 2' }),
+      {
+        target: { value: 'do not' },
+      }
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    await waitFor(() =>
+      expect(learningApi.saveDraft).toHaveBeenCalledWith(
+        'test-1',
+        4,
+        expect.objectContaining({
+          groups: [
+            expect.objectContaining({
+              questions: [
+                expect.objectContaining({
+                  questionId: 'question-1',
+                  kind: 'TEXT',
+                  configuration: {},
+                  solution: { acceptedAnswers: ["don't", 'do not'] },
+                }),
+              ],
+            }),
+          ],
+        })
+      )
+    )
+
+    fireEvent.change(type, { target: { value: 'SINGLE_CHOICE' } })
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Changing this question to a choice type will remove its accepted text answers.'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(type).toHaveValue('TEXT')
+    expect(
+      screen.getByRole('textbox', { name: 'Accepted answer 1' })
+    ).toHaveValue("don't")
+    expect(
+      screen.getByRole('textbox', { name: 'Accepted answer 2' })
+    ).toHaveValue('do not')
+  })
+
+  it('should_reorder_and_remove_accepted_answers_and_enforce_the_answer_limit', async () => {
+    const acceptedAnswers = Array.from(
+      { length: 20 },
+      (_, index) => `answer ${index + 1}`
+    )
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          schemaVersion: 1,
+          title: 'Initial title',
+          description: '',
+          groups: [
+            {
+              groupId: 'group-1',
+              title: '',
+              instruction: choiceDocument(''),
+              material: choiceDocument(''),
+              questions: [
+                {
+                  questionId: 'question-1',
+                  kind: 'TEXT',
+                  prompt: choiceDocument('Write a word.'),
+                  configuration: {},
+                  solution: { acceptedAnswers },
+                  explanation: choiceDocument(''),
+                },
+              ],
+            },
+          ],
+        },
+      })
+
+    renderEditor()
+    expect(
+      await screen.findByRole('textbox', { name: 'Accepted answer 1' })
+    ).toHaveValue('answer 1')
+    expect(
+      screen.getByRole('button', { name: 'Add accepted answer' })
+    ).toBeDisabled()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Move accepted answer 2 up' })
+    )
+    expect(
+      screen.getByRole('textbox', { name: 'Accepted answer 1' })
+    ).toHaveValue('answer 2')
+    expect(
+      screen.getByRole('textbox', { name: 'Accepted answer 2' })
+    ).toHaveValue('answer 1')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove accepted answer 2' })
+    )
+    expect(
+      screen.getByRole('textbox', { name: 'Accepted answer 2' })
+    ).toHaveValue('answer 3')
+    expect(
+      screen.getByRole('button', { name: 'Add accepted answer' })
+    ).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Add accepted answer' }))
+    expect(
+      screen.getByRole('textbox', { name: 'Accepted answer 20' })
+    ).toHaveValue('')
+    expect(
+      screen.getByRole('button', { name: 'Add accepted answer' })
+    ).toBeDisabled()
+  })
+
+  it('should_confirm_choice_to_text_conversion_and_keep_choice_when_canceled', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          schemaVersion: 1,
+          title: 'Initial title',
+          description: '',
+          groups: [
+            {
+              groupId: 'group-1',
+              title: '',
+              instruction: choiceDocument(''),
+              material: choiceDocument(''),
+              questions: [
+                {
+                  questionId: 'question-1',
+                  kind: 'SINGLE_CHOICE',
+                  prompt: choiceDocument('Choose one.'),
+                  options: [
+                    { optionId: 'option-1', label: choiceDocument('First') },
+                    { optionId: 'option-2', label: choiceDocument('Second') },
+                  ],
+                  solution: { correctOptionId: 'option-1' },
+                  explanation: choiceDocument(''),
+                },
+              ],
+            },
+          ],
+        },
+      })
+
+    renderEditor()
+    const type = await screen.findByRole('combobox', {
+      name: 'Question 1 type',
+    })
+    fireEvent.change(type, { target: { value: 'TEXT' } })
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Changing this question to a text answer will remove its choice options and selected answer.'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(type).toHaveValue('SINGLE_CHOICE')
+    expect(
+      screen.getByRole('radio', { name: 'Correct answer option 1' })
+    ).toBeChecked()
+    expect(screen.getByRole('textbox', { name: 'Option 1' })).toHaveValue(
+      'First'
+    )
+
+    fireEvent.change(type, { target: { value: 'TEXT' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(
+      await screen.findByRole('textbox', { name: 'Accepted answer 1' })
+    ).toHaveValue('')
+  })
+
   it('should_confirm_removing_a_question_with_an_answer_even_when_text_is_blank', async () => {
     const emptyDocument = choiceDocument('')
     vi.mocked(learningApi.getDraft)

@@ -292,6 +292,18 @@ export const learningQuestionSchema = z.discriminatedUnion('kind', [
       explanation: documentSchema,
     })
     .strict(),
+  z
+    .object({
+      questionId: z.string().min(1),
+      kind: z.literal('TEXT'),
+      prompt: documentSchema,
+      configuration: z.object({}).strict(),
+      solution: z
+        .object({ acceptedAnswers: z.array(textAnswerSchema).max(20) })
+        .strict(),
+      explanation: documentSchema,
+    })
+    .strict(),
 ])
 
 export const learningGroupSchema = z
@@ -328,6 +340,7 @@ export const learningDraftSchema = z
       })
     }
     for (const question of questions) {
+      if (question.kind === 'TEXT') continue
       const options =
         question.kind === 'SINGLE_CHOICE'
           ? question.options

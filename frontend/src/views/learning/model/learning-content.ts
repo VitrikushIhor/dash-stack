@@ -78,6 +78,12 @@ export function createEmptyDraft(): LearningDraft {
 export function duplicateQuestion(
   question: LearningQuestion
 ): LearningQuestion {
+  if (question.kind === 'TEXT') {
+    return {
+      ...structuredClone(question),
+      questionId: crypto.randomUUID(),
+    }
+  }
   const options =
     question.kind === 'SINGLE_CHOICE'
       ? question.options
@@ -119,6 +125,39 @@ export function changeQuestionKind(
   question: LearningQuestion,
   kind: LearningQuestion['kind']
 ): LearningQuestion {
+  if (question.kind === 'TEXT' && kind !== 'TEXT') {
+    const options = [
+      { optionId: crypto.randomUUID(), label: emptyDocument() },
+      { optionId: crypto.randomUUID(), label: emptyDocument() },
+    ]
+    return kind === 'SINGLE_CHOICE'
+      ? {
+          questionId: question.questionId,
+          kind,
+          prompt: question.prompt,
+          options,
+          solution: { correctOptionId: null },
+          explanation: question.explanation,
+        }
+      : {
+          questionId: question.questionId,
+          kind,
+          prompt: question.prompt,
+          configuration: { options },
+          solution: { correctOptionIds: [] },
+          explanation: question.explanation,
+        }
+  }
+  if (question.kind !== 'TEXT' && kind === 'TEXT') {
+    return {
+      questionId: question.questionId,
+      kind,
+      prompt: question.prompt,
+      configuration: {},
+      solution: { acceptedAnswers: [''] },
+      explanation: question.explanation,
+    }
+  }
   if (question.kind === 'SINGLE_CHOICE' && kind === 'MULTIPLE_CHOICE') {
     return {
       questionId: question.questionId,

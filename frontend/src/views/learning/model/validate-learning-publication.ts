@@ -1,4 +1,5 @@
 import { type LearningDraft, textFromDocument } from './learning-content'
+import { normalizeTextAnswer } from './learning-text-answer'
 
 export function validatePublishableContent(content: LearningDraft): string[] {
   const issues: string[] = []
@@ -21,10 +22,6 @@ export function validatePublishableContent(content: LearningDraft): string[] {
   if (questions.length === 0) issues.push('Add at least one question.')
 
   for (const [index, question] of questions.entries()) {
-    const options =
-      question.kind === 'SINGLE_CHOICE'
-        ? question.options
-        : question.configuration.options
     const label = `Question ${index + 1}`
     if (!textFromDocument(question.prompt).trim())
       issues.push(`${label}: enter a prompt.`)
@@ -32,6 +29,20 @@ export function validatePublishableContent(content: LearningDraft): string[] {
       issues.push(`${label}: prompt must be 10000 characters or fewer.`)
     if (graphemes(textFromDocument(question.explanation)) > 10_000)
       issues.push(`${label}: explanation must be 10000 characters or fewer.`)
+    if (question.kind === 'TEXT') {
+      const answers = question.solution.acceptedAnswers.map(normalizeTextAnswer)
+      if (answers.length === 0)
+        issues.push(`${label}: add at least one accepted answer.`)
+      else if (answers.some((answer) => answer.length === 0))
+        issues.push(`${label}: accepted answers must not be blank.`)
+      if (new Set(answers).size !== answers.length)
+        issues.push(`${label}: accepted answers must be unique.`)
+      continue
+    }
+    const options =
+      question.kind === 'SINGLE_CHOICE'
+        ? question.options
+        : question.configuration.options
     if (
       options.some(
         (option) => graphemes(textFromDocument(option.label)) > 1_000

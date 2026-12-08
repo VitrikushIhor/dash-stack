@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   type LearningQuestion,
+  changeQuestionKind,
   createEmptyDraft,
   documentFromText,
   duplicateQuestion,
@@ -135,6 +136,114 @@ describe('Learning test content', () => {
     }
 
     expect(learningDraftSchema.safeParse(input).success).toBe(true)
+  })
+
+  it('should_preserve_incomplete_and_duplicate_text_answers_in_a_saved_draft', () => {
+    const input: unknown = {
+      schemaVersion: 1,
+      title: 'Text answer draft',
+      description: '',
+      groups: [
+        {
+          groupId: 'group-1',
+          title: '',
+          instruction: { schemaVersion: 1, type: 'doc', content: [] },
+          material: { schemaVersion: 1, type: 'doc', content: [] },
+          questions: [
+            {
+              questionId: 'question-1',
+              kind: 'TEXT',
+              prompt: documentFromText('Write the answer.'),
+              configuration: {},
+              solution: {
+                acceptedAnswers: ['', 'café', 'cafe\u0301'],
+              },
+              explanation: documentFromText(''),
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(input).success).toBe(true)
+  })
+
+  it('should_validate_text_question_answers_at_publication', () => {
+    const base = createEmptyDraft()
+    const textQuestion: LearningQuestion = {
+      questionId: 'question-text',
+      kind: 'TEXT',
+      prompt: documentFromText('Write the negative form of do.'),
+      configuration: {},
+      solution: { acceptedAnswers: ['  ', "don't", 'DON’T'] },
+      explanation: documentFromText(''),
+    }
+    const draft = {
+      ...base,
+      title: 'Text answer test',
+      groups: [
+        {
+          ...base.groups[0]!,
+          questions: [textQuestion],
+        },
+      ],
+    }
+
+    expect(validatePublishableContent(draft)).toEqual([
+      'Question 1: accepted answers must not be blank.',
+    ])
+    expect(
+      validatePublishableContent({
+        ...draft,
+        groups: [
+          {
+            ...draft.groups[0]!,
+            questions: [
+              {
+                ...textQuestion,
+                solution: { acceptedAnswers: ['café', 'cafe\u0301'] },
+              },
+            ],
+          },
+        ],
+      })
+    ).toContain('Question 1: accepted answers must be unique.')
+    expect(
+      validatePublishableContent({
+        ...draft,
+        groups: [
+          {
+            ...draft.groups[0]!,
+            questions: [
+              {
+                ...textQuestion,
+                solution: { acceptedAnswers: ["don't", 'do not'] },
+              },
+            ],
+          },
+        ],
+      })
+    ).toEqual([])
+  })
+
+  it('should_create_two_unanswered_choice_options_when_converting_text_questions', () => {
+    const question: LearningQuestion = {
+      questionId: 'question-text',
+      kind: 'TEXT',
+      prompt: documentFromText('Write the answer.'),
+      configuration: {},
+      solution: { acceptedAnswers: ['answer'] },
+      explanation: documentFromText('Explanation'),
+    }
+
+    const multipleChoice = changeQuestionKind(question, 'MULTIPLE_CHOICE')
+    if (multipleChoice.kind !== 'MULTIPLE_CHOICE')
+      throw new Error('Expected a multiple-choice question')
+    expect(multipleChoice.questionId).toBe(question.questionId)
+    expect(multipleChoice.prompt).toEqual(question.prompt)
+    expect(multipleChoice.explanation).toEqual(question.explanation)
+    expect(multipleChoice.configuration.options).toHaveLength(2)
+    expect(multipleChoice.solution.correctOptionIds).toEqual([])
   })
 
   it('should_duplicate_multiple_choice_answers_with_remapped_option_ids', () => {
