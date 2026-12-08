@@ -10,6 +10,7 @@ import {
 } from '@/shared/ui/core/select'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
+  type GapPromptParagraph,
   type LearningAnswerValue,
   type LearningPlayerContent as PlayerContentModel,
   textFromDocument,
@@ -101,6 +102,39 @@ export function LearningPlayerContent({
                     UNANSWERED_MATCHING_PAIR
                   )
                 : UNANSWERED_MATCHING_PAIR
+            const renderGapParagraph = (
+              paragraph: GapPromptParagraph,
+              key: string
+            ) => {
+              if (question.kind !== 'GAPS') return null
+              return (
+                <p key={key}>
+                  {paragraph.content.map((node) => {
+                    if (node.type === 'text') return node.text
+                    const gapIndex = question.configuration.gaps.findIndex(
+                      (gap) => gap.gapId === node.gapId
+                    )
+                    const gap = question.configuration.gaps[gapIndex]
+                    if (!gap) return null
+                    return (
+                      <GapAnswerField
+                        key={node.gapId}
+                        gap={gap}
+                        gapNumber={gapIndex + 1}
+                        questionNumber={number}
+                        value={gapAnswers[node.gapId] ?? ''}
+                        onChange={(value) =>
+                          onAnswer(question.questionId, {
+                            ...gapAnswers,
+                            [node.gapId]: value,
+                          })
+                        }
+                      />
+                    )
+                  })}
+                </p>
+              )
+            }
             return (
               <fieldset
                 key={question.questionId}
@@ -111,38 +145,35 @@ export function LearningPlayerContent({
                   <>
                     <legend className='sr-only'>Question {number}</legend>
                     <div className='leading-9 font-medium whitespace-pre-wrap'>
-                      {question.prompt.content.map(
-                        (paragraph, paragraphIndex) => (
-                          <p
-                            key={`${question.questionId}-prompt-${paragraphIndex}`}
+                      {question.prompt.content.map((block, blockIndex) => {
+                        if (block.type === 'paragraph')
+                          return renderGapParagraph(
+                            block,
+                            `${question.questionId}-prompt-${blockIndex}`
+                          )
+                        const List = block.type === 'bulletList' ? 'ul' : 'ol'
+                        return (
+                          <List
+                            key={`${question.questionId}-list-${blockIndex}`}
+                            className={
+                              block.type === 'bulletList'
+                                ? 'list-inside list-disc pl-6'
+                                : 'list-inside list-decimal pl-6'
+                            }
                           >
-                            {paragraph.content.map((node) => {
-                              if (node.type === 'text') return node.text
-                              const gapIndex =
-                                question.configuration.gaps.findIndex(
-                                  (gap) => gap.gapId === node.gapId
-                                )
-                              const gap = question.configuration.gaps[gapIndex]
-                              if (!gap) return null
-                              return (
-                                <GapAnswerField
-                                  key={node.gapId}
-                                  gap={gap}
-                                  gapNumber={gapIndex + 1}
-                                  questionNumber={number}
-                                  value={gapAnswers[node.gapId] ?? ''}
-                                  onChange={(value) =>
-                                    onAnswer(question.questionId, {
-                                      ...gapAnswers,
-                                      [node.gapId]: value,
-                                    })
-                                  }
-                                />
-                              )
-                            })}
-                          </p>
+                            {block.content.map((item, itemIndex) => (
+                              <li key={`${blockIndex}-${itemIndex}`}>
+                                {item.content.map((paragraph, paragraphIndex) =>
+                                  renderGapParagraph(
+                                    paragraph,
+                                    `${blockIndex}-${itemIndex}-${paragraphIndex}`
+                                  )
+                                )}
+                              </li>
+                            ))}
+                          </List>
                         )
-                      )}
+                      })}
                     </div>
                   </>
                 ) : question.kind === 'MATCHING' ? (

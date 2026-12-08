@@ -245,4 +245,82 @@ describe('LearningPlayer GAPS submission', () => {
     expect(screen.getByText(/Gap 1: would stay · Correct/u)).toBeInTheDocument()
     expect(screen.getByText(/Gap 2: had · Correct/u)).toBeInTheDocument()
   })
+
+  it('should_render_gap_controls_inside_list_item_paragraphs', async () => {
+    const question = content.groups[0]?.questions[0]
+    if (!question || question.kind !== 'GAPS')
+      throw new Error('Expected a GAPS player question')
+    const playerContent: LearningPlayerContent = {
+      ...content,
+      groups: [
+        {
+          ...content.groups[0]!,
+          questions: [
+            {
+              ...question,
+              prompt: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'bulletList',
+                    content: [
+                      {
+                        type: 'listItem',
+                        content: [
+                          {
+                            type: 'paragraph',
+                            content: [
+                              { type: 'text', text: 'I ' },
+                              { type: 'gap', gapId: 'gap-text' },
+                              { type: 'text', text: ' at home.' },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                  {
+                    type: 'orderedList',
+                    content: [
+                      {
+                        type: 'listItem',
+                        content: [
+                          {
+                            type: 'paragraph',
+                            content: [{ type: 'text', text: 'Second item.' }],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    }
+    mocks.openTest.mockResolvedValueOnce({
+      openingId: 'opening-1',
+      openingCapability: 'opening-capability',
+      expiresAt,
+      content: playerContent,
+    })
+
+    renderPlayer()
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Answer for gap 1 in question 1',
+      })
+    ).toBeInTheDocument()
+    const lists = screen.getAllByRole('list')
+    expect(lists).toHaveLength(2)
+    expect(lists[0]?.textContent).toContain('I ')
+    expect(lists[0]?.textContent).toContain('at home.')
+    expect(lists[0]).toHaveClass('list-disc')
+    expect(lists[1]).toHaveClass('list-decimal')
+    expect(lists[1]).toHaveTextContent('Second item.')
+  })
 })

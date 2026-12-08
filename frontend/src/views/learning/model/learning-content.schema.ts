@@ -23,22 +23,49 @@ const documentSchema = z
 const gapNodeSchema = z
   .object({ type: z.literal('gap'), gapId: z.string().min(1) })
   .strict()
+const gapPromptInlineNodeSchema = z.discriminatedUnion('type', [
+  textNodeSchema,
+  gapNodeSchema,
+])
+const gapPromptParagraphSchema = z
+  .object({
+    type: z.literal('paragraph'),
+    content: z.array(gapPromptInlineNodeSchema),
+  })
+  .strict()
+const gapPromptListItemSchema = z
+  .object({
+    type: z.literal('listItem'),
+    content: z.array(gapPromptParagraphSchema).min(1),
+  })
+  .strict()
+const gapPromptListSchema = z
+  .object({
+    type: z.enum(['bulletList', 'orderedList']),
+    content: z.array(gapPromptListItemSchema).min(1),
+  })
+  .strict()
+const gapPromptBlockSchema = z.discriminatedUnion('type', [
+  gapPromptParagraphSchema,
+  gapPromptListSchema,
+])
 const gapPromptSchema = z
   .object({
     schemaVersion: z.literal(1),
     type: z.literal('doc'),
-    content: z.array(
-      z
-        .object({
-          type: z.literal('paragraph'),
-          content: z.array(
-            z.discriminatedUnion('type', [textNodeSchema, gapNodeSchema])
-          ),
-        })
-        .strict()
-    ),
+    content: z.array(gapPromptBlockSchema),
   })
   .strict()
+
+function gapPromptParagraphs(
+  prompt: z.infer<typeof gapPromptSchema>
+): z.infer<typeof gapPromptParagraphSchema>[] {
+  return prompt.content.flatMap((block) =>
+    block.type === 'paragraph'
+      ? [block]
+      : block.content.flatMap((item) => item.content)
+  )
+}
 
 const learningOptionSchema = z
   .object({
@@ -266,10 +293,11 @@ const gapsPlayerQuestionSchema = z
   .strict()
   .superRefine((question, context) => {
     const gapIds = question.configuration.gaps.map(({ gapId }) => gapId)
-    const promptGapIds = question.prompt.content.flatMap((paragraph) =>
-      paragraph.content.flatMap((node) =>
-        node.type === 'gap' ? [node.gapId] : []
-      )
+    const promptGapIds = gapPromptParagraphs(question.prompt).flatMap(
+      (paragraph) =>
+        paragraph.content.flatMap((node) =>
+          node.type === 'gap' ? [node.gapId] : []
+        )
     )
     if (
       new Set(gapIds).size !== gapIds.length ||
@@ -383,10 +411,11 @@ export const learningDraftSchema = z
         const definitionIds = question.configuration.gaps.map(
           ({ gapId }) => gapId
         )
-        const promptGapIds = question.prompt.content.flatMap((paragraph) =>
-          paragraph.content.flatMap((node) =>
-            node.type === 'gap' ? [node.gapId] : []
-          )
+        const promptGapIds = gapPromptParagraphs(question.prompt).flatMap(
+          (paragraph) =>
+            paragraph.content.flatMap((node) =>
+              node.type === 'gap' ? [node.gapId] : []
+            )
         )
         const solutionsById = new Map(
           question.solution.gaps.map(
@@ -828,3 +857,5 @@ export type LearningPlayerContent = z.infer<typeof playerContentSchema>
 export type LearningResult = z.infer<typeof learningResultSchema>
 
 export type LearningDocument = z.infer<typeof documentSchema>
+export type GapLearningDocument = z.infer<typeof gapPromptSchema>
+export type GapPromptParagraph = z.infer<typeof gapPromptParagraphSchema>

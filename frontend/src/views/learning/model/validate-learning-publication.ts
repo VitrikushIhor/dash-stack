@@ -1,4 +1,8 @@
-import { type LearningDraft, textFromDocument } from './learning-content'
+import {
+  type LearningDraft,
+  textFromDocument,
+  visibleTextFromDocument,
+} from './learning-content'
 import {
   MAX_TEXT_ANSWER_ALTERNATIVES,
   MAX_TEXT_ANSWER_GRAPHEMES,
@@ -31,7 +35,7 @@ export function validatePublishableContent(content: LearningDraft): string[] {
       !textFromDocument(question.prompt).trim()
     )
       issues.push(`${label}: enter a prompt.`)
-    if (graphemes(textFromDocument(question.prompt)) > 10_000)
+    if (graphemes(visibleTextFromDocument(question.prompt)) > 10_000)
       issues.push(`${label}: prompt must be 10000 characters or fewer.`)
     if (graphemes(textFromDocument(question.explanation)) > 10_000)
       issues.push(`${label}: explanation must be 10000 characters or fewer.`)

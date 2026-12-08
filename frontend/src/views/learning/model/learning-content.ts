@@ -1,11 +1,13 @@
 import type {
+  GapLearningDocument,
+  GapPromptParagraph,
   LearningDocument,
   LearningDraft,
   LearningGroup,
   LearningQuestion,
 } from './learning-content.schema'
 
-type GapLearningDocument = Extract<LearningQuestion, { kind: 'GAPS' }>['prompt']
+type GapPromptInlineNode = GapPromptParagraph['content'][number]
 
 export type {
   LearningDraft,
@@ -14,6 +16,8 @@ export type {
   LearningPlayerContent,
   LearningResult,
   LearningDocument,
+  GapLearningDocument,
+  GapPromptParagraph,
 } from './learning-content.schema'
 export type { LearningAnswerValue } from './learning-text-answer'
 
@@ -41,7 +45,7 @@ export function documentFromText(value: string) {
 export function textFromDocument(
   document: LearningDocument | GapLearningDocument
 ): string {
-  return document.content
+  return gapPromptParagraphs(document)
     .map((paragraph) =>
       paragraph.content
         .map((node) => (node.type === 'text' ? node.text : '[Gap]'))
@@ -50,8 +54,20 @@ export function textFromDocument(
     .join('\n')
 }
 
+export function visibleTextFromDocument(
+  document: LearningDocument | GapLearningDocument
+): string {
+  return gapPromptParagraphs(document)
+    .map((paragraph) =>
+      paragraph.content
+        .map((node) => (node.type === 'text' ? node.text : ''))
+        .join('')
+    )
+    .join('\n')
+}
+
 export function gapIdsFromDocument(document: GapLearningDocument): string[] {
-  return document.content.flatMap((paragraph) =>
+  return gapPromptParagraphs(document).flatMap((paragraph) =>
     paragraph.content.flatMap((node) =>
       node.type === 'gap' ? [node.gapId] : []
     )
@@ -63,16 +79,38 @@ export function renderGapPrompt(document: GapLearningDocument): string {
     gapIdsFromDocument(document).map((id, index) => [id, index + 1])
   )
   return document.content
-    .map((paragraph) =>
-      paragraph.content
-        .map((node) =>
-          node.type === 'text'
-            ? node.text
-            : `[Gap ${gapNumbers.get(node.gapId) ?? ''}]`
-        )
-        .join('')
+    .flatMap((block) =>
+      block.type === 'paragraph'
+        ? [renderGapParagraph(block, gapNumbers)]
+        : block.content.flatMap((item, index) =>
+            item.content.map(
+              (paragraph, paragraphIndex) =>
+                `${paragraphIndex === 0 ? (block.type === 'bulletList' ? '- ' : `${index + 1}. `) : '  '}${renderGapParagraph(paragraph, gapNumbers)}`
+            )
+          )
     )
     .join('\n')
+}
+
+function renderGapParagraph(
+  paragraph: GapPromptParagraph,
+  gapNumbers: ReadonlyMap<string, number>
+): string {
+  return paragraph.content
+    .map((node) =>
+      node.type === 'text'
+        ? node.text
+        : `[Gap ${gapNumbers.get(node.gapId) ?? ''}]`
+    )
+    .join('')
+}
+
+function gapPromptParagraphs(document: GapLearningDocument | LearningDocument) {
+  return document.content.flatMap((block) =>
+    block.type === 'paragraph'
+      ? [block]
+      : block.content.flatMap((item) => item.content)
+  )
 }
 
 export function parseGapPrompt(
@@ -85,31 +123,73 @@ export function parseGapPrompt(
     existingGapIds.map((id, index) => [index + 1, id])
   )
   if (addedGapId) gapIdsByNumber.set(existingGapIds.length + 1, addedGapId)
-  const paragraphs = value.split(/\r?\n/u)
-  return {
-    schemaVersion: 1,
-    type: 'doc',
-    content:
-      value.length === 0
-        ? []
-        : paragraphs.map((line) => ({
-            type: 'paragraph' as const,
-            content: parseGapPromptLine(line, gapIdsByNumber),
-          })),
+  const lines = value.length === 0 ? [] : value.split(/\r?\n/u)
+  const content: GapLearningDocument['content'][number][] = []
+  for (const line of lines) {
+    const listMarker = /^(?:- |(\d+)\. )/u.exec(line)
+    const previousBlock = content[content.length - 1]
+    if (
+      line.startsWith('  ') &&
+      previousBlock &&
+      previousBlock.type !== 'paragraph'
+    ) {
+      const lastItem = previousBlock.content[previousBlock.content.length - 1]
+      if (lastItem) {
+        content[content.length - 1] = {
+          ...previousBlock,
+          content: [
+            ...previousBlock.content.slice(0, -1),
+            {
+              ...lastItem,
+              content: [
+                ...lastItem.content,
+                {
+                  type: 'paragraph',
+                  content: parseGapPromptLine(line.slice(2), gapIdsByNumber),
+                },
+              ],
+            },
+          ],
+        }
+        continue
+      }
+    }
+    if (!listMarker) {
+      content.push({
+        type: 'paragraph',
+        content: parseGapPromptLine(line, gapIdsByNumber),
+      })
+      continue
+    }
+    const type = line.startsWith('- ') ? 'bulletList' : 'orderedList'
+    const text = line.slice(listMarker[0].length)
+    const item = {
+      type: 'listItem' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: parseGapPromptLine(text, gapIdsByNumber),
+        },
+      ],
+    }
+    const currentBlock = content[content.length - 1]
+    if (currentBlock?.type === type) {
+      content[content.length - 1] = {
+        ...currentBlock,
+        content: [...currentBlock.content, item],
+      }
+    } else {
+      content.push({ type, content: [item] })
+    }
   }
+  return { schemaVersion: 1, type: 'doc', content }
 }
 
 function parseGapPromptLine(
   line: string,
   gapIdsByNumber: ReadonlyMap<number, string>
-): Array<
-  | { readonly type: 'text'; readonly text: string }
-  | { readonly type: 'gap'; readonly gapId: string }
-> {
-  const nodes: Array<
-    | { readonly type: 'text'; readonly text: string }
-    | { readonly type: 'gap'; readonly gapId: string }
-  > = []
+): GapPromptInlineNode[] {
+  const nodes: GapPromptInlineNode[] = []
   const markerPattern = /\[Gap (\d+)\]/gu
   let lastIndex = 0
   for (const match of line.matchAll(markerPattern)) {
@@ -131,12 +211,40 @@ export function stripGapNodes(document: GapLearningDocument): LearningDocument {
   return {
     schemaVersion: 1,
     type: 'doc',
-    content: document.content.map((paragraph) => ({
-      type: 'paragraph',
-      content: paragraph.content.flatMap((node) =>
-        node.type === 'text' ? [{ type: 'text' as const, text: node.text }] : []
-      ),
-    })),
+    content: document.content.flatMap((block) => {
+      if (block.type === 'paragraph') return [stripGapParagraph(block)]
+      return block.content.flatMap((item, itemIndex) =>
+        item.content.map((paragraph, paragraphIndex) =>
+          stripGapParagraph(
+            paragraph,
+            paragraphIndex === 0
+              ? block.type === 'bulletList'
+                ? '- '
+                : `${itemIndex + 1}. `
+              : '  '
+          )
+        )
+      )
+    }),
+  }
+}
+
+function stripGapParagraph(
+  paragraph: GapPromptParagraph,
+  prefix = ''
+): LearningDocument['content'][number] {
+  const content = paragraph.content.flatMap((node) =>
+    node.type === 'text' ? [{ type: 'text' as const, text: node.text }] : []
+  )
+  const firstNode = content[0]
+  if (prefix) {
+    if (firstNode)
+      content[0] = { ...firstNode, text: `${prefix}${firstNode.text}` }
+    else content.push({ type: 'text', text: prefix })
+  }
+  return {
+    type: 'paragraph',
+    content,
   }
 }
 
@@ -302,17 +410,19 @@ export function duplicateQuestion(
       questionId: crypto.randomUUID(),
       prompt: {
         ...structuredClone(question.prompt),
-        content: question.prompt.content.map((paragraph) => ({
-          ...paragraph,
-          content: paragraph.content.map((node) =>
-            node.type === 'gap'
-              ? {
-                  ...node,
-                  gapId: gapIds.get(node.gapId) ?? crypto.randomUUID(),
-                }
-              : node
-          ),
-        })),
+        content: question.prompt.content.map((block) =>
+          block.type === 'paragraph'
+            ? remapGapParagraph(block, gapIds)
+            : {
+                ...block,
+                content: block.content.map((item) => ({
+                  ...item,
+                  content: item.content.map((paragraph) =>
+                    remapGapParagraph(paragraph, gapIds)
+                  ),
+                })),
+              }
+        ),
       },
       configuration: {
         gaps: question.configuration.gaps.map((gap) => {
@@ -401,6 +511,20 @@ export function duplicateQuestion(
         ? (optionIds.get(correctOptionId) ?? null)
         : null,
     },
+  }
+}
+
+function remapGapParagraph(
+  paragraph: GapPromptParagraph,
+  gapIds: ReadonlyMap<string, string>
+): GapPromptParagraph {
+  return {
+    ...paragraph,
+    content: paragraph.content.map((node) =>
+      node.type === 'gap'
+        ? { ...node, gapId: gapIds.get(node.gapId) ?? crypto.randomUUID() }
+        : node
+    ),
   }
 }
 

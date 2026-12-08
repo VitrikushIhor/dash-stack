@@ -1,5 +1,6 @@
 import {
   type LearningResult,
+  renderGapPrompt,
   textFromDocument,
 } from '../model/learning-content'
 
@@ -98,10 +99,12 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
               >
                 <h4 className='font-medium whitespace-pre-wrap'>
                   {questionNumbers.get(question.questionId)}.{' '}
-                  {question.kind === 'MATCHING' &&
-                  !textFromDocument(question.prompt)
-                    ? 'Matching pairs'
-                    : textFromDocument(question.prompt)}
+                  {question.kind === 'GAPS'
+                    ? renderGapPrompt(question.prompt)
+                    : question.kind === 'MATCHING' &&
+                        !textFromDocument(question.prompt)
+                      ? 'Matching pairs'
+                      : textFromDocument(question.prompt)}
                 </h4>
                 {question.kind === 'TEXT' && answer?.kind === 'TEXT' ? (
                   <>
