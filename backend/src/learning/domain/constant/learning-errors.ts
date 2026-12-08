@@ -140,4 +140,6 @@ export const LEARNING_ERRORS = {
   TEST_COPY_SOURCE_SORT_INVALID: 'Sort order is invalid',
   TEST_COPY_SOURCE_SEARCH_INVALID: 'Search text is invalid',
   INVALID_STORED_TEST_COPY_SOURCE: 'Invalid stored test copy source',
+  INVALID_MODERATION_REVIEW_REASON: 'Moderation review reason must be 8 to 500 characters',
+  INVALID_MODERATION_REVIEW_REQUEST: 'Moderation review request is invalid',
 } as const;

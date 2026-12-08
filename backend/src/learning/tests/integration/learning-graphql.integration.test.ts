@@ -44,6 +44,8 @@ import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { ManageLearningPlatformRoleUseCase } from '../../application/use-cases/manage-learning-platform-role.use-case';
 import { LearningPlatformRoleResolver } from '../../presentation/graphql/learning-platform-role.resolver';
+import { ReviewLearningTestUseCase } from '../../application/use-cases/review-learning-test.use-case';
+import { LearningTestModerationResolver } from '../../presentation/graphql/learning-test-moderation.resolver';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -111,6 +113,8 @@ describe('Learning GraphQL operations', () => {
   > = jest.fn();
   const listPlatformRolesExecute: jest.MockedFunction<ManageLearningPlatformRoleUseCase['list']> =
     jest.fn();
+  const reviewLearningTestExecute: jest.MockedFunction<ReviewLearningTestUseCase['execute']> =
+    jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -137,6 +141,7 @@ describe('Learning GraphQL operations', () => {
         LearningTestResolver,
         LearningTopicResolver,
         LearningPlatformRoleResolver,
+        LearningTestModerationResolver,
         {
           provide: IssueLearningAuthoringTicketUseCase,
           useValue: { execute: authoringTicketExecute },
@@ -196,6 +201,7 @@ describe('Learning GraphQL operations', () => {
             revoke: revokePlatformRoleExecute,
           },
         },
+        { provide: ReviewLearningTestUseCase, useValue: { execute: reviewLearningTestExecute } },
       ],
     }).compile();
 
@@ -381,6 +387,45 @@ describe('Learning GraphQL operations', () => {
     const payload: unknown = await response.json();
     return { status: response.status, payload };
   }
+
+  it('should_require_authentication_before_reviewing_published_content', async () => {
+    const response = await execute(
+      'query { reviewLearningTest(testId: "test-1") { testId versionNumber } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(reviewLearningTestExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_forward_authenticated_published_test_review_and_private_reason', async () => {
+    reviewLearningTestExecute.mockResolvedValue({
+      testId: 'test-1',
+      versionNumber: 2,
+      visibility: 'PRIVATE',
+      isRestricted: false,
+      content: { schemaVersion: 1, title: 'Private review', description: '', groups: [] },
+    });
+
+    const response = await execute(
+      'query Review($reason: String) { reviewLearningTest(testId: "test-1", reason: $reason) { testId versionNumber visibility isRestricted content } }',
+      { reason: 'Policy investigation' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('Private review');
+    expect(reviewLearningTestExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      testId: 'test-1',
+      reason: 'Policy investigation',
+      requestId: expect.any(String),
+    });
+    expect(reviewLearningTestExecute.mock.calls[0]?.[0].requestId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu,
+    );
+  });
 
   it('should_create_a_test_using_the_authenticated_user_from_context', async () => {
     createExecute.mockResolvedValue({ testId: 'test-1', revision: 0 });

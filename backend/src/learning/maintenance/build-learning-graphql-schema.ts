@@ -7,6 +7,7 @@ import { LearningJsonScalar } from '../presentation/graphql/learning-json.scalar
 import { LearningTestResolver } from '../presentation/graphql/learning-test.resolver';
 import { LearningTopicResolver } from '../presentation/graphql/learning-topic.resolver';
 import { LearningPlatformRoleResolver } from '../presentation/graphql/learning-platform-role.resolver';
+import { LearningTestModerationResolver } from '../presentation/graphql/learning-test-moderation.resolver';
 
 export async function buildLearningGraphqlSchema(): Promise<string> {
   const app = await NestFactory.createApplicationContext(GraphQLSchemaBuilderModule, {
@@ -17,7 +18,12 @@ export async function buildLearningGraphqlSchema(): Promise<string> {
   try {
     const factory = app.get(GraphQLSchemaFactory);
     const schema = await factory.create(
-      [LearningTestResolver, LearningTopicResolver, LearningPlatformRoleResolver],
+      [
+        LearningTestResolver,
+        LearningTopicResolver,
+        LearningPlatformRoleResolver,
+        LearningTestModerationResolver,
+      ],
       [LearningJsonScalar],
     );
     return format(printSchema(lexicographicSortSchema(schema)), {
