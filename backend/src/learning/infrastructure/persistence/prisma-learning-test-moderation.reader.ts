@@ -64,6 +64,7 @@ export class PrismaLearningTestModerationReader implements LearningTestModeratio
         ) {
           throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REASON);
         }
+        const now = new Date();
 
         const restriction = await transaction.learningTestRestriction.findFirst({
           where: { lineageId: test.lineageId, liftedAt: null },
@@ -73,12 +74,24 @@ export class PrismaLearningTestModerationReader implements LearningTestModeratio
           where: {
             OR: [
               {
+                scope: 'TEST',
+                rootLineageId: test.lineageId,
                 state: 'OPEN',
-                OR: [
-                  { rootLineageId: test.lineageId },
-                  ...(test.topicId === null ? [] : [{ topicId: test.topicId }]),
-                ],
               },
+              {
+                scope: 'TEST_LINEAGE',
+                testRestrictions: { some: { lineageId: test.lineageId } },
+                OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
+              },
+              ...(test.topicId === null
+                ? []
+                : [
+                    {
+                      scope: 'TOPIC',
+                      topicId: test.topicId,
+                      OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
+                    },
+                  ]),
               ...(restriction === null
                 ? []
                 : [{ testRestrictions: { some: { lineageId: test.lineageId, liftedAt: null } } }]),
@@ -95,15 +108,35 @@ export class PrismaLearningTestModerationReader implements LearningTestModeratio
               openedByUserId: input.actorUserId,
               OR: [
                 {
-                  state: 'OPEN',
-                  OR: [
-                    { rootLineageId: test.lineageId },
-                    ...(test.topicId === null ? [] : [{ topicId: test.topicId }]),
-                  ],
+                  scope: 'TEST',
+                  rootLineageId: test.lineageId,
+                  OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
+                },
+                {
+                  scope: 'TEST_LINEAGE',
+                  testRestrictions: { some: { lineageId: test.lineageId } },
+                  OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
                 },
                 {
                   testRestrictions: { some: { lineageId: test.lineageId, liftedAt: null } },
                 },
+                ...(test.topicId === null
+                  ? []
+                  : [
+                      {
+                        scope: 'TOPIC',
+                        topicId: test.topicId,
+                        OR: [
+                          { state: 'OPEN' },
+                          { state: 'CLOSED', evidenceExpiresAt: { gt: new Date() } },
+                        ],
+                      },
+                      {
+                        topicRestrictions: {
+                          some: { topicId: test.topicId, liftedAt: null },
+                        },
+                      },
+                    ]),
               ],
             },
             select: { id: true },

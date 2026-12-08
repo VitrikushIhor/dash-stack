@@ -3,6 +3,7 @@ import type {
   LearningTestLineageImpactEntry,
   LearningTestLineageImpactPreview,
 } from '../../application/ports/learning-test-lineage-impact-preview.reader.port';
+import type { BlockedLearningTestLineage } from '../../application/ports/learning-test-lineage-blocker.port';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 
@@ -53,4 +54,19 @@ export class LearningTestLineageImpactPreviewGraphqlDto implements LearningTestL
       'Last candidate ID examined, including candidates omitted by self-moderation filtering.',
   })
   endCursor!: string | null;
+}
+
+@ObjectType('BlockedLearningTestLineage')
+export class BlockedLearningTestLineageGraphqlDto implements BlockedLearningTestLineage {
+  @Field(() => ID)
+  caseId!: string;
+
+  @Field(() => ID)
+  rootLineageId!: string;
+
+  @Field(() => Int)
+  scopeRevision!: number;
+
+  @Field(() => Int)
+  affectedTestCount!: number;
 }

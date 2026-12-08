@@ -13,6 +13,7 @@ import type {
   PreviewLearningTestLineageImpactInput,
 } from '../../application/ports/learning-test-lineage-impact-preview.reader.port';
 import { isValidModerationReviewReason } from '../../domain/moderation/is-valid-review-reason';
+import { collectLearningLineageSubtree } from '../../domain/moderation/collect-learning-lineage-subtree';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import {
   LEARNING_TEST_VISIBILITY,
@@ -54,11 +55,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
             topic: { select: { id: true, visibility: true, deletedAt: true } },
           },
         });
-        if (
-          initialAnchor === null ||
-          initialAnchor.publishedAt === null ||
-          initialAnchor.currentVersionId === null
-        ) {
+        if (initialAnchor === null || initialAnchor.deletedAt !== null) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
         }
         const anchorRootId = initialAnchor.lineage.rootId;
@@ -101,30 +98,38 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
             topic: { select: { id: true, visibility: true, deletedAt: true } },
           },
         });
-        if (anchor === null || anchor.publishedAt === null || anchor.currentVersionId === null) {
+        if (anchor === null || anchor.deletedAt !== null) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
         }
         if (anchor.lineage.rootId !== anchorRootId || anchor.topicId !== initialAnchor.topicId) {
           throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REQUEST);
         }
+        const treeLineages = await transaction.learningLineage.findMany({
+          where: { rootId: anchor.lineage.rootId },
+          orderBy: { id: 'asc' },
+          select: { id: true, parentId: true },
+        });
+        const scopeLineageIds = collectLearningLineageSubtree(treeLineages, anchor.lineageId);
+        if (scopeLineageIds.length === 0) {
+          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
+        }
         if (anchor.ownerUserId === input.actorUserId) {
           throw new ForbiddenException('Staff cannot preview a lineage containing their own test');
         }
-        const anchorVisibility = this.resolveVisibility(
-          anchor.visibility,
-          anchor.topic?.visibility,
-        );
-        if (anchorVisibility === null) {
+        const anchorIsPublished = anchor.publishedAt !== null && anchor.currentVersionId !== null;
+        const anchorVisibility = anchorIsPublished
+          ? this.resolveVisibility(anchor.visibility, anchor.topic?.visibility)
+          : null;
+        if (anchorIsPublished && anchorVisibility === null) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
         }
         const hasPrivateReviewAccess =
           role === 'PLATFORM_ADMIN' && isValidModerationReviewReason(input.reason ?? '');
-        if (anchorVisibility === LEARNING_TEST_VISIBILITY.PRIVATE && !hasPrivateReviewAccess) {
-          if (role !== 'PLATFORM_ADMIN') {
-            throw new ForbiddenException(
-              'Platform administrator role required for private content',
-            );
-          }
+        if (
+          anchorVisibility === LEARNING_TEST_VISIBILITY.PRIVATE &&
+          role === 'PLATFORM_ADMIN' &&
+          !hasPrivateReviewAccess
+        ) {
           throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REASON);
         }
         const anchorTopicIds = anchor.topicId === null ? [] : [anchor.topicId];
@@ -134,16 +139,22 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
             OR: [
               {
                 scope: 'TEST_LINEAGE',
-                rootLineageId: anchor.lineage.rootId,
+                rootLineageId: { in: scopeLineageIds },
                 OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
               },
               {
                 scope: 'TEST',
-                rootLineageId: anchor.lineageId,
+                rootLineageId: { in: scopeLineageIds },
                 OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
               },
               {
-                testRestrictions: { some: { lineageId: anchor.lineageId, liftedAt: null } },
+                testRestrictions: {
+                  some: { lineageId: { in: scopeLineageIds }, liftedAt: null },
+                },
+              },
+              {
+                testRestrictions: { some: { lineageId: { in: scopeLineageIds } } },
+                OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
               },
               ...(anchorTopicIds.length === 0
                 ? []
@@ -185,7 +196,11 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
                 OR: [
                   {
                     scope: 'TEST_LINEAGE',
-                    rootLineageId: anchor.lineage.rootId,
+                    rootLineageId: { in: scopeLineageIds },
+                    OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
+                  },
+                  {
+                    testRestrictions: { some: { lineageId: { in: scopeLineageIds } } },
                     OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
                   },
                   {
@@ -227,15 +242,18 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
         if (input.afterTestId !== null) {
           const cursorTest = await transaction.learningTest.findUnique({
             where: { id: input.afterTestId },
-            select: { id: true, lineage: { select: { rootId: true } } },
+            select: { id: true, lineageId: true, lineage: { select: { rootId: true } } },
           });
-          if (cursorTest?.lineage.rootId !== anchor.lineage.rootId) {
+          if (
+            cursorTest?.lineage.rootId !== anchor.lineage.rootId ||
+            !scopeLineageIds.includes(cursorTest.lineageId)
+          ) {
             throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REQUEST);
           }
         }
 
         const totalTestCount = await transaction.learningTest.count({
-          where: { lineage: { rootId: anchor.lineage.rootId } },
+          where: { lineageId: { in: scopeLineageIds } },
         });
         const visibilityFilters: Prisma.LearningTestWhereInput[] = [
           {
@@ -266,7 +284,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
 
         const page = await transaction.learningTest.findMany({
           where: {
-            lineage: { rootId: anchor.lineage.rootId },
+            lineageId: { in: scopeLineageIds },
             publishedAt: { not: null },
             currentVersionId: { not: null },
             OR: visibilityFilters,
@@ -338,6 +356,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
           if (currentTest === undefined) return [];
           if (
             currentTest.lineage.rootId !== anchor.lineage.rootId ||
+            !scopeLineageIds.includes(currentTest.lineageId) ||
             currentTest.topicId !== candidate.topicId
           ) {
             throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REQUEST);
@@ -357,7 +376,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
                   OR: [
                     {
                       scope: 'TEST_LINEAGE',
-                      rootLineageId: anchor.lineage.rootId,
+                      rootLineageId: { in: candidateLineageIds },
                       OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
                     },
                     {
@@ -369,6 +388,10 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
                       testRestrictions: {
                         some: { lineageId: { in: candidateLineageIds }, liftedAt: null },
                       },
+                    },
+                    {
+                      testRestrictions: { some: { lineageId: { in: candidateLineageIds } } },
+                      OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
                     },
                     ...(candidateTopicIds.length === 0
                       ? []
@@ -396,7 +419,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
                   rootLineageId: true,
                   topicId: true,
                   testRestrictions: {
-                    where: { lineageId: { in: candidateLineageIds }, liftedAt: null },
+                    where: { lineageId: { in: candidateLineageIds } },
                     select: { lineageId: true },
                   },
                   topicRestrictions: {
@@ -423,7 +446,6 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
         const restrictedTopics = new Set(topicRestrictions.map(({ topicId }) => topicId));
         const deletedCandidates = reviewCandidates.filter((test) => test.deletedAt !== null);
         const deletedCandidateLineageIds = deletedCandidates.map(({ lineageId }) => lineageId);
-        const deletedCandidateRootIds = deletedCandidates.map(({ lineage }) => lineage.rootId);
         const deletedCandidateTopicIds = deletedCandidates.flatMap((test) =>
           test.topicId === null ? [] : [test.topicId],
         );
@@ -435,7 +457,13 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
                   OR: [
                     {
                       scope: 'TEST_LINEAGE',
-                      rootLineageId: { in: [...new Set(deletedCandidateRootIds)] },
+                      rootLineageId: { in: deletedCandidateLineageIds },
+                      OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
+                    },
+                    {
+                      testRestrictions: {
+                        some: { lineageId: { in: deletedCandidateLineageIds } },
+                      },
                       OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
                     },
                     {
@@ -463,6 +491,10 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
                   evidenceExpiresAt: true,
                   rootLineageId: true,
                   topicId: true,
+                  testRestrictions: {
+                    where: { lineageId: { in: deletedCandidateLineageIds } },
+                    select: { lineageId: true },
+                  },
                 },
               });
         const eligibleTests = reviewCandidates.filter(
@@ -481,7 +513,9 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
                     now,
                   ) &&
                   ((moderationCase.scope === 'TEST_LINEAGE' &&
-                    moderationCase.rootLineageId === test.lineage.rootId) ||
+                    moderationCase.testRestrictions.some(
+                      (restriction) => restriction.lineageId === test.lineageId,
+                    )) ||
                     (moderationCase.scope === 'TEST' &&
                       moderationCase.rootLineageId === test.lineageId) ||
                     (moderationCase.scope === 'TOPIC' && moderationCase.topicId === test.topicId)),
@@ -571,6 +605,8 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
             occurredAt,
             expiresAt: addYears(occurredAt, 1),
             details: {
+              anchorTestId: anchor.id,
+              anchorLineageId: anchor.lineageId,
               scopeRevision: root.treeRevision,
               totalTestCount,
               returnedTestCount: entries.length,

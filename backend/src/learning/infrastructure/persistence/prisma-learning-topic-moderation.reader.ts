@@ -142,7 +142,6 @@ export class PrismaLearningTopicModerationReader implements LearningTopicModerat
                   lineageId: true,
                   deletedAt: true,
                   ownerUserId: true,
-                  lineage: { select: { rootId: true } },
                 },
               });
         const testsById = new Map(tests.map((test) => [test.id, test]));
@@ -157,7 +156,7 @@ export class PrismaLearningTopicModerationReader implements LearningTopicModerat
         const restrictedLineages = new Set(restrictions.map(({ lineageId }) => lineageId));
         const deletedTests = tests.filter((test) => test.deletedAt !== null);
         const deletedLineages = deletedTests.map((test) => test.lineageId);
-        const deletedRoots = [...new Set(deletedTests.map((test) => test.lineage.rootId))];
+        const now = new Date();
         const actorTopicCase =
           deletedTests.length === 0 || (topicRestriction === null && openTopicCase === null)
             ? null
@@ -181,7 +180,16 @@ export class PrismaLearningTopicModerationReader implements LearningTopicModerat
             : await transaction.learningModerationCase.findMany({
                 where: {
                   OR: [
-                    { state: 'OPEN', rootLineageId: { in: deletedRoots } },
+                    {
+                      scope: 'TEST_LINEAGE',
+                      testRestrictions: { some: { lineageId: { in: deletedLineages } } },
+                      OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
+                    },
+                    {
+                      scope: 'TEST',
+                      rootLineageId: { in: deletedLineages },
+                      OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
+                    },
                     {
                       testRestrictions: {
                         some: { lineageId: { in: deletedLineages }, liftedAt: null },
@@ -190,11 +198,12 @@ export class PrismaLearningTopicModerationReader implements LearningTopicModerat
                   ],
                 },
                 select: {
+                  scope: true,
                   state: true,
                   rootLineageId: true,
                   openedByUserId: true,
                   testRestrictions: {
-                    where: { lineageId: { in: deletedLineages }, liftedAt: null },
+                    where: { lineageId: { in: deletedLineages } },
                     select: { lineageId: true },
                   },
                 },
@@ -206,8 +215,8 @@ export class PrismaLearningTopicModerationReader implements LearningTopicModerat
           }
           const relatedCases = retainedCases.filter(
             (moderationCase) =>
-              (moderationCase.state === 'OPEN' &&
-                moderationCase.rootLineageId === test.lineage.rootId) ||
+              (moderationCase.scope === 'TEST' &&
+                moderationCase.rootLineageId === test.lineageId) ||
               moderationCase.testRestrictions.some(
                 (restriction) => restriction.lineageId === test.lineageId,
               ),
