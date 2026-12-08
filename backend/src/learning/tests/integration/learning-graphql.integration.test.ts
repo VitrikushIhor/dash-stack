@@ -510,8 +510,8 @@ describe('Learning GraphQL operations', () => {
     };
 
     const response = await execute(
-      'mutation SaveTopicDraft($topicId: ID!, $expectedRevision: Int!, $content: LearningJSON!) { saveLearningTopicDraft(topicId: $topicId, expectedRevision: $expectedRevision, content: $content) { topicId revision } }',
-      { topicId: 'topic-3', expectedRevision: 3, content },
+      'mutation SaveTopicDraft($topicId: ID!, $expectedRevision: Int!, $content: LearningJSON!, $exerciseOrder: [ID!]) { saveLearningTopicDraft(topicId: $topicId, expectedRevision: $expectedRevision, content: $content, exerciseOrder: $exerciseOrder) { topicId revision } }',
+      { topicId: 'topic-3', expectedRevision: 3, content, exerciseOrder: ['test-2', 'test-1'] },
     );
 
     expect(response.status).toBe(200);
@@ -523,6 +523,32 @@ describe('Learning GraphQL operations', () => {
       actorUserId: authenticatedUser.id,
       expectedRevision: 3,
       content,
+      exerciseOrder: ['test-2', 'test-1'],
+    });
+  });
+
+  it('should_keep_saving_topic_drafts_without_an_exercise_order_argument', async () => {
+    saveTopicDraftExecute.mockResolvedValue({ topicId: 'topic-3', revision: 4 });
+    const content = {
+      schemaVersion: 1,
+      title: 'Future forms',
+      description: 'Grammar guide',
+      englishLevel: 'B1',
+      materials: { schemaVersion: 1, type: 'doc', content: [] },
+    };
+
+    const response = await execute(
+      'mutation SaveTopicDraft($topicId: ID!, $expectedRevision: Int!, $content: LearningJSON!) { saveLearningTopicDraft(topicId: $topicId, expectedRevision: $expectedRevision, content: $content) { topicId revision } }',
+      { topicId: 'topic-3', expectedRevision: 3, content },
+    );
+
+    expect(response.status).toBe(200);
+    expect(saveTopicDraftExecute).toHaveBeenCalledWith({
+      topicId: 'topic-3',
+      actorUserId: authenticatedUser.id,
+      expectedRevision: 3,
+      content,
+      exerciseOrder: undefined,
     });
   });
 

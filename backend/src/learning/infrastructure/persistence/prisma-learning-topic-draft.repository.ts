@@ -14,6 +14,8 @@ import type {
 } from '../../application/ports/learning-topic-draft.repository.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { extractLearningMaterialAssetIds } from '../../domain/documents/learning-material-document-assets';
+import { isExactLearningTopicExerciseOrder } from '../../domain/topics/learning-topic-exercise-order';
+import { LEARNING_TOPIC_LIMITS } from '../../domain/topics/learning-topic-limits';
 
 @Injectable()
 export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRepositoryPort {
@@ -53,6 +55,32 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
       }
       if (draft.revision !== input.expectedRevision) {
         throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
+      }
+
+      if (input.exerciseOrder !== undefined) {
+        const currentExercises = await tx.learningTopicDraftExercise.findMany({
+          where: { topicId: input.topicId },
+          orderBy: [{ position: 'asc' }, { testId: 'asc' }],
+          select: { testId: true },
+        });
+        const currentExerciseIds = currentExercises.map(({ testId }) => testId);
+        if (!isExactLearningTopicExerciseOrder(currentExerciseIds, input.exerciseOrder)) {
+          throw new BadRequestException(LEARNING_ERRORS.INVALID_TOPIC_EXERCISE_ORDER);
+        }
+        if (input.exerciseOrder.some((testId, index) => testId !== currentExerciseIds[index])) {
+          await tx.learningTopicDraftExercise.updateMany({
+            where: { topicId: input.topicId },
+            data: { position: { increment: LEARNING_TOPIC_LIMITS.MAX_EXERCISES } },
+          });
+          await Promise.all(
+            input.exerciseOrder.map((testId, position) =>
+              tx.learningTopicDraftExercise.update({
+                where: { topicId_testId: { topicId: input.topicId, testId } },
+                data: { position },
+              }),
+            ),
+          );
+        }
       }
 
       const assetIds = extractLearningMaterialAssetIds(input.content.materials);

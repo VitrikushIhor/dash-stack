@@ -465,6 +465,76 @@ describe('Learning topic exercise copy PostgreSQL', () => {
     ).resolves.toMatchObject({ treeRevision: 1 });
   });
 
+  it('should_reorder_only_the_current_topic_draft_exercises_when_saving', async () => {
+    const firstSourceId = await createSource();
+    const secondSourceId = await createSource();
+    const first = await copyRepository.copyIntoOwnedTopic(
+      copyInput({ sourceTestId: firstSourceId, sourceSnapshot: 'DRAFT' }),
+    );
+    const second = await copyRepository.copyIntoOwnedTopic(
+      copyInput({
+        sourceTestId: secondSourceId,
+        sourceSnapshot: 'DRAFT',
+        expectedTopicRevision: first.revision,
+      }),
+    );
+
+    const saved = await topicDrafts.saveOwnedDraft({
+      topicId,
+      actorUserId,
+      expectedRevision: second.revision,
+      content: topicContent(),
+      exerciseOrder: [second.testId, first.testId],
+    });
+
+    expect(saved.revision).toBe(second.revision + 1);
+    await expect(
+      prisma.learningTopicDraftExercise.findMany({
+        where: { topicId },
+        orderBy: { position: 'asc' },
+        select: { testId: true, position: true },
+      }),
+    ).resolves.toEqual([
+      { testId: second.testId, position: 0 },
+      { testId: first.testId, position: 1 },
+    ]);
+  });
+
+  it('should_reject_an_incomplete_exercise_order_without_changing_draft_positions', async () => {
+    const firstSourceId = await createSource();
+    const secondSourceId = await createSource();
+    const first = await copyRepository.copyIntoOwnedTopic(
+      copyInput({ sourceTestId: firstSourceId, sourceSnapshot: 'DRAFT' }),
+    );
+    const second = await copyRepository.copyIntoOwnedTopic(
+      copyInput({
+        sourceTestId: secondSourceId,
+        sourceSnapshot: 'DRAFT',
+        expectedTopicRevision: first.revision,
+      }),
+    );
+
+    await expect(
+      topicDrafts.saveOwnedDraft({
+        topicId,
+        actorUserId,
+        expectedRevision: 2,
+        content: topicContent(),
+        exerciseOrder: [first.testId],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      prisma.learningTopicDraftExercise.findMany({
+        where: { topicId },
+        orderBy: { position: 'asc' },
+        select: { testId: true, position: true },
+      }),
+    ).resolves.toEqual([
+      { testId: first.testId, position: 0 },
+      { testId: second.testId, position: 1 },
+    ]);
+  });
+
   it('should_copy_an_incomplete_one_option_draft_and_preserve_its_remapped_answer', async () => {
     const sourceTestId = await createSource();
     await saveSourceDraft(sourceTestId, actorUserId, oneOptionSourceContent());
