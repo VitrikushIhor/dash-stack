@@ -1,4 +1,4 @@
-import type { LearningDocument } from '../documents/learning-document.types';
+import type { GapLearningDocument, LearningDocument } from '../documents/learning-document.types';
 import { QUESTION_TYPE } from '../enums/question-type';
 
 export const GAPS_LIMITS = {
@@ -40,7 +40,7 @@ export type GapSolution = TextGapSolution | SelectGapSolution;
 export type GapsQuestionContent = {
   readonly questionId: string;
   readonly kind: typeof QUESTION_TYPE.GAPS;
-  readonly prompt: LearningDocument;
+  readonly prompt: GapLearningDocument;
 };
 
 export type GapsDraftContent = GapsQuestionContent & {
