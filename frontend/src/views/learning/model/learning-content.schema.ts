@@ -234,6 +234,18 @@ export const playerContentSchema = z
     ),
   })
   .strict()
+  .superRefine((content, context) => {
+    const questionIds = content.groups.flatMap((group) =>
+      group.questions.map((question) => question.questionId)
+    )
+    if (new Set(questionIds).size !== questionIds.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['groups'],
+        message: 'Player question IDs must be unique.',
+      })
+    }
+  })
 
 export const learningResultSchema = z
   .object({
@@ -343,6 +355,23 @@ export const learningResultSchema = z
           code: 'custom',
           path: ['questions', index],
           message: 'Multiple-choice result IDs must match player options.',
+        })
+      }
+      const selectedOptionIds = new Set(answer.selectedOptionIds)
+      const expectedCorrect =
+        selectedOptionIds.size === answer.correctOptionIds.length &&
+        answer.correctOptionIds.every((optionId) =>
+          selectedOptionIds.has(optionId)
+        )
+      if (
+        answer.isCorrect !== expectedCorrect ||
+        answer.earnedPoints !== (expectedCorrect ? 1 : 0)
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['questions', index],
+          message:
+            'Multiple-choice correctness and points must match the selected options.',
         })
       }
     })
