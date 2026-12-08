@@ -40,6 +40,7 @@ import { PrismaLearningMediaCleanupRepository } from './infrastructure/persisten
 import { LearningMediaCleanupService } from './infrastructure/maintenance/learning-media-cleanup.service';
 import { PrismaLearningTopicExerciseCopyRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
 import { CopyLearningTestToTopicUseCase } from './application/use-cases/copy-learning-test-to-topic.use-case';
+import { CopyPublishedTopicExerciseToTopicUseCase } from './application/use-cases/copy-published-topic-exercise-to-topic.use-case';
 import { PrismaLearningTopicPublicationRepository } from './infrastructure/persistence/prisma-learning-topic-publication.repository';
 import { PublishLearningTopicUseCase } from './application/use-cases/publish-learning-topic.use-case';
 import { PrismaLearningTopicExerciseRemovalRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
@@ -147,6 +148,12 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
       provide: CopyLearningTestToTopicUseCase,
       useFactory: (repository: PrismaLearningTopicExerciseCopyRepository) =>
         new CopyLearningTestToTopicUseCase(repository),
+      inject: [PrismaLearningTopicExerciseCopyRepository],
+    },
+    {
+      provide: CopyPublishedTopicExerciseToTopicUseCase,
+      useFactory: (repository: PrismaLearningTopicExerciseCopyRepository) =>
+        new CopyPublishedTopicExerciseToTopicUseCase(repository),
       inject: [PrismaLearningTopicExerciseCopyRepository],
     },
     {

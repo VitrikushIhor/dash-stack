@@ -6,6 +6,7 @@ import {
 } from '../../../common/testing/isolated-postgres';
 import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/prisma-learning-media.repository';
 import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/prisma-learning-topic-creation.repository';
+import { PrismaLearningTestCreationRepository } from '../../infrastructure/persistence/prisma-learning-test-creation.repository';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
 if (!databaseUrl) {
@@ -26,6 +27,7 @@ describe('Learning media PostgreSQL adapter', () => {
   let prisma: PrismaService;
   let repository: PrismaLearningMediaRepository;
   let topicCreationRepository: PrismaLearningTopicCreationRepository;
+  let testCreationRepository: PrismaLearningTestCreationRepository;
   let ownerId: string;
 
   beforeAll(async () => {
@@ -33,6 +35,7 @@ describe('Learning media PostgreSQL adapter', () => {
     prisma = database.prisma;
     repository = new PrismaLearningMediaRepository(prisma);
     topicCreationRepository = new PrismaLearningTopicCreationRepository(prisma);
+    testCreationRepository = new PrismaLearningTestCreationRepository(prisma);
   }, 60_000);
 
   afterAll(async () => {
@@ -44,13 +47,13 @@ describe('Learning media PostgreSQL adapter', () => {
     await prisma.user.create({ data: { id: ownerId, email: `${ownerId}@example.test` } });
   });
 
-  async function createUploadingAsset(): Promise<string> {
+  async function createUploadingAsset(uploaderUserId = ownerId): Promise<string> {
     const now = new Date();
     const id = randomUUID();
     await repository.createUploading({
       id,
       storageKey: `files/learning/${id}.png`,
-      uploaderUserId: ownerId,
+      uploaderUserId,
       mimeType: 'image/png',
       byteSize: 12,
       width: 2,
@@ -65,6 +68,29 @@ describe('Learning media PostgreSQL adapter', () => {
     const assetId = await createUploadingAsset();
 
     await repository.markReady(assetId);
+
+    await expect(repository.findReadableOwned({ assetId, actorUserId: ownerId })).resolves.toEqual({
+      id: assetId,
+      storageKey: `files/learning/${assetId}.png`,
+      mimeType: 'image/png',
+      byteSize: 12,
+      width: 2,
+      height: 2,
+    });
+    await expect(
+      repository.findReadableOwned({ assetId, actorUserId: randomUUID() }),
+    ).resolves.toBeNull();
+  });
+
+  it('should_allow_a_draft_owner_to_read_media_referenced_by_their_test_copy', async () => {
+    const uploaderId = randomUUID();
+    await prisma.user.create({ data: { id: uploaderId, email: `${uploaderId}@example.test` } });
+    const test = await testCreationRepository.createOwnedTest({ actorUserId: ownerId });
+    const assetId = await createUploadingAsset(uploaderId);
+    await repository.markReady(assetId);
+    await prisma.learningMediaUse.create({
+      data: { assetId, testDraftId: test.testId },
+    });
 
     await expect(repository.findReadableOwned({ assetId, actorUserId: ownerId })).resolves.toEqual({
       id: assetId,
@@ -105,6 +131,31 @@ describe('Learning media PostgreSQL adapter', () => {
     });
     await prisma.learningTopicRestriction.create({
       data: { caseId: moderationCase.id, topicId },
+    });
+
+    await expect(
+      repository.findReadableOwned({ assetId, actorUserId: ownerId }),
+    ).resolves.toBeNull();
+  });
+
+  it('should_deny_uploader_reads_when_an_asset_is_referenced_by_a_restricted_test', async () => {
+    const assetId = await createUploadingAsset();
+    await repository.markReady(assetId);
+    const test = await testCreationRepository.createOwnedTest({ actorUserId: ownerId });
+    const lineage = await prisma.learningTest.findUniqueOrThrow({
+      where: { id: test.testId },
+      select: { lineageId: true },
+    });
+    await prisma.learningMediaUse.create({ data: { assetId, testDraftId: test.testId } });
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: {
+        scope: 'TEST',
+        rootLineageId: lineage.lineageId,
+        reason: 'Restricted Learning media access fixture',
+      },
+    });
+    await prisma.learningTestRestriction.create({
+      data: { caseId: moderationCase.id, lineageId: lineage.lineageId },
     });
 
     await expect(

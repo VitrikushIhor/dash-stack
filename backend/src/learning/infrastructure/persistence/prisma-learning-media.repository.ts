@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
 import { ConflictException } from '@common/exceptions/domain.exception';
 import type {
@@ -50,12 +51,12 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
     const asset = await this.prisma.learningAsset.findFirst({
       where: {
         id: input.assetId,
-        uploaderUserId: input.actorUserId,
         state: 'READY',
         deletionClaimedAt: null,
       },
       select: {
         id: true,
+        uploaderUserId: true,
         storageKey: true,
         mimeType: true,
         byteSize: true,
@@ -65,22 +66,147 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
     });
     if (asset === null) return null;
 
-    const restrictedUse = await this.prisma.learningMediaUse.findFirst({
-      where: {
-        assetId: input.assetId,
-        topicDraftId: { not: null },
-        topicDraft: {
-          is: {
-            topic: {
-              is: {
-                OR: [{ deletedAt: { not: null } }, { restrictions: { some: { liftedAt: null } } }],
+    const authorizedUseWhere: Prisma.LearningMediaUseWhereInput = {
+      assetId: input.assetId,
+      OR: [
+        {
+          testDraftId: { not: null },
+          testDraft: {
+            is: {
+              test: {
+                is: {
+                  ownerUserId: input.actorUserId,
+                  deletedAt: null,
+                  lineage: { is: { restrictions: { none: { liftedAt: null } } } },
+                  OR: [
+                    { topicId: null },
+                    {
+                      topic: {
+                        is: {
+                          deletedAt: null,
+                          restrictions: { none: { liftedAt: null } },
+                        },
+                      },
+                    },
+                  ],
+                },
               },
             },
           },
         },
-      },
+        {
+          topicDraftId: { not: null },
+          topicDraft: {
+            is: {
+              topic: {
+                is: {
+                  ownerUserId: input.actorUserId,
+                  deletedAt: null,
+                  restrictions: { none: { liftedAt: null } },
+                },
+              },
+            },
+          },
+        },
+      ],
+    };
+    const authorizedUse = await this.prisma.learningMediaUse.findFirst({
+      where: authorizedUseWhere,
       select: { id: true },
     });
+    if (authorizedUse === null && asset.uploaderUserId !== input.actorUserId) return null;
+
+    const restrictedUse =
+      authorizedUse === null
+        ? await this.prisma.learningMediaUse.findFirst({
+            where: {
+              assetId: input.assetId,
+              OR: [
+                {
+                  topicDraftId: { not: null },
+                  topicDraft: {
+                    is: {
+                      topic: {
+                        is: {
+                          OR: [
+                            { deletedAt: { not: null } },
+                            { restrictions: { some: { liftedAt: null } } },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  testDraftId: { not: null },
+                  testDraft: {
+                    is: {
+                      test: {
+                        is: {
+                          OR: [
+                            { deletedAt: { not: null } },
+                            { lineage: { is: { restrictions: { some: { liftedAt: null } } } } },
+                            {
+                              topic: {
+                                is: {
+                                  OR: [
+                                    { deletedAt: { not: null } },
+                                    { restrictions: { some: { liftedAt: null } } },
+                                  ],
+                                },
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  testVersionId: { not: null },
+                  testVersion: {
+                    is: {
+                      test: {
+                        is: {
+                          OR: [
+                            { deletedAt: { not: null } },
+                            { lineage: { is: { restrictions: { some: { liftedAt: null } } } } },
+                            {
+                              topic: {
+                                is: {
+                                  OR: [
+                                    { deletedAt: { not: null } },
+                                    { restrictions: { some: { liftedAt: null } } },
+                                  ],
+                                },
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  topicVersionId: { not: null },
+                  topicVersion: {
+                    is: {
+                      topic: {
+                        is: {
+                          OR: [
+                            { deletedAt: { not: null } },
+                            { restrictions: { some: { liftedAt: null } } },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            select: { id: true },
+          })
+        : null;
     if (restrictedUse !== null) return null;
 
     if (!isLearningMediaMimeType(asset.mimeType)) return null;
