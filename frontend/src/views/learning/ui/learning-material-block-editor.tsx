@@ -1,11 +1,13 @@
 'use client'
 
+import Image from 'next/image'
 import { Button } from '@/shared/ui/core/button'
 import { Input } from '@/shared/ui/core/input'
 import type {
   LearningMaterialBlock,
   LearningMaterialInlineNode,
 } from '../model/learning-topic-content.schema'
+import { LearningMaterialImageUpload } from './learning-material-image-upload'
 import { LearningMaterialInlineEditor } from './learning-material-inline-editor'
 
 function ParagraphFields({
@@ -21,9 +23,11 @@ function ParagraphFields({
 export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
   block,
   onChange,
+  onImageUploadStateChange,
 }: {
   block: T
   onChange: (block: T) => void
+  onImageUploadStateChange?: (uploadId: string, isUploading: boolean) => void
 }) {
   if (block.type === 'paragraph') {
     return (
@@ -113,9 +117,19 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
   if (block.type === 'figure') {
     return (
       <div className='space-y-2'>
-        <p className='text-muted-foreground text-sm'>
-          Image asset: {block.assetId}
-        </p>
+        <Image
+          src={`/api/proxy/learning/media/${encodeURIComponent(block.assetId)}`}
+          alt={block.caption || 'Topic image'}
+          width={1200}
+          height={800}
+          unoptimized
+          className='max-h-80 max-w-full rounded-md object-contain'
+        />
+        <LearningMaterialImageUpload
+          label='Replace image'
+          onUploadStateChange={onImageUploadStateChange}
+          onUploaded={(media) => onChange({ ...block, assetId: media.id })}
+        />
         <label className='block space-y-1 text-sm font-medium'>
           Image caption
           <Input
@@ -142,6 +156,7 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
               >
                 <LearningMaterialBlockEditor
                   block={child}
+                  onImageUploadStateChange={onImageUploadStateChange}
                   onChange={(nextChild) =>
                     onChange({
                       ...block,

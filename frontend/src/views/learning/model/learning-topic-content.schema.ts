@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS = 50
+
 function isHttpUrl(value: string): boolean {
   try {
     return ['http:', 'https:'].includes(new URL(value).protocol)
@@ -101,6 +103,18 @@ export const learningMaterialDocumentSchema = z
     content: z.array(materialBlockSchema),
   })
   .strict()
+  .superRefine((document, context) => {
+    const imageCount = document.content.filter(
+      (block) => block.type === 'figure'
+    ).length
+    if (imageCount > MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Learning topic materials exceed the image insertion limit',
+        path: ['content'],
+      })
+    }
+  })
 
 export const learningTopicDraftContentSchema = z
   .object({

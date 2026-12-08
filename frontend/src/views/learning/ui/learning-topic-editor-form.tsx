@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
@@ -24,6 +25,7 @@ export function LearningTopicEditorForm({
   initialDraft: TopicDraftView
   loadLatest: () => Promise<TopicDraftView | undefined>
 }) {
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false)
   const confirmation = useLearningConfirmation()
   const editor = useLearningTopicEditor({
     topicId,
@@ -62,18 +64,20 @@ export function LearningTopicEditorForm({
         </div>
         <div className='flex items-center gap-3'>
           <span role='status' className='text-muted-foreground text-sm'>
-            {editor.isReloadingLatest
-              ? 'Loading latest draft…'
-              : editor.isSaving
-                ? 'Saving…'
-                : editor.dirty
-                  ? 'Unsaved changes'
-                  : 'Saved'}
+            {isUploadingMedia
+              ? 'Uploading image…'
+              : editor.isReloadingLatest
+                ? 'Loading latest draft…'
+                : editor.isSaving
+                  ? 'Saving…'
+                  : editor.dirty
+                    ? 'Unsaved changes'
+                    : 'Saved'}
           </span>
           <Button
             type='button'
             onClick={editor.save}
-            disabled={!editor.canSave}
+            disabled={!editor.canSave || isUploadingMedia}
             aria-busy={editor.isSaving}
           >
             {editor.isSaving && (
@@ -116,7 +120,8 @@ export function LearningTopicEditorForm({
           editor.isSaving ||
           editor.isPublishing ||
           editor.isReloadingLatest ||
-          editor.hasPendingPublication
+          editor.hasPendingPublication ||
+          isUploadingMedia
         }
         className='space-y-6 disabled:opacity-80'
       >
@@ -132,6 +137,7 @@ export function LearningTopicEditorForm({
           key={`${topicId}:${editor.revision}`}
           materials={editor.content.materials}
           onChange={editor.setMaterials}
+          onUploadStateChange={setIsUploadingMedia}
         />
       </fieldset>
 
@@ -304,7 +310,7 @@ export function LearningTopicEditorForm({
         </div>
         <Button
           type='button'
-          disabled={!editor.canPublish}
+          disabled={!editor.canPublish || isUploadingMedia}
           onClick={editor.publish}
           aria-busy={editor.isPublishing}
         >

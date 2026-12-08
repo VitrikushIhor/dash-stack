@@ -12,6 +12,7 @@ const BODY_LIMITS = {
   FORM: MIB,
   FILE_UPLOAD: 51 * MIB, // 50 MiB file plus multipart overhead
   IMAGE_UPLOAD: 11 * MIB, // 10 MiB image plus multipart overhead
+  LEARNING_MEDIA_UPLOAD: 6 * MIB, // 5 MiB image plus multipart overhead
 } as const
 
 function trustedAppOrigin(requestOrigin: string): string | null {
@@ -130,6 +131,14 @@ export function maxRequestBodyBytes(
 
   if (multipartUpload && path[1] === 'file') return BODY_LIMITS.FILE_UPLOAD
   if (multipartUpload && path[1] === 'image') return BODY_LIMITS.IMAGE_UPLOAD
+  if (
+    method === HTTP_METHODS.POST &&
+    path.length === 2 &&
+    path[0] === 'learning' &&
+    path[1] === 'media' &&
+    normalizedContentType?.startsWith('multipart/form-data;')
+  )
+    return BODY_LIMITS.LEARNING_MEDIA_UPLOAD
   if (normalizedContentType?.startsWith('application/x-www-form-urlencoded'))
     return BODY_LIMITS.FORM
   return BODY_LIMITS.DEFAULT

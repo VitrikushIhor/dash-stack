@@ -1,8 +1,14 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { learningMediaApi } from '../api/learning-media-api'
 import type { LearningMaterialDocument } from '../model/learning-topic-content.schema'
+import { LearningMaterialBlockEditor } from './learning-material-block-editor'
 import { LearningTopicMaterialsEditor } from './learning-topic-materials-editor'
+
+vi.mock('../api/learning-media-api', () => ({
+  learningMediaApi: { upload: vi.fn() },
+}))
 
 const materials: LearningMaterialDocument = {
   schemaVersion: 1,
@@ -15,6 +21,8 @@ const materials: LearningMaterialDocument = {
 }
 
 describe('LearningTopicMaterialsEditor', () => {
+  afterEach(() => vi.resetAllMocks())
+
   it('should_move_focus_to_an_enabled_control_when_a_block_reaches_the_first_position', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
@@ -144,5 +152,160 @@ describe('LearningTopicMaterialsEditor', () => {
 
     const addHeading = screen.getByRole('button', { name: 'Add heading' })
     expect(document.activeElement).toBe(addHeading)
+  })
+
+  it('should_add_an_image_block_after_a_successful_upload', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
+    vi.mocked(learningMediaApi.upload).mockResolvedValue({
+      id: 'bdf105e9-c77b-45e8-94f9-bd3d50964511',
+      mimeType: 'image/png',
+      byteSize: 5,
+      width: 2,
+      height: 3,
+    })
+    render(
+      <LearningTopicMaterialsEditor materials={materials} onChange={onChange} />
+    )
+
+    await user.upload(
+      screen.getByLabelText('Add image file input'),
+      new File(['image'], 'chart.png', { type: 'image/png' })
+    )
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledOnce())
+    expect(onChange.mock.calls[0]?.[0].content.at(-1)).toEqual({
+      type: 'figure',
+      assetId: 'bdf105e9-c77b-45e8-94f9-bd3d50964511',
+      caption: '',
+    })
+  })
+
+  it('should_leave_the_materials_unchanged_when_image_upload_fails', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
+    vi.mocked(learningMediaApi.upload).mockRejectedValue(
+      new Error('The image could not be uploaded.')
+    )
+    render(
+      <LearningTopicMaterialsEditor materials={materials} onChange={onChange} />
+    )
+
+    await user.upload(
+      screen.getByLabelText('Add image file input'),
+      new File(['image'], 'chart.png', { type: 'image/png' })
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The image could not be uploaded.'
+    )
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('should_preview_and_replace_an_existing_image', async () => {
+    const user = userEvent.setup()
+    const block = {
+      type: 'figure',
+      assetId: 'bdf105e9-c77b-45e8-94f9-bd3d50964511',
+      caption: 'Existing chart',
+    } as const
+    const onChange = vi.fn<(next: typeof block) => void>()
+    vi.mocked(learningMediaApi.upload).mockResolvedValue({
+      id: 'd0f2c9eb-d4d6-43a7-8c62-a9fb66354222',
+      mimeType: 'image/webp',
+      byteSize: 5,
+      width: 2,
+      height: 3,
+    })
+    render(<LearningMaterialBlockEditor block={block} onChange={onChange} />)
+
+    expect(screen.getByRole('img', { name: 'Existing chart' })).toHaveAttribute(
+      'src',
+      '/api/proxy/learning/media/bdf105e9-c77b-45e8-94f9-bd3d50964511'
+    )
+    await user.upload(
+      screen.getByLabelText('Replace image file input'),
+      new File(['image'], 'replacement.webp', { type: 'image/webp' })
+    )
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledOnce())
+    expect(onChange.mock.calls[0]?.[0]).toEqual({
+      ...block,
+      assetId: 'd0f2c9eb-d4d6-43a7-8c62-a9fb66354222',
+    })
+  })
+
+  it('should_disable_material_edits_until_an_image_upload_finishes', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
+    const onUploadStateChange = vi.fn<(isUploading: boolean) => void>()
+    let completeUpload:
+      | ((media: {
+          id: string
+          mimeType: 'image/png'
+          byteSize: number
+          width: number
+          height: number
+        }) => void)
+      | undefined
+    vi.mocked(learningMediaApi.upload).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          completeUpload = resolve
+        })
+    )
+    render(
+      <LearningTopicMaterialsEditor
+        materials={materials}
+        onChange={onChange}
+        onUploadStateChange={onUploadStateChange}
+      />
+    )
+
+    await user.upload(
+      screen.getByLabelText('Add image file input'),
+      new File(['image'], 'chart.png', { type: 'image/png' })
+    )
+
+    expect(
+      await screen.findByRole('button', { name: 'Uploading image…' })
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add paragraph' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Remove material block 1' })
+    ).toBeDisabled()
+    expect(onUploadStateChange).toHaveBeenLastCalledWith(true)
+
+    if (!completeUpload) throw new Error('The upload request did not start')
+    completeUpload({
+      id: 'bdf105e9-c77b-45e8-94f9-bd3d50964511',
+      mimeType: 'image/png',
+      byteSize: 5,
+      width: 2,
+      height: 3,
+    })
+    await waitFor(() => expect(onChange).toHaveBeenCalledOnce())
+    expect(onUploadStateChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('should_disable_add_image_at_the_fifty_image_limit', () => {
+    const fiftyImages: LearningMaterialDocument = {
+      ...materials,
+      content: Array.from({ length: 50 }, (_, index) => ({
+        type: 'figure' as const,
+        assetId: `asset-${index}`,
+        caption: '',
+      })),
+    }
+    const onChange = vi.fn<(next: LearningMaterialDocument) => void>()
+    render(
+      <LearningTopicMaterialsEditor
+        materials={fiftyImages}
+        onChange={onChange}
+      />
+    )
+
+    expect(screen.getByText('50 of 50 images used.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Add image' })).toBeDisabled()
   })
 })
