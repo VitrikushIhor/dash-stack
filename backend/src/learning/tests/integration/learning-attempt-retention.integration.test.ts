@@ -108,18 +108,30 @@ describe('Learning attempt retention PostgreSQL', () => {
   }
 
   it('should_erase_only_marked_attempt_payloads_in_bounded_batches', async () => {
-    const erasedAttemptId = await createAttempt(true);
+    const erasedAttemptIds = [await createAttempt(true), await createAttempt(true)];
     const retainedAttemptId = await createAttempt(false);
 
     await expect(retention.hasErasedPayloadBacklog()).resolves.toBe(true);
     await expect(retention.run(1)).resolves.toBe(1);
 
-    const [erasedAttempt, retainedAttempt] = await Promise.all([
-      prisma.learningAttempt.findUniqueOrThrow({ where: { id: erasedAttemptId } }),
+    const [partiallyCleanedAttempts, retainedAttempt] = await Promise.all([
+      prisma.learningAttempt.findMany({ where: { id: { in: erasedAttemptIds } } }),
       prisma.learningAttempt.findUniqueOrThrow({ where: { id: retainedAttemptId } }),
     ]);
-    expect(erasedAttempt).toMatchObject({ answers: {}, presentation: {}, result: {} });
-    expect(erasedAttempt.erasedAt).not.toBeNull();
+    expect(
+      partiallyCleanedAttempts.filter((attempt) => Array.isArray(attempt.answers)),
+    ).toHaveLength(1);
+    await expect(retention.hasErasedPayloadBacklog()).resolves.toBe(true);
+
+    await expect(retention.run(1)).resolves.toBe(1);
+    const erasedAttempts = await prisma.learningAttempt.findMany({
+      where: { id: { in: erasedAttemptIds } },
+    });
+    expect(erasedAttempts).toHaveLength(2);
+    for (const attempt of erasedAttempts) {
+      expect(attempt).toMatchObject({ answers: {}, presentation: {}, result: {} });
+      expect(attempt.erasedAt).not.toBeNull();
+    }
     expect(retainedAttempt.answers).toEqual([{ questionId: 'question-1', text: 'private answer' }]);
     expect(retainedAttempt.result).toEqual({ score: 1, private: 'feedback' });
     await expect(retention.hasErasedPayloadBacklog()).resolves.toBe(false);
