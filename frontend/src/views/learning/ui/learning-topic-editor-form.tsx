@@ -31,6 +31,17 @@ export function LearningTopicEditorForm({
     loadLatest,
     requestConfirmation: confirmation.request,
   })
+  const reorderDisabled =
+    editor.isSaving ||
+    editor.isPublishing ||
+    editor.isCopying ||
+    editor.isRemovingExercise ||
+    editor.isReloadingLatest ||
+    editor.accessDenied ||
+    editor.conflicted ||
+    editor.hasPendingPublication ||
+    editor.pendingCopy !== null ||
+    editor.pendingRemoval !== null
 
   if (editor.accessDenied) {
     return (
@@ -196,6 +207,37 @@ export function LearningTopicEditorForm({
                           ? 'Restricted'
                           : 'Deleted'}
                   </span>
+                  {exercise.draftPosition !== null && (
+                    <>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        aria-label={`Move ${exercise.title ?? 'exercise'} up`}
+                        disabled={
+                          reorderDisabled ||
+                          editor.exerciseOrder.indexOf(exercise.testId) === 0
+                        }
+                        onClick={() => editor.moveExercise(exercise.testId, -1)}
+                      >
+                        Move up
+                      </Button>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        aria-label={`Move ${exercise.title ?? 'exercise'} down`}
+                        disabled={
+                          reorderDisabled ||
+                          editor.exerciseOrder.indexOf(exercise.testId) ===
+                            editor.exerciseOrder.length - 1
+                        }
+                        onClick={() => editor.moveExercise(exercise.testId, 1)}
+                      >
+                        Move down
+                      </Button>
+                    </>
+                  )}
                   {exercise.status !== 'DELETED' && (
                     <>
                       {exercise.status === 'AVAILABLE' && (

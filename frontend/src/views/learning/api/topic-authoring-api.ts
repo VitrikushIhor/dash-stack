@@ -111,11 +111,12 @@ export const topicAuthoringApi = {
   saveDraft: (
     topicId: string,
     expectedRevision: number,
-    content: LearningTopicDraftContent
+    content: LearningTopicDraftContent,
+    exerciseOrder: string[]
   ) =>
     executeLearningOperation(
       SaveLearningTopicDraftDocument,
-      { topicId, expectedRevision, content },
+      { topicId, expectedRevision, content, exerciseOrder },
       z.object({ saveLearningTopicDraft: savedTopicSchema })
     ).then(({ saveLearningTopicDraft }) => saveLearningTopicDraft),
 

@@ -217,6 +217,7 @@ export type SaveLearningTopicDraftMutationVariables = Exact<{
   topicId: string
   expectedRevision: number
   content: unknown
+  exerciseOrder: Array<string> | string
 }>
 
 export type SaveLearningTopicDraftMutation = {
@@ -541,11 +542,12 @@ export const LearningTopicDraftDocument = new TypedDocumentString(`
   LearningTopicDraftQueryVariables
 >
 export const SaveLearningTopicDraftDocument = new TypedDocumentString(`
-    mutation SaveLearningTopicDraft($topicId: ID!, $expectedRevision: Int!, $content: LearningJSON!) {
+    mutation SaveLearningTopicDraft($topicId: ID!, $expectedRevision: Int!, $content: LearningJSON!, $exerciseOrder: [ID!]!) {
   saveLearningTopicDraft(
     topicId: $topicId
     expectedRevision: $expectedRevision
     content: $content
+    exerciseOrder: $exerciseOrder
   ) {
     topicId
     revision

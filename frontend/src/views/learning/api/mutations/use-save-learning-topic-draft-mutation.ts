@@ -8,6 +8,7 @@ export type SaveLearningTopicDraftInput = {
   topicId: string
   revision: number
   content: LearningTopicDraftContent
+  exerciseOrder: string[]
 }
 type Result = Awaited<ReturnType<typeof topicAuthoringApi.saveDraft>>
 type Options = Omit<
@@ -18,8 +19,8 @@ type Options = Omit<
 export function useSaveLearningTopicDraftMutation(options: Options = {}) {
   return useMutation({
     ...options,
-    mutationFn: ({ topicId, revision, content }) =>
-      topicAuthoringApi.saveDraft(topicId, revision, content),
+    mutationFn: ({ topicId, revision, content, exerciseOrder }) =>
+      topicAuthoringApi.saveDraft(topicId, revision, content, exerciseOrder),
     retry: false,
     gcTime: 0,
   })

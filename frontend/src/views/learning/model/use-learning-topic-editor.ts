@@ -133,9 +133,9 @@ export function useLearningTopicEditor({
   )
 
   const saveMutation = useSaveLearningTopicDraftMutation({
-    onSuccess: (result, { content }) => {
+    onSuccess: (result, { content, exerciseOrder }) => {
       if (!isActive()) return
-      draft.markSaved(result.revision, content)
+      draft.markSaved(result.revision, content, exerciseOrder)
       setFeedback(initialFeedback)
       toast.success('Topic draft saved.')
     },
@@ -292,10 +292,12 @@ export function useLearningTopicEditor({
     }
     saveLock.current = true
     setFeedback((current) => ({ ...current, error: null }))
+    const exerciseOrder = [...draft.exerciseOrder]
     saveMutation.mutate({
       topicId,
       revision: draft.revision,
       content: parsed.data,
+      exerciseOrder,
     })
   }
 
