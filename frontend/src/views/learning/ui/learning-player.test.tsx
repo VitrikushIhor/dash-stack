@@ -673,6 +673,69 @@ describe('LearningPlayer', () => {
     expect(screen.getByText('Correct match: Second')).toBeInTheDocument()
   })
 
+  it('should_render_gaps_and_matching_questions_in_the_same_player', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    const matchingContent = createMatchingContent()
+    const group = matchingContent.groups[0]
+    const matchingQuestion = group?.questions[0]
+    if (!group || matchingQuestion?.kind !== 'MATCHING')
+      throw new Error('Expected a matching player question')
+    const content: LearningPlayerContent = {
+      ...matchingContent,
+      groups: [
+        {
+          ...group,
+          questions: [
+            {
+              questionId: 'question-gap',
+              kind: 'GAPS',
+              prompt: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [
+                      { type: 'text', text: 'I ' },
+                      { type: 'gap', gapId: 'gap-1' },
+                      { type: 'text', text: ' can.' },
+                    ],
+                  },
+                ],
+              },
+              configuration: {
+                gaps: [{ gapId: 'gap-1', mode: 'TEXT' }],
+              },
+            },
+            matchingQuestion,
+          ],
+        },
+      ],
+    }
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content,
+    })
+
+    renderPlayer()
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Answer for gap 1 in question 1',
+      })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 2',
+      })
+    ).toBeInTheDocument()
+  })
+
   it('should_allow_a_right_element_that_matches_the_preferred_placeholder', async () => {
     const source = createMatchingContent()
     const question = source.groups[0]?.questions[0]
