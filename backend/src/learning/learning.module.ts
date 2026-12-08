@@ -58,10 +58,12 @@ import { PrismaLearningTestCatalogReader } from './infrastructure/persistence/pr
 import { SearchLearningTestCatalogUseCase } from './application/use-cases/search-learning-test-catalog.use-case';
 import { PrismaLearningOwnedTestLibraryReader } from './infrastructure/persistence/prisma-learning-owned-test-library.reader';
 import { SearchLearningOwnedTestLibraryUseCase } from './application/use-cases/search-learning-owned-test-library.use-case';
+import { LearningTopicMediaController } from './presentation/http/learning-topic-media.controller';
+import { GetLearningTopicMediaUseCase } from './application/use-cases/get-learning-topic-media.use-case';
 
 @Module({
   imports: [AuthModule],
-  controllers: [LearningMediaController],
+  controllers: [LearningMediaController, LearningTopicMediaController],
   providers: [
     PrismaLearningTestCreationRepository,
     PrismaLearningTopicCreationRepository,
@@ -141,6 +143,19 @@ import { SearchLearningOwnedTestLibraryUseCase } from './application/use-cases/s
         storage: LearningMediaStorageAdapter,
       ) => new GetLearningMediaUseCase(repository, storage),
       inject: [PrismaLearningMediaRepository, LearningMediaStorageAdapter],
+    },
+    {
+      provide: GetLearningTopicMediaUseCase,
+      useFactory: (
+        tickets: LearningOperationTicketService,
+        repository: PrismaLearningMediaRepository,
+        storage: LearningMediaStorageAdapter,
+      ) => new GetLearningTopicMediaUseCase(tickets, repository, storage),
+      inject: [
+        LearningOperationTicketService,
+        PrismaLearningMediaRepository,
+        LearningMediaStorageAdapter,
+      ],
     },
     {
       provide: CreateLearningTopicUseCase,

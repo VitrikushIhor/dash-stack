@@ -16,6 +16,7 @@ import { PrismaLearningTestDraftRepository } from '../../infrastructure/persiste
 import { PrismaLearningTopicExerciseCopyRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
 import { PrismaLearningTopicExerciseRemovalRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
 import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/prisma-learning-test-opening.repository';
+import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/prisma-learning-media.repository';
 import { LearningOperationTicketService } from '../../infrastructure/security/learning-operation-ticket.service';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
 import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
@@ -28,8 +29,12 @@ import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-le
 import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
 import { singleChoiceTestDraft } from '../fixtures/single-choice-test-draft';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
-import { NotFoundException } from '../../../common/exceptions/domain.exception';
+import {
+  NotFoundException,
+  UnauthorizedException,
+} from '../../../common/exceptions/domain.exception';
 import { createAuthoringClaims } from '../fixtures/learning-operation-tickets';
+import { createLearningPrincipalKey } from '../../infrastructure/security/learning-opening-identity';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Topic opening');
 
@@ -60,6 +65,7 @@ describe('Learning topic opening PostgreSQL', () => {
   let openExercise: OpenLearningTestUseCase;
   let submitExercise: SubmitLearningTestUseCase;
   let readExerciseResult: GetLearningTestResultUseCase;
+  let mediaRepository: PrismaLearningMediaRepository;
 
   beforeAll(async () => {
     database = await createIsolatedPostgres(databaseUrl);
@@ -73,6 +79,7 @@ describe('Learning topic opening PostgreSQL', () => {
       }),
     );
     const openingRepository = new PrismaLearningTopicOpeningRepository(prisma);
+    mediaRepository = new PrismaLearningMediaRepository(prisma);
     issueOpeningTicket = new IssueLearningTopicOpeningTicketUseCase(tickets);
     openTopic = new OpenLearningTopicUseCase(tickets, openingRepository);
     issueExerciseOpeningTicket = new IssueLearningTopicExerciseOpeningTicketUseCase(tickets);
@@ -446,5 +453,140 @@ describe('Learning topic opening PostgreSQL', () => {
         .findUniqueOrThrow({ where: { id: topicId } })
         .then((topic) => topic.pageOpenCount),
     ).resolves.toBe(1n);
+  });
+
+  it('should_read_only_media_referenced_by_the_version_opened_with_the_ticket', async () => {
+    const assetId = randomUUID();
+    await prisma.learningAsset.create({
+      data: {
+        id: assetId,
+        storageKey: `files/learning/${assetId}.png`,
+        uploaderUserId: ownerId,
+        mimeType: 'image/png',
+        byteSize: 12n,
+        width: 2,
+        height: 2,
+        state: 'READY',
+        leaseExpiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+    const unreferencedAssetId = randomUUID();
+    await prisma.learningAsset.create({
+      data: {
+        id: unreferencedAssetId,
+        storageKey: `files/learning/${unreferencedAssetId}.png`,
+        uploaderUserId: ownerId,
+        mimeType: 'image/png',
+        byteSize: 12n,
+        width: 2,
+        height: 2,
+        state: 'READY',
+        leaseExpiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+    const draft = await prisma.learningTopicDraft.findUniqueOrThrow({ where: { topicId } });
+    await new PrismaLearningTopicDraftRepository(prisma).saveOwnedDraft({
+      topicId,
+      actorUserId: ownerId,
+      expectedRevision: draft.revision,
+      content: {
+        ...topicContent,
+        materials: {
+          schemaVersion: 1,
+          type: 'doc',
+          content: [{ type: 'figure', assetId, caption: 'Protected topic image' }],
+        },
+      },
+    });
+    const latestDraft = await prisma.learningTopicDraft.findUniqueOrThrow({ where: { topicId } });
+    await new PrismaLearningTopicPublicationRepository(prisma).publishOwnedTopic({
+      topicId,
+      actorUserId: ownerId,
+      expectedRevision: latestDraft.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TOPIC', topicId, revision: latestDraft.revision },
+        ownerId,
+      ),
+    });
+
+    const { ticket } = issueOpeningTicket.execute({ topicId });
+    await openTopic.execute({ topicId, ticket, excludeFromViewCount: false });
+    const claims = tickets.verifyTopicOpeningCapability(ticket, topicId);
+
+    const currentDraft = await prisma.learningTopicDraft.findUniqueOrThrow({ where: { topicId } });
+    const nextDraft = await new PrismaLearningTopicDraftRepository(prisma).saveOwnedDraft({
+      topicId,
+      actorUserId: ownerId,
+      expectedRevision: currentDraft.revision,
+      content: topicContent,
+    });
+    await new PrismaLearningTopicPublicationRepository(prisma).publishOwnedTopic({
+      topicId,
+      actorUserId: ownerId,
+      expectedRevision: nextDraft.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TOPIC', topicId, revision: nextDraft.revision },
+        ownerId,
+      ),
+    });
+    const nextTicket = issueOpeningTicket.execute({ topicId }).ticket;
+    await openTopic.execute({ topicId, ticket: nextTicket, excludeFromViewCount: false });
+    const nextClaims = tickets.verifyTopicOpeningCapability(nextTicket, topicId);
+
+    await expect(
+      mediaRepository.findReadableInOpenedTopic({ topicId, assetId, claims }),
+    ).resolves.toMatchObject({ id: assetId, mimeType: 'image/png' });
+    await expect(
+      mediaRepository.findReadableInOpenedTopic({
+        topicId,
+        assetId: unreferencedAssetId,
+        claims,
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      mediaRepository.findReadableInOpenedTopic({ topicId, assetId, claims: nextClaims }),
+    ).resolves.toBeNull();
+
+    const unopenedTicket = issueOpeningTicket.execute({ topicId }).ticket;
+    const unopenedClaims = tickets.verifyTopicOpeningCapability(unopenedTicket, topicId);
+    await expect(
+      mediaRepository.findReadableInOpenedTopic({ topicId, assetId, claims: unopenedClaims }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: { scope: 'TOPIC', topicId, reason: 'Learning media access integration fixture' },
+    });
+    await prisma.learningTopicRestriction.create({
+      data: { caseId: moderationCase.id, topicId },
+    });
+    await expect(
+      mediaRepository.findReadableInOpenedTopic({ topicId, assetId, claims }),
+    ).resolves.toBeNull();
+    await prisma.learningTopicRestriction.update({
+      where: { caseId_topicId: { caseId: moderationCase.id, topicId } },
+      data: { liftedAt: new Date() },
+    });
+
+    await prisma.learningReceipt.update({
+      where: {
+        principalKey_operationName_operationId: {
+          principalKey: createLearningPrincipalKey(claims.principalKind, claims.principalId),
+          operationName: claims.operationName,
+          operationId: claims.nonce,
+        },
+      },
+      data: { expiresAt: new Date(Date.now() - 1) },
+    });
+    await expect(
+      mediaRepository.findReadableInOpenedTopic({ topicId, assetId, claims }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    await prisma.learningTopic.update({
+      where: { id: topicId },
+      data: { deletedAt: new Date() },
+    });
+    await expect(
+      mediaRepository.findReadableInOpenedTopic({ topicId, assetId, claims: nextClaims }),
+    ).resolves.toBeNull();
   });
 });

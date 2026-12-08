@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
-import { ConflictException } from '@common/exceptions/domain.exception';
+import { ConflictException, UnauthorizedException } from '@common/exceptions/domain.exception';
 import type {
   CreateUploadingLearningMediaInput,
   LearningMediaRepositoryPort,
@@ -10,9 +10,16 @@ import type {
   LearningMediaMimeType,
 } from '../../domain/topics/learning-media.types';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import type { LearningOperationTicketClaims } from '../../application/ports/learning-operation-ticket.port';
+import type { LearningTopicMediaRepositoryPort } from '../../application/ports/learning-topic-media.repository.port';
+import { canOpenLearningTopic } from '../../domain/policies/learning-topic-opening.policy';
+import { parseLearningTopicOpeningReceiptOutcome } from './mappers/learning-receipt.persistence-mapper';
+import { readLearningAuthoringReceipt } from './learning-authoring-receipt';
 
 @Injectable()
-export class PrismaLearningMediaRepository implements LearningMediaRepositoryPort {
+export class PrismaLearningMediaRepository
+  implements LearningMediaRepositoryPort, LearningTopicMediaRepositoryPort
+{
   constructor(private readonly prisma: PrismaService) {}
 
   async createUploading(input: CreateUploadingLearningMediaInput): Promise<void> {
@@ -93,6 +100,81 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
       width: asset.width,
       height: asset.height,
     };
+  }
+
+  async findReadableInOpenedTopic(input: {
+    readonly topicId: string;
+    readonly assetId: string;
+    readonly claims: LearningOperationTicketClaims;
+  }): Promise<LearningMediaAsset | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT "id"
+        FROM "learning_topics"
+        WHERE "id" = ${input.topicId}
+        FOR UPDATE
+      `;
+      const topic = await tx.learningTopic.findUnique({
+        where: { id: input.topicId },
+        select: {
+          ownerUserId: true,
+          visibility: true,
+          deletedAt: true,
+          publishedAt: true,
+          currentVersionId: true,
+          restrictions: {
+            where: { liftedAt: null },
+            select: { caseId: true },
+            take: 1,
+          },
+        },
+      });
+      const actorUserId =
+        input.claims.principalKind === 'USER' ? input.claims.principalId : undefined;
+      if (topic === null || !canOpenLearningTopic(topic, actorUserId)) return null;
+      if (topic.restrictions.length > 0) return null;
+
+      const receipt = await readLearningAuthoringReceipt(tx, input.claims);
+      if (receipt === null) {
+        throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
+      }
+      const { topicVersionId } = parseLearningTopicOpeningReceiptOutcome(receipt);
+      const version = await tx.learningTopicVersion.findFirst({
+        where: { id: topicVersionId, topicId: input.topicId },
+        select: { id: true },
+      });
+      if (version === null) {
+        throw new UnauthorizedException(LEARNING_ERRORS.INVALID_STORED_LEARNING_RECEIPT);
+      }
+
+      const asset = await tx.learningAsset.findFirst({
+        where: {
+          id: input.assetId,
+          state: 'READY',
+          deletionClaimedAt: null,
+          mimeType: { in: ['image/jpeg', 'image/png', 'image/webp'] },
+          uses: { some: { topicVersionId: version.id } },
+        },
+        select: {
+          id: true,
+          storageKey: true,
+          mimeType: true,
+          byteSize: true,
+          width: true,
+          height: true,
+        },
+      });
+      if (asset === null || !isLearningMediaMimeType(asset.mimeType)) return null;
+
+      return {
+        id: asset.id,
+        storageKey: asset.storageKey,
+        mimeType: asset.mimeType,
+        byteSize: Number(asset.byteSize),
+        width: asset.width,
+        height: asset.height,
+      };
+    });
   }
 }
 

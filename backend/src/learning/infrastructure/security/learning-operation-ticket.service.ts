@@ -95,6 +95,27 @@ export class LearningOperationTicketService
     return { ticket, admissionDeadline };
   }
 
+  verifyTopicOpeningCapability(
+    ticket: string,
+    topicId: string,
+    now = Date.now(),
+    options: LearningOperationTicketVerificationOptions = {},
+  ): LearningOperationTicketClaims {
+    const operationName = 'OPEN_TOPIC';
+    return this.verify(
+      ticket,
+      {
+        operationName,
+        resourceId: topicId,
+        payloadHash: createHash('sha256')
+          .update(JSON.stringify({ operationName, topicId }))
+          .digest('hex'),
+      },
+      now,
+      options,
+    );
+  }
+
   verifyTopicOpeningTicket(
     ticket: string,
     topicId: string,

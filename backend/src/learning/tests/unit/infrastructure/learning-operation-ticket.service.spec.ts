@@ -169,6 +169,28 @@ describe('LearningOperationTicketService', () => {
       ),
     ).toThrow(UnauthorizedException);
   });
+
+  it('should_verify_topic_opening_tickets_as_scoped_media_capabilities', () => {
+    const service = createTestTicketService();
+    const guestTicket = service.issueTopicOpeningTicket('topic-1', undefined, now).ticket;
+    const userTicket = service.issueTopicOpeningTicket('topic-1', 'user-1', now).ticket;
+
+    expect(service.verifyTopicOpeningCapability(guestTicket, 'topic-1', now + 1)).toMatchObject({
+      principalKind: 'GUEST',
+      operationName: 'OPEN_TOPIC',
+      resourceId: 'topic-1',
+    });
+    expect(service.verifyTopicOpeningCapability(userTicket, 'topic-1', now + 1)).toMatchObject({
+      principalKind: 'USER',
+      principalId: 'user-1',
+    });
+    expect(() => service.verifyTopicOpeningCapability(guestTicket, 'topic-2', now + 1)).toThrow(
+      UnauthorizedException,
+    );
+    expect(() =>
+      service.verifyTopicOpeningCapability(guestTicket, 'topic-1', now + 13 * 60 * 60 * 1_000),
+    ).toThrow(UnauthorizedException);
+  });
   it('should_bind_publication_tickets_to_actor_resource_operation_and_revision', () => {
     const service = createTestTicketService();
     const operation = { operationName: 'PUBLISH_TEST', testId: 'test-1', revision: 3 } as const;

@@ -13,6 +13,7 @@ describe('IssueLearningTopicOpeningTicketUseCase', () => {
         .fn()
         .mockReturnValue({ ticket: 'signed-ticket', admissionDeadline: 1_000 }),
       verifyTopicOpeningTicket: jest.fn(),
+      verifyTopicOpeningCapability: jest.fn(),
     };
     useCase = new IssueLearningTopicOpeningTicketUseCase(tickets);
   });
