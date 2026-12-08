@@ -7,10 +7,12 @@ import {
 import {
   CopyLearningTestToTopicDocument,
   CreateLearningTopicDocument,
+  DeleteLearningTopicDocument,
   IssueLearningTopicPublicationTicketDocument,
   type LearningTestCopySnapshot,
   LearningTestCopySourcesDocument,
   type LearningTestCopySourcesQueryVariables,
+  type LearningTopicDeletionChoice,
   LearningTopicDraftDocument,
   type LearningTopicExerciseRemovalChoice,
   PublishLearningTopicDocument,
@@ -51,6 +53,12 @@ const restoredExerciseSchema = z.object({
   topicId: z.string(),
   testId: z.string(),
   revision: z.number().int(),
+})
+const deletedTopicSchema = z.object({
+  topicId: z.string(),
+  deletedAt: z.string().datetime(),
+  detachedExerciseCount: z.number().int().nonnegative(),
+  deletedExerciseCount: z.number().int().nonnegative(),
 })
 const copySourcesPageSchema = z.object({
   items: z.array(
@@ -188,6 +196,18 @@ export const topicAuthoringApi = {
       { topicId, testId, expectedRevision, operationId },
       z.object({ restoreLearningTopicExercise: restoredExerciseSchema })
     ).then(({ restoreLearningTopicExercise }) => restoreLearningTopicExercise),
+
+  deleteTopic: (
+    topicId: string,
+    expectedRevision: number,
+    choice: LearningTopicDeletionChoice,
+    operationId: string
+  ) =>
+    executeLearningOperation(
+      DeleteLearningTopicDocument,
+      { topicId, expectedRevision, choice, operationId },
+      z.object({ deleteLearningTopic: deletedTopicSchema })
+    ).then(({ deleteLearningTopic }) => deleteLearningTopic),
 
   searchCopySources: (variables: LearningTestCopySourcesQueryVariables) =>
     executeLearningOperation(

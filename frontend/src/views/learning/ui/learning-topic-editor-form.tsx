@@ -1,9 +1,30 @@
 'use client'
 
+import { useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/core/alert-dialog'
 import { Button } from '@/shared/ui/core/button'
+import { Label } from '@/shared/ui/core/label'
+import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
+import type { LearningTopicDeletionChoice } from '../api/generated/graphql'
+import { learningQueryKeys } from '../api/learning-query-keys'
+import { useDeleteLearningTopicMutation } from '../api/mutations/use-delete-learning-topic-mutation'
 import type { topicAuthoringApi } from '../api/topic-authoring-api'
+import {
+  isDefinitiveLearningFailure,
+  learningErrorMessage,
+} from '../model/learning-errors'
 import { useLearningConfirmation } from '../model/use-learning-confirmation'
 import { useLearningTopicEditor } from '../model/use-learning-topic-editor'
 import { LearningConfirmationDialog } from './learning-confirmation-dialog'
@@ -24,6 +45,22 @@ export function LearningTopicEditorForm({
   initialDraft: TopicDraftView
   loadLatest: () => Promise<TopicDraftView | undefined>
 }) {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const deleteTopicMutation = useDeleteLearningTopicMutation()
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleteChoice, setDeleteChoice] =
+    useState<LearningTopicDeletionChoice>('KEEP_PRIVATE')
+  const [pendingDeleteOperation, setPendingDeleteOperation] = useState<{
+    choice: LearningTopicDeletionChoice
+    operationId: string
+  } | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const deleteOperation = useRef<{
+    choice: LearningTopicDeletionChoice
+    operationId: string
+    expectedRevision: number
+  } | null>(null)
   const confirmation = useLearningConfirmation()
   const editor = useLearningTopicEditor({
     topicId,
@@ -43,6 +80,37 @@ export function LearningTopicEditorForm({
     editor.pendingCopy !== null ||
     editor.pendingRemoval !== null ||
     editor.pendingRestoration !== null
+
+  const confirmTopicDeletion = async () => {
+    const operation = deleteOperation.current ?? {
+      choice: deleteChoice,
+      operationId: crypto.randomUUID(),
+      expectedRevision: editor.revision,
+    }
+    deleteOperation.current = operation
+    setPendingDeleteOperation(operation)
+    setDeleteError(null)
+    try {
+      await deleteTopicMutation.mutateAsync({
+        topicId,
+        expectedRevision: operation.expectedRevision,
+        choice: operation.choice,
+        operationId: operation.operationId,
+      })
+      deleteOperation.current = null
+      setPendingDeleteOperation(null)
+      queryClient.removeQueries({
+        queryKey: learningQueryKeys.topicDraft(actorId, topicId),
+      })
+      router.push('/learning/tests')
+    } catch (error: unknown) {
+      if (isDefinitiveLearningFailure(error)) {
+        deleteOperation.current = null
+        setPendingDeleteOperation(null)
+      }
+      setDeleteError(learningErrorMessage(error))
+    }
+  }
 
   if (editor.accessDenied) {
     return (
@@ -65,6 +133,77 @@ export function LearningTopicEditorForm({
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
       <LearningConfirmationDialog confirmation={confirmation} />
+      <AlertDialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          if (!deleteTopicMutation.isPending) setDeleteDialogOpen(open)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this topic?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className='block'>
+                This removes the topic from your library. Original tests and
+                copies in other topics are independent and will not be changed.
+              </span>
+              {editor.dirty && (
+                <span className='mt-2 block'>
+                  Unsaved changes to this topic will be discarded.
+                </span>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <RadioGroup
+            aria-label='What should happen to this topic’s exercises?'
+            value={pendingDeleteOperation?.choice ?? deleteChoice}
+            onValueChange={(value) => {
+              if (pendingDeleteOperation === null) {
+                if (value === 'KEEP_PRIVATE' || value === 'DELETE') {
+                  setDeleteChoice(value)
+                }
+              }
+            }}
+            disabled={
+              pendingDeleteOperation !== null || deleteTopicMutation.isPending
+            }
+          >
+            <div className='flex items-start gap-3 rounded-md border p-3'>
+              <RadioGroupItem
+                id='learning-topic-delete-keep-private'
+                value='KEEP_PRIVATE'
+              />
+              <Label htmlFor='learning-topic-delete-keep-private'>
+                Keep exercises private in my library
+              </Label>
+            </div>
+            <div className='flex items-start gap-3 rounded-md border p-3'>
+              <RadioGroupItem
+                id='learning-topic-delete-delete-exercises'
+                value='DELETE'
+              />
+              <Label htmlFor='learning-topic-delete-delete-exercises'>
+                Delete the topic exercises too
+              </Label>
+            </div>
+          </RadioGroup>
+          {deleteError && <p role='alert'>{deleteError}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteTopicMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type='button'
+              variant='destructive'
+              onClick={() => void confirmTopicDeletion()}
+              disabled={deleteTopicMutation.isPending}
+              aria-busy={deleteTopicMutation.isPending}
+            >
+              {deleteTopicMutation.isPending ? 'Deleting…' : 'Delete topic'}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <header className='flex flex-wrap items-center justify-between gap-4'>
         <div>
           <p className='text-muted-foreground text-sm'>
@@ -395,6 +534,35 @@ export function LearningTopicEditorForm({
             : editor.isPublishing
               ? 'Publishing…'
               : 'Publish saved version'}
+        </Button>
+      </section>
+
+      <section className='border-destructive/40 space-y-3 rounded-xl border p-5'>
+        <div>
+          <h2 className='font-semibold'>Delete topic</h2>
+          <p className='text-muted-foreground mt-1 text-sm'>
+            Choose whether its exercises should remain private or be deleted.
+            Independent copies in other topics are unaffected.
+          </p>
+        </div>
+        <Button
+          type='button'
+          variant='destructive'
+          onClick={() => setDeleteDialogOpen(true)}
+          disabled={
+            editor.isSaving ||
+            editor.isPublishing ||
+            editor.isCopying ||
+            editor.isRemovingExercise ||
+            editor.isRestoringExercise ||
+            editor.isReloadingLatest ||
+            editor.hasPendingPublication ||
+            editor.pendingCopy !== null ||
+            editor.pendingRemoval !== null ||
+            editor.pendingRestoration !== null
+          }
+        >
+          Delete topic…
         </Button>
       </section>
     </main>

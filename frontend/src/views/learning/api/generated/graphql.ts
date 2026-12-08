@@ -18,6 +18,8 @@ export type LearningTestCopySourceSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
 
 export type LearningTestVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
 
+export type LearningTopicDeletionChoice = 'DELETE' | 'KEEP_PRIVATE'
+
 export type LearningTopicDraftExerciseStatus =
   'AVAILABLE' | 'DELETED' | 'RESTRICTED'
 
@@ -313,6 +315,22 @@ export type LearningTestCopySourcesQuery = {
       englishLevel: string | null
       isOwnedByActor: boolean
     }>
+  }
+}
+
+export type DeleteLearningTopicMutationVariables = Exact<{
+  topicId: string
+  expectedRevision: number
+  choice: LearningTopicDeletionChoice
+  operationId: string
+}>
+
+export type DeleteLearningTopicMutation = {
+  deleteLearningTopic: {
+    topicId: string
+    deletedAt: string
+    detachedExerciseCount: number
+    deletedExerciseCount: number
   }
 }
 
@@ -683,4 +701,22 @@ export const LearningTestCopySourcesDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LearningTestCopySourcesQuery,
   LearningTestCopySourcesQueryVariables
+>
+export const DeleteLearningTopicDocument = new TypedDocumentString(`
+    mutation DeleteLearningTopic($topicId: ID!, $expectedRevision: Int!, $choice: LearningTopicDeletionChoice!, $operationId: String!) {
+  deleteLearningTopic(
+    topicId: $topicId
+    expectedRevision: $expectedRevision
+    choice: $choice
+    operationId: $operationId
+  ) {
+    topicId
+    deletedAt
+    detachedExerciseCount
+    deletedExerciseCount
+  }
+}
+    `) as unknown as TypedDocumentString<
+  DeleteLearningTopicMutation,
+  DeleteLearningTopicMutationVariables
 >
