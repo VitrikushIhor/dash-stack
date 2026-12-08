@@ -109,6 +109,24 @@ mutation RemoveLearningTopicExercise(
   }
 }
 
+mutation RestoreLearningTopicExercise(
+  $topicId: ID!
+  $testId: ID!
+  $expectedRevision: Int!
+  $operationId: String!
+) {
+  restoreLearningTopicExercise(
+    topicId: $topicId
+    testId: $testId
+    expectedRevision: $expectedRevision
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+  }
+}
+
 query LearningTestCopySources(
   $search: String!
   $englishLevel: LearningTestCopySourceEnglishLevelFilter

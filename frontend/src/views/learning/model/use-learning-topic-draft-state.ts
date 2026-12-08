@@ -145,6 +145,31 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     },
     []
   )
+  const markExerciseRestored = useCallback(
+    (testId: string, revision: number) => {
+      setExercises((current) => {
+        const position =
+          current.reduce(
+            (maximum, exercise) =>
+              exercise.draftPosition === null
+                ? maximum
+                : Math.max(maximum, exercise.draftPosition),
+            -1
+          ) + 1
+        return current.map((exercise) =>
+          exercise.testId === testId
+            ? { ...exercise, draftPosition: position }
+            : exercise
+        )
+      })
+      setSaved((current) => ({
+        ...current,
+        revision,
+        exerciseOrder: [...current.exerciseOrder, testId],
+      }))
+    },
+    []
+  )
   const refreshExercises = useCallback(
     (latestExercises: TopicDraftView['exercises'], revision: number) => {
       setExercises(latestExercises)
@@ -180,6 +205,7 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     markPublished,
     addCopiedExercise,
     markExerciseRemoved,
+    markExerciseRestored,
     refreshExercises,
     applyLatest,
   }

@@ -15,6 +15,7 @@ import {
   type LearningTopicExerciseRemovalChoice,
   PublishLearningTopicDocument,
   RemoveLearningTopicExerciseDocument,
+  RestoreLearningTopicExerciseDocument,
   SaveLearningTopicDraftDocument,
 } from './generated/graphql'
 import { executeLearningOperation } from './graphql-client'
@@ -45,6 +46,11 @@ const removedExerciseSchema = z.object({
   testId: z.string(),
   revision: z.number().int(),
   result: z.enum(['DELETED', 'KEPT_PRIVATE', 'REMOVED_FROM_DRAFT']),
+})
+const restoredExerciseSchema = z.object({
+  topicId: z.string(),
+  testId: z.string(),
+  revision: z.number().int(),
 })
 const copySourcesPageSchema = z.object({
   items: z.array(
@@ -170,6 +176,18 @@ export const topicAuthoringApi = {
       { topicId, testId, expectedRevision, choice, operationId },
       z.object({ removeLearningTopicExercise: removedExerciseSchema })
     ).then(({ removeLearningTopicExercise }) => removeLearningTopicExercise),
+
+  restoreExercise: (
+    topicId: string,
+    testId: string,
+    expectedRevision: number,
+    operationId: string
+  ) =>
+    executeLearningOperation(
+      RestoreLearningTopicExerciseDocument,
+      { topicId, testId, expectedRevision, operationId },
+      z.object({ restoreLearningTopicExercise: restoredExerciseSchema })
+    ).then(({ restoreLearningTopicExercise }) => restoreLearningTopicExercise),
 
   searchCopySources: (variables: LearningTestCopySourcesQueryVariables) =>
     executeLearningOperation(

@@ -18,7 +18,10 @@ describe('RemoveLearningTopicExerciseUseCase', () => {
   const removeFromOwnedTopic: jest.MockedFunction<
     LearningTopicExerciseRemovalRepositoryPort['removeFromOwnedTopic']
   > = jest.fn();
-  const useCase = new RemoveLearningTopicExerciseUseCase({ removeFromOwnedTopic });
+  const useCase = new RemoveLearningTopicExerciseUseCase({
+    removeFromOwnedTopic,
+    restoreToOwnedTopic: jest.fn(),
+  });
 
   beforeEach(() => jest.clearAllMocks());
 

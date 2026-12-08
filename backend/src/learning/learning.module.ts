@@ -44,6 +44,7 @@ import { PrismaLearningTopicPublicationRepository } from './infrastructure/persi
 import { PublishLearningTopicUseCase } from './application/use-cases/publish-learning-topic.use-case';
 import { PrismaLearningTopicExerciseRemovalRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
 import { RemoveLearningTopicExerciseUseCase } from './application/use-cases/remove-learning-topic-exercise.use-case';
+import { RestoreLearningTopicExerciseUseCase } from './application/use-cases/restore-learning-topic-exercise.use-case';
 import { PrismaLearningTestCopySourceReader } from './infrastructure/persistence/prisma-learning-test-copy-source.reader';
 import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/search-learning-test-copy-sources.use-case';
 
@@ -161,6 +162,12 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
       provide: RemoveLearningTopicExerciseUseCase,
       useFactory: (repository: PrismaLearningTopicExerciseRemovalRepository) =>
         new RemoveLearningTopicExerciseUseCase(repository),
+      inject: [PrismaLearningTopicExerciseRemovalRepository],
+    },
+    {
+      provide: RestoreLearningTopicExerciseUseCase,
+      useFactory: (repository: PrismaLearningTopicExerciseRemovalRepository) =>
+        new RestoreLearningTopicExerciseUseCase(repository),
       inject: [PrismaLearningTopicExerciseRemovalRepository],
     },
     {

@@ -41,7 +41,8 @@ export function LearningTopicEditorForm({
     editor.conflicted ||
     editor.hasPendingPublication ||
     editor.pendingCopy !== null ||
-    editor.pendingRemoval !== null
+    editor.pendingRemoval !== null ||
+    editor.pendingRestoration !== null
 
   if (editor.accessDenied) {
     return (
@@ -127,7 +128,8 @@ export function LearningTopicEditorForm({
           editor.isSaving ||
           editor.isPublishing ||
           editor.isReloadingLatest ||
-          editor.hasPendingPublication
+          editor.hasPendingPublication ||
+          editor.pendingRestoration !== null
         }
         className='space-y-6 disabled:opacity-80'
       >
@@ -163,6 +165,7 @@ export function LearningTopicEditorForm({
               editor.isReloadingLatest ||
               editor.conflicted ||
               editor.hasPendingPublication ||
+              editor.pendingRestoration !== null ||
               editor.pendingRemoval !== null
             }
             pendingCopy={editor.pendingCopy?.source ?? null}
@@ -207,6 +210,36 @@ export function LearningTopicEditorForm({
                           ? 'Restricted'
                           : 'Deleted'}
                   </span>
+                  {exercise.draftPosition === null &&
+                    exercise.publishedPosition !== null &&
+                    exercise.status === 'AVAILABLE' && (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        disabled={
+                          editor.isSaving ||
+                          editor.isPublishing ||
+                          editor.isCopying ||
+                          editor.isRemovingExercise ||
+                          editor.isRestoringExercise ||
+                          editor.isReloadingLatest ||
+                          editor.conflicted ||
+                          editor.hasPendingPublication ||
+                          editor.pendingCopy !== null ||
+                          editor.pendingRemoval !== null ||
+                          (editor.pendingRestoration !== null &&
+                            editor.pendingRestoration.testId !==
+                              exercise.testId) ||
+                          (editor.pendingRestoration === null && editor.dirty)
+                        }
+                        onClick={() => editor.restoreExercise(exercise.testId)}
+                      >
+                        {editor.pendingRestoration?.testId === exercise.testId
+                          ? 'Retry restore'
+                          : 'Restore to draft'}
+                      </Button>
+                    )}
                   {exercise.draftPosition !== null && (
                     <>
                       <Button
@@ -258,6 +291,7 @@ export function LearningTopicEditorForm({
                             size='sm'
                             disabled={
                               editor.isRemovingExercise ||
+                              editor.pendingRestoration !== null ||
                               editor.pendingRemoval !== null
                             }
                             onClick={() =>
@@ -273,6 +307,7 @@ export function LearningTopicEditorForm({
                             size='sm'
                             disabled={
                               editor.isRemovingExercise ||
+                              editor.pendingRestoration !== null ||
                               editor.pendingRemoval !== null
                             }
                             onClick={() =>
@@ -289,6 +324,7 @@ export function LearningTopicEditorForm({
                               size='sm'
                               disabled={
                                 editor.isRemovingExercise ||
+                                editor.pendingRestoration !== null ||
                                 editor.pendingRemoval !== null
                               }
                               onClick={() =>
@@ -306,6 +342,7 @@ export function LearningTopicEditorForm({
                               size='sm'
                               disabled={
                                 editor.isRemovingExercise ||
+                                editor.pendingRestoration !== null ||
                                 editor.pendingRemoval !== null
                               }
                               onClick={() =>

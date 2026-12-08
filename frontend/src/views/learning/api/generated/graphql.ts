@@ -276,6 +276,21 @@ export type RemoveLearningTopicExerciseMutation = {
   }
 }
 
+export type RestoreLearningTopicExerciseMutationVariables = Exact<{
+  topicId: string
+  testId: string
+  expectedRevision: number
+  operationId: string
+}>
+
+export type RestoreLearningTopicExerciseMutation = {
+  restoreLearningTopicExercise: {
+    topicId: string
+    testId: string
+    revision: number
+  }
+}
+
 export type LearningTestCopySourcesQueryVariables = Exact<{
   search: string
   englishLevel?: LearningTestCopySourceEnglishLevelFilter | null | undefined
@@ -624,6 +639,23 @@ export const RemoveLearningTopicExerciseDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   RemoveLearningTopicExerciseMutation,
   RemoveLearningTopicExerciseMutationVariables
+>
+export const RestoreLearningTopicExerciseDocument = new TypedDocumentString(`
+    mutation RestoreLearningTopicExercise($topicId: ID!, $testId: ID!, $expectedRevision: Int!, $operationId: String!) {
+  restoreLearningTopicExercise(
+    topicId: $topicId
+    testId: $testId
+    expectedRevision: $expectedRevision
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  RestoreLearningTopicExerciseMutation,
+  RestoreLearningTopicExerciseMutationVariables
 >
 export const LearningTestCopySourcesDocument = new TypedDocumentString(`
     query LearningTestCopySources($search: String!, $englishLevel: LearningTestCopySourceEnglishLevelFilter, $sort: LearningTestCopySourceSort!, $page: Int!, $pageSize: Int!) {

@@ -13,17 +13,21 @@ import {
   LEARNING_TOPIC_EXERCISE_REMOVAL,
   type RemoveLearningTopicExerciseCommand,
 } from '../../application/commands/remove-learning-topic-exercise.command';
+import type { RestoreLearningTopicExerciseCommand } from '../../application/commands/restore-learning-topic-exercise.command';
 import {
   LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
   type LearningTopicExerciseRemovalRepositoryPort,
   type RemovedLearningTopicExercise,
+  type RestoredLearningTopicExercise,
 } from '../../application/ports/learning-topic-exercise-removal.repository.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import { LEARNING_OPERATION_RECEIPT_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
+import { LEARNING_TOPIC_LIMITS } from '../../domain/topics/learning-topic-limits';
 import { createLearningPrincipalKey } from '../security/learning-opening-identity';
 
 const OPERATION_NAME = 'REMOVE_TOPIC_EXERCISE';
+const RESTORE_OPERATION_NAME = 'RESTORE_TOPIC_EXERCISE';
 const removalReceiptSchema = z
   .object({
     topicId: z.string().min(1),
@@ -34,6 +38,13 @@ const removalReceiptSchema = z
       LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
       LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.DELETED,
     ]),
+  })
+  .strict();
+const restorationReceiptSchema = z
+  .object({
+    topicId: z.string().min(1),
+    testId: z.string().min(1),
+    revision: z.number().int().nonnegative(),
   })
   .strict();
 
@@ -81,6 +92,200 @@ export class PrismaLearningTopicExerciseRemovalRepository implements LearningTop
       }
       return this.parseReceipt(receipt.outcome);
     }
+  }
+
+  async restoreToOwnedTopic(
+    input: RestoreLearningTopicExerciseCommand,
+  ): Promise<RestoredLearningTopicExercise> {
+    const receiptKey = {
+      principalKey: createLearningPrincipalKey('USER', input.actorUserId),
+      operationName: RESTORE_OPERATION_NAME,
+      operationId: input.operationId,
+    };
+    const payloadHash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          topicId: input.topicId,
+          testId: input.testId,
+          expectedRevision: input.expectedRevision,
+        }),
+      )
+      .digest('hex');
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const priorReceipt = await this.readRestorationReceipt(tx, receiptKey, payloadHash);
+        if (priorReceipt !== null) return priorReceipt;
+
+        const reference = await tx.learningTest.findUnique({
+          where: { id: input.testId },
+          select: { lineage: { select: { rootId: true } } },
+        });
+        if (reference === null) throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+        await tx.$queryRaw`
+          SELECT "id" FROM "learning_test_lineage"
+          WHERE "id" = ${reference.lineage.rootId}
+          FOR UPDATE
+        `;
+        await tx.$queryRaw`
+          SELECT "id" FROM "learning_topics"
+          WHERE "id" = ${input.topicId}
+          FOR UPDATE
+        `;
+        const concurrentReceipt = await this.readRestorationReceipt(tx, receiptKey, payloadHash);
+        if (concurrentReceipt !== null) return concurrentReceipt;
+
+        const topic = await tx.learningTopic.findUnique({
+          where: { id: input.topicId },
+          select: {
+            ownerUserId: true,
+            deletedAt: true,
+            currentVersionId: true,
+            draft: { select: { revision: true } },
+          },
+        });
+        if (
+          topic === null ||
+          topic.deletedAt !== null ||
+          topic.ownerUserId !== input.actorUserId ||
+          topic.draft === null
+        ) {
+          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
+        }
+        const topicRestriction = await tx.learningTopicRestriction.findFirst({
+          where: { topicId: input.topicId, liftedAt: null },
+          select: { caseId: true },
+        });
+        if (topicRestriction !== null) {
+          throw new ForbiddenException(LEARNING_ERRORS.TOPIC_IS_RESTRICTED);
+        }
+        if (topic.draft.revision !== input.expectedRevision) {
+          throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
+        }
+
+        await tx.$queryRaw`SELECT "id" FROM "learning_tests" WHERE "id" = ${input.testId} FOR UPDATE`;
+        const test = await tx.learningTest.findUnique({
+          where: { id: input.testId },
+          select: {
+            ownerUserId: true,
+            topicId: true,
+            deletedAt: true,
+            lineage: { select: { rootId: true } },
+          },
+        });
+        if (
+          test === null ||
+          test.deletedAt !== null ||
+          test.ownerUserId !== input.actorUserId ||
+          test.topicId !== input.topicId ||
+          test.lineage.rootId !== reference.lineage.rootId
+        ) {
+          throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+        }
+        const exerciseRestriction = await tx.learningTestRestriction.findFirst({
+          where: { lineageId: test.lineage.rootId, liftedAt: null },
+          select: { caseId: true },
+        });
+        if (exerciseRestriction !== null) {
+          throw new ForbiddenException(LEARNING_ERRORS.TEST_IS_RESTRICTED);
+        }
+        const publishedMembership =
+          topic.currentVersionId === null
+            ? null
+            : await tx.learningTopicVersionExercise.findUnique({
+                where: {
+                  topicVersionId_testId: {
+                    topicVersionId: topic.currentVersionId,
+                    testId: input.testId,
+                  },
+                },
+                select: { testId: true },
+              });
+        if (publishedMembership === null) {
+          throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+        }
+
+        const existing = await tx.learningTopicDraftExercise.findUnique({
+          where: { topicId_testId: { topicId: input.topicId, testId: input.testId } },
+          select: { testId: true },
+        });
+        if (existing !== null) {
+          throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
+        }
+        const exercises = await tx.learningTopicDraftExercise.findMany({
+          where: { topicId: input.topicId },
+          select: { position: true },
+        });
+        if (exercises.length >= LEARNING_TOPIC_LIMITS.MAX_EXERCISES) {
+          throw new ConflictException(LEARNING_ERRORS.TOPIC_EXERCISES_LIMIT_EXCEEDED);
+        }
+        const position =
+          exercises.reduce((maximum, exercise) => Math.max(maximum, exercise.position), -1) + 1;
+        await tx.learningTopicDraftExercise.create({
+          data: { topicId: input.topicId, testId: input.testId, position },
+        });
+        const updatedDraft = await tx.learningTopicDraft.update({
+          where: { topicId: input.topicId },
+          data: { revision: { increment: 1 } },
+          select: { revision: true },
+        });
+        const outcome: RestoredLearningTopicExercise = {
+          topicId: input.topicId,
+          testId: input.testId,
+          revision: updatedDraft.revision,
+        };
+        const now = new Date();
+        await tx.learningReceipt.create({
+          data: {
+            ...receiptKey,
+            payloadHash,
+            outcome,
+            createdAt: now,
+            expiresAt: new Date(now.getTime() + LEARNING_OPERATION_RECEIPT_LIFETIME_MS),
+          },
+        });
+        return outcome;
+      });
+    } catch (error: unknown) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+        throw error;
+      }
+      const receipt = await this.prisma.learningReceipt.findUnique({
+        where: { principalKey_operationName_operationId: receiptKey },
+        select: { payloadHash: true, expiresAt: true, outcome: true },
+      });
+      if (receipt === null) throw error;
+      if (receipt.payloadHash !== payloadHash) {
+        throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
+      }
+      if (receipt.expiresAt.getTime() <= Date.now()) {
+        throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
+      }
+      const parsed = restorationReceiptSchema.safeParse(receipt.outcome);
+      if (!parsed.success) throw new Error('Stored topic exercise restoration receipt is invalid');
+      return parsed.data;
+    }
+  }
+
+  private async readRestorationReceipt(
+    tx: Prisma.TransactionClient,
+    receiptKey: { principalKey: string; operationName: string; operationId: string },
+    payloadHash: string,
+  ): Promise<RestoredLearningTopicExercise | null> {
+    const receipt = await tx.learningReceipt.findUnique({
+      where: { principalKey_operationName_operationId: receiptKey },
+      select: { payloadHash: true, expiresAt: true, outcome: true },
+    });
+    if (receipt === null) return null;
+    if (receipt.payloadHash !== payloadHash) {
+      throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
+    }
+    if (receipt.expiresAt.getTime() <= Date.now()) {
+      throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
+    }
+    const parsed = restorationReceiptSchema.safeParse(receipt.outcome);
+    if (!parsed.success) throw new Error('Stored topic exercise restoration receipt is invalid');
+    return parsed.data;
   }
 
   private async removeWithinTransaction(

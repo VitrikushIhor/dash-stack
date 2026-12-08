@@ -182,6 +182,12 @@ type Mutation {
     testId: ID!
     topicId: ID!
   ): RemovedLearningTopicExercise!
+  restoreLearningTopicExercise(
+    expectedRevision: Int!
+    operationId: String!
+    testId: ID!
+    topicId: ID!
+  ): RestoredLearningTopicExercise!
   saveLearningTestDraft(
     content: LearningJSON!
     expectedRevision: Int!
@@ -233,6 +239,12 @@ type Query {
 
 type RemovedLearningTopicExercise {
   result: LearningTopicExerciseRemovalResult!
+  revision: Int!
+  testId: ID!
+  topicId: ID!
+}
+
+type RestoredLearningTopicExercise {
   revision: Int!
   testId: ID!
   topicId: ID!
