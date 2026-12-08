@@ -25,6 +25,8 @@ import { toLearningTestDraftContentFromPersistence } from './mappers/learning-te
 import { createLearningPrincipalKey } from '../security/learning-opening-identity';
 import { cloneLearningTestDraftContent } from '../../domain/tests/clone-learning-test-draft-content';
 import { canAppendLearningTopicExercise } from '../../domain/topics/learning-topic-exercise-capacity';
+import { orderIdsForLocking } from './learning-lock-order';
+import { recoverOperationReceiptConflict } from './operation-receipt-conflict-recovery';
 
 const OPERATION_NAME = 'COPY_TEST_TO_TOPIC';
 const TOPIC_EXERCISE_OPERATION_NAME = 'COPY_TOPIC_EXERCISE_TO_TOPIC';
@@ -91,21 +93,15 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
         this.copyWithinTransaction(tx, input, receiptKey, payloadHash),
       );
     } catch (error: unknown) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
-        throw error;
-      }
-      const receipt = await this.prisma.learningReceipt.findUnique({
-        where: { principalKey_operationName_operationId: receiptKey },
-        select: { payloadHash: true, expiresAt: true, outcome: true },
+      return recoverOperationReceiptConflict(error, {
+        payloadHash,
+        readReceipt: () =>
+          this.prisma.learningReceipt.findUnique({
+            where: { principalKey_operationName_operationId: receiptKey },
+            select: { payloadHash: true, expiresAt: true, outcome: true },
+          }),
+        parseOutcome: (outcome) => this.parseReceipt(outcome),
       });
-      if (receipt === null) throw error;
-      if (receipt.payloadHash !== payloadHash) {
-        throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
-      }
-      if (receipt.expiresAt.getTime() <= Date.now()) {
-        throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
-      }
-      return this.parseReceipt(receipt.outcome);
     }
   }
 
@@ -134,21 +130,15 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
         this.copyPublishedTopicExerciseWithinTransaction(tx, input, receiptKey, payloadHash),
       );
     } catch (error: unknown) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
-        throw error;
-      }
-      const receipt = await this.prisma.learningReceipt.findUnique({
-        where: { principalKey_operationName_operationId: receiptKey },
-        select: { payloadHash: true, expiresAt: true, outcome: true },
+      return recoverOperationReceiptConflict(error, {
+        payloadHash,
+        readReceipt: () =>
+          this.prisma.learningReceipt.findUnique({
+            where: { principalKey_operationName_operationId: receiptKey },
+            select: { payloadHash: true, expiresAt: true, outcome: true },
+          }),
+        parseOutcome: (outcome) => this.parseReceipt(outcome),
       });
-      if (receipt === null) throw error;
-      if (receipt.payloadHash !== payloadHash) {
-        throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
-      }
-      if (receipt.expiresAt.getTime() <= Date.now()) {
-        throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
-      }
-      return this.parseReceipt(receipt.outcome);
     }
   }
 
@@ -158,44 +148,7 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
     receiptKey: { principalKey: string; operationName: string; operationId: string },
     payloadHash: string,
   ): Promise<CopiedLearningTestToTopic> {
-    const selectedTopicVersion = await tx.learningTopicVersion.findUnique({
-      where: {
-        topicId_versionNumber: {
-          topicId: input.sourceTopicId,
-          versionNumber: input.sourceTopicVersion,
-        },
-      },
-      select: { id: true },
-    });
-    if (selectedTopicVersion === null) {
-      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
-    }
-    const selectedExercise = await tx.learningTopicVersionExercise.findUnique({
-      where: {
-        topicVersionId_testId: {
-          topicVersionId: selectedTopicVersion.id,
-          testId: input.sourceTestId,
-        },
-      },
-      select: {
-        testId: true,
-        testVersionId: true,
-        testVersion: {
-          select: {
-            testId: true,
-            test: {
-              select: {
-                lineageId: true,
-                lineage: { select: { rootId: true } },
-              },
-            },
-          },
-        },
-      },
-    });
-    if (selectedExercise === null || selectedExercise.testVersion.testId !== input.sourceTestId) {
-      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
-    }
+    const { selectedTopicVersion, selectedExercise } = await this.findSelectedExercise(tx, input);
 
     await tx.$queryRaw`
       SELECT "id"
@@ -203,7 +156,7 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
       WHERE "id" = ${selectedExercise.testVersion.test.lineage.rootId}
       FOR UPDATE
     `;
-    const topicIds = [...new Set([input.sourceTopicId, input.destinationTopicId])].sort();
+    const topicIds = orderIdsForLocking([input.sourceTopicId, input.destinationTopicId]);
     for (const topicId of topicIds) {
       await tx.$queryRaw`
         SELECT "id"
@@ -233,23 +186,7 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
         },
       }),
     ]);
-    if (
-      sourceTopic === null ||
-      sourceTopic.deletedAt !== null ||
-      sourceTopic.publishedAt === null ||
-      sourceTopic.currentVersionId === null ||
-      sourceTopic.visibility !== LEARNING_TEST_VISIBILITY.PUBLIC
-    ) {
-      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
-    }
-    if (
-      destinationTopic === null ||
-      destinationTopic.deletedAt !== null ||
-      destinationTopic.ownerUserId !== input.actorUserId ||
-      destinationTopic.draft === null
-    ) {
-      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
-    }
+    this.assertTopicCopyAccess(sourceTopic, destinationTopic, input.actorUserId);
 
     const [sourceRestriction, destinationRestriction, exercise] = await Promise.all([
       tx.learningTopicRestriction.findFirst({
@@ -364,6 +301,84 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
       },
     });
     return result;
+  }
+
+  private async findSelectedExercise(
+    tx: Prisma.TransactionClient,
+    input: CopyPublishedTopicExerciseToTopicCommand,
+  ) {
+    const selectedTopicVersion = await tx.learningTopicVersion.findUnique({
+      where: {
+        topicId_versionNumber: {
+          topicId: input.sourceTopicId,
+          versionNumber: input.sourceTopicVersion,
+        },
+      },
+      select: { id: true },
+    });
+    if (selectedTopicVersion === null) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
+    const selectedExercise = await tx.learningTopicVersionExercise.findUnique({
+      where: {
+        topicVersionId_testId: {
+          topicVersionId: selectedTopicVersion.id,
+          testId: input.sourceTestId,
+        },
+      },
+      select: {
+        testId: true,
+        testVersionId: true,
+        testVersion: {
+          select: {
+            testId: true,
+            test: {
+              select: {
+                lineageId: true,
+                lineage: { select: { rootId: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (selectedExercise === null || selectedExercise.testVersion.testId !== input.sourceTestId) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
+    return { selectedTopicVersion, selectedExercise };
+  }
+
+  private assertTopicCopyAccess(
+    sourceTopic: {
+      deletedAt: Date | null;
+      publishedAt: Date | null;
+      currentVersionId: string | null;
+      visibility: string;
+    } | null,
+    destinationTopic: {
+      deletedAt: Date | null;
+      ownerUserId: string | null;
+      draft: { revision: number } | null;
+    } | null,
+    actorUserId: string,
+  ): void {
+    if (
+      sourceTopic === null ||
+      sourceTopic.deletedAt !== null ||
+      sourceTopic.publishedAt === null ||
+      sourceTopic.currentVersionId === null ||
+      sourceTopic.visibility !== LEARNING_TEST_VISIBILITY.PUBLIC
+    ) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
+    if (
+      destinationTopic === null ||
+      destinationTopic.deletedAt !== null ||
+      destinationTopic.ownerUserId !== actorUserId ||
+      destinationTopic.draft === null
+    ) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
   }
 
   private async copyWithinTransaction(

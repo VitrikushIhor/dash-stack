@@ -22,6 +22,7 @@ import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import { LEARNING_OPERATION_RECEIPT_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
 import { createLearningPrincipalKey } from '../security/learning-opening-identity';
+import { recoverOperationReceiptConflict } from './operation-receipt-conflict-recovery';
 
 const OPERATION_NAME = 'REMOVE_TOPIC_EXERCISE';
 const removalReceiptSchema = z
@@ -65,21 +66,15 @@ export class PrismaLearningTopicExerciseRemovalRepository implements LearningTop
         this.removeWithinTransaction(tx, input, receiptKey, payloadHash),
       );
     } catch (error: unknown) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
-        throw error;
-      }
-      const receipt = await this.prisma.learningReceipt.findUnique({
-        where: { principalKey_operationName_operationId: receiptKey },
-        select: { payloadHash: true, expiresAt: true, outcome: true },
+      return recoverOperationReceiptConflict(error, {
+        payloadHash,
+        readReceipt: () =>
+          this.prisma.learningReceipt.findUnique({
+            where: { principalKey_operationName_operationId: receiptKey },
+            select: { payloadHash: true, expiresAt: true, outcome: true },
+          }),
+        parseOutcome: (outcome) => this.parseReceipt(outcome),
       });
-      if (receipt === null) throw error;
-      if (receipt.payloadHash !== payloadHash) {
-        throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
-      }
-      if (receipt.expiresAt.getTime() <= Date.now()) {
-        throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
-      }
-      return this.parseReceipt(receipt.outcome);
     }
   }
 
