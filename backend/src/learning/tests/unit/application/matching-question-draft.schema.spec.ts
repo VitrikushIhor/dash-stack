@@ -38,6 +38,53 @@ describe('parseMatchingQuestionDraft', () => {
     ]);
   });
 
+  it('should_preserve_inline_marks_on_both_matching_sides', () => {
+    const source = draft();
+    const input = {
+      ...source,
+      configuration: {
+        ...source.configuration,
+        left: source.configuration.left.map((element, index) =>
+          index === 0
+            ? {
+                ...element,
+                label: {
+                  ...element.label,
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'text', text: 'cat', marks: [{ type: 'bold' }] }],
+                    },
+                  ],
+                },
+              }
+            : element,
+        ),
+        right: source.configuration.right.map((element, index) =>
+          index === 0
+            ? {
+                ...element,
+                label: {
+                  ...element.label,
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'text', text: 'кіт', marks: [{ type: 'underline' }] }],
+                    },
+                  ],
+                },
+              }
+            : element,
+        ),
+      },
+    };
+
+    const result = parseMatchingQuestionDraft(input);
+
+    expect(result.configuration.left[0]?.label).toEqual(input.configuration.left[0]?.label);
+    expect(result.configuration.right[0]?.label).toEqual(input.configuration.right[0]?.label);
+  });
+
   it('should_reject_duplicate_ids_and_unknown_pair_references', () => {
     const duplicateLeft = draft();
     duplicateLeft.configuration.left[1] = {

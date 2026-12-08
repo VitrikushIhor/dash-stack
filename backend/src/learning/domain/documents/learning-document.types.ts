@@ -18,6 +18,11 @@ export type Paragraph = {
 export type TextNode = {
   readonly type: 'text';
   readonly text: string;
+  readonly marks?: readonly LearningInlineMark[];
+};
+
+export type LearningInlineMark = {
+  readonly type: 'bold' | 'italic' | 'underline';
 };
 
 export type GapNode = {

@@ -6,9 +6,26 @@ import {
   isPersistableTextAnswer,
 } from './learning-text-answer'
 
-const textNodeSchema = z
-  .object({ type: z.literal('text'), text: z.string() })
+const inlineMarkSchema = z
+  .object({ type: z.enum(['bold', 'italic', 'underline']) })
   .strict()
+const textNodeSchema = z
+  .object({
+    type: z.literal('text'),
+    text: z.string(),
+    marks: z.array(inlineMarkSchema).max(3).optional(),
+  })
+  .strict()
+  .superRefine((node, context) => {
+    const markTypes = node.marks?.map(({ type }) => type) ?? []
+    if (new Set(markTypes).size !== markTypes.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['marks'],
+        message: 'Text node marks must be unique.',
+      })
+    }
+  })
 const paragraphSchema = z
   .object({ type: z.literal('paragraph'), content: z.array(textNodeSchema) })
   .strict()
