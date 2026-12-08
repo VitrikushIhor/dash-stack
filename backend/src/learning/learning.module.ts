@@ -56,6 +56,9 @@ import { LearningTestModerationResolver } from './presentation/graphql/learning-
 import { ReviewLearningTopicUseCase } from './application/use-cases/review-learning-topic.use-case';
 import { PrismaLearningTopicModerationReader } from './infrastructure/persistence/prisma-learning-topic-moderation.reader';
 import { LearningTopicModerationResolver } from './presentation/graphql/learning-topic-moderation.resolver';
+import { PreviewLearningTestLineageBlockImpactUseCase } from './application/use-cases/preview-learning-test-lineage-block-impact.use-case';
+import { PrismaLearningTestLineageImpactPreviewReader } from './infrastructure/persistence/prisma-learning-test-lineage-impact-preview.reader';
+import { LearningTestLineageModerationResolver } from './presentation/graphql/learning-test-lineage-moderation.resolver';
 
 @Module({
   imports: [AuthModule],
@@ -123,6 +126,7 @@ import { LearningTopicModerationResolver } from './presentation/graphql/learning
     LearningPlatformRoleResolver,
     LearningTestModerationResolver,
     LearningTopicModerationResolver,
+    LearningTestLineageModerationResolver,
     {
       provide: PrismaLearningTestModerationReader,
       useFactory: (prisma: PrismaService) => new PrismaLearningTestModerationReader(prisma),
@@ -144,6 +148,18 @@ import { LearningTopicModerationResolver } from './presentation/graphql/learning
       useFactory: (reader: PrismaLearningTopicModerationReader) =>
         new ReviewLearningTopicUseCase(reader),
       inject: [PrismaLearningTopicModerationReader],
+    },
+    {
+      provide: PrismaLearningTestLineageImpactPreviewReader,
+      useFactory: (prisma: PrismaService) =>
+        new PrismaLearningTestLineageImpactPreviewReader(prisma),
+      inject: [PrismaService],
+    },
+    {
+      provide: PreviewLearningTestLineageBlockImpactUseCase,
+      useFactory: (reader: PrismaLearningTestLineageImpactPreviewReader) =>
+        new PreviewLearningTestLineageBlockImpactUseCase(reader),
+      inject: [PrismaLearningTestLineageImpactPreviewReader],
     },
     {
       provide: ManageLearningPlatformRoleUseCase,

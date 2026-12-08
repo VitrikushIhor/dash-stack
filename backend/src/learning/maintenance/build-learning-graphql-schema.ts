@@ -9,6 +9,7 @@ import { LearningTopicResolver } from '../presentation/graphql/learning-topic.re
 import { LearningPlatformRoleResolver } from '../presentation/graphql/learning-platform-role.resolver';
 import { LearningTestModerationResolver } from '../presentation/graphql/learning-test-moderation.resolver';
 import { LearningTopicModerationResolver } from '../presentation/graphql/learning-topic-moderation.resolver';
+import { LearningTestLineageModerationResolver } from '../presentation/graphql/learning-test-lineage-moderation.resolver';
 
 export async function buildLearningGraphqlSchema(): Promise<string> {
   const app = await NestFactory.createApplicationContext(GraphQLSchemaBuilderModule, {
@@ -25,6 +26,7 @@ export async function buildLearningGraphqlSchema(): Promise<string> {
         LearningPlatformRoleResolver,
         LearningTestModerationResolver,
         LearningTopicModerationResolver,
+        LearningTestLineageModerationResolver,
       ],
       [LearningJsonScalar],
     );

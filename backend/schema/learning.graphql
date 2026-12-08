@@ -98,6 +98,34 @@ type LearningTestDraft {
   topicId: ID
 }
 
+type LearningTestLineageImpactEntry {
+  authorUserId: ID
+  isRestricted: Boolean!
+  testId: ID!
+  title: String!
+  visibility: LearningTestVisibility!
+}
+
+type LearningTestLineageImpactPreview {
+  """
+  Last candidate ID examined, including candidates omitted by self-moderation filtering.
+  """
+  endCursor: ID
+  entries: [LearningTestLineageImpactEntry!]!
+
+  """
+  True when another candidate page exists. Continue with endCursor even if self-moderation filtering returned no entries.
+  """
+  hasNextPage: Boolean!
+  rootLineageId: ID!
+
+  """
+  Lineage topology revision for this preview. Compare across pages; visibility, case, and restriction changes are not included.
+  """
+  scopeRevision: Int!
+  totalTestCount: Int!
+}
+
 type LearningTestOpeningTicket {
   ticket: String!
 }
@@ -279,6 +307,12 @@ type Query {
   ): LearningTestCopySourcesPage!
   learningTestDraft(testId: ID!): LearningTestDraft!
   learningTopicDraft(topicId: ID!): LearningTopicDraft!
+  previewLearningTestLineageBlockImpact(
+    afterTestId: ID = null
+    first: Int! = 20
+    reason: String = null
+    testId: ID!
+  ): LearningTestLineageImpactPreview!
   reviewLearningTest(reason: String = null, testId: ID!): ReviewedLearningTest!
   reviewLearningTopic(reason: String = null, topicId: ID!): ReviewedLearningTopic!
 }

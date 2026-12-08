@@ -48,6 +48,8 @@ import { ReviewLearningTestUseCase } from '../../application/use-cases/review-le
 import { LearningTestModerationResolver } from '../../presentation/graphql/learning-test-moderation.resolver';
 import { ReviewLearningTopicUseCase } from '../../application/use-cases/review-learning-topic.use-case';
 import { LearningTopicModerationResolver } from '../../presentation/graphql/learning-topic-moderation.resolver';
+import { PreviewLearningTestLineageBlockImpactUseCase } from '../../application/use-cases/preview-learning-test-lineage-block-impact.use-case';
+import { LearningTestLineageModerationResolver } from '../../presentation/graphql/learning-test-lineage-moderation.resolver';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -119,6 +121,9 @@ describe('Learning GraphQL operations', () => {
     jest.fn();
   const reviewLearningTopicExecute: jest.MockedFunction<ReviewLearningTopicUseCase['execute']> =
     jest.fn();
+  const previewLearningTestLineageExecute: jest.MockedFunction<
+    PreviewLearningTestLineageBlockImpactUseCase['execute']
+  > = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -147,6 +152,7 @@ describe('Learning GraphQL operations', () => {
         LearningPlatformRoleResolver,
         LearningTestModerationResolver,
         LearningTopicModerationResolver,
+        LearningTestLineageModerationResolver,
         {
           provide: IssueLearningAuthoringTicketUseCase,
           useValue: { execute: authoringTicketExecute },
@@ -208,6 +214,10 @@ describe('Learning GraphQL operations', () => {
         },
         { provide: ReviewLearningTestUseCase, useValue: { execute: reviewLearningTestExecute } },
         { provide: ReviewLearningTopicUseCase, useValue: { execute: reviewLearningTopicExecute } },
+        {
+          provide: PreviewLearningTestLineageBlockImpactUseCase,
+          useValue: { execute: previewLearningTestLineageExecute },
+        },
       ],
     }).compile();
 
@@ -474,6 +484,53 @@ describe('Learning GraphQL operations', () => {
       reason: 'Policy investigation',
       requestId: expect.any(String),
     });
+  });
+
+  it('should_forward_an_authenticated_bounded_lineage_impact_preview', async () => {
+    previewLearningTestLineageExecute.mockResolvedValue({
+      rootLineageId: 'lineage-root-1',
+      scopeRevision: 9,
+      totalTestCount: 1,
+      entries: [
+        {
+          testId: 'test-1',
+          title: 'Source test',
+          authorUserId: 'owner-1',
+          visibility: 'PUBLIC',
+          isRestricted: false,
+        },
+      ],
+      hasNextPage: false,
+      endCursor: 'test-1',
+    });
+
+    const response = await execute(
+      'query($reason: String) { previewLearningTestLineageBlockImpact(testId: "test-1", first: 20, reason: $reason) { rootLineageId scopeRevision totalTestCount hasNextPage endCursor entries { testId title authorUserId visibility isRestricted } } }',
+      { reason: 'Review private descendants' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('Source test');
+    expect(previewLearningTestLineageExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      testId: 'test-1',
+      afterTestId: null,
+      first: 20,
+      reason: 'Review private descendants',
+      requestId: expect.any(String),
+    });
+  });
+
+  it('should_require_authentication_before_previewing_lineage_impact', async () => {
+    const response = await execute(
+      'query { previewLearningTestLineageBlockImpact(testId: "test-1") { rootLineageId } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(previewLearningTestLineageExecute).not.toHaveBeenCalled();
   });
 
   it('should_create_a_test_using_the_authenticated_user_from_context', async () => {
