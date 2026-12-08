@@ -11,6 +11,7 @@ import { GetLearningTestDraftUseCase } from '../../application/use-cases/get-lea
 import { SaveLearningTestDraftUseCase } from '../../application/use-cases/save-learning-test-draft.use-case';
 import { PublishLearningTestUseCase } from '../../application/use-cases/publish-learning-test.use-case';
 import { ChangeLearningTestVisibilityUseCase } from '../../application/use-cases/change-learning-test-visibility.use-case';
+import { DeleteBlockedLearningTestUseCase } from '../../application/use-cases/delete-blocked-learning-test.use-case';
 import { IssueLearningTestOpeningTicketUseCase } from '../../application/use-cases/issue-learning-test-opening-ticket.use-case';
 import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
 import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
@@ -28,6 +29,7 @@ import {
   OpenedLearningTestGraphqlDto,
   LearningTestSubmissionTicketGraphqlDto,
   SubmittedLearningTestGraphqlDto,
+  DeletedBlockedLearningTestGraphqlDto,
 } from './learning-test.graphql.dto';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningJsonScalar } from './learning-json.scalar';
@@ -63,6 +65,7 @@ export class LearningTestResolver {
     private readonly issueLearningTestSubmissionTicketUseCase: IssueLearningTestSubmissionTicketUseCase,
     private readonly submitLearningTestUseCase: SubmitLearningTestUseCase,
     private readonly getLearningTestResultUseCase: GetLearningTestResultUseCase,
+    private readonly deleteBlockedLearningTestUseCase: DeleteBlockedLearningTestUseCase,
   ) {}
 
   @Mutation(() => CreatedLearningTestGraphqlDto)
@@ -135,6 +138,21 @@ export class LearningTestResolver {
       testId,
       actorUserId: context.req.user.id,
       visibility,
+    });
+  }
+
+  @Mutation(() => DeletedBlockedLearningTestGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  deleteBlockedLearningTest(
+    @Args('testId', { type: () => ID }) testId: string,
+    @Args('operationId', { type: () => String }) operationId: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<DeletedBlockedLearningTestGraphqlDto> {
+    return this.deleteBlockedLearningTestUseCase.execute({
+      actorUserId: context.req.user.id,
+      testId,
+      operationId,
     });
   }
 

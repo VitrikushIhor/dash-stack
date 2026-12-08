@@ -32,6 +32,11 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+type DeletedBlockedLearningTest {
+  deletedAt: DateTime!
+  testId: ID!
+}
+
 """
 JSON input and output used by versioned learning content
 """
@@ -224,6 +229,7 @@ type Mutation {
   ): CopiedLearningTestToTopic!
   createLearningTest: CreatedLearningTest!
   createLearningTopic(operationId: String!): CreatedLearningTopic!
+  deleteBlockedLearningTest(operationId: String!, testId: ID!): DeletedBlockedLearningTest!
   issueLearningTestOpeningTicket(testId: ID!): LearningTestOpeningTicket!
   issueLearningTestPublicationTicket(
     expectedRevision: Int!

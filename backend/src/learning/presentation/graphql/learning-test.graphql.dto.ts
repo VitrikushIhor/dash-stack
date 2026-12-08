@@ -8,6 +8,7 @@ import {
   type LearningTestVisibility,
 } from '../../domain/enums/learning-test-visibility';
 import type { ChangedLearningTestVisibility } from '../../application/ports/learning-test-visibility.repository.port';
+import type { DeletedBlockedLearningTest } from '../../application/ports/blocked-learning-test-deletion.port';
 import type { OpenedLearningTest } from '../../application/dto/opened-learning-test';
 import type { LearningTestPlayerContent } from '../../application/dto/learning-test-player-content';
 import type { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
@@ -53,6 +54,15 @@ export class ChangedLearningTestVisibilityGraphqlDto implements ChangedLearningT
 
   @Field(() => Int)
   accessRevision!: number;
+}
+
+@ObjectType('DeletedBlockedLearningTest')
+export class DeletedBlockedLearningTestGraphqlDto implements DeletedBlockedLearningTest {
+  @Field(() => ID)
+  testId!: string;
+
+  @Field(() => GraphQLISODateTime)
+  deletedAt!: Date;
 }
 
 @ObjectType('LearningTestOpeningTicket')

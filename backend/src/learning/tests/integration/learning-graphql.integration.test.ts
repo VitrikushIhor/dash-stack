@@ -52,6 +52,7 @@ import { PreviewLearningTestLineageBlockImpactUseCase } from '../../application/
 import { BlockLearningTestLineageUseCase } from '../../application/use-cases/block-learning-test-lineage.use-case';
 import { LearningTestLineageModerationResolver } from '../../presentation/graphql/learning-test-lineage-moderation.resolver';
 import { ResolveLearningModerationCaseUseCase } from '../../application/use-cases/resolve-learning-moderation-case.use-case';
+import { DeleteBlockedLearningTestUseCase } from '../../application/use-cases/delete-blocked-learning-test.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -131,6 +132,9 @@ describe('Learning GraphQL operations', () => {
   > = jest.fn();
   const resolveLearningModerationCaseExecute: jest.MockedFunction<
     ResolveLearningModerationCaseUseCase['execute']
+  > = jest.fn();
+  const deleteBlockedLearningTestExecute: jest.MockedFunction<
+    DeleteBlockedLearningTestUseCase['execute']
   > = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
@@ -233,6 +237,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: ResolveLearningModerationCaseUseCase,
           useValue: { execute: resolveLearningModerationCaseExecute },
+        },
+        {
+          provide: DeleteBlockedLearningTestUseCase,
+          useValue: { execute: deleteBlockedLearningTestExecute },
         },
       ],
     }).compile();
@@ -1479,5 +1487,40 @@ describe('Learning GraphQL operations', () => {
       errors: [{ message: 'Internal server error', extensions: { code: 'INTERNAL_SERVER_ERROR' } }],
     });
     expect(JSON.stringify(response.payload)).not.toContain('SENSITIVE DATABASE DETAIL');
+  });
+
+  it('should_return_only_deletion_metadata_for_an_authenticated_blocked_test_owner', async () => {
+    deleteBlockedLearningTestExecute.mockResolvedValue({
+      testId: 'test-1',
+      deletedAt: new Date('2026-12-08T10:00:00.000Z'),
+    });
+    const response = await execute(
+      'mutation { deleteBlockedLearningTest(testId: "test-1", operationId: "4f7d4fd3-25f1-45f3-8c85-05b99061e2d7") { testId deletedAt } }',
+    );
+
+    expect(response.payload).toEqual({
+      data: {
+        deleteBlockedLearningTest: {
+          testId: 'test-1',
+          deletedAt: '2026-12-08T10:00:00.000Z',
+        },
+      },
+    });
+    expect(deleteBlockedLearningTestExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      testId: 'test-1',
+      operationId: '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7',
+    });
+  });
+
+  it('should_require_authentication_before_deleting_a_blocked_test', async () => {
+    const response = await execute(
+      'mutation { deleteBlockedLearningTest(testId: "test-1", operationId: "4f7d4fd3-25f1-45f3-8c85-05b99061e2d7") { testId } }',
+      undefined,
+      false,
+    );
+
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(deleteBlockedLearningTestExecute).not.toHaveBeenCalled();
   });
 });
