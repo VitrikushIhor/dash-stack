@@ -181,6 +181,15 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
     tx: Prisma.TransactionClient,
     input: PublishLearningTopicInput,
   ): Promise<TopicAccessWithDraft> {
+    const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
+      SELECT "id" FROM "User"
+      WHERE "id" = ${input.actorUserId} AND "deleted_at" IS NULL
+      FOR UPDATE
+    `;
+    if (users.length === 0) {
+      throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
+    }
+
     const initialTopic = await tx.learningTopic.findUnique({
       where: { id: input.topicId },
       select: topicAccessSelect,

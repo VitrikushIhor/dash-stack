@@ -35,7 +35,7 @@ export class PrismaLearningPlatformBootstrapRepository implements LearningPlatfo
       }
 
       const account = await transaction.user.findUnique({
-        where: { id: userId },
+        where: { id: userId, deletedAt: null },
         select: { id: true },
       });
       if (!account)

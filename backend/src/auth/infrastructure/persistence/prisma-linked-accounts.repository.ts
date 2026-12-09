@@ -24,9 +24,16 @@ export class PrismaLinkedAccountsRepository implements LinkedAccountsPort {
       await this.prisma.$transaction(async (tx) => {
         // Serialize provider changes for one user without exposing a transaction to the use case.
         const users = await tx.$queryRaw<
-          Array<{ id: string }>
-        >`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
-        if (!users.length) throw new UnauthorizedException(AUTH_ERRORS.INVALID_REFRESH_TOKEN);
+          Array<{ readonly id: string; readonly deletedAt: Date | null }>
+        >`
+          SELECT "id", "deleted_at" AS "deletedAt"
+          FROM "User"
+          WHERE "id" = ${userId}
+          FOR UPDATE
+        `;
+        if (users[0] === undefined || users[0].deletedAt !== null) {
+          throw new UnauthorizedException(AUTH_ERRORS.INVALID_REFRESH_TOKEN);
+        }
         const identity = await tx.account.findUnique({
           where: { provider_providerAccountId: { provider, providerAccountId } },
         });

@@ -94,11 +94,13 @@ export class PrismaLearningTopicCreationRepository implements LearningTopicCreat
     tx: Prisma.TransactionClient,
     actorUserId: string,
   ): Promise<CreatedLearningTopic> {
-    const author = await tx.user.findUnique({
-      where: { id: actorUserId },
-      select: { id: true },
-    });
-    if (author === null) {
+    const authors = await tx.$queryRaw<Array<{ readonly id: string }>>`
+      SELECT "id" FROM "User"
+      WHERE "id" = ${actorUserId} AND "deleted_at" IS NULL
+      FOR UPDATE
+    `;
+    const author = authors[0];
+    if (author === undefined) {
       throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_AUTHOR_NOT_FOUND);
     }
 

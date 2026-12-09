@@ -14,6 +14,7 @@ describe('PrismaPasswordResetTransaction', () => {
 
   it('should update password and revoke sessions after conditional token consumption', async () => {
     const transaction = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'user-1' }]),
       verificationToken: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
@@ -42,7 +43,7 @@ describe('PrismaPasswordResetTransaction', () => {
       },
     });
     expect(transaction.user.update).toHaveBeenCalledWith({
-      where: { email: 'user@example.com' },
+      where: { id: 'user-1', email: 'user@example.com', deletedAt: null },
       data: { password: 'new-hash' },
       select: { id: true },
     });
@@ -54,6 +55,7 @@ describe('PrismaPasswordResetTransaction', () => {
 
   it('should perform no writes when token was already consumed', async () => {
     const transaction = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'user-1' }]),
       verificationToken: {
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },

@@ -23,6 +23,15 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
 
   async saveOwnedDraft(input: SaveLearningTopicDraftInput): Promise<SavedLearningTopicDraft> {
     return this.prisma.$transaction(async (tx) => {
+      const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
+        SELECT "id" FROM "User"
+        WHERE "id" = ${input.actorUserId} AND "deleted_at" IS NULL
+        FOR UPDATE
+      `;
+      if (users.length === 0) {
+        throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
+      }
+
       await tx.$queryRaw`
         SELECT "id"
         FROM "learning_topics"

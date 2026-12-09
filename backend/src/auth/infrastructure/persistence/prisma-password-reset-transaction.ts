@@ -12,6 +12,14 @@ export class PrismaPasswordResetTransaction implements PasswordResetTransactionP
 
   async complete(data: CompletePasswordResetData): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
+      const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
+        SELECT "id" FROM "User"
+        WHERE "email" = ${data.email} AND "deleted_at" IS NULL
+        FOR UPDATE
+      `;
+      const account = users[0];
+      if (account === undefined) return false;
+
       const consumed = await tx.verificationToken.deleteMany({
         where: {
           id: data.tokenId,
@@ -27,7 +35,7 @@ export class PrismaPasswordResetTransaction implements PasswordResetTransactionP
       }
 
       const user = await tx.user.update({
-        where: { email: data.email },
+        where: { id: account.id, email: data.email, deletedAt: null },
         data: { password: data.hashedPassword },
         select: { id: true },
       });

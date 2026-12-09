@@ -13,6 +13,14 @@ export class PrismaEmailVerificationTransaction implements EmailVerificationTran
 
   async complete(data: CompleteEmailVerificationData): Promise<CompletedEmailVerification | null> {
     return this.prisma.$transaction(async (tx) => {
+      const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
+        SELECT "id" FROM "User"
+        WHERE "email" = ${data.email} AND "deleted_at" IS NULL
+        FOR UPDATE
+      `;
+      const account = users[0];
+      if (account === undefined) return null;
+
       const consumed = await tx.verificationToken.deleteMany({
         where: {
           id: data.tokenId,
@@ -26,12 +34,12 @@ export class PrismaEmailVerificationTransaction implements EmailVerificationTran
       if (consumed.count !== 1) return null;
 
       const verified = await tx.user.updateMany({
-        where: { email: data.email, emailVerified: null },
+        where: { id: account.id, email: data.email, deletedAt: null, emailVerified: null },
         data: { emailVerified: data.now },
       });
       if (verified.count !== 1) return null;
       const user = await tx.user.findUniqueOrThrow({
-        where: { email: data.email },
+        where: { id: account.id, deletedAt: null },
         select: { id: true },
       });
       const session = await tx.authSession.create({

@@ -26,6 +26,15 @@ export class PrismaLearningTestVisibilityRepository implements LearningTestVisib
     input: ChangeLearningTestVisibilityInput,
   ): Promise<ChangedLearningTestVisibility> {
     return this.prisma.$transaction(async (tx) => {
+      const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
+        SELECT "id" FROM "User"
+        WHERE "id" = ${input.actorUserId} AND "deleted_at" IS NULL
+        FOR UPDATE
+      `;
+      if (users.length === 0) {
+        throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
+      }
+
       const reference = await tx.learningTest.findUnique({
         where: { id: input.testId },
         select: { topicId: true, lineage: { select: { rootId: true } } },

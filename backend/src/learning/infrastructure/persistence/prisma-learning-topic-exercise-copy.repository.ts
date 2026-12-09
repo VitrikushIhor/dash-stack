@@ -117,6 +117,14 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
     },
     payloadHash: string,
   ): Promise<CopiedLearningTestToTopic> {
+    const actors = await tx.$queryRaw<Array<{ readonly id: string }>>`
+      SELECT "id" FROM "User"
+      WHERE "id" = ${input.actorUserId} AND "deleted_at" IS NULL
+      FOR UPDATE
+    `;
+    if (actors.length === 0) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
     const sourceReference = await tx.learningTest.findUnique({
       where: { id: input.sourceTestId },
       select: { lineage: { select: { rootId: true } } },

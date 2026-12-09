@@ -137,6 +137,29 @@ describe('Learning media cleanup PostgreSQL adapter', () => {
     ).resolves.toMatchObject([{ id: assetId, storageKey: `files/learning/${assetId}.webp` }]);
   });
 
+  it('should_claim_unreferenced_failed_uploads_only_after_the_upload_lease_expires', async () => {
+    const uploadLeaseExpiresAt = new Date('2026-12-05T13:00:00.000Z');
+    const assetId = await createAsset({
+      state: 'FAILED',
+      leaseExpiresAt: uploadLeaseExpiresAt,
+      deletionClaimedAt: new Date('2026-12-05T12:00:00.000Z'),
+    });
+
+    await expect(
+      repository.claimExpiredUnreferenced(
+        new Date(uploadLeaseExpiresAt.getTime() - 1),
+        new Date('2026-12-05T12:59:59.000Z'),
+        10,
+      ),
+    ).resolves.toHaveLength(0);
+    await expect(
+      repository.claimExpiredUnreferenced(uploadLeaseExpiresAt, uploadLeaseExpiresAt, 10),
+    ).resolves.toMatchObject([{ id: assetId, storageKey: `files/learning/${assetId}.webp` }]);
+    await expect(
+      prisma.learningAsset.findUniqueOrThrow({ where: { id: assetId } }),
+    ).resolves.toMatchObject({ state: 'DELETING' });
+  });
+
   it('should_reserve_a_bounded_share_of_the_cleanup_batch_for_stale_claim_retries', async () => {
     const staleClaimIds = await Promise.all(
       Array.from({ length: 5 }, () =>

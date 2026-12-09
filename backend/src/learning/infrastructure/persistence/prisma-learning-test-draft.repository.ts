@@ -20,6 +20,15 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
     const { testId, actorUserId, expectedRevision } = input;
 
     return this.prisma.$transaction(async (tx) => {
+      const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
+        SELECT "id" FROM "User"
+        WHERE "id" = ${actorUserId} AND "deleted_at" IS NULL
+        FOR UPDATE
+      `;
+      if (users.length === 0) {
+        throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
+      }
+
       const reference = await tx.learningTest.findUnique({
         where: { id: testId },
         select: {

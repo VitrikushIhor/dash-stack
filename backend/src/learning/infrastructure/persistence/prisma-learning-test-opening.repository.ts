@@ -48,6 +48,20 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
 
     return this.prisma.$transaction(
       async (tx) => {
+        if (claims.principalKind === 'USER') {
+          if (command.actorUserId === undefined || claims.principalId !== command.actorUserId) {
+            throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+          }
+          const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
+            SELECT "id" FROM "User"
+            WHERE "id" = ${command.actorUserId} AND "deleted_at" IS NULL
+            FOR UPDATE
+          `;
+          if (users.length === 0) {
+            throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+          }
+        }
+
         const reference = await tx.learningTest.findUnique({
           where: { id: claims.resourceId },
           select: { topicId: true, lineage: { select: { rootId: true } } },

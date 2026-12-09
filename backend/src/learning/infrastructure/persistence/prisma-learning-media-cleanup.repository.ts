@@ -27,9 +27,11 @@ export class PrismaLearningMediaCleanupRepository implements LearningMediaCleanu
         WITH fresh_candidates AS (
           SELECT asset."id", asset."lease_expires_at"
           FROM "learning_media_assets" AS asset
-          WHERE asset."state" IN ('UPLOADING', 'READY')
+          WHERE (
+              (asset."state" IN ('UPLOADING', 'READY') AND asset."deletion_claimed_at" IS NULL)
+              OR (asset."state" = 'FAILED' AND asset."deletion_claimed_at" IS NOT NULL)
+            )
             AND asset."lease_expires_at" <= ${expiredBefore}
-            AND asset."deletion_claimed_at" IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM "learning_media_uses" AS media_use
             WHERE media_use."asset_id" = asset."id"
@@ -74,8 +76,10 @@ export class PrismaLearningMediaCleanupRepository implements LearningMediaCleanu
             "deletion_claimed_at" = ${claimedAt}
         WHERE asset."id" IN (${Prisma.join(candidates.map(({ id }) => id))})
           AND (
-            (asset."state" IN ('UPLOADING', 'READY') AND asset."lease_expires_at" <= ${expiredBefore}
+            ((asset."state" IN ('UPLOADING', 'READY') AND asset."lease_expires_at" <= ${expiredBefore}
               AND asset."deletion_claimed_at" IS NULL)
+              OR (asset."state" = 'FAILED' AND asset."lease_expires_at" <= ${expiredBefore}
+                AND asset."deletion_claimed_at" IS NOT NULL))
             OR (asset."state" = 'DELETING' AND asset."deletion_claimed_at" <= ${staleClaimBefore})
           )
           AND NOT EXISTS (

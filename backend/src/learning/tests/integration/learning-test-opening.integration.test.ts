@@ -132,6 +132,23 @@ describe('Learning test opening PostgreSQL', () => {
     expect(opening.guestSecretHash).toBe(ticketService.hashCapability(openingCapability));
   });
 
+  it('should_not_create_an_authenticated_opening_for_a_deleted_account', async () => {
+    const learnerId = randomUUID();
+    await prisma.user.create({ data: { id: learnerId, email: `${learnerId}@example.test` } });
+    const ticket = ticketPort.issueOpeningTicket(testId, learnerId).ticket;
+    const claims = ticketPort.verifyOpeningTicket(ticket, testId);
+    await prisma.user.update({ where: { id: learnerId }, data: { deletedAt: new Date() } });
+
+    await expect(
+      repository.openPublishedTest({
+        claims,
+        actorUserId: learnerId,
+        excludeFromViewCount: false,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(prisma.learningOpening.count({ where: { userId: learnerId } })).resolves.toBe(0);
+  });
+
   it('should_deduplicate_concurrent_retries_of_the_same_opening_ticket', async () => {
     const ticket = ticketPort.issueOpeningTicket(testId).ticket;
     const results = await Promise.all(

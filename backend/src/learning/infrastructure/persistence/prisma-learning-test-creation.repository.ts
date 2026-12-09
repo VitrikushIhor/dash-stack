@@ -16,12 +16,12 @@ export class PrismaLearningTestCreationRepository implements LearningTestCreatio
 
   async createOwnedTest(input: CreateLearningTestInput): Promise<CreatedLearningTest> {
     return this.prisma.$transaction(async (tx) => {
-      const author = await tx.user.findUnique({
-        where: { id: input.actorUserId },
-        select: { id: true },
-      });
-
-      if (!author) {
+      const authors = await tx.$queryRaw<Array<{ readonly id: string }>>`
+        SELECT "id" FROM "User"
+        WHERE "id" = ${input.actorUserId} AND "deleted_at" IS NULL
+        FOR UPDATE
+      `;
+      if (authors.length === 0) {
         throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_AUTHOR_NOT_FOUND);
       }
 

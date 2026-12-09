@@ -303,7 +303,7 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
     targetUserId: string,
   ): Promise<void> {
     const target = await transaction.user.findUnique({
-      where: { id: targetUserId },
+      where: { id: targetUserId, deletedAt: null },
       select: { id: true },
     });
     if (target === null) throw new NotFoundException('Target account not found');
