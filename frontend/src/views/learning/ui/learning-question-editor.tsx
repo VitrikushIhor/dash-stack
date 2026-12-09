@@ -80,8 +80,7 @@ export function LearningQuestionEditor({
       promptText ||
       textFromDocument(question.explanation) ||
       options.some((option) => textFromDocument(option.label)) ||
-      hasCorrectAnswer ||
-      question.kind !== 'SINGLE_CHOICE'
+      hasCorrectAnswer
     )
     if (!populated) {
       onRemove()
@@ -91,7 +90,9 @@ export function LearningQuestionEditor({
       action: 'remove-question',
       title: 'Remove question',
       description:
-        'Delete this question, its answer options and correct answer?',
+        question.kind === 'TEXT'
+          ? 'Delete this question and its accepted text answers?'
+          : 'Delete this question, its answer options and correct answer?',
       onConfirm: onRemove,
     })
   }
@@ -183,12 +184,17 @@ export function LearningQuestionEditor({
                 kind !== 'GAPS'
               )
                 return
+              if (kind === question.kind) return
+              const changeKind = () =>
+                onChange((current) => changeQuestionKind(current, kind))
+
               const hasChoiceContent =
                 (question.kind === 'SINGLE_CHOICE' ||
                   question.kind === 'MULTIPLE_CHOICE') &&
-                (options.some(
-                  (option) => textFromDocument(option.label).length > 0
-                ) ||
+                (options.length > 0 ||
+                  options.some(
+                    (option) => textFromDocument(option.label).length > 0
+                  ) ||
                   (question.kind === 'SINGLE_CHOICE'
                     ? question.solution.correctOptionId !== null
                     : question.solution.correctOptionIds.length > 0))
@@ -214,40 +220,33 @@ export function LearningQuestionEditor({
                 question.prompt.content.some(
                   (block) => block.type !== 'paragraph'
                 )
-              const convertsMultipleAnswersToSingle =
-                kind === 'SINGLE_CHOICE' &&
-                question.kind === 'MULTIPLE_CHOICE' &&
-                question.solution.correctOptionIds.length > 1
               if (
                 (kind === 'TEXT' && (hasChoiceContent || hasGapContent)) ||
                 (kind === 'GAPS' &&
                   (hasChoiceContent || hasTextAnswerContent)) ||
                 ((kind === 'SINGLE_CHOICE' || kind === 'MULTIPLE_CHOICE') &&
-                  (hasTextAnswerContent || hasGapContent)) ||
-                convertsMultipleAnswersToSingle
+                  (hasChoiceContent || hasTextAnswerContent || hasGapContent))
               ) {
                 requestConfirmation({
                   action: 'change-question-type',
                   title: 'Change question type?',
-                  description: convertsMultipleAnswersToSingle
-                    ? 'Single choice can keep only one correct answer. The first correct answer in the option list will be kept and the others removed.'
-                    : question.kind === 'GAPS'
+                  description:
+                    question.kind === 'GAPS'
                       ? `Leaving fill in the gaps removes its gap markers, gap options and accepted gap answers. Surrounding prompt text stays.${hasGapListFormatting ? ' Bullet and ordered list formatting becomes plain paragraphs.' : ''}`
                       : kind === 'GAPS'
                         ? question.kind === 'TEXT'
                           ? 'Changing this question to fill in the gaps removes its accepted text answers. The prompt text stays.'
                           : 'Changing this question to fill in the gaps removes its choice options and selected answers. The prompt text stays.'
                         : question.kind === 'TEXT'
-                          ? 'Changing this question to a choice type will remove its accepted text answers.'
+                          ? 'Changing this question to a choice type clears all accepted text answers. The prompt and explanation will be kept.'
                           : kind === 'TEXT'
-                            ? 'Changing this question to a text answer will remove its choice options and selected answer.'
-                            : 'Changing between choice types resets its options and correct answers.',
-                  onConfirm: () =>
-                    onChange((current) => changeQuestionKind(current, kind)),
+                            ? 'Changing this question to a text answer clears all choice options and correct answers. The prompt and explanation will be kept.'
+                            : 'Changing question type clears all choice options and correct answers. The prompt and explanation will be kept.',
+                  onConfirm: changeKind,
                 })
                 return
               }
-              onChange((current) => changeQuestionKind(current, kind))
+              changeKind()
             }}
           >
             <option value='SINGLE_CHOICE'>Single choice</option>

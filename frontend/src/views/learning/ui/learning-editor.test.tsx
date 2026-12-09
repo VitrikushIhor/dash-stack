@@ -4,6 +4,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LearningApiError, learningApi } from '../api/learning-api'
+import type { LearningDraft, LearningQuestion } from '../model/learning-content'
 import { LearningEditor } from './learning-editor'
 
 const mocks = vi.hoisted(() => ({ push: vi.fn<(path: string) => void>() }))
@@ -13,13 +14,8 @@ vi.mock('sonner', () => ({
 }))
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
-vi.mock('@/entities/user', () => ({
-  AUTH_STATE_STATUS: {
-    LOADING: 'loading',
-    GUEST: 'guest',
-    AUTHENTICATED: 'authenticated',
-    ERROR: 'error',
-  },
+vi.mock('@/entities/user', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/user')>()),
   useCurrentUserState: () => ({
     authState: { status: 'authenticated', user: { id: 'author-1' } },
     refetch: vi.fn(),
@@ -45,6 +41,46 @@ const choiceDocument = (text: string) => ({
       ]
     : [],
 })
+
+function createSingleChoiceQuestion({
+  prompt,
+  optionLabels,
+  correctOptionId,
+}: {
+  prompt: string
+  optionLabels: readonly string[]
+  correctOptionId: string | null
+}): LearningQuestion {
+  return {
+    questionId: 'question-1',
+    kind: 'SINGLE_CHOICE',
+    prompt: choiceDocument(prompt),
+    options: optionLabels.map((label, index) => ({
+      optionId: `option-${index + 1}`,
+      label: choiceDocument(label),
+    })),
+    solution: { correctOptionId },
+    explanation: choiceDocument(''),
+  }
+}
+
+function createDraftWithQuestion(question: LearningQuestion): LearningDraft {
+  const emptyDocument = choiceDocument('')
+  return {
+    schemaVersion: 1,
+    title: 'Initial title',
+    description: '',
+    groups: [
+      {
+        groupId: 'group-1',
+        title: '',
+        instruction: emptyDocument,
+        material: emptyDocument,
+        questions: [question],
+      },
+    ],
+  }
+}
 
 function renderEditor() {
   const client = new QueryClient({
@@ -128,7 +164,13 @@ describe('LearningEditor', () => {
       await screen.findByRole('combobox', { name: 'Question 1 type' }),
       { target: { value: 'GAPS' } }
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Add text segment' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      /choice options and selected answers/
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add text segment' })
+    )
     fireEvent.change(screen.getByRole('textbox', { name: 'Prompt text 1.1' }), {
       target: { value: 'I ' },
     })
@@ -207,40 +249,28 @@ describe('LearningEditor', () => {
     ])
   })
 
-  it('should_save_multiple_choice_authoring_with_the_backend_contract', async () => {
+  it('should_confirm_and_clear_choice_data_when_changing_question_kind', async () => {
     vi.mocked(learningApi.getDraft)
       .mockReset()
       .mockResolvedValue({
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
-        content: {
-          schemaVersion: 1,
-          title: 'Initial title',
-          description: '',
-          groups: [
-            {
-              groupId: 'group-1',
-              title: '',
-              instruction: choiceDocument(''),
-              material: choiceDocument(''),
-              questions: [
-                {
-                  questionId: 'question-1',
-                  kind: 'SINGLE_CHOICE',
-                  prompt: choiceDocument('Choose one'),
-                  options: [
-                    { optionId: 'option-1', label: choiceDocument('First') },
-                    { optionId: 'option-2', label: choiceDocument('Second') },
-                  ],
-                  solution: { correctOptionId: null },
-                  explanation: choiceDocument(''),
-                },
-              ],
-            },
-          ],
-        },
+        content: createDraftWithQuestion({
+          questionId: 'question-1',
+          kind: 'MULTIPLE_CHOICE',
+          prompt: choiceDocument('Choose all that apply'),
+          configuration: {
+            options: [
+              { optionId: 'option-1', label: choiceDocument('First') },
+              { optionId: 'option-2', label: choiceDocument('Second') },
+            ],
+          },
+          solution: { correctOptionIds: [] },
+          explanation: choiceDocument(''),
+        }),
       })
+
     vi.mocked(learningApi.saveDraft).mockResolvedValue({
       testId: 'test-1',
       revision: 5,
@@ -250,12 +280,8 @@ describe('LearningEditor', () => {
     const type = await screen.findByRole('combobox', {
       name: 'Question 1 type',
     })
-    fireEvent.change(type, { target: { value: 'MULTIPLE_CHOICE' } })
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'Correct answer option 2' })
-    )
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Correct answer option 1' })
     )
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
 
@@ -275,7 +301,7 @@ describe('LearningEditor', () => {
                       expect.objectContaining({ optionId: 'option-2' }),
                     ],
                   },
-                  solution: { correctOptionIds: ['option-2', 'option-1'] },
+                  solution: { correctOptionIds: ['option-2'] },
                 }),
               ],
             }),
@@ -286,25 +312,24 @@ describe('LearningEditor', () => {
 
     fireEvent.change(type, { target: { value: 'SINGLE_CHOICE' } })
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      /The first correct answer in the option list will be kept/
+      /Changing question type clears all choice options and correct answers/
     )
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(type).toHaveValue('MULTIPLE_CHOICE')
-    expect(
-      screen.getByRole('checkbox', { name: 'Correct answer option 1' })
-    ).toBeChecked()
     expect(
       screen.getByRole('checkbox', { name: 'Correct answer option 2' })
     ).toBeChecked()
 
     fireEvent.change(type, { target: { value: 'SINGLE_CHOICE' } })
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      /The first correct answer in the option list will be kept/
+      /The prompt and explanation will be kept/
     )
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(
-      await screen.findByRole('radio', { name: 'Correct answer option 1' })
-    ).toBeChecked()
+    await waitFor(() => expect(type).toHaveValue('SINGLE_CHOICE'))
+    expect(screen.getByLabelText('Question prompt')).toHaveValue(
+      'Choose all that apply'
+    )
+    expect(type).toHaveValue('SINGLE_CHOICE')
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     await waitFor(() => expect(learningApi.saveDraft).toHaveBeenCalledTimes(2))
     expect(learningApi.saveDraft).toHaveBeenLastCalledWith(
@@ -316,7 +341,8 @@ describe('LearningEditor', () => {
             questions: [
               expect.objectContaining({
                 kind: 'SINGLE_CHOICE',
-                solution: { correctOptionId: 'option-1' },
+                options: [],
+                solution: { correctOptionId: null },
               }),
             ],
           }),
@@ -332,32 +358,13 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
-        content: {
-          schemaVersion: 1,
-          title: 'Initial title',
-          description: '',
-          groups: [
-            {
-              groupId: 'group-1',
-              title: '',
-              instruction: choiceDocument(''),
-              material: choiceDocument(''),
-              questions: [
-                {
-                  questionId: 'question-1',
-                  kind: 'SINGLE_CHOICE',
-                  prompt: choiceDocument('Write a word.'),
-                  options: [
-                    { optionId: 'option-1', label: choiceDocument('') },
-                    { optionId: 'option-2', label: choiceDocument('') },
-                  ],
-                  solution: { correctOptionId: null },
-                  explanation: choiceDocument(''),
-                },
-              ],
-            },
-          ],
-        },
+        content: createDraftWithQuestion(
+          createSingleChoiceQuestion({
+            prompt: 'Write a word.',
+            optionLabels: ['', ''],
+            correctOptionId: null,
+          })
+        ),
       })
     vi.mocked(learningApi.saveDraft).mockResolvedValue({
       testId: 'test-1',
@@ -369,6 +376,11 @@ describe('LearningEditor', () => {
       name: 'Question 1 type',
     })
     fireEvent.change(type, { target: { value: 'TEXT' } })
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Changing this question to a text answer clears all choice options and correct answers. The prompt and explanation will be kept.'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('textbox', { name: 'Accepted answer 1' })
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Accepted answer 1' }),
       {
@@ -407,7 +419,7 @@ describe('LearningEditor', () => {
 
     fireEvent.change(type, { target: { value: 'SINGLE_CHOICE' } })
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      'Changing this question to a choice type will remove its accepted text answers.'
+      'Changing this question to a choice type clears all accepted text answers. The prompt and explanation will be kept.'
     )
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(type).toHaveValue('TEXT')
@@ -496,32 +508,13 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
-        content: {
-          schemaVersion: 1,
-          title: 'Initial title',
-          description: '',
-          groups: [
-            {
-              groupId: 'group-1',
-              title: '',
-              instruction: choiceDocument(''),
-              material: choiceDocument(''),
-              questions: [
-                {
-                  questionId: 'question-1',
-                  kind: 'SINGLE_CHOICE',
-                  prompt: choiceDocument('Choose one.'),
-                  options: [
-                    { optionId: 'option-1', label: choiceDocument('First') },
-                    { optionId: 'option-2', label: choiceDocument('Second') },
-                  ],
-                  solution: { correctOptionId: 'option-1' },
-                  explanation: choiceDocument(''),
-                },
-              ],
-            },
-          ],
-        },
+        content: createDraftWithQuestion(
+          createSingleChoiceQuestion({
+            prompt: 'Choose one.',
+            optionLabels: ['First', 'Second'],
+            correctOptionId: 'option-1',
+          })
+        ),
       })
 
     renderEditor()
@@ -530,7 +523,7 @@ describe('LearningEditor', () => {
     })
     fireEvent.change(type, { target: { value: 'TEXT' } })
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      'Changing this question to a text answer will remove its choice options and selected answer.'
+      'Changing this question to a text answer clears all choice options and correct answers. The prompt and explanation will be kept.'
     )
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(type).toHaveValue('SINGLE_CHOICE')
@@ -592,6 +585,75 @@ describe('LearningEditor', () => {
 
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       'Delete this question, its answer options and correct answer?'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Question 1')).toBeInTheDocument()
+  })
+
+  it('should_remove_an_empty_text_question_without_confirmation', async () => {
+    const emptyDocument = choiceDocument('')
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: {
+          schemaVersion: 1,
+          title: '',
+          description: '',
+          groups: [
+            {
+              groupId: 'group-1',
+              title: '',
+              instruction: emptyDocument,
+              material: emptyDocument,
+              questions: [
+                {
+                  questionId: 'question-1',
+                  kind: 'TEXT',
+                  prompt: emptyDocument,
+                  configuration: {},
+                  solution: { acceptedAnswers: [''] },
+                  explanation: emptyDocument,
+                },
+              ],
+            },
+          ],
+        },
+      })
+
+    renderEditor()
+    expect(await screen.findByText('Question 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.queryByText('Question 1')).not.toBeInTheDocument()
+  })
+
+  it('should_describe_accepted_answers_when_confirming_text_question_removal', async () => {
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        content: createDraftWithQuestion({
+          questionId: 'question-1',
+          kind: 'TEXT',
+          prompt: choiceDocument('Write a word.'),
+          configuration: {},
+          solution: { acceptedAnswers: ['hello'] },
+          explanation: choiceDocument(''),
+        }),
+      })
+
+    renderEditor()
+    expect(await screen.findByText('Question 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Delete this question and its accepted text answers?'
     )
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByText('Question 1')).toBeInTheDocument()

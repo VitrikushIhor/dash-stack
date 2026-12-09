@@ -18,6 +18,54 @@ import { validatePublishableContent } from './validate-learning-publication'
 describe('Learning test content', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('should_clear_choice_configuration_when_changing_question_kind', () => {
+    const question: LearningQuestion = {
+      questionId: 'question-1',
+      kind: 'MULTIPLE_CHOICE',
+      prompt: documentFromText('Choose every valid answer'),
+      configuration: {
+        options: [
+          { optionId: 'option-1', label: documentFromText('First') },
+          { optionId: 'option-2', label: documentFromText('Second') },
+        ],
+      },
+      solution: { correctOptionIds: ['option-2'] },
+      explanation: documentFromText('The second answer is correct.'),
+    }
+
+    expect(changeQuestionKind(question, 'SINGLE_CHOICE')).toEqual({
+      questionId: 'question-1',
+      kind: 'SINGLE_CHOICE',
+      prompt: question.prompt,
+      options: [],
+      solution: { correctOptionId: null },
+      explanation: question.explanation,
+    })
+  })
+
+  it('should_clear_choice_configuration_when_switching_to_multiple_choice', () => {
+    const question: LearningQuestion = {
+      questionId: 'question-1',
+      kind: 'SINGLE_CHOICE',
+      prompt: documentFromText('Choose one answer'),
+      options: [
+        { optionId: 'option-1', label: documentFromText('First') },
+        { optionId: 'option-2', label: documentFromText('Second') },
+      ],
+      solution: { correctOptionId: 'option-1' },
+      explanation: documentFromText('The first answer is correct.'),
+    }
+
+    expect(changeQuestionKind(question, 'MULTIPLE_CHOICE')).toEqual({
+      questionId: 'question-1',
+      kind: 'MULTIPLE_CHOICE',
+      prompt: question.prompt,
+      configuration: { options: [] },
+      solution: { correctOptionIds: [] },
+      explanation: question.explanation,
+    })
+  })
+
   it('should_validate_text_player_content_and_answer_limits', () => {
     const document = { schemaVersion: 1, type: 'doc', content: [] }
     const content = {
@@ -830,7 +878,7 @@ describe('Learning test content', () => {
     ])
   })
 
-  it('should_create_two_unanswered_choice_options_when_converting_text_questions', () => {
+  it('should_reset_choice_configuration_when_converting_text_questions', () => {
     const question: LearningQuestion = {
       questionId: 'question-text',
       kind: 'TEXT',
@@ -846,7 +894,7 @@ describe('Learning test content', () => {
     expect(multipleChoice.questionId).toBe(question.questionId)
     expect(multipleChoice.prompt).toEqual(question.prompt)
     expect(multipleChoice.explanation).toEqual(question.explanation)
-    expect(multipleChoice.configuration.options).toHaveLength(2)
+    expect(multipleChoice.configuration.options).toEqual([])
     expect(multipleChoice.solution.correctOptionIds).toEqual([])
   })
 
@@ -876,6 +924,22 @@ describe('Learning test content', () => {
     expect(duplicate.questionId).not.toBe(question.questionId)
     expect(duplicateOptionIds).not.toEqual(['option-1', 'option-2'])
     expect(duplicate.solution.correctOptionIds).toEqual(duplicateOptionIds)
+  })
+
+  it('should_preserve_text_answers_when_duplicating_a_question', () => {
+    const question: LearningQuestion = {
+      questionId: 'question-text',
+      kind: 'TEXT',
+      prompt: documentFromText('Enter an answer'),
+      configuration: {},
+      solution: { acceptedAnswers: ['first answer', 'another answer'] },
+      explanation: documentFromText('Both answers are accepted.'),
+    }
+
+    const duplicate = duplicateQuestion(question)
+
+    expect(duplicate.questionId).not.toBe(question.questionId)
+    expect(duplicate).toEqual({ ...question, questionId: duplicate.questionId })
   })
 
   it('should_drop_unmatched_multiple_choice_answers_when_duplicating_a_draft', () => {
@@ -954,8 +1018,11 @@ describe('Learning test content', () => {
     ).not.toContain('Question 1: choose at least one correct option.')
   })
 
-  it('should_parse_text_results_when_grapheme_validation_is_unavailable', () => {
+  it('should_parse_text_results_when_grapheme_validation_is_unavailable', async () => {
     vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+    vi.resetModules()
+    const { learningResultSchema: schemaWithoutSegmenter } =
+      await import('./learning-content.schema')
     const document = { schemaVersion: 1, type: 'doc', content: [] }
     const content = {
       schemaVersion: 1,
@@ -984,7 +1051,7 @@ describe('Learning test content', () => {
         {
           questionId: 'question-1',
           kind: 'TEXT',
-          text: 'Answer',
+          text: '😀'.repeat(501),
           acceptedAnswers: ['Answer'],
           isCorrect: true,
           earnedPoints: 1,
@@ -993,7 +1060,7 @@ describe('Learning test content', () => {
         },
       ],
     }
-    expect(learningResultSchema.safeParse(result).success).toBe(true)
+    expect(schemaWithoutSegmenter.safeParse(result).success).toBe(true)
   })
 
   it('should_validate_multiple_choice_player_content_and_result_option_ids', () => {

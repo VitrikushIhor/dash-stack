@@ -185,7 +185,9 @@ function QuestionAnswerInput({
     case 'MULTIPLE_CHOICE':
       return (
         <fieldset className='space-y-2'>
-          <legend className='sr-only'>Select all that apply</legend>
+          <legend className='sr-only'>
+            Select all that apply for question {questionNumber}
+          </legend>
           <div>
             {question.options.map((option, index) => (
               <ChoiceOption
@@ -251,6 +253,7 @@ function QuestionAnswerInput({
             { [question.questionId]: answer ?? '' },
             question.questionId
           )}
+          disabled={disabled}
           onChange={onGapChange}
         />
       )
@@ -385,11 +388,13 @@ function GapQuestionAnswer({
   question,
   questionNumber,
   answers,
+  disabled,
   onChange,
 }: {
   question: Extract<PlayerQuestion, { kind: 'GAPS' }>
   questionNumber: number
   answers: Readonly<Record<string, string>>
+  disabled: boolean
   onChange: (questionId: string, gapId: string, value: string) => void
 }) {
   const promptOrder = new Map<string, number>()
@@ -431,6 +436,7 @@ function GapQuestionAnswer({
             gap={gap}
             gapNumber={(promptOrder.get(node.gapId) ?? nodeIndex) + 1}
             questionNumber={questionNumber}
+            disabled={disabled}
             value={answers[node.gapId] ?? ''}
             onChange={(value) =>
               onChange(question.questionId, node.gapId, value)
@@ -481,6 +487,7 @@ function GapAnswerField({
   gap,
   gapNumber,
   questionNumber,
+  disabled,
   value,
   onChange,
 }: {
@@ -490,6 +497,7 @@ function GapAnswerField({
   >['configuration']['gaps'][number]
   gapNumber: number
   questionNumber: number
+  disabled: boolean
   value: string
   onChange: (value: string) => void
 }) {
@@ -501,6 +509,7 @@ function GapAnswerField({
         <Input
           aria-label={label}
           className='h-9 w-36'
+          disabled={disabled}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -512,7 +521,11 @@ function GapAnswerField({
     )
   }
   return (
-    <Select value={value || undefined} onValueChange={onChange}>
+    <Select
+      value={value || undefined}
+      disabled={disabled}
+      onValueChange={onChange}
+    >
       <SelectTrigger
         aria-label={label}
         className='mx-1 inline-flex h-9 w-auto min-w-32 align-middle'
