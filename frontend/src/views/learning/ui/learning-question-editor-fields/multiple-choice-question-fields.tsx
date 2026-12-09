@@ -2,14 +2,13 @@
 
 import { Button } from '@/shared/ui/core/button'
 import { Checkbox } from '@/shared/ui/core/checkbox'
-import { Input } from '@/shared/ui/core/input'
 import {
   type LearningQuestion,
   documentFromText,
-  textFromDocument,
 } from '../../model/learning-content'
 import { removeLearningOption } from '../../model/learning-question-editing'
 import { moveLearningItem } from '../../model/move-learning-item'
+import { LearningLabelEditor } from './learning-label-editor'
 
 type MultipleChoiceQuestion = Extract<
   LearningQuestion,
@@ -53,11 +52,10 @@ export function MultipleChoiceQuestionFields({
               })
             }
           />
-          <Input
-            className='min-w-40 flex-1'
-            aria-label={`Option ${optionIndex + 1}`}
-            value={textFromDocument(option.label)}
-            onChange={(event) =>
+          <LearningLabelEditor
+            ariaLabel={`Option ${optionIndex + 1}`}
+            label={option.label}
+            onChange={(label) =>
               onChange((current) =>
                 current.kind === 'MULTIPLE_CHOICE'
                   ? {
@@ -68,7 +66,7 @@ export function MultipleChoiceQuestionFields({
                             candidate.optionId === option.optionId
                               ? {
                                   ...candidate,
-                                  label: documentFromText(event.target.value),
+                                  label,
                                 }
                               : candidate
                         ),

@@ -1,9 +1,10 @@
+import { Fragment } from 'react'
 import {
   type LearningResult,
   renderGapPrompt,
   textFromDocument,
 } from '../model/learning-content'
-import { LearningFormattedLabel } from './learning-question-editor-fields/learning-label-editor'
+import { LearningFormattedLabel } from './learning-label'
 
 export function LearningTestResult({ result }: { result: LearningResult }) {
   const percentage = result.score.percentage
@@ -134,16 +135,20 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                       }
                     >
                       Your answer:{' '}
-                      {selectedOption
-                        ? textFromDocument(selectedOption.label)
-                        : 'No answer'}{' '}
+                      {selectedOption ? (
+                        <LearningFormattedLabel label={selectedOption.label} />
+                      ) : (
+                        'No answer'
+                      )}{' '}
                       · {answer.isCorrect ? 'Correct' : 'Incorrect'}
                     </p>
                     <p className='whitespace-pre-wrap'>
                       Correct answer:{' '}
-                      {correctOption
-                        ? textFromDocument(correctOption.label)
-                        : 'Unavailable'}
+                      {correctOption ? (
+                        <LearningFormattedLabel label={correctOption.label} />
+                      ) : (
+                        'Unavailable'
+                      )}
                     </p>
                   </>
                 ) : question.kind === 'MULTIPLE_CHOICE' &&
@@ -158,17 +163,25 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                     >
                       Your answers:{' '}
                       {selectedMultipleOptions.length > 0
-                        ? selectedMultipleOptions
-                            .map((option) => textFromDocument(option.label))
-                            .join(' · ')
+                        ? selectedMultipleOptions.map((option, index) => (
+                            <Fragment key={option.optionId}>
+                              {index > 0 && ' · '}
+                              <LearningFormattedLabel label={option.label} />
+                            </Fragment>
+                          ))
                         : 'No answer'}{' '}
                       · {answer.isCorrect ? 'Correct' : 'Incorrect'}
                     </p>
                     <p className='whitespace-pre-wrap'>
                       Correct answers:{' '}
-                      {correctMultipleOptions
-                        .map((option) => textFromDocument(option.label))
-                        .join(' · ') || 'Unavailable'}
+                      {correctMultipleOptions.length > 0
+                        ? correctMultipleOptions.map((option, index) => (
+                            <Fragment key={option.optionId}>
+                              {index > 0 && ' · '}
+                              <LearningFormattedLabel label={option.label} />
+                            </Fragment>
+                          ))
+                        : 'Unavailable'}
                     </p>
                   </>
                 ) : question.kind === 'GAPS' && answer?.kind === 'GAPS' ? (
@@ -213,23 +226,31 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                                 }
                               >
                                 Gap {gapIndex + 1}:{' '}
-                                {optionLabel(gapResult.selectedOptionId)
-                                  ? textFromDocument(
+                                {optionLabel(gapResult.selectedOptionId) ? (
+                                  <LearningFormattedLabel
+                                    label={
                                       optionLabel(gapResult.selectedOptionId)!
                                         .label
-                                    )
-                                  : 'No answer'}{' '}
+                                    }
+                                  />
+                                ) : (
+                                  'No answer'
+                                )}{' '}
                                 ·{' '}
                                 {gapResult.isCorrect ? 'Correct' : 'Incorrect'}
                               </p>
                               <p className='whitespace-pre-wrap'>
                                 Correct answer:{' '}
-                                {optionLabel(gapResult.correctOptionId)
-                                  ? textFromDocument(
+                                {optionLabel(gapResult.correctOptionId) ? (
+                                  <LearningFormattedLabel
+                                    label={
                                       optionLabel(gapResult.correctOptionId)!
                                         .label
-                                    )
-                                  : 'Unavailable'}
+                                    }
+                                  />
+                                ) : (
+                                  'Unavailable'
+                                )}
                               </p>
                             </>
                           )}

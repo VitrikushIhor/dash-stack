@@ -27,7 +27,7 @@ import {
   readGapAnswerValues,
   readMatchingAnswerValues,
 } from '../model/learning-text-answer'
-import { LearningFormattedLabel } from './learning-question-editor-fields/learning-label-editor'
+import { LearningFormattedLabel } from './learning-label'
 
 const UNANSWERED_MATCHING_PAIR = '__unanswered__'
 
@@ -284,7 +284,7 @@ export function LearningPlayerContent({
                         />
                         <span className='whitespace-pre-wrap'>
                           {String.fromCharCode(65 + index)}.{' '}
-                          {textFromDocument(option.label)}
+                          <LearningFormattedLabel label={option.label} />
                         </span>
                       </label>
                     ))}
@@ -322,7 +322,7 @@ export function LearningPlayerContent({
                           />
                           <span className='whitespace-pre-wrap'>
                             {String.fromCharCode(65 + index)}.{' '}
-                            {textFromDocument(option.label)}
+                            <LearningFormattedLabel label={option.label} />
                           </span>
                         </label>
                       )
@@ -400,7 +400,7 @@ function GapAnswerField({
       <SelectContent>
         {gap.options.map((option) => (
           <SelectItem key={option.optionId} value={option.optionId}>
-            {textFromDocument(option.label)}
+            <LearningFormattedLabel label={option.label} />
           </SelectItem>
         ))}
       </SelectContent>

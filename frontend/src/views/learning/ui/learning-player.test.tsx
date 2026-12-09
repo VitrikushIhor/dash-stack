@@ -284,6 +284,127 @@ describe('LearningPlayer', () => {
     vi.useRealTimers()
   })
 
+  it('should_render_formatted_choice_option_labels', async () => {
+    const markedContent: LearningPlayerContent = {
+      ...playerContent,
+      groups: playerContent.groups.map((group) => ({
+        ...group,
+        questions: group.questions.map((question) =>
+          question.kind === 'SINGLE_CHOICE'
+            ? {
+                ...question,
+                options: question.options.map((option, index) =>
+                  index === 0
+                    ? {
+                        ...option,
+                        label: {
+                          ...option.label,
+                          content: [
+                            {
+                              type: 'paragraph',
+                              content: [
+                                {
+                                  type: 'text',
+                                  text: 'First',
+                                  marks: [{ type: 'bold' }],
+                                },
+                              ],
+                            },
+                          ],
+                        },
+                      }
+                    : option
+                ),
+              }
+            : question
+        ),
+      })),
+    }
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: markedContent,
+    })
+
+    const view = renderPlayer()
+
+    const option = await screen.findByLabelText('A. First')
+    expect(view.container.querySelector('strong')).toHaveTextContent('First')
+    expect(option).toBeInTheDocument()
+  })
+
+  it('should_render_formatted_select_gap_options', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    const markedLabel = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [
+            {
+              type: 'text' as const,
+              text: 'Choice',
+              marks: [{ type: 'italic' as const }],
+            },
+          ],
+        },
+      ],
+    }
+    const content: LearningPlayerContent = {
+      ...playerContent,
+      groups: [
+        {
+          ...playerContent.groups[0]!,
+          questions: [
+            {
+              questionId: 'gap-question',
+              kind: 'GAPS',
+              prompt: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'gap', gapId: 'gap-1' }],
+                  },
+                ],
+              },
+              configuration: {
+                gaps: [
+                  {
+                    gapId: 'gap-1',
+                    mode: 'SELECT',
+                    options: [{ optionId: 'option-1', label: markedLabel }],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    }
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content,
+    })
+    renderPlayer()
+
+    fireEvent.click(
+      await screen.findByRole('combobox', {
+        name: 'Answer for gap 1 in question 1',
+      })
+    )
+    const option = await screen.findByRole('option', { name: 'Choice' })
+    expect(option.querySelector('em')).toHaveTextContent('Choice')
+  })
+
   it('should_hide_answer_keys_and_retry_the_same_submission_snapshot', async () => {
     renderPlayer()
     expect(await screen.findByText(/Choose one/u)).toBeInTheDocument()

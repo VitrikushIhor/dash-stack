@@ -21,6 +21,7 @@ import {
   renderGapPrompt,
 } from '../../model/learning-content'
 import { moveLearningItem } from '../../model/move-learning-item'
+import { LearningLabelEditor } from './learning-label-editor'
 
 type GapsQuestion = Extract<LearningQuestion, { kind: 'GAPS' }>
 type GapDefinition = GapsQuestion['configuration']['gaps'][number]
@@ -324,20 +325,16 @@ function SelectGapSolutionFields({
               value={option.optionId}
               aria-label={`Correct option ${index + 1} for gap ${gapNumber}`}
             />
-            <Input
-              aria-label={`Option ${index + 1} for gap ${gapNumber}`}
-              className='min-w-32 flex-1'
-              value={option.label.content
-                .flatMap((paragraph) => paragraph.content)
-                .map((node) => node.text)
-                .join('\n')}
-              onChange={(event) =>
+            <LearningLabelEditor
+              ariaLabel={`Option ${index + 1} for gap ${gapNumber}`}
+              label={option.label}
+              onChange={(label) =>
                 update(
                   gap.options.map((candidate) =>
                     candidate.optionId === option.optionId
                       ? {
                           ...candidate,
-                          label: documentFromText(event.target.value),
+                          label,
                         }
                       : candidate
                   )

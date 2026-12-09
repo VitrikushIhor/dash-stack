@@ -117,6 +117,72 @@ describe('Learning test content', () => {
     )
   })
 
+  it('should_accept_supported_inline_marks_in_choice_option_labels', () => {
+    const draft = createEmptyDraft()
+    const question = draft.groups[0]?.questions[0]
+    if (!question || question.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a single-choice question')
+    const markedLabel = {
+      ...documentFromText('Answer'),
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [
+            {
+              type: 'text' as const,
+              text: 'Answer',
+              marks: [{ type: 'bold' as const }],
+            },
+          ],
+        },
+      ],
+    }
+    const markedDraft = {
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [
+            {
+              ...question,
+              options: [{ ...question.options[0]!, label: markedLabel }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(markedDraft).success).toBe(true)
+    expect(
+      playerContentSchema.safeParse({
+        schemaVersion: 1,
+        title: 'Choice',
+        description: '',
+        groups: [
+          {
+            groupId: 'group-1',
+            title: '',
+            instruction: documentFromText(''),
+            material: documentFromText(''),
+            questions: [
+              {
+                questionId: question.questionId,
+                kind: 'SINGLE_CHOICE',
+                prompt: question.prompt,
+                options: [
+                  {
+                    optionId: question.options[0]!.optionId,
+                    label: markedLabel,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(true)
+  })
+
   it('should_not_expose_text_solutions_in_player_content_and_should_parse_them_only_in_results', () => {
     const document = documentFromText('Prompt')
     const player = {

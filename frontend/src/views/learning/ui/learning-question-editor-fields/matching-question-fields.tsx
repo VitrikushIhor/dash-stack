@@ -16,10 +16,8 @@ import {
 import { createMatchingPlaceholderValue } from '../../model/learning-matching-options'
 import { removeMatchingElement } from '../../model/learning-question-editing'
 import { moveLearningItem } from '../../model/move-learning-item'
-import {
-  LearningFormattedLabel,
-  LearningLabelEditor,
-} from './learning-label-editor'
+import { LearningFormattedLabel } from '../learning-label'
+import { LearningLabelEditor } from './learning-label-editor'
 
 type MatchingQuestion = Extract<LearningQuestion, { kind: 'MATCHING' }>
 type MatchingSide = 'left' | 'right'
@@ -227,7 +225,11 @@ function MatchingPairFields({
           >
             <p className='text-sm'>
               {index + 1}.{' '}
-              {textFromDocument(leftElement.label) || 'Empty left item'}
+              {textFromDocument(leftElement.label) ? (
+                <LearningFormattedLabel label={leftElement.label} />
+              ) : (
+                'Empty left item'
+              )}
             </p>
             <Select
               value={currentPair?.rightId ?? unassignedValue}

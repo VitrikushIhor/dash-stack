@@ -1,15 +1,14 @@
 'use client'
 
 import { Button } from '@/shared/ui/core/button'
-import { Input } from '@/shared/ui/core/input'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
 import {
   type LearningQuestion,
   documentFromText,
-  textFromDocument,
 } from '../../model/learning-content'
 import { removeLearningOption } from '../../model/learning-question-editing'
 import { moveLearningItem } from '../../model/move-learning-item'
+import { LearningLabelEditor } from './learning-label-editor'
 
 type SingleChoiceQuestion = Extract<LearningQuestion, { kind: 'SINGLE_CHOICE' }>
 
@@ -48,11 +47,10 @@ export function SingleChoiceQuestionFields({
                 value={option.optionId}
                 aria-label={`Correct answer option ${optionIndex + 1}`}
               />
-              <Input
-                className='min-w-40 flex-1'
-                aria-label={`Option ${optionIndex + 1}`}
-                value={textFromDocument(option.label)}
-                onChange={(event) =>
+              <LearningLabelEditor
+                ariaLabel={`Option ${optionIndex + 1}`}
+                label={option.label}
+                onChange={(label) =>
                   onChange((current) =>
                     current.kind === 'SINGLE_CHOICE'
                       ? {
@@ -61,7 +59,7 @@ export function SingleChoiceQuestionFields({
                             candidate.optionId === option.optionId
                               ? {
                                   ...candidate,
-                                  label: documentFromText(event.target.value),
+                                  label,
                                 }
                               : candidate
                           ),

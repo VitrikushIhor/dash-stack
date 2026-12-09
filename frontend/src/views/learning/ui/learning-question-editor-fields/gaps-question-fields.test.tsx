@@ -11,6 +11,41 @@ import {
 import { GapsQuestionFields } from './gaps-question-fields'
 
 describe('GapsQuestionFields', () => {
+  it('should_apply_formatting_to_selected_select_gap_option_text', () => {
+    const question = createSelectGapQuestion()
+    const onChange =
+      vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
+    render(<GapsQuestionFields question={question} onChange={onChange} />)
+    const editor = screen.getByRole('textbox', {
+      name: 'Option 1 for gap 1',
+    })
+    const textNode = editor.firstChild
+    if (!textNode) throw new Error('Expected an editable gap option')
+
+    const range = document.createRange()
+    range.setStart(textNode, 0)
+    range.setEnd(textNode, 4)
+    const selection = window.getSelection()
+    if (!selection) throw new Error('Expected a browser text selection')
+    selection.removeAllRanges()
+    selection.addRange(range)
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Bold selected text in option 1 for gap 1',
+      })
+    )
+
+    const update = onChange.mock.calls[0]?.[0]
+    if (!update) throw new Error('Expected the formatted gap option update')
+    const changed = update(question)
+    if (changed.kind !== 'GAPS') throw new Error('Expected a GAPS question')
+    const gap = changed.configuration.gaps[0]
+    if (gap?.mode !== 'SELECT') throw new Error('Expected a selectable gap')
+    expect(gap.options[0]?.label.content[0]?.content).toEqual([
+      { type: 'text', text: 'will', marks: [{ type: 'bold' }] },
+    ])
+  })
+
   it('should_insert_a_gap_node_with_incomplete_answer_settings', () => {
     const question = createEmptyGapsQuestion()
     const updates: Array<(value: LearningQuestion) => LearningQuestion> = []

@@ -107,7 +107,7 @@ function gapPromptParagraphs(
 const learningOptionSchema = z
   .object({
     optionId: z.string().min(1),
-    label: documentSchema,
+    label: learningLabelDocumentSchema,
   })
   .strict()
 

@@ -38,6 +38,45 @@ function populatedMatchingQuestion() {
 }
 
 describe('MatchingQuestionFields', () => {
+  it('should_render_formatted_labels_in_the_correct_pair_summary', () => {
+    const question = populatedMatchingQuestion()
+    const leftLabel = question.configuration.left[0]?.label
+    if (!leftLabel) throw new Error('Expected the first left label')
+    const formattedQuestion = {
+      ...question,
+      configuration: {
+        ...question.configuration,
+        left: question.configuration.left.map((element, index) =>
+          index === 0
+            ? {
+                ...element,
+                label: {
+                  ...leftLabel,
+                  content: [
+                    {
+                      type: 'paragraph' as const,
+                      content: [
+                        {
+                          type: 'text' as const,
+                          text: 'cat',
+                          marks: [{ type: 'bold' as const }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              }
+            : element
+        ),
+      },
+    }
+    const view = render(
+      <MatchingQuestionFields question={formattedQuestion} onChange={vi.fn()} />
+    )
+
+    expect(view.container.querySelector('p strong')).toHaveTextContent('cat')
+  })
+
   it('should_preserve_only_supported_inline_formatting_from_editor_content', () => {
     const editor = document.createElement('div')
     editor.innerHTML =
@@ -70,7 +109,7 @@ describe('MatchingQuestionFields', () => {
       vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
     render(<MatchingQuestionFields question={question} onChange={onChange} />)
     const editor = screen.getByRole('textbox', { name: 'Left item 1' })
-    const textNode = editor.querySelector('span span')?.firstChild
+    const textNode = editor.firstChild
     if (!textNode) throw new Error('Expected an editable matching label')
 
     const range = document.createRange()

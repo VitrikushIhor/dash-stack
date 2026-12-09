@@ -1,11 +1,12 @@
 'use client'
 
-import { Fragment, type ReactNode, useRef } from 'react'
+import { useRef } from 'react'
 import { Button } from '@/shared/ui/core/button'
 import type {
   LearningLabelDocument,
   LearningLabelMark,
 } from '../../model/learning-content'
+import { LearningFormattedLabel } from '../learning-label'
 import { parseLearningLabelEditor } from './parse-learning-label-editor'
 
 const markCommands = [
@@ -78,14 +79,7 @@ export function LearningLabelEditor({
         }}
         onDrop={(event) => event.preventDefault()}
       >
-        {label.content.map((paragraph, paragraphIndex) => (
-          <span key={paragraphIndex}>
-            {paragraphIndex > 0 && <br />}
-            {paragraph.content.map((node, nodeIndex) => (
-              <span key={nodeIndex}>{renderMarks(node.text, node.marks)}</span>
-            ))}
-          </span>
-        ))}
+        <LearningFormattedLabel label={label} />
       </div>
       <p className='text-muted-foreground text-xs'>
         Select text, then apply bold, italic, or underline. Pasted content is
@@ -128,34 +122,4 @@ function insertPlainText(editor: HTMLDivElement, text: string): void {
   range.collapse(true)
   selection.removeAllRanges()
   selection.addRange(range)
-}
-
-export function LearningFormattedLabel({
-  label,
-}: {
-  label: LearningLabelDocument
-}) {
-  return (
-    <>
-      {label.content.map((paragraph, paragraphIndex) => (
-        <Fragment key={paragraphIndex}>
-          {paragraphIndex > 0 && <br />}
-          {paragraph.content.map((node) => renderMarks(node.text, node.marks))}
-        </Fragment>
-      ))}
-    </>
-  )
-}
-
-function renderMarks(
-  text: string,
-  marks: readonly LearningLabelMark[] | undefined
-): ReactNode {
-  let content: ReactNode = text
-  for (const mark of marks ?? []) {
-    if (mark.type === 'bold') content = <strong>{content}</strong>
-    if (mark.type === 'italic') content = <em>{content}</em>
-    if (mark.type === 'underline') content = <u>{content}</u>
-  }
-  return content
 }
