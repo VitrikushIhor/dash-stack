@@ -36,6 +36,8 @@ import {
   LearningTestCopySourceSortGraphqlEnum,
   LearningTestCopySourcesPageGraphqlDto,
 } from './learning-test-copy-source.graphql.dto';
+import { SearchLearningOwnedTopicLibraryUseCase } from '../../application/use-cases/search-learning-owned-topic-library.use-case';
+import { LearningOwnedTopicLibraryPageGraphqlDto } from './learning-owned-topic-library.graphql.dto';
 
 @Resolver()
 export class LearningTopicResolver {
@@ -50,7 +52,23 @@ export class LearningTopicResolver {
     private readonly searchLearningTestCopySourcesUseCase: SearchLearningTestCopySourcesUseCase,
     private readonly restoreLearningTopicExerciseUseCase: RestoreLearningTopicExerciseUseCase,
     private readonly deleteLearningTopicUseCase: DeleteLearningTopicUseCase,
+    private readonly searchLearningOwnedTopicLibraryUseCase: SearchLearningOwnedTopicLibraryUseCase,
   ) {}
+
+  @Query(() => LearningOwnedTopicLibraryPageGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  learningOwnedTopics(
+    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+    @Args('pageSize', { type: () => Int, defaultValue: 20 }) pageSize: number,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): ReturnType<SearchLearningOwnedTopicLibraryUseCase['execute']> {
+    return this.searchLearningOwnedTopicLibraryUseCase.execute({
+      actorUserId: context.req.user.id,
+      page,
+      pageSize,
+    });
+  }
 
   @Query(() => LearningTestCopySourcesPageGraphqlDto)
   @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)

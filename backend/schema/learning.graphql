@@ -49,6 +49,24 @@ JSON input and output used by versioned learning content
 """
 scalar LearningJSON
 
+type LearningOwnedTopicLibraryItem {
+  description: String!
+  englishLevel: String
+  pageOpenCount: Float!
+  publishedAt: DateTime
+  title: String!
+  topicId: ID!
+  updatedAt: DateTime!
+  visibility: LearningTopicVisibility!
+}
+
+type LearningOwnedTopicLibraryPage {
+  items: [LearningOwnedTopicLibraryItem!]!
+  page: Int!
+  pageSize: Int!
+  totalCount: Float!
+}
+
 enum LearningPlatformRole {
   MODERATOR
   PLATFORM_ADMIN
@@ -207,6 +225,12 @@ enum LearningTopicExerciseRemovalResult {
   REMOVED_FROM_DRAFT
 }
 
+enum LearningTopicVisibility {
+  PRIVATE
+  PUBLIC
+  UNLISTED
+}
+
 type ManagedLearningPlatformRole {
   changed: Boolean!
   revision: Int
@@ -344,6 +368,7 @@ type PublishedLearningTopic {
 
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
+  learningOwnedTopics(page: Int! = 1, pageSize: Int! = 20): LearningOwnedTopicLibraryPage!
   learningPlatformRoleAssignments(
     afterUserId: ID = null
     first: Int! = 50
