@@ -28,6 +28,8 @@ export type LearningTopicExerciseRemovalChoice = 'DELETE' | 'KEEP_PRIVATE'
 export type LearningTopicExerciseRemovalResult =
   'DELETED' | 'KEPT_PRIVATE' | 'REMOVED_FROM_DRAFT'
 
+export type LearningTopicVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
+
 export type CreateLearningTestMutationVariables = Exact<{
   [key: string]: never
 }>
@@ -101,6 +103,29 @@ export type ChangeLearningTestVisibilityMutation = {
     testId: string
     visibility: LearningTestVisibility
     accessRevision: number
+  }
+}
+
+export type LearningOwnedTopicsQueryVariables = Exact<{
+  page: number
+  pageSize: number
+}>
+
+export type LearningOwnedTopicsQuery = {
+  learningOwnedTopics: {
+    totalCount: number
+    page: number
+    pageSize: number
+    items: Array<{
+      topicId: string
+      title: string
+      description: string
+      englishLevel: string | null
+      visibility: LearningTopicVisibility
+      publishedAt: string | null
+      updatedAt: string
+      pageOpenCount: number
+    }>
   }
 }
 
@@ -456,6 +481,28 @@ export const ChangeLearningTestVisibilityDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   ChangeLearningTestVisibilityMutation,
   ChangeLearningTestVisibilityMutationVariables
+>
+export const LearningOwnedTopicsDocument = new TypedDocumentString(`
+    query LearningOwnedTopics($page: Int!, $pageSize: Int!) {
+  learningOwnedTopics(page: $page, pageSize: $pageSize) {
+    items {
+      topicId
+      title
+      description
+      englishLevel
+      visibility
+      publishedAt
+      updatedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningOwnedTopicsQuery,
+  LearningOwnedTopicsQueryVariables
 >
 export const IssueLearningTestOpeningTicketDocument = new TypedDocumentString(`
     mutation IssueLearningTestOpeningTicket($testId: ID!) {

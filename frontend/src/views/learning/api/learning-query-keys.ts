@@ -1,6 +1,8 @@
 import type { LearningTestCopySourcesQueryVariables } from './generated/graphql'
 
 export const learningQueryKeys = {
+  ownedTopics: (actorId: string, page: number) =>
+    ['learning-owned-topics', actorId, page] as const,
   topicDraft: (actorId: string | null, topicId: string) =>
     ['learning-topic-draft', actorId, topicId] as const,
   copySources: (

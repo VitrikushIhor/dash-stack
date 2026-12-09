@@ -16,6 +16,9 @@ export function LearningTestsPage() {
         <Button asChild variant='outline'>
           <Link href='/learning/topics/new'>Create a topic</Link>
         </Button>
+        <Button asChild variant='outline'>
+          <Link href='/learning/topics/mine'>My topics</Link>
+        </Button>
       </div>
     </main>
   )
