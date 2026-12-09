@@ -1,18 +1,12 @@
-import { PrismaService } from 'nestjs-prisma';
 import { LearningExpiredAttemptCleanupService } from '../../../infrastructure/maintenance/learning-expired-attempt-cleanup.service';
+import { createLearningCleanupSqlMocks } from './learning-cleanup-sql-mocks';
 
 describe('LearningExpiredAttemptCleanupService', () => {
-  const queryRaw = jest.fn<
-    Promise<Array<{ backlog: boolean }>>,
-    [TemplateStringsArray, ...unknown[]]
-  >();
-  const executeRaw = jest.fn<Promise<number>, [TemplateStringsArray, ...unknown[]]>();
-  const prisma = { $queryRaw: queryRaw, $executeRaw: executeRaw } as unknown as PrismaService;
+  const { prisma, queryRaw, executeRaw, reset } = createLearningCleanupSqlMocks();
   const now = new Date(Date.now() - 1_000);
 
   beforeEach(() => {
-    queryRaw.mockReset();
-    executeRaw.mockReset();
+    reset();
   });
 
   it('should_delete_only_expired_attempts_with_expired_openings_in_a_bounded_batch', async () => {

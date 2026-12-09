@@ -5,6 +5,11 @@ import {
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
 import { LearningAttemptRetentionService } from '../../infrastructure/maintenance/learning-attempt-retention.service';
+import {
+  createLearningTestFixture,
+  deleteLearningTestFixture,
+  type LearningTestFixtureIds,
+} from './learning-test-fixture';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error('LEARNING_TEST_DATABASE_URL is required');
@@ -25,6 +30,10 @@ describe('Learning attempt retention PostgreSQL', () => {
   let testId: string;
   let versionId: string;
 
+  function fixtureIds(): LearningTestFixtureIds {
+    return { ownerId, learnerId, testId, versionId };
+  }
+
   beforeAll(async () => {
     database = await createIsolatedPostgres(databaseUrl);
     prisma = database.prisma;
@@ -38,35 +47,11 @@ describe('Learning attempt retention PostgreSQL', () => {
     learnerId = randomUUID();
     testId = randomUUID();
     versionId = randomUUID();
-
-    await prisma.user.createMany({
-      data: [
-        { id: ownerId, email: `${ownerId}@example.test` },
-        { id: learnerId, email: `${learnerId}@example.test` },
-      ],
-    });
-    await prisma.learningLineage.create({ data: { id: testId, rootId: testId } });
-    await prisma.learningTest.create({
-      data: { id: testId, ownerUserId: ownerId, lineageId: testId, visibility: 'PUBLIC' },
-    });
-    await prisma.learningTestVersion.create({
-      data: {
-        id: versionId,
-        testId,
-        versionNumber: 1,
-        scoringVersion: 1,
-        maxPoints: 1,
-      },
-    });
+    await createLearningTestFixture(prisma, fixtureIds());
   });
 
   afterEach(async () => {
-    await prisma.learningAttempt.deleteMany({ where: { testId } });
-    await prisma.learningOpening.deleteMany({ where: { testId } });
-    await prisma.learningTestVersion.deleteMany({ where: { testId } });
-    await prisma.learningTest.deleteMany({ where: { id: testId } });
-    await prisma.learningLineage.deleteMany({ where: { id: testId } });
-    await prisma.user.deleteMany({ where: { id: { in: [ownerId, learnerId] } } });
+    await deleteLearningTestFixture(prisma, fixtureIds());
   });
 
   async function createAttempt(erased: boolean): Promise<string> {
