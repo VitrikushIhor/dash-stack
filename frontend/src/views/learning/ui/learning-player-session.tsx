@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
+import { getFileUrl } from '@/shared/api'
+import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/core/avatar'
 import { Button } from '@/shared/ui/core/button'
 import { ErrorFallback } from '@/shared/ui/error-state'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
@@ -47,6 +49,8 @@ export function LearningPlayerSession({
     clearAnswers,
     viewLatest,
   } = useLearningPlayer(testId, session, confirmation.request)
+  const sourceAttribution = opened?.sourceAttribution
+  const avatarUrl = getFileUrl(sourceAttribution?.avatarKey)
   if (isOpening) return <LearningPlayerSkeleton />
   if (openingError && !opened)
     return (
@@ -96,6 +100,22 @@ export function LearningPlayerSession({
           <p className='text-muted-foreground mt-2'>
             {opened.content.description}
           </p>
+        )}
+        {!accessDenied && sourceAttribution && (
+          <div className='text-muted-foreground mt-4 flex items-center gap-2 text-sm'>
+            <Avatar className='size-7' aria-hidden='true'>
+              {avatarUrl ? <AvatarImage src={avatarUrl} alt='' /> : null}
+              <AvatarFallback>
+                {sourceAttribution.displayName.slice(0, 1).toUpperCase() || 'L'}
+              </AvatarFallback>
+            </Avatar>
+            <span>
+              Created by{' '}
+              <span className='text-foreground font-medium'>
+                {sourceAttribution.displayName}
+              </span>
+            </span>
+          </div>
         )}
       </header>
       {openingError && (

@@ -25,6 +25,7 @@ type OpenedTest = {
   openingCapability: string | null
   expiresAt: string
   content: LearningPlayerContent
+  sourceAttribution: { displayName: string; avatarKey: string | null }
 }
 
 const mocks = vi.hoisted(() => ({
@@ -179,6 +180,7 @@ describe('LearningPlayer', () => {
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content: playerContent,
+      sourceAttribution: { displayName: 'Learning author', avatarKey: null },
     })
     mocks.issueSubmissionTicket.mockResolvedValue({
       ticket: 'submission-ticket',
@@ -186,6 +188,39 @@ describe('LearningPlayer', () => {
     mocks.submitTest
       .mockRejectedValueOnce(new Error('Connection lost'))
       .mockResolvedValueOnce(submittedResult)
+  })
+
+  it('should_render_the_source_author_and_avatar_fallback', async () => {
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: playerContent,
+      sourceAttribution: {
+        displayName: 'Ada Author',
+        avatarKey: 'avatars/ada.webp',
+      },
+    })
+
+    renderPlayer()
+
+    expect(await screen.findByText('Ada Author')).toBeInTheDocument()
+    expect(screen.getByText('Created by')).toBeInTheDocument()
+  })
+
+  it('should_show_deleted_user_without_an_avatar', async () => {
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: playerContent,
+      sourceAttribution: { displayName: 'Deleted user', avatarKey: null },
+    })
+
+    const { container } = renderPlayer()
+
+    expect(await screen.findByText('Deleted user')).toBeInTheDocument()
+    expect(container.querySelector('img')).not.toBeInTheDocument()
   })
 
   afterEach(() => {
@@ -244,6 +279,7 @@ describe('LearningPlayer', () => {
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content: multipleChoiceContent,
+      sourceAttribution: { displayName: 'Learning author', avatarKey: null },
     })
     mocks.submitTest.mockReset().mockResolvedValue({
       ...submittedResult,
@@ -303,6 +339,7 @@ describe('LearningPlayer', () => {
       openingCapability: 'guest-opening-capability',
       expiresAt: openingExpiry,
       content: playerContent,
+      sourceAttribution: { displayName: 'Learning author', avatarKey: null },
     })
     mocks.submitTest
       .mockReset()
@@ -358,6 +395,7 @@ describe('LearningPlayer', () => {
         openingCapability: 'guest-secret',
         expiresAt,
         content: playerContent,
+        sourceAttribution: { displayName: 'Learning author', avatarKey: null },
       })
     })
     expect(
@@ -379,6 +417,7 @@ describe('LearningPlayer', () => {
         openingCapability: 'guest-opening-capability',
         expiresAt,
         content: playerContent,
+        sourceAttribution: { displayName: 'Learning author', avatarKey: null },
       })
     mocks.issueOpeningTicket
       .mockReset()

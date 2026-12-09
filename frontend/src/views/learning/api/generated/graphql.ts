@@ -123,6 +123,7 @@ export type OpenLearningTestMutation = {
     openingCapability: string | null
     expiresAt: string
     content: unknown
+    sourceAttribution: { displayName: string; avatarKey: string | null }
   }
 }
 
@@ -472,6 +473,10 @@ export const OpenLearningTestDocument = new TypedDocumentString(`
     openingId
     openingCapability
     expiresAt
+    sourceAttribution {
+      displayName
+      avatarKey
+    }
     content
   }
 }
