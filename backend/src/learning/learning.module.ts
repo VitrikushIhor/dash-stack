@@ -26,6 +26,7 @@ import { LearningTestResolver } from './presentation/graphql/learning-test.resol
 import { LearningAttemptRetentionService } from './infrastructure/maintenance/learning-attempt-retention.service';
 import { LearningExpiredReceiptCleanupService } from './infrastructure/maintenance/learning-expired-receipt-cleanup.service';
 import { LearningExpiredAttemptCleanupService } from './infrastructure/maintenance/learning-expired-attempt-cleanup.service';
+import { LearningExpiredOpeningCleanupService } from './infrastructure/maintenance/learning-expired-opening-cleanup.service';
 import { LearningTopicResolver } from './presentation/graphql/learning-topic.resolver';
 import { PrismaLearningTopicCreationRepository } from './infrastructure/persistence/prisma-learning-topic-creation.repository';
 import { PrismaLearningTopicDraftReader } from './infrastructure/persistence/prisma-learning-topic-draft.reader';
@@ -111,6 +112,7 @@ import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete
     LearningAttemptRetentionService,
     LearningExpiredReceiptCleanupService,
     LearningExpiredAttemptCleanupService,
+    LearningExpiredOpeningCleanupService,
     {
       provide: PrismaLearningTestSubmissionRepository,
       useFactory: (prisma: PrismaService, tickets: LearningOperationTicketService) =>
