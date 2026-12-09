@@ -9,6 +9,9 @@ export type Incremental<T> =
       [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never
     }
 
+export type LearningPlatformRole =
+  'MODERATOR' | 'PLATFORM_ADMIN' | 'SENIOR_MODERATOR'
+
 export type LearningTestCopySnapshot = 'DRAFT' | 'PUBLISHED'
 
 export type LearningTestCopySourceEnglishLevelFilter =
@@ -126,6 +129,58 @@ export type LearningOwnedTopicsQuery = {
       updatedAt: string
       pageOpenCount: number
     }>
+  }
+}
+
+export type LearningPlatformRoleAssignmentsQueryVariables = Exact<{
+  first: number
+  afterUserId?: string | null | undefined
+}>
+
+export type LearningPlatformRoleAssignmentsQuery = {
+  learningPlatformRoleAssignments: {
+    endCursor: string | null
+    hasNextPage: boolean
+    assignments: Array<{
+      userId: string
+      role: LearningPlatformRole
+      revision: number
+    }>
+  }
+}
+
+export type ChangeLearningPlatformRoleMutationVariables = Exact<{
+  targetUserId: string
+  role: LearningPlatformRole
+  expectedRevision?: number | null | undefined
+  reason: string
+  confirmation: string
+  idempotencyKey: string
+}>
+
+export type ChangeLearningPlatformRoleMutation = {
+  changeLearningPlatformRole: {
+    targetUserId: string
+    role: LearningPlatformRole | null
+    revision: number | null
+    changed: boolean
+  }
+}
+
+export type RevokeLearningPlatformRoleMutationVariables = Exact<{
+  targetUserId: string
+  expectedRevision: number
+  reason: string
+  confirmation: string
+  idempotencyKey: string
+}>
+
+export type RevokeLearningPlatformRoleMutation = {
+  revokeLearningPlatformRole: {
+    targetUserId: string
+    role: LearningPlatformRole | null
+    revision: number | null
+    changed: boolean
   }
 }
 
@@ -503,6 +558,61 @@ export const LearningOwnedTopicsDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LearningOwnedTopicsQuery,
   LearningOwnedTopicsQueryVariables
+>
+export const LearningPlatformRoleAssignmentsDocument = new TypedDocumentString(`
+    query LearningPlatformRoleAssignments($first: Int!, $afterUserId: ID) {
+  learningPlatformRoleAssignments(first: $first, afterUserId: $afterUserId) {
+    assignments {
+      userId
+      role
+      revision
+    }
+    endCursor
+    hasNextPage
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningPlatformRoleAssignmentsQuery,
+  LearningPlatformRoleAssignmentsQueryVariables
+>
+export const ChangeLearningPlatformRoleDocument = new TypedDocumentString(`
+    mutation ChangeLearningPlatformRole($targetUserId: ID!, $role: LearningPlatformRole!, $expectedRevision: Int, $reason: String!, $confirmation: String!, $idempotencyKey: String!) {
+  changeLearningPlatformRole(
+    targetUserId: $targetUserId
+    role: $role
+    expectedRevision: $expectedRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetUserId
+    role
+    revision
+    changed
+  }
+}
+    `) as unknown as TypedDocumentString<
+  ChangeLearningPlatformRoleMutation,
+  ChangeLearningPlatformRoleMutationVariables
+>
+export const RevokeLearningPlatformRoleDocument = new TypedDocumentString(`
+    mutation RevokeLearningPlatformRole($targetUserId: ID!, $expectedRevision: Int!, $reason: String!, $confirmation: String!, $idempotencyKey: String!) {
+  revokeLearningPlatformRole(
+    targetUserId: $targetUserId
+    expectedRevision: $expectedRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetUserId
+    role
+    revision
+    changed
+  }
+}
+    `) as unknown as TypedDocumentString<
+  RevokeLearningPlatformRoleMutation,
+  RevokeLearningPlatformRoleMutationVariables
 >
 export const IssueLearningTestOpeningTicketDocument = new TypedDocumentString(`
     mutation IssueLearningTestOpeningTicket($testId: ID!) {
