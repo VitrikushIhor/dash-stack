@@ -1,7 +1,6 @@
 'use client'
 
 import { Button } from '@/shared/ui/core/button'
-import { Input } from '@/shared/ui/core/input'
 import {
   Select,
   SelectContent,
@@ -17,6 +16,10 @@ import {
 import { createMatchingPlaceholderValue } from '../../model/learning-matching-options'
 import { removeMatchingElement } from '../../model/learning-question-editing'
 import { moveLearningItem } from '../../model/move-learning-item'
+import {
+  LearningFormattedLabel,
+  LearningLabelEditor,
+} from './learning-label-editor'
 
 type MatchingQuestion = Extract<LearningQuestion, { kind: 'MATCHING' }>
 type MatchingSide = 'left' | 'right'
@@ -70,11 +73,10 @@ function MatchingSideFields({
           key={element.elementId}
           className='flex flex-wrap items-center gap-2'
         >
-          <Input
-            className='min-w-40 flex-1'
-            aria-label={`${side === 'left' ? 'Left' : 'Right'} item ${index + 1}`}
-            value={textFromDocument(element.label)}
-            onChange={(event) =>
+          <LearningLabelEditor
+            ariaLabel={`${side === 'left' ? 'Left' : 'Right'} item ${index + 1}`}
+            label={element.label}
+            onChange={(label) =>
               onChange((current) =>
                 current.kind === 'MATCHING'
                   ? {
@@ -85,7 +87,7 @@ function MatchingSideFields({
                           candidate.elementId === element.elementId
                             ? {
                                 ...candidate,
-                                label: documentFromText(event.target.value),
+                                label,
                               }
                             : candidate
                         ),
@@ -266,7 +268,9 @@ function MatchingPairFields({
                       currentPair?.rightId !== rightElement.elementId
                     }
                   >
-                    {textFromDocument(rightElement.label) || 'Empty right item'}
+                    <LearningFormattedLabel label={rightElement.label} />
+                    {!textFromDocument(rightElement.label) &&
+                      'Empty right item'}
                   </SelectItem>
                 ))}
               </SelectContent>

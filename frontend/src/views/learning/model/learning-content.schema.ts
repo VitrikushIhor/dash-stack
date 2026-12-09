@@ -20,6 +20,43 @@ const documentSchema = z
   })
   .strict()
 
+const learningLabelMarkSchema = z
+  .object({
+    type: z.enum(['bold', 'italic', 'underline']),
+  })
+  .strict()
+const learningLabelTextNodeSchema = z
+  .object({
+    type: z.literal('text'),
+    text: z.string(),
+    marks: z.array(learningLabelMarkSchema).max(3).optional(),
+  })
+  .strict()
+  .superRefine((node, context) => {
+    const marks = node.marks?.map(({ type }) => type) ?? []
+    if (new Set(marks).size !== marks.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['marks'],
+        message: 'Learning label marks must be unique.',
+      })
+    }
+  })
+const learningLabelDocumentSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    type: z.literal('doc'),
+    content: z.array(
+      z
+        .object({
+          type: z.literal('paragraph'),
+          content: z.array(learningLabelTextNodeSchema),
+        })
+        .strict()
+    ),
+  })
+  .strict()
+
 const gapNodeSchema = z
   .object({ type: z.literal('gap'), gapId: z.string().min(1) })
   .strict()
@@ -206,7 +243,7 @@ const gapsQuestionSchema = z
   .strict()
 
 const matchingElementSchema = z
-  .object({ elementId: z.string().min(1), label: documentSchema })
+  .object({ elementId: z.string().min(1), label: learningLabelDocumentSchema })
   .strict()
 const matchingElementsSchema = z.array(matchingElementSchema).max(20)
 const matchingPairSchema = z
@@ -857,5 +894,7 @@ export type LearningPlayerContent = z.infer<typeof playerContentSchema>
 export type LearningResult = z.infer<typeof learningResultSchema>
 
 export type LearningDocument = z.infer<typeof documentSchema>
+export type LearningLabelDocument = z.infer<typeof learningLabelDocumentSchema>
+export type LearningLabelMark = z.infer<typeof learningLabelMarkSchema>
 export type GapLearningDocument = z.infer<typeof gapPromptSchema>
 export type GapPromptParagraph = z.infer<typeof gapPromptParagraphSchema>

@@ -3,6 +3,7 @@ import {
   renderGapPrompt,
   textFromDocument,
 } from '../model/learning-content'
+import { LearningFormattedLabel } from './learning-question-editor-fields/learning-label-editor'
 
 export function LearningTestResult({ result }: { result: LearningResult }) {
   const percentage = result.score.percentage
@@ -257,17 +258,22 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                                 : 'text-destructive'
                             }
                           >
-                            {textFromDocument(leftElement.label)} →{' '}
-                            {selectedLabel
-                              ? textFromDocument(selectedLabel)
-                              : 'No answer'}{' '}
+                            <LearningFormattedLabel label={leftElement.label} />{' '}
+                            →{' '}
+                            {selectedLabel ? (
+                              <LearningFormattedLabel label={selectedLabel} />
+                            ) : (
+                              'No answer'
+                            )}{' '}
                             · {pair.isCorrect ? 'Correct' : 'Incorrect'}
                           </p>
                           <p className='whitespace-pre-wrap'>
                             Correct match:{' '}
-                            {correctLabel
-                              ? textFromDocument(correctLabel)
-                              : 'Unavailable'}
+                            {correctLabel ? (
+                              <LearningFormattedLabel label={correctLabel} />
+                            ) : (
+                              'Unavailable'
+                            )}
                           </p>
                         </div>
                       )

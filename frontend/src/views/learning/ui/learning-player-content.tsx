@@ -27,6 +27,7 @@ import {
   readGapAnswerValues,
   readMatchingAnswerValues,
 } from '../model/learning-text-answer'
+import { LearningFormattedLabel } from './learning-question-editor-fields/learning-label-editor'
 
 const UNANSWERED_MATCHING_PAIR = '__unanswered__'
 
@@ -201,7 +202,10 @@ export function LearningPlayerContent({
                             className='grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center'
                           >
                             <p className='font-normal'>
-                              {index + 1}. {textFromDocument(leftElement.label)}
+                              {index + 1}.{' '}
+                              <LearningFormattedLabel
+                                label={leftElement.label}
+                              />
                             </p>
                             <Select
                               value={
@@ -239,7 +243,9 @@ export function LearningPlayerContent({
                                       rightElement.elementId
                                     )}
                                   >
-                                    {textFromDocument(rightElement.label)}
+                                    <LearningFormattedLabel
+                                      label={rightElement.label}
+                                    />
                                   </SelectItem>
                                 ))}
                               </SelectContent>

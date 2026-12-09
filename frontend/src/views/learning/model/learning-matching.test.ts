@@ -113,6 +113,94 @@ describe('Learning MATCHING content', () => {
     expect(learningDraftSchema.safeParse(draft).success).toBe(true)
   })
 
+  it('should_accept_only_inline_text_marks_on_matching_labels', () => {
+    const question = matchingQuestion()
+    const markedQuestion = {
+      ...question,
+      configuration: {
+        ...question.configuration,
+        left: [
+          {
+            ...question.configuration.left[0]!,
+            label: {
+              schemaVersion: 1,
+              type: 'doc',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [
+                    {
+                      type: 'text',
+                      text: 'bold italic underline',
+                      marks: [
+                        { type: 'bold' },
+                        { type: 'italic' },
+                        { type: 'underline' },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+          question.configuration.left[1]!,
+        ],
+      },
+    }
+    const draft = {
+      ...createEmptyDraft(),
+      groups: [
+        {
+          ...createEmptyDraft().groups[0]!,
+          questions: [markedQuestion],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(draft).success).toBe(true)
+    expect(
+      learningDraftSchema.safeParse({
+        ...draft,
+        groups: [
+          {
+            ...draft.groups[0]!,
+            questions: [
+              {
+                ...markedQuestion,
+                configuration: {
+                  ...markedQuestion.configuration,
+                  left: [
+                    {
+                      ...markedQuestion.configuration.left[0]!,
+                      label: {
+                        ...markedQuestion.configuration.left[0]!.label,
+                        content: [
+                          {
+                            type: 'paragraph',
+                            content: [
+                              {
+                                type: 'text',
+                                text: 'linked',
+                                marks: [
+                                  { type: 'link', href: 'https://example.com' },
+                                ],
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                    },
+                    markedQuestion.configuration.left[1]!,
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false)
+  })
+
   it('should_reject_unknown_or_reused_matching_ids_in_a_draft', () => {
     const invalidQuestion = {
       ...matchingQuestion(),

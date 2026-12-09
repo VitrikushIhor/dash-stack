@@ -4,6 +4,7 @@ import type {
   LearningDocument,
   LearningDraft,
   LearningGroup,
+  LearningLabelDocument,
   LearningQuestion,
 } from './learning-content.schema'
 
@@ -16,6 +17,8 @@ export type {
   LearningPlayerContent,
   LearningResult,
   LearningDocument,
+  LearningLabelDocument,
+  LearningLabelMark,
   GapLearningDocument,
   GapPromptParagraph,
 } from './learning-content.schema'
@@ -43,7 +46,7 @@ export function documentFromText(value: string) {
 }
 
 export function textFromDocument(
-  document: LearningDocument | GapLearningDocument
+  document: LearningDocument | LearningLabelDocument | GapLearningDocument
 ): string {
   return gapPromptParagraphs(document)
     .map((paragraph) =>
@@ -55,7 +58,7 @@ export function textFromDocument(
 }
 
 export function visibleTextFromDocument(
-  document: LearningDocument | GapLearningDocument
+  document: LearningDocument | LearningLabelDocument | GapLearningDocument
 ): string {
   return gapPromptParagraphs(document)
     .map((paragraph) =>
@@ -105,7 +108,9 @@ function renderGapParagraph(
     .join('')
 }
 
-function gapPromptParagraphs(document: GapLearningDocument | LearningDocument) {
+function gapPromptParagraphs(
+  document: GapLearningDocument | LearningDocument | LearningLabelDocument
+) {
   return document.content.flatMap((block) =>
     block.type === 'paragraph'
       ? [block]
