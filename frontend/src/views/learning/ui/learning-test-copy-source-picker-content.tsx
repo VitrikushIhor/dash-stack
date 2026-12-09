@@ -225,20 +225,20 @@ export function TopicExerciseList({
               key={exercise.testId}
               className='flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between'
             >
-              <span>
-                {exercise.title?.trim() || 'Untitled exercise'}
+              <div className='flex flex-wrap items-center gap-2'>
+                <span>{exercise.title?.trim() || 'Untitled exercise'}</span>
                 {exercise.publishedPosition !== null && (
-                  <span className='text-muted-foreground ml-2 text-sm'>
+                  <span className='text-muted-foreground text-sm'>
                     Published
                   </span>
                 )}
                 {exercise.draftPosition === null &&
                   exercise.publishedPosition !== null && (
-                    <span className='text-muted-foreground ml-2 text-sm'>
+                    <span className='text-muted-foreground text-sm'>
                       Not in the current draft
                     </span>
                   )}
-              </span>
+              </div>
               {exercise.draftPosition !== null && (
                 <Button
                   type='button'
