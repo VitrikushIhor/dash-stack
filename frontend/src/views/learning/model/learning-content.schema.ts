@@ -6,6 +6,44 @@ import {
   isPersistableTextAnswer,
 } from './learning-text-answer'
 
+export const LEARNING_DOCUMENT_LIMITS = {
+  MAX_SERIALIZED_SIZE_BYTES: 1_048_576,
+  MAX_NODES: 10_000,
+} as const
+
+function learningDocumentLimitMessages(
+  document: unknown,
+  nodeCount: number
+): string[] {
+  if (nodeCount > LEARNING_DOCUMENT_LIMITS.MAX_NODES) {
+    return [
+      `Learning documents may contain at most ${LEARNING_DOCUMENT_LIMITS.MAX_NODES} nodes.`,
+    ]
+  }
+  const serializedByteLength = new TextEncoder().encode(
+    JSON.stringify(document)
+  ).byteLength
+  if (
+    serializedByteLength > LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES
+  ) {
+    return [
+      `Learning documents may not exceed ${LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES} serialized bytes.`,
+    ]
+  }
+  return []
+}
+
+function countParagraphDocumentNodes(
+  paragraphs: readonly { content: readonly unknown[] }[]
+): number {
+  let nodeCount = 1
+  for (const paragraph of paragraphs) {
+    nodeCount += 1 + paragraph.content.length
+    if (nodeCount > LEARNING_DOCUMENT_LIMITS.MAX_NODES) return nodeCount
+  }
+  return nodeCount
+}
+
 const textNodeSchema = z
   .object({ type: z.literal('text'), text: z.string() })
   .strict()
@@ -19,6 +57,12 @@ const documentSchema = z
     content: z.array(paragraphSchema),
   })
   .strict()
+  .superRefine((document, context) => {
+    const nodeCount = countParagraphDocumentNodes(document.content)
+    for (const message of learningDocumentLimitMessages(document, nodeCount)) {
+      context.addIssue({ code: 'custom', message })
+    }
+  })
 
 const learningLabelMarkSchema = z
   .object({
@@ -42,10 +86,6 @@ const learningLabelTextNodeSchema = z
       })
     }
   })
-export const LEARNING_LABEL_DOCUMENT_LIMITS = {
-  MAX_SERIALIZED_SIZE_BYTES: 1_048_576,
-  MAX_NODES: 10_000,
-} as const
 const learningLabelDocumentSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -61,30 +101,9 @@ const learningLabelDocumentSchema = z
   })
   .strict()
   .superRefine((document, context) => {
-    const nodeCount =
-      1 +
-      document.content.reduce(
-        (count, paragraph) => count + 1 + paragraph.content.length,
-        0
-      )
-    if (nodeCount > LEARNING_LABEL_DOCUMENT_LIMITS.MAX_NODES) {
-      context.addIssue({
-        code: 'custom',
-        message: `Learning label documents may contain at most ${LEARNING_LABEL_DOCUMENT_LIMITS.MAX_NODES} nodes.`,
-      })
-    }
-
-    const serializedByteLength = new TextEncoder().encode(
-      JSON.stringify(document)
-    ).byteLength
-    if (
-      serializedByteLength >
-      LEARNING_LABEL_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message: `Learning label documents may not exceed ${LEARNING_LABEL_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES} serialized bytes.`,
-      })
+    const nodeCount = countParagraphDocumentNodes(document.content)
+    for (const message of learningDocumentLimitMessages(document, nodeCount)) {
+      context.addIssue({ code: 'custom', message })
     }
   })
 
@@ -124,6 +143,29 @@ const gapPromptSchema = z
     content: z.array(gapPromptBlockSchema),
   })
   .strict()
+  .superRefine((prompt, context) => {
+    let nodeCount = 1
+    countBlocks: for (const block of prompt.content) {
+      if (block.type === 'paragraph') {
+        nodeCount += 1 + block.content.length
+        if (nodeCount > LEARNING_DOCUMENT_LIMITS.MAX_NODES) break
+        continue
+      }
+      nodeCount += 1
+      if (nodeCount > LEARNING_DOCUMENT_LIMITS.MAX_NODES) break
+      for (const item of block.content) {
+        nodeCount += 1
+        if (nodeCount > LEARNING_DOCUMENT_LIMITS.MAX_NODES) break countBlocks
+        for (const paragraph of item.content) {
+          nodeCount += 1 + paragraph.content.length
+          if (nodeCount > LEARNING_DOCUMENT_LIMITS.MAX_NODES) break countBlocks
+        }
+      }
+    }
+    for (const message of learningDocumentLimitMessages(prompt, nodeCount)) {
+      context.addIssue({ code: 'custom', message })
+    }
+  })
 
 function gapPromptParagraphs(
   prompt: z.infer<typeof gapPromptSchema>

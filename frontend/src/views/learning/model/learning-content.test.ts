@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   createEmptyDraft,
+  createEmptyGapsQuestion,
   createEmptyMultipleChoiceQuestion,
   createEmptyTextQuestion,
   documentFromText,
   duplicateQuestion,
 } from './learning-content'
 import {
-  LEARNING_LABEL_DOCUMENT_LIMITS,
+  LEARNING_DOCUMENT_LIMITS,
   learningDraftSchema,
   learningResultSchema,
   playerContentSchema,
@@ -272,7 +273,7 @@ describe('Learning test content', () => {
     })
     const sizeBoundaryLabel = labelWithText(
       'a'.repeat(
-        LEARNING_LABEL_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES -
+        LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES -
           new TextEncoder().encode(JSON.stringify(labelWithText(''))).byteLength
       )
     )
@@ -290,12 +291,231 @@ describe('Learning test content', () => {
 
     expect(
       new TextEncoder().encode(JSON.stringify(sizeBoundaryLabel)).byteLength
-    ).toBe(LEARNING_LABEL_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES)
+    ).toBe(LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES)
     expect(
       learningDraftSchema.safeParse(draftWithLabel(sizeBoundaryLabel)).success
     ).toBe(true)
     expect(
       learningDraftSchema.safeParse(draftWithLabel(nodeBoundaryLabel)).success
+    ).toBe(true)
+  })
+
+  it('should_reject_regular_documents_over_backend_byte_limit', () => {
+    const draft = createEmptyDraft()
+    const question = draft.groups[0]?.questions[0]
+    if (!question || question.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a single-choice question')
+    const oversizedPrompt = documentFromText('a'.repeat(1_048_576))
+    const oversizedDraft = {
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [{ ...question, prompt: oversizedPrompt }],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(oversizedDraft).success).toBe(false)
+  })
+
+  it('should_reject_regular_documents_over_backend_node_limit', () => {
+    const draft = createEmptyDraft()
+    const question = draft.groups[0]?.questions[0]
+    if (!question || question.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a single-choice question')
+    const oversizedPrompt = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: Array.from({ length: 5_000 }, () => ({
+        type: 'paragraph' as const,
+        content: [{ type: 'text' as const, text: 'a' }],
+      })),
+    }
+    const oversizedDraft = {
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [{ ...question, prompt: oversizedPrompt }],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(oversizedDraft).success).toBe(false)
+  })
+
+  it('should_reject_gap_prompts_over_backend_byte_limit', () => {
+    const draft = createEmptyDraft()
+    const question = createEmptyGapsQuestion()
+    const oversizedPrompt = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text: 'a'.repeat(1_048_576) }],
+        },
+      ],
+    }
+    const oversizedDraft = {
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [{ ...question, prompt: oversizedPrompt }],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(oversizedDraft).success).toBe(false)
+  })
+
+  it('should_reject_gap_prompts_over_backend_node_limit_in_nested_lists', () => {
+    const draft = createEmptyDraft()
+    const question = createEmptyGapsQuestion()
+    const oversizedPrompt = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'bulletList' as const,
+          content: Array.from({ length: 2_000 }, () => ({
+            type: 'listItem' as const,
+            content: [
+              {
+                type: 'paragraph' as const,
+                content: [{ type: 'text' as const, text: 'a' }],
+              },
+              {
+                type: 'paragraph' as const,
+                content: [{ type: 'text' as const, text: 'b' }],
+              },
+            ],
+          })),
+        },
+      ],
+    }
+    const oversizedDraft = {
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [{ ...question, prompt: oversizedPrompt }],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(oversizedDraft).success).toBe(false)
+  })
+
+  it('should_accept_regular_documents_at_backend_document_limits', () => {
+    const draft = createEmptyDraft()
+    const question = draft.groups[0]?.questions[0]
+    if (!question || question.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a single-choice question')
+    const draftWithPrompt = (prompt: typeof question.prompt) => ({
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [{ ...question, prompt }],
+        },
+      ],
+    })
+    const documentWithText = (text: string) => ({
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text }],
+        },
+      ],
+    })
+    const sizeBoundaryDocument = documentWithText(
+      'a'.repeat(
+        LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES -
+          new TextEncoder().encode(JSON.stringify(documentWithText('')))
+            .byteLength
+      )
+    )
+    const nodeBoundaryDocument = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        ...Array.from({ length: 4_999 }, () => ({
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text: 'a' }],
+        })),
+        { type: 'paragraph' as const, content: [] },
+      ],
+    }
+
+    expect(
+      new TextEncoder().encode(JSON.stringify(sizeBoundaryDocument)).byteLength
+    ).toBe(LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES)
+    expect(
+      learningDraftSchema.safeParse(draftWithPrompt(sizeBoundaryDocument))
+        .success
+    ).toBe(true)
+    expect(
+      learningDraftSchema.safeParse(draftWithPrompt(nodeBoundaryDocument))
+        .success
+    ).toBe(true)
+  })
+
+  it('should_accept_gap_prompts_at_backend_document_limits', () => {
+    const draft = createEmptyDraft()
+    const question = createEmptyGapsQuestion()
+    const draftWithPrompt = (prompt: typeof question.prompt) => ({
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [{ ...question, prompt }],
+        },
+      ],
+    })
+    const documentWithText = (text: string) => ({
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text }],
+        },
+      ],
+    })
+    const sizeBoundaryDocument = documentWithText(
+      'a'.repeat(
+        LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES -
+          new TextEncoder().encode(JSON.stringify(documentWithText('')))
+            .byteLength
+      )
+    )
+    const nodeBoundaryDocument = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        ...Array.from({ length: 4_999 }, () => ({
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text: 'a' }],
+        })),
+        { type: 'paragraph' as const, content: [] },
+      ],
+    }
+
+    expect(
+      new TextEncoder().encode(JSON.stringify(sizeBoundaryDocument)).byteLength
+    ).toBe(LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES)
+    expect(
+      learningDraftSchema.safeParse(draftWithPrompt(sizeBoundaryDocument))
+        .success
+    ).toBe(true)
+    expect(
+      learningDraftSchema.safeParse(draftWithPrompt(nodeBoundaryDocument))
+        .success
     ).toBe(true)
   })
 
