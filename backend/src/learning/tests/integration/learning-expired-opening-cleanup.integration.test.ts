@@ -6,6 +6,11 @@ import {
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import { LearningExpiredOpeningCleanupService } from '../../infrastructure/maintenance/learning-expired-opening-cleanup.service';
+import {
+  createLearningTestFixture,
+  deleteLearningTestFixture,
+  type LearningTestFixtureIds,
+} from './learning-test-fixture';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Expired opening cleanup');
 
@@ -17,6 +22,10 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
   let learnerId: string;
   let testId: string;
   let versionId: string;
+
+  function fixtureIds(): LearningTestFixtureIds {
+    return { ownerId, learnerId, testId, versionId };
+  }
 
   beforeAll(async () => {
     database = await createIsolatedPostgres(databaseUrl);
@@ -31,35 +40,11 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
     learnerId = randomUUID();
     testId = randomUUID();
     versionId = randomUUID();
-
-    await prisma.user.createMany({
-      data: [
-        { id: ownerId, email: `${ownerId}@example.test` },
-        { id: learnerId, email: `${learnerId}@example.test` },
-      ],
-    });
-    await prisma.learningLineage.create({ data: { id: testId, rootId: testId } });
-    await prisma.learningTest.create({
-      data: { id: testId, ownerUserId: ownerId, lineageId: testId, visibility: 'PUBLIC' },
-    });
-    await prisma.learningTestVersion.create({
-      data: {
-        id: versionId,
-        testId,
-        versionNumber: 1,
-        scoringVersion: 1,
-        maxPoints: 1,
-      },
-    });
+    await createLearningTestFixture(prisma, fixtureIds());
   });
 
   afterEach(async () => {
-    await prisma.learningAttempt.deleteMany({ where: { testId } });
-    await prisma.learningOpening.deleteMany({ where: { testId } });
-    await prisma.learningTestVersion.deleteMany({ where: { testId } });
-    await prisma.learningTest.deleteMany({ where: { id: testId } });
-    await prisma.learningLineage.deleteMany({ where: { id: testId } });
-    await prisma.user.deleteMany({ where: { id: { in: [ownerId, learnerId] } } });
+    await deleteLearningTestFixture(prisma, fixtureIds());
   });
 
   async function createOpening(
@@ -139,9 +124,9 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
   });
 
   it('should_preserve_an_attempt_when_submission_holds_the_opening_lock', async () => {
+    const opening = await createOpening(new Date(Date.now() + 24 * 60 * 60 * 1_000), false);
     const submissionStartedAt = new Date();
-    const openingExpiresAt = new Date(submissionStartedAt.getTime() + 2_000);
-    const opening = await createOpening(openingExpiresAt, false);
+    const openingExpiresAt = new Date(submissionStartedAt.getTime() + 10_000);
     const attemptId = randomUUID();
     const attemptExpiresAt = new Date(submissionStartedAt.getTime() + 3 * 24 * 60 * 60 * 1_000);
 
@@ -153,6 +138,13 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
         FOR UPDATE
       `;
       expect(lockedOpenings).toHaveLength(1);
+      await tx.learningOpening.update({
+        where: { id: opening.openingId },
+        data: {
+          createdAt: new Date(openingExpiresAt.getTime() - 24 * 60 * 60 * 1_000),
+          expiresAt: openingExpiresAt,
+        },
+      });
       expect(Date.now()).toBeLessThan(openingExpiresAt.getTime());
 
       const waitForExpiryMs = openingExpiresAt.getTime() - Date.now() + 25;
