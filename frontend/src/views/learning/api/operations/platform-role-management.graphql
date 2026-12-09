@@ -1,0 +1,55 @@
+query LearningPlatformRoleAssignments($first: Int!, $afterUserId: ID) {
+  learningPlatformRoleAssignments(first: $first, afterUserId: $afterUserId) {
+    assignments {
+      userId
+      role
+      revision
+    }
+    endCursor
+    hasNextPage
+  }
+}
+
+mutation ChangeLearningPlatformRole(
+  $targetUserId: ID!
+  $role: LearningPlatformRole!
+  $expectedRevision: Int
+  $reason: String!
+  $confirmation: String!
+  $idempotencyKey: String!
+) {
+  changeLearningPlatformRole(
+    targetUserId: $targetUserId
+    role: $role
+    expectedRevision: $expectedRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetUserId
+    role
+    revision
+    changed
+  }
+}
+
+mutation RevokeLearningPlatformRole(
+  $targetUserId: ID!
+  $expectedRevision: Int!
+  $reason: String!
+  $confirmation: String!
+  $idempotencyKey: String!
+) {
+  revokeLearningPlatformRole(
+    targetUserId: $targetUserId
+    expectedRevision: $expectedRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetUserId
+    role
+    revision
+    changed
+  }
+}
