@@ -149,6 +149,82 @@ describe('Learning test opening PostgreSQL', () => {
     await expect(prisma.learningOpening.count({ where: { userId: learnerId } })).resolves.toBe(0);
   });
 
+  it('should_show_deleted_user_attribution_for_a_surviving_copy', async () => {
+    const copyOwnerId = randomUUID();
+    const copyTestId = randomUUID();
+    const copyLineageId = randomUUID();
+    await prisma.user.create({ data: { id: copyOwnerId, email: `${copyOwnerId}@example.test` } });
+    await prisma.learningLineage.create({
+      data: { id: copyLineageId, parentId: lineageId, rootId: lineageId },
+    });
+    await prisma.learningTest.create({
+      data: {
+        id: copyTestId,
+        ownerUserId: copyOwnerId,
+        lineageId: copyLineageId,
+        visibility: 'PUBLIC',
+      },
+    });
+    await prisma.learningTestDraft.create({ data: { testId: copyTestId } });
+    const draftRepository = new PrismaLearningTestDraftRepository(prisma);
+    const saved = await draftRepository.saveOwnedDraft({
+      testId: copyTestId,
+      actorUserId: copyOwnerId,
+      expectedRevision: 0,
+      content: content(),
+    });
+    const publicationRepository = new PrismaLearningTestPublicationRepository(prisma);
+    await publicationRepository.publishOwnedTest({
+      testId: copyTestId,
+      actorUserId: copyOwnerId,
+      expectedRevision: saved.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TEST', testId: copyTestId, revision: saved.revision },
+        copyOwnerId,
+      ),
+    });
+    await prisma.learningTest.update({ where: { id: copyTestId }, data: { visibility: 'PUBLIC' } });
+
+    const activeAuthor = await prisma.user.update({
+      where: { id: ownerId },
+      data: { firstName: 'Source', lastName: 'Author', avatar: 'avatars/source.png' },
+    });
+    const ticket = ticketPort.issueOpeningTicket(copyTestId).ticket;
+    const activeAuthorOpening = await openLearningTest.execute({
+      testId: copyTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+    expect(activeAuthorOpening.sourceAttribution).toEqual({
+      displayName: 'Source Author',
+      avatarKey: activeAuthor.avatar,
+    });
+
+    await prisma.user.update({
+      where: { id: ownerId },
+      data: { deletedAt: new Date(), firstName: null, lastName: null, avatar: null },
+    });
+
+    const opened = await openLearningTest.execute({
+      testId: copyTestId,
+      ticket,
+      excludeFromViewCount: false,
+    });
+
+    expect(opened.sourceAttribution).toEqual({ displayName: 'Deleted user', avatarKey: null });
+    expect(JSON.stringify(opened)).not.toContain(ownerId);
+
+    const freshOpening = await openLearningTest.execute({
+      testId: copyTestId,
+      ticket: ticketPort.issueOpeningTicket(copyTestId).ticket,
+      excludeFromViewCount: false,
+    });
+    expect(freshOpening.sourceAttribution).toEqual({
+      displayName: 'Deleted user',
+      avatarKey: null,
+    });
+  });
+
   it('should_deduplicate_concurrent_retries_of_the_same_opening_ticket', async () => {
     const ticket = ticketPort.issueOpeningTicket(testId).ticket;
     const results = await Promise.all(

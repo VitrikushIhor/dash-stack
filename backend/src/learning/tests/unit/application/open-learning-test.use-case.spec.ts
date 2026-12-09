@@ -79,6 +79,7 @@ describe('OpenLearningTestUseCase', () => {
       expiresAt: new Date(50_000),
       presentationSeed: 'seed-1',
       publishedContent,
+      sourceAttribution: { displayName: 'Deleted user', avatarKey: null },
     });
 
     const result = await useCase.execute({
@@ -99,6 +100,7 @@ describe('OpenLearningTestUseCase', () => {
       excludeFromViewCount: false,
     });
     expect(result.openingId).toBe('opening-1');
+    expect(result.sourceAttribution).toEqual({ displayName: 'Deleted user', avatarKey: null });
     expect(JSON.stringify(result.content)).not.toContain('correctOptionId');
     expect(JSON.stringify(result.content)).not.toContain('explanation');
   });
@@ -115,15 +117,17 @@ describe('OpenLearningTestUseCase', () => {
       expiresAt: new Date(50_000),
       presentationSeed: 'seed-2',
       publishedContent,
+      sourceAttribution: { displayName: 'Learning author', avatarKey: null },
     });
 
-    await useCase.execute({
+    const result = await useCase.execute({
       testId: 'test-1',
       ticket: 'ticket',
       actorUserId: 'user-1',
       excludeFromViewCount: true,
     });
 
+    expect(result.sourceAttribution).toEqual({ displayName: 'Learning author', avatarKey: null });
     expect(ticketPort.verifyOpeningTicket).toHaveBeenCalledWith(
       'ticket',
       'test-1',

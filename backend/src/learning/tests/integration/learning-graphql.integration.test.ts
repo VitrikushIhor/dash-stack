@@ -1407,6 +1407,7 @@ describe('Learning GraphQL operations', () => {
       openingId: 'opening-1',
       openingCapability: 'guest-capability',
       expiresAt,
+      sourceAttribution: { displayName: 'Public author', avatarKey: null },
       content: {
         schemaVersion: 1,
         title: 'Public test',
@@ -1416,7 +1417,7 @@ describe('Learning GraphQL operations', () => {
     });
 
     const response = await execute(
-      'mutation OpenTest($testId: ID!, $ticket: String!) { openLearningTest(testId: $testId, ticket: $ticket) { openingId openingCapability expiresAt content } }',
+      'mutation OpenTest($testId: ID!, $ticket: String!) { openLearningTest(testId: $testId, ticket: $ticket) { openingId openingCapability expiresAt sourceAttribution { displayName avatarKey } content } }',
       { testId: 'test-10', ticket: 'signed-ticket' },
       false,
     );
@@ -1430,6 +1431,10 @@ describe('Learning GraphQL operations', () => {
               openingId: z.string(),
               openingCapability: z.string().nullable(),
               expiresAt: z.string(),
+              sourceAttribution: z.object({
+                displayName: z.string(),
+                avatarKey: z.string().nullable(),
+              }),
               content: z.unknown(),
             }),
           }),
@@ -1441,6 +1446,7 @@ describe('Learning GraphQL operations', () => {
           openingId: 'opening-1',
           openingCapability: 'guest-capability',
           expiresAt: expiresAt.toISOString(),
+          sourceAttribution: { displayName: 'Public author', avatarKey: null },
           content: {
             schemaVersion: 1,
             title: 'Public test',

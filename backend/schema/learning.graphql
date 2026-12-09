@@ -67,6 +67,11 @@ type LearningPlatformRoleAssignmentPage {
   hasNextPage: Boolean!
 }
 
+type LearningSourceAttribution {
+  avatarKey: String
+  displayName: String!
+}
+
 type LearningTestAuthoringTicket {
   ticket: String!
 }
@@ -324,6 +329,7 @@ type OpenedLearningTest {
   expiresAt: DateTime!
   openingCapability: String
   openingId: ID!
+  sourceAttribution: LearningSourceAttribution!
 }
 
 type PublishedLearningTest {

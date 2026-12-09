@@ -11,6 +11,7 @@ import type { ChangedLearningTestVisibility } from '../../application/ports/lear
 import type { DeletedBlockedLearningTest } from '../../application/ports/blocked-learning-test-deletion.port';
 import type { OpenedLearningTest } from '../../application/dto/opened-learning-test';
 import type { LearningTestPlayerContent } from '../../application/dto/learning-test-player-content';
+import type { LearningSourceAttribution } from '../../domain/tests/learning-source-attribution';
 import type { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
 import { LearningJsonScalar } from './learning-json.scalar';
 
@@ -122,6 +123,18 @@ export class OpenedLearningTestGraphqlDto implements OpenedLearningTest {
 
   @Field(() => LearningJsonScalar)
   content!: LearningTestPlayerContent;
+
+  @Field(() => LearningSourceAttributionGraphqlDto)
+  sourceAttribution!: LearningSourceAttribution;
+}
+
+@ObjectType('LearningSourceAttribution')
+export class LearningSourceAttributionGraphqlDto implements LearningSourceAttribution {
+  @Field()
+  displayName!: string;
+
+  @Field(() => String, { nullable: true })
+  avatarKey!: string | null;
 }
 
 @ObjectType('LearningTestDraft')
