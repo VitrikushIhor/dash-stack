@@ -4,7 +4,76 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   LearningCatalogFilters,
   LearningCatalogResults,
+  normalizeLearningCatalogQuery,
 } from './learning-catalog-shared'
+
+describe('normalizeLearningCatalogQuery', () => {
+  it('should_map_resource_items_into_the_shared_catalog_contract', () => {
+    const query = normalizeLearningCatalogQuery(
+      {
+        data: {
+          items: [
+            {
+              testId: 'test-1',
+              title: 'Everyday English',
+              description: 'Practice useful phrases.',
+              englishLevel: 'A2',
+              pageOpenCount: 4,
+            },
+          ],
+          totalCount: 1,
+          pageSize: 20,
+        },
+        isPending: false,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+      },
+      (test) => ({
+        id: test.testId,
+        title: test.title,
+        description: test.description,
+        englishLevel: test.englishLevel,
+        pageOpenCount: test.pageOpenCount,
+      })
+    )
+
+    expect(query.data).toEqual({
+      items: [
+        {
+          id: 'test-1',
+          title: 'Everyday English',
+          description: 'Practice useful phrases.',
+          englishLevel: 'A2',
+          pageOpenCount: 4,
+        },
+      ],
+      totalCount: 1,
+      pageSize: 20,
+    })
+    expect(query.isPending).toBe(false)
+  })
+
+  it('should_preserve_query_state_when_data_is_unavailable', () => {
+    const refetch = vi.fn()
+    const query = normalizeLearningCatalogQuery(
+      {
+        data: undefined,
+        isPending: true,
+        isError: false,
+        error: null,
+        refetch,
+      },
+      () => {
+        throw new Error('Mapper should not run without data')
+      }
+    )
+
+    expect(query.data).toBeNull()
+    expect(query.isPending).toBe(true)
+    expect(query.refetch).toBe(refetch)
+  })
+})
 
 describe('LearningCatalogFilters', () => {
   it('should_expose_catalog_search_and_filter_controls', () => {

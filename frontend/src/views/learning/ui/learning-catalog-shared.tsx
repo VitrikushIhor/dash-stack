@@ -52,6 +52,42 @@ export type LearningCatalogOption = {
   label: string
 }
 
+type LearningCatalogInputQuery<T> = {
+  data:
+    | {
+        items: readonly T[]
+        totalCount: number
+        pageSize: number
+      }
+    | null
+    | undefined
+  isPending: boolean
+  isError: boolean
+  error: Error | null
+  refetch: () => unknown
+}
+
+export function normalizeLearningCatalogQuery<T>(
+  query: LearningCatalogInputQuery<T>,
+  mapItem: (item: T) => LearningCatalogItem
+): LearningCatalogQuery {
+  const data = query.data
+  return {
+    isPending: query.isPending,
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
+    data:
+      data == null
+        ? null
+        : {
+            items: data.items.map(mapItem),
+            totalCount: data.totalCount,
+            pageSize: data.pageSize,
+          },
+  }
+}
+
 export function LearningCatalogFilters({
   resource,
   filters,

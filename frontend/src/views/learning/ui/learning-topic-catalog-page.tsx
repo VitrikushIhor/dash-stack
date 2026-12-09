@@ -12,8 +12,8 @@ import { useLearningTopicCatalogSearchParams } from '../model/use-learning-topic
 import {
   LearningCatalogFilters,
   type LearningCatalogOption,
-  type LearningCatalogQuery,
   LearningCatalogResults,
+  normalizeLearningCatalogQuery,
 } from './learning-catalog-shared'
 
 const levelOptions = learningTopicCatalogEnglishLevels.map((level) => ({
@@ -42,27 +42,13 @@ export function LearningTopicCatalogPage() {
   const currentPage = Math.max(1, filters.page)
   const catalog = useLearningTopicCatalog({ ...filters, page: currentPage })
   const [isSearchPending, setIsSearchPending] = useState(false)
-  const catalogData = catalog.data
-  const catalogQuery: LearningCatalogQuery = {
-    isPending: catalog.isPending,
-    isError: catalog.isError,
-    error: catalog.error,
-    refetch: catalog.refetch,
-    data:
-      catalogData == null
-        ? null
-        : {
-            items: catalogData.items.map((topic) => ({
-              id: topic.topicId,
-              title: topic.title,
-              description: topic.description,
-              englishLevel: topic.englishLevel,
-              pageOpenCount: topic.pageOpenCount,
-            })),
-            totalCount: catalogData.totalCount,
-            pageSize: catalogData.pageSize,
-          },
-  }
+  const catalogQuery = normalizeLearningCatalogQuery(catalog, (topic) => ({
+    id: topic.topicId,
+    title: topic.title,
+    description: topic.description,
+    englishLevel: topic.englishLevel,
+    pageOpenCount: topic.pageOpenCount,
+  }))
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
