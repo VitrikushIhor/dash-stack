@@ -137,4 +137,51 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
       }),
     ).toBe(1);
   });
+
+  it('should_preserve_an_attempt_when_submission_holds_the_opening_lock', async () => {
+    const submissionStartedAt = new Date();
+    const openingExpiresAt = new Date(submissionStartedAt.getTime() + 2_000);
+    const opening = await createOpening(openingExpiresAt, false);
+    const attemptId = randomUUID();
+    const attemptExpiresAt = new Date(submissionStartedAt.getTime() + 3 * 24 * 60 * 60 * 1_000);
+
+    await prisma.$transaction(async (tx) => {
+      const lockedOpenings = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "learning_test_openings"
+        WHERE "id" = ${opening.openingId}
+        FOR UPDATE
+      `;
+      expect(lockedOpenings).toHaveLength(1);
+      expect(Date.now()).toBeLessThan(openingExpiresAt.getTime());
+
+      const waitForExpiryMs = openingExpiresAt.getTime() - Date.now() + 25;
+      await new Promise<void>((resolve) => setTimeout(resolve, waitForExpiryMs));
+      const cutoff = new Date();
+      await expect(cleanup.runExpiredOpeningsBatch(cutoff, 1)).resolves.toBe(0);
+
+      await tx.learningAttempt.create({
+        data: {
+          id: attemptId,
+          openingId: opening.openingId,
+          testId,
+          testVersionId: versionId,
+          userId: learnerId,
+          principalKind: 'USER',
+          principalKey: `user:${learnerId}:${opening.openingId}`,
+          answers: [{ questionId: 'question-1', text: 'answer' }],
+          presentation: { order: ['question-1'] },
+          result: { score: 1 },
+          submittedAt: submissionStartedAt,
+          expiresAt: attemptExpiresAt,
+        },
+      });
+    });
+
+    expect(await prisma.learningOpening.findUnique({ where: { id: opening.openingId } })).not.toBe(
+      null,
+    );
+    expect(await prisma.learningAttempt.findUnique({ where: { id: attemptId } })).not.toBe(null);
+    await expect(cleanup.hasExpiredOpeningBacklog(new Date())).resolves.toBe(false);
+  }, 10_000);
 });
