@@ -12,24 +12,10 @@ import {
   AlertDialogTitle,
 } from '@/shared/ui/core/alert-dialog'
 import { Button } from '@/shared/ui/core/button'
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from '@/shared/ui/core/card'
-import { Input } from '@/shared/ui/core/input'
 import { Label } from '@/shared/ui/core/label'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/core/select'
 import { ErrorFallback } from '@/shared/ui/error-state'
-import { EmptyState, WidgetErrorState } from '@/shared/ui/feedback'
+import { WidgetErrorState } from '@/shared/ui/feedback'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import type { LearningTopicExerciseRemovalChoice } from '../api/generated/graphql'
 import { useCopyLearningTestToTopic } from '../api/mutations/use-copy-learning-test-to-topic-mutation'
@@ -46,6 +32,13 @@ import {
 } from '../model/learning-test-copy-source-search-params'
 import { useLearningTestCopySourceSearchParams } from '../model/use-learning-test-copy-source-search-params'
 import { LearningSignInState } from './learning-sign-in-state'
+import {
+  CopySourceFilters,
+  CopySourceResults,
+  type LearningCopySource,
+  SelectedCopySource,
+  TopicExerciseList,
+} from './learning-test-copy-source-picker-content'
 import { LearningTopicCatalogSkeleton } from './skeletons/learning-topic-catalog-skeleton'
 import { TopicAuthoringStartPage } from './topic-authoring-start-page'
 
@@ -91,9 +84,10 @@ function AuthenticatedLearningTestCopySourcePicker({
   topicId: string
 }) {
   const session = useCurrentUserState()
-  if (session.authState.status === AUTH_STATE_STATUS.LOADING)
+  if (session.authState.status === AUTH_STATE_STATUS.LOADING) {
     return <LearningTopicCatalogSkeleton label='tests to add' />
-  if (session.authState.status === AUTH_STATE_STATUS.ERROR)
+  }
+  if (session.authState.status === AUTH_STATE_STATUS.ERROR) {
     return (
       <main className='mx-auto max-w-6xl px-4 py-8 sm:px-6'>
         <ErrorFallback
@@ -103,13 +97,15 @@ function AuthenticatedLearningTestCopySourcePicker({
         />
       </main>
     )
-  if (session.authState.status !== AUTH_STATE_STATUS.AUTHENTICATED)
+  }
+  if (session.authState.status !== AUTH_STATE_STATUS.AUTHENTICATED) {
     return (
       <LearningSignInState
         title='Add exercises'
         description='Sign in to choose tests for your topic.'
       />
     )
+  }
 
   return (
     <LearningTestCopySourcePickerSession
@@ -169,12 +165,27 @@ function LearningTestCopySourcePickerSession({
     operationId: string
   } | null>(null)
 
+  if (topic.isPending) {
+    return <LearningTopicCatalogSkeleton label='topic draft' />
+  }
+  if (topic.isError || topic.data === undefined) {
+    return (
+      <main className='mx-auto max-w-6xl px-4 py-8 sm:px-6'>
+        <WidgetErrorState
+          title='Could not load topic draft'
+          description={topic.error?.message ?? 'Could not load topic draft.'}
+          onRetry={() => void topic.refetch()}
+        />
+      </main>
+    )
+  }
+  const topicData = topic.data
+
   async function copySource(source: {
     testId: string
     snapshot: LearningTestCopySourceSnapshot
     revision: number
   }) {
-    if (!topic.data) return
     setCopyError(null)
     try {
       const copied = await copyMutation.mutateAsync({
@@ -182,7 +193,7 @@ function LearningTestCopySourcePickerSession({
         sourceTestId: source.testId,
         sourceSnapshot: source.snapshot,
         expectedSourceRevision: source.revision,
-        expectedTopicRevision: topic.data.revision,
+        expectedTopicRevision: topicData.revision,
         operationId: globalThis.crypto.randomUUID(),
       })
       void setFilters({
@@ -195,11 +206,7 @@ function LearningTestCopySourcePickerSession({
         `/learning/topics/${encodeURIComponent(copied.topicId)}/edit/exercises`
       )
     } catch (error: unknown) {
-      setCopyError(
-        error instanceof Error
-          ? error.message
-          : 'The selected test could not be added. Reload and try again.'
-      )
+      setCopyError(getCopyErrorMessage(error))
       await Promise.allSettled([sources.refetch(), topic.refetch()])
     }
   }
@@ -226,10 +233,10 @@ function LearningTestCopySourcePickerSession({
       try {
         const refreshResult = await topic.refetch()
         if (refreshResult.isError) refreshError = refreshResult.error.message
-      } catch (refreshFailure: unknown) {
+      } catch (error_: unknown) {
         refreshError =
-          refreshFailure instanceof Error
-            ? refreshFailure.message
+          error_ instanceof Error
+            ? error_.message
             : 'The topic could not be reloaded.'
       }
       setPendingRemoval(null)
@@ -264,30 +271,6 @@ function LearningTestCopySourcePickerSession({
     }
   }
 
-  if (topic.isPending)
-    return <LearningTopicCatalogSkeleton label='topic draft' />
-  if (topic.isError)
-    return (
-      <main className='mx-auto max-w-6xl px-4 py-8 sm:px-6'>
-        <WidgetErrorState
-          title='Could not load topic draft'
-          description={topic.error.message}
-          onRetry={() => void topic.refetch()}
-        />
-      </main>
-    )
-
-  const topicContent =
-    typeof topic.data.content === 'object' && topic.data.content !== null
-      ? topic.data.content
-      : null
-  const topicTitle =
-    topicContent &&
-    'title' in topicContent &&
-    typeof topicContent.title === 'string'
-      ? topicContent.title
-      : 'Untitled topic'
-
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const search = new FormData(event.currentTarget).get('search')
@@ -298,16 +281,44 @@ function LearningTestCopySourcePickerSession({
     )
   }
 
-  function selectSnapshot(
-    source: { testId: string; revision: number },
-    snapshot: LearningTestCopySourceSnapshot
-  ) {
+  function changeEnglishLevel(value: string) {
+    const englishLevel = value === 'ALL' ? null : parseEnglishLevel(value)
+    if (value !== 'ALL' && englishLevel === undefined) return
+    void setFilters({ englishLevel, page: 1 })
+  }
+
+  function changeSort(value: string) {
+    const sort = parseSort(value)
+    if (sort === undefined) return
+    void setFilters({ sort, page: 1 })
+  }
+
+  function clearFilters() {
+    void setFilters({
+      search: '',
+      englishLevel: null,
+      sort: 'NEWEST',
+      page: 1,
+    })
+  }
+
+  function clearSelection() {
+    void setFilters({
+      sourceTestId: null,
+      sourceSnapshot: null,
+      sourceRevision: null,
+    })
+  }
+
+  function selectSource(source: LearningCopySource) {
     void setFilters({
       sourceTestId: source.testId,
-      sourceSnapshot: snapshot,
+      sourceSnapshot: source.snapshot,
       sourceRevision: source.revision,
     })
   }
+
+  const topicTitle = getTopicTitle(topicData.content)
 
   return (
     <main className='mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6'>
@@ -328,194 +339,38 @@ function LearningTestCopySourcePickerSession({
       </header>
 
       {filters.sourceTestId && selectedSnapshot && (
-        <section
-          aria-label='Selected test source'
-          className='bg-muted/50 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between'
-        >
-          <div>
-            <p className='text-sm font-medium'>Selected source</p>
-            {selectedSource ? (
-              <>
-                <p>{selectedSource.title || 'Untitled test'}</p>
-                <p className='text-muted-foreground text-sm'>
-                  {selectedSource.snapshot === 'DRAFT'
-                    ? 'Your draft'
-                    : selectedSource.isOwnedByActor
-                      ? 'Your published version'
-                      : 'Public test'}
-                  {' · revision '}
-                  {selectedSource.revision}
-                </p>
-              </>
-            ) : (
-              <p className='text-muted-foreground text-sm'>
-                Selected source {filters.sourceTestId} ({selectedSnapshot});
-                metadata is outside the current results page. Revision{' '}
-                {selectedSourceRevision ?? 'unavailable'}.
-              </p>
-            )}
-          </div>
-          <Button
-            variant='outline'
-            onClick={() =>
-              void setFilters({
-                sourceTestId: null,
-                sourceSnapshot: null,
-                sourceRevision: null,
-              })
-            }
-          >
-            Clear selection
-          </Button>
-          {selectedSourceRevision !== null &&
-            selectedSourceRevision !== undefined && (
-              <Button
-                disabled={copyMutation.isPending}
-                onClick={() =>
-                  void copySource({
-                    testId: filters.sourceTestId!,
-                    snapshot: selectedSnapshot,
-                    revision: selectedSourceRevision,
-                  })
-                }
-              >
-                {copyMutation.isPending ? 'Adding…' : 'Add selected source'}
-              </Button>
-            )}
-        </section>
+        <SelectedCopySource
+          testId={filters.sourceTestId}
+          snapshot={selectedSnapshot}
+          source={selectedSource}
+          revision={selectedSourceRevision ?? null}
+          isCopyPending={copyMutation.isPending}
+          onClear={clearSelection}
+          onAdd={(source) => void copySource(source)}
+        />
       )}
 
-      <section aria-label='Test copy source filters' className='space-y-4'>
-        <form
-          key={filters.search}
-          className='flex flex-col gap-2 sm:flex-row'
-          onSubmit={submitSearch}
-        >
-          <Input
-            name='search'
-            type='search'
-            aria-label='Search tests'
-            defaultValue={filters.search}
-            placeholder='Search test titles and descriptions'
-            className='sm:max-w-xl'
-          />
-          <Button type='submit' disabled={isSearchPending}>
-            Search
-          </Button>
-        </form>
+      <CopySourceFilters
+        filters={filters}
+        isSearchPending={isSearchPending}
+        onSearchSubmit={submitSearch}
+        onEnglishLevelChange={changeEnglishLevel}
+        onSortChange={changeSort}
+      />
 
-        <div className='grid gap-4 sm:grid-cols-2'>
-          <div className='space-y-2'>
-            <Label htmlFor='learning-copy-source-level'>English level</Label>
-            <Select
-              value={filters.englishLevel ?? 'ALL'}
-              onValueChange={(value) => {
-                const englishLevel =
-                  value === 'ALL' ? null : parseEnglishLevel(value)
-                if (value !== 'ALL' && englishLevel === undefined) return
-                void setFilters({ englishLevel, page: 1 })
-              }}
-            >
-              <SelectTrigger
-                id='learning-copy-source-level'
-                aria-label='English level'
-                className='w-full'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='ALL'>All levels</SelectItem>
-                <SelectItem value='NONE'>No level</SelectItem>
-                {learningTestCopySourceEnglishLevels
-                  .filter((level) => level !== 'NONE')
-                  .map((level) => (
-                    <SelectItem key={level} value={level}>
-                      {level}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className='space-y-2'>
-            <Label htmlFor='learning-copy-source-sort'>Sort tests</Label>
-            <Select
-              value={filters.sort}
-              onValueChange={(value) => {
-                const sort = parseSort(value)
-                if (sort === undefined) return
-                void setFilters({ sort, page: 1 })
-              }}
-            >
-              <SelectTrigger
-                id='learning-copy-source-sort'
-                aria-label='Sort tests'
-                className='w-full'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='NEWEST'>Newest</SelectItem>
-                <SelectItem value='MOST_VIEWED'>Most viewed</SelectItem>
-                <SelectItem value='TITLE'>Title</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </section>
-
-      <section aria-label='Current topic exercises' className='space-y-2'>
-        <h2 className='text-lg font-semibold'>Exercises in this topic</h2>
-        {topic.data.exercises.length === 0 ? (
-          <p className='text-muted-foreground text-sm'>
-            No exercises have been added yet.
-          </p>
-        ) : (
-          <ol className='space-y-2'>
-            {topic.data.exercises.map((exercise) => (
-              <li
-                key={exercise.testId}
-                className='flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between'
-              >
-                <span>
-                  {exercise.title?.trim() || 'Untitled exercise'}
-                  {exercise.publishedPosition !== null && (
-                    <span className='text-muted-foreground ml-2 text-sm'>
-                      Published
-                    </span>
-                  )}
-                  {exercise.draftPosition === null &&
-                    exercise.publishedPosition !== null && (
-                      <span className='text-muted-foreground ml-2 text-sm'>
-                        Not in the current draft
-                      </span>
-                    )}
-                </span>
-                {exercise.draftPosition !== null && (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    disabled={
-                      removeMutation.isPending || isRemovalRecoveryPending
-                    }
-                    onClick={() => {
-                      setRemoveError(null)
-                      setPendingRemoval({
-                        exercise,
-                        choice: 'KEEP_PRIVATE',
-                        expectedRevision: topic.data.revision,
-                        operationId: globalThis.crypto.randomUUID(),
-                      })
-                    }}
-                  >
-                    Remove exercise
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <TopicExerciseList
+        exercises={topicData.exercises}
+        isRemovalPending={removeMutation.isPending || isRemovalRecoveryPending}
+        onRemove={(exercise) => {
+          setRemoveError(null)
+          setPendingRemoval({
+            exercise,
+            choice: 'KEEP_PRIVATE',
+            expectedRevision: topicData.revision,
+            operationId: globalThis.crypto.randomUUID(),
+          })
+        }}
+      />
 
       <AlertDialog
         open={pendingRemoval !== null}
@@ -540,7 +395,7 @@ function LearningTestCopySourcePickerSession({
           {pendingRemoval?.exercise.publishedPosition === null && (
             <RadioGroup
               value={pendingRemoval.choice}
-              disabled={isRemovalRecoveryPending}
+              disabled={removeMutation.isPending || isRemovalRecoveryPending}
               onValueChange={(value) => {
                 if (value !== 'DELETE' && value !== 'KEEP_PRIVATE') return
                 setPendingRemoval((current) =>
@@ -554,7 +409,7 @@ function LearningTestCopySourcePickerSession({
                   id='keep-exercise-private'
                 />
                 <Label htmlFor='keep-exercise-private'>
-                  Keep private
+                  <span className='block'>Keep private</span>
                   <span className='text-muted-foreground block font-normal'>
                     Remove it from this topic and keep it in your test library.
                   </span>
@@ -563,7 +418,7 @@ function LearningTestCopySourcePickerSession({
               <div className='flex items-start gap-2'>
                 <RadioGroupItem value='DELETE' id='delete-exercise' />
                 <Label htmlFor='delete-exercise'>
-                  Delete test
+                  <span className='block'>Delete test</span>
                   <span className='text-muted-foreground block font-normal'>
                     Remove it from this topic and your test library.
                   </span>
@@ -583,11 +438,10 @@ function LearningTestCopySourcePickerSession({
               disabled={removeMutation.isPending || isRemovalRecoveryPending}
               onClick={() => void confirmRemoval()}
             >
-              {removeMutation.isPending
-                ? 'Removing…'
-                : isRemovalRecoveryPending
-                  ? 'Reloading topic…'
-                  : 'Confirm removal'}
+              {getRemovalActionLabel(
+                removeMutation.isPending,
+                isRemovalRecoveryPending
+              )}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -607,148 +461,71 @@ function LearningTestCopySourcePickerSession({
       )}
 
       {copyError && (
-        <div role='alert' className='text-destructive text-sm'>
-          <p>{copyError}</p>
-          <Button
-            variant='outline'
-            onClick={() => {
-              setCopyError(null)
-              void Promise.allSettled([sources.refetch(), topic.refetch()])
-            }}
-          >
-            Reload and try again
-          </Button>
-        </div>
+        <CopyMutationError
+          message={copyError}
+          onRetry={() => {
+            setCopyError(null)
+            void Promise.allSettled([sources.refetch(), topic.refetch()])
+          }}
+        />
       )}
 
-      {sources.isPending ? (
-        <LearningTopicCatalogSkeleton label='tests to add' />
-      ) : sources.isError ? (
-        <WidgetErrorState
-          title='Could not load tests'
-          description={sources.error.message}
-          onRetry={() => void sources.refetch()}
-        />
-      ) : sources.data.items.length === 0 ? (
-        <EmptyState
-          title={totalCount > 0 ? 'No tests on this page' : 'No matching tests'}
-          description={
-            totalCount > 0
-              ? 'The available test sources changed after this page was opened.'
-              : 'Try another search, clear the filters, or create your own test.'
-          }
-          action={
-            <Button
-              variant='outline'
-              onClick={() =>
-                totalCount > 0
-                  ? void setFilters({ page: pageCount })
-                  : void setFilters({
-                      search: '',
-                      englishLevel: null,
-                      sort: 'NEWEST',
-                      page: 1,
-                    })
-              }
-            >
-              {totalCount > 0 ? 'Go to last page' : 'Clear filters'}
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          <p className='text-muted-foreground text-sm' aria-live='polite'>
-            {totalCount.toLocaleString()}{' '}
-            {totalCount === 1 ? 'available source' : 'available sources'}
-          </p>
-          <ul className='grid gap-4 md:grid-cols-2'>
-            {sources.data.items.map((source) => {
-              const isSelected =
-                source.testId === filters.sourceTestId &&
-                source.snapshot === selectedSnapshot
-              const sourceLabel =
-                source.snapshot === 'DRAFT'
-                  ? 'Your draft'
-                  : source.isOwnedByActor
-                    ? 'Your published version'
-                    : 'Public test'
-              return (
-                <li key={`${source.testId}:${source.snapshot}`}>
-                  <Card className='h-full gap-0 py-0'>
-                    <CardHeader className='gap-2 p-5'>
-                      <h2 className='text-lg font-semibold'>
-                        {source.title.trim() || 'Untitled test'}
-                      </h2>
-                      {source.description && (
-                        <p className='text-muted-foreground text-sm'>
-                          {source.description}
-                        </p>
-                      )}
-                    </CardHeader>
-                    <CardContent className='flex flex-wrap gap-2 px-5 pb-4'>
-                      <span className='bg-muted rounded-full px-2.5 py-1 text-xs font-medium'>
-                        {sourceLabel}
-                      </span>
-                      <span className='bg-muted rounded-full px-2.5 py-1 text-xs font-medium'>
-                        {source.englishLevel ?? 'No level'}
-                      </span>
-                      <span className='text-muted-foreground px-1 py-1 text-xs'>
-                        Revision {source.revision}
-                      </span>
-                    </CardContent>
-                    <CardFooter className='border-t p-4'>
-                      <Button
-                        variant={isSelected ? 'secondary' : 'outline'}
-                        disabled={copyMutation.isPending}
-                        aria-pressed={isSelected}
-                        onClick={() => {
-                          selectSnapshot(
-                            {
-                              testId: source.testId,
-                              revision: source.revision,
-                            },
-                            source.snapshot
-                          )
-                        }}
-                      >
-                        {topic.data.exercises.some(
-                          (exercise) =>
-                            exercise.testId === source.testId &&
-                            exercise.draftPosition !== null
-                        )
-                          ? 'Selected'
-                          : 'Select version'}
-                      </Button>
-                    </CardFooter>
-                  </Card>
-                </li>
-              )
-            })}
-          </ul>
-          <nav
-            aria-label='Test source pages'
-            className='flex items-center justify-between gap-4'
-          >
-            <Button
-              variant='outline'
-              disabled={currentPage <= 1}
-              onClick={() => void setFilters({ page: currentPage - 1 })}
-            >
-              Previous page
-            </Button>
-            <p className='text-muted-foreground text-sm' aria-live='polite'>
-              Page {currentPage} of {pageCount}
-            </p>
-            <Button
-              variant='outline'
-              disabled={currentPage >= pageCount}
-              onClick={() => void setFilters({ page: currentPage + 1 })}
-            >
-              Next page
-            </Button>
-          </nav>
-        </>
-      )}
+      <CopySourceResults
+        sources={sources}
+        selectedTestId={filters.sourceTestId}
+        selectedSnapshot={selectedSnapshot}
+        exercises={topicData.exercises}
+        isCopyPending={copyMutation.isPending}
+        currentPage={currentPage}
+        pageCount={pageCount}
+        onSelect={selectSource}
+        onPageChange={(page) => void setFilters({ page })}
+        onResetFilters={clearFilters}
+        onGoToLastPage={(page) => void setFilters({ page })}
+      />
     </main>
   )
+}
+
+function CopyMutationError({
+  message,
+  onRetry,
+}: {
+  message: string
+  onRetry: () => void
+}) {
+  return (
+    <div role='alert' className='text-destructive text-sm'>
+      <p>{message}</p>
+      <Button variant='outline' onClick={onRetry}>
+        Reload and try again
+      </Button>
+    </div>
+  )
+}
+
+function getCopyErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  return 'The selected test could not be added. Reload and try again.'
+}
+
+function getRemovalActionLabel(
+  isRemovalPending: boolean,
+  isRecoveryPending: boolean
+): string {
+  if (isRemovalPending) return 'Removing…'
+  if (isRecoveryPending) return 'Reloading topic…'
+  return 'Confirm removal'
+}
+
+function getTopicTitle(content: unknown): string {
+  if (
+    typeof content === 'object' &&
+    content !== null &&
+    'title' in content &&
+    typeof content.title === 'string'
+  ) {
+    return content.title
+  }
+  return 'Untitled topic'
 }
