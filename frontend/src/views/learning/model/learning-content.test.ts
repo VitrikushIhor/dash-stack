@@ -66,6 +66,33 @@ function documentAtMaximumNodeLimit() {
   }
 }
 
+function gapPromptAtMaximumNodeLimit() {
+  return {
+    schemaVersion: 1 as const,
+    type: 'doc' as const,
+    content: [
+      {
+        type: 'bulletList' as const,
+        content: [
+          ...Array.from({ length: 3_332 }, () => ({
+            type: 'listItem' as const,
+            content: [
+              {
+                type: 'paragraph' as const,
+                content: [{ type: 'text' as const, text: 'a' }],
+              },
+            ],
+          })),
+          {
+            type: 'listItem' as const,
+            content: [{ type: 'paragraph' as const, content: [] }],
+          },
+        ],
+      },
+    ],
+  }
+}
+
 describe('Learning test content', () => {
   it('should_convert_multiline_text_to_the_supported_paragraph_document', () => {
     expect(documentFromText('First line\n\nSecond line')).toEqual({
@@ -435,6 +462,7 @@ describe('Learning test content', () => {
       throw new Error('Expected a single-choice question')
     const byteBoundaryDocument = documentAtMaximumByteLimit()
     const nodeBoundaryDocument = documentAtMaximumNodeLimit()
+    const nestedGapBoundaryDocument = gapPromptAtMaximumNodeLimit()
     const questions = [question, createEmptyGapsQuestion()]
 
     expect(
@@ -449,6 +477,14 @@ describe('Learning test content', () => {
         ).toBe(true)
       }
     }
+    expect(
+      learningDraftSchema.safeParse(
+        draftWithQuestionPrompt(
+          createEmptyGapsQuestion(),
+          nestedGapBoundaryDocument
+        )
+      ).success
+    ).toBe(true)
   })
 
   it('should_not_expose_text_solutions_in_player_content_and_should_parse_them_only_in_results', () => {
