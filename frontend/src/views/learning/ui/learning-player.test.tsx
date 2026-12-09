@@ -95,121 +95,65 @@ vi.mock('../api/learning-api', () => ({
   },
 }))
 
-const playerContent = {
-  schemaVersion: 1,
-  title: 'Starter test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'SINGLE_CHOICE',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Choose one' }],
-              },
-            ],
+function createDocument(text: string) {
+  return {
+    schemaVersion: 1 as const,
+    type: 'doc' as const,
+    content: text
+      ? [
+          {
+            type: 'paragraph' as const,
+            content: [{ type: 'text' as const, text }],
           },
-          options: [
-            {
-              optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
-            },
-            {
-              optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
+        ]
+      : [],
+  }
+}
 
-const multipleChoiceContent = {
-  schemaVersion: 1,
-  title: 'Multiple choice test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'MULTIPLE_CHOICE',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Choose all correct answers' }],
-              },
-            ],
-          },
-          options: [
-            {
-              optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
-            },
-            {
-              optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
+function createPlayerContent(
+  kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE',
+  title: string,
+  prompt: string
+): LearningPlayerContent {
+  const question = {
+    questionId: 'question-1',
+    prompt: createDocument(prompt),
+    options: [
+      { optionId: 'option-1', label: createDocument('First') },
+      { optionId: 'option-2', label: createDocument('Second') },
+    ],
+  }
+  const playerQuestion =
+    kind === 'SINGLE_CHOICE'
+      ? { ...question, kind: 'SINGLE_CHOICE' as const }
+      : { ...question, kind: 'MULTIPLE_CHOICE' as const }
+
+  return {
+    schemaVersion: 1,
+    title,
+    description: '',
+    groups: [
+      {
+        groupId: 'group-1',
+        title: '',
+        instruction: createDocument(''),
+        material: createDocument(''),
+        questions: [playerQuestion],
+      },
+    ],
+  }
+}
+
+const playerContent = createPlayerContent(
+  'SINGLE_CHOICE',
+  'Starter test',
+  'Choose one'
+)
+const multipleChoiceContent = createPlayerContent(
+  'MULTIPLE_CHOICE',
+  'Multiple choice test',
+  'Choose all correct answers'
+)
 
 const submittedResult = {
   attemptId: 'attempt-1',
@@ -362,6 +306,10 @@ describe('LearningPlayer', () => {
     expect(
       await screen.findByText(/Choose all correct answers/u)
     ).toBeInTheDocument()
+    const multipleChoiceGroup = screen.getByRole('group', {
+      name: 'Select all that apply for question 1',
+    })
+    expect(multipleChoiceGroup.tagName).toBe('FIELDSET')
     fireEvent.click(screen.getByLabelText('A. First'))
     fireEvent.click(screen.getByLabelText('B. Second'))
     fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))

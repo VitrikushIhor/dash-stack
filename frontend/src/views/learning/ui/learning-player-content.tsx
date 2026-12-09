@@ -83,18 +83,17 @@ export function LearningPlayerContent({
                           value={option.optionId}
                         />
                         <span className='whitespace-pre-wrap'>
-                          {String.fromCharCode(65 + index)}.{' '}
+                          {String.fromCodePoint(65 + index)}.{' '}
                           {textFromDocument(option.label)}
                         </span>
                       </label>
                     ))}
                   </RadioGroup>
                 ) : (
-                  <div
-                    role='group'
-                    aria-label={`Select all that apply for question ${number}`}
-                    className='space-y-2'
-                  >
+                  <fieldset className='space-y-2' disabled={disabled}>
+                    <legend className='sr-only'>
+                      Select all that apply for question {number}
+                    </legend>
                     {question.options.map((option, index) => {
                       const selectedOptionIds =
                         typeof selectedAnswer === 'string' ||
@@ -123,13 +122,13 @@ export function LearningPlayerContent({
                             }
                           />
                           <span className='whitespace-pre-wrap'>
-                            {String.fromCharCode(65 + index)}.{' '}
+                            {String.fromCodePoint(65 + index)}.{' '}
                             {textFromDocument(option.label)}
                           </span>
                         </label>
                       )
                     })}
-                  </div>
+                  </fieldset>
                 )}
               </fieldset>
             )
