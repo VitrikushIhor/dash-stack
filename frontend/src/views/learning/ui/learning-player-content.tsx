@@ -1,3 +1,4 @@
+import { Checkbox } from '@/shared/ui/core/checkbox'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
 import {
   type LearningPlayerContent as PlayerContentModel,
@@ -7,12 +8,14 @@ import {
 export function LearningPlayerContent({
   content,
   onChoose,
+  onToggle,
   answers,
   disabled,
 }: {
   content: PlayerContentModel
   onChoose: (questionId: string, optionId: string) => void
-  answers: Readonly<Record<string, string>>
+  onToggle: (questionId: string, optionId: string) => void
+  answers: Readonly<Record<string, readonly string[]>>
   disabled: boolean
 }) {
   return (
@@ -54,32 +57,67 @@ export function LearningPlayerContent({
                 <legend className='font-medium whitespace-pre-wrap'>
                   {number}. {textFromDocument(question.prompt)}
                 </legend>
-                <RadioGroup
-                  aria-label={`Answer for question ${number}`}
-                  value={answers[question.questionId] ?? ''}
-                  disabled={disabled}
-                  onValueChange={(optionId) =>
-                    onChoose(question.questionId, optionId)
-                  }
-                >
-                  {question.options.map((option, index) => (
-                    <label
-                      key={option.optionId}
-                      htmlFor={`answer-${question.questionId}-${option.optionId}`}
-                      className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
-                    >
-                      <RadioGroupItem
-                        id={`answer-${question.questionId}-${option.optionId}`}
-                        className='mt-1'
-                        value={option.optionId}
-                      />
-                      <span className='whitespace-pre-wrap'>
-                        {String.fromCharCode(65 + index)}.{' '}
-                        {textFromDocument(option.label)}
-                      </span>
-                    </label>
-                  ))}
-                </RadioGroup>
+                {question.kind === 'MULTIPLE_CHOICE' ? (
+                  <div
+                    role='group'
+                    aria-label={`Answer for question ${number}`}
+                    className='space-y-2'
+                  >
+                    <p className='text-muted-foreground text-sm'>
+                      Select all that apply.
+                    </p>
+                    {question.options.map((option, index) => (
+                      <label
+                        key={option.optionId}
+                        htmlFor={`answer-${question.questionId}-${option.optionId}`}
+                        className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
+                      >
+                        <Checkbox
+                          id={`answer-${question.questionId}-${option.optionId}`}
+                          className='mt-1'
+                          checked={(
+                            answers[question.questionId] ?? []
+                          ).includes(option.optionId)}
+                          disabled={disabled}
+                          onCheckedChange={() =>
+                            onToggle(question.questionId, option.optionId)
+                          }
+                        />
+                        <span className='whitespace-pre-wrap'>
+                          {String.fromCharCode(65 + index)}.{' '}
+                          {textFromDocument(option.label)}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <RadioGroup
+                    aria-label={`Answer for question ${number}`}
+                    value={answers[question.questionId]?.[0] ?? ''}
+                    disabled={disabled}
+                    onValueChange={(optionId) =>
+                      onChoose(question.questionId, optionId)
+                    }
+                  >
+                    {question.options.map((option, index) => (
+                      <label
+                        key={option.optionId}
+                        htmlFor={`answer-${question.questionId}-${option.optionId}`}
+                        className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
+                      >
+                        <RadioGroupItem
+                          id={`answer-${question.questionId}-${option.optionId}`}
+                          className='mt-1'
+                          value={option.optionId}
+                        />
+                        <span className='whitespace-pre-wrap'>
+                          {String.fromCharCode(65 + index)}.{' '}
+                          {textFromDocument(option.label)}
+                        </span>
+                      </label>
+                    ))}
+                  </RadioGroup>
+                )}
               </fieldset>
             )
           })}

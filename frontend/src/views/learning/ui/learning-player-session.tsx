@@ -42,6 +42,7 @@ export function LearningPlayerSession({
     submit,
     retryOpening,
     chooseAnswer,
+    toggleAnswer,
     startAgain,
     clearAnswers,
     viewLatest,
@@ -123,6 +124,9 @@ export function LearningPlayerSession({
               disabled={locked}
               onChoose={(questionId, optionId) =>
                 chooseAnswer(questionId, optionId)
+              }
+              onToggle={(questionId, optionId) =>
+                toggleAnswer(questionId, optionId)
               }
             />
           )}

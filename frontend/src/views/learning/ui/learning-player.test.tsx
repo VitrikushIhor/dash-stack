@@ -166,6 +166,64 @@ const submittedResult = {
   ],
 } satisfies LearningResult
 
+const multipleChoiceContent: LearningPlayerContent = {
+  schemaVersion: 1,
+  title: 'Starter test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: '',
+      instruction: { schemaVersion: 1, type: 'doc', content: [] },
+      material: { schemaVersion: 1, type: 'doc', content: [] },
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: 'MULTIPLE_CHOICE',
+          prompt: {
+            schemaVersion: 1,
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Choose all that apply' }],
+              },
+            ],
+          },
+          options: [
+            {
+              optionId: 'option-1',
+              label: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'First' }],
+                  },
+                ],
+              },
+            },
+            {
+              optionId: 'option-2',
+              label: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Second' }],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}
+
 function renderPlayer() {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
@@ -248,6 +306,62 @@ describe('LearningPlayer', () => {
       mocks.submitTest.mock.calls[0]
     )
     expect(screen.getByText('Correct answer: First')).toBeInTheDocument()
+  })
+
+  it('should_submit_and_show_multiple_selected_options', async () => {
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: multipleChoiceContent,
+    })
+    mocks.submitTest.mockReset().mockResolvedValue({
+      ...submittedResult,
+      content: multipleChoiceContent,
+      questions: [
+        {
+          questionId: 'question-1',
+          kind: 'MULTIPLE_CHOICE',
+          selectedOptionIds: ['option-1', 'option-2'],
+          correctOptionIds: ['option-1', 'option-2'],
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+          explanation: null,
+        },
+      ],
+    })
+
+    renderPlayer()
+    expect(
+      await screen.findByText(/Choose all that apply/u)
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('A. First'))
+    expect(
+      screen.getByRole('button', { name: 'Clear answers' })
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('A. First'))
+    expect(
+      screen.queryByRole('button', { name: 'Clear answers' })
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('A. First'))
+    fireEvent.click(screen.getByLabelText('B. Second'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    await screen.findByText('1 / 1 points')
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith('opening-1', [
+      {
+        questionId: 'question-1',
+        kind: 'MULTIPLE_CHOICE',
+        selectedOptionIds: ['option-1', 'option-2'],
+      },
+    ])
+    expect(
+      screen.getByText('Your answer: First, Second · Correct')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Correct answer: First, Second')
+    ).toBeInTheDocument()
   })
 
   it('should_replay_a_pending_submission_after_the_opening_expires', async () => {

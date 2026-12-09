@@ -18,7 +18,7 @@ export function useLearningPlayer(
   requestConfirmation: RequestLearningConfirmation
 ) {
   const router = useRouter()
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [answers, setAnswers] = useState<Record<string, string[]>>({})
   const [result, setResult] = useState<LearningResult | null>(null)
   const { isActive, deactivate } = useLearningPageLifetime()
   const signedIn = authState.status === AUTH_STATE_STATUS.AUTHENTICATED
@@ -136,7 +136,19 @@ export function useLearningPlayer(
     },
     chooseAnswer: (questionId: string, optionId: string) => {
       if (submission.canEdit() && !result && !deadlineReached)
-        setAnswers((current) => ({ ...current, [questionId]: optionId }))
+        setAnswers((current) => ({ ...current, [questionId]: [optionId] }))
+    },
+    toggleAnswer: (questionId: string, optionId: string) => {
+      if (submission.canEdit() && !result && !deadlineReached)
+        setAnswers((current) => {
+          const selected = current[questionId] ?? []
+          const next = selected.includes(optionId)
+            ? selected.filter((selectedId) => selectedId !== optionId)
+            : [...selected, optionId]
+          const nextAnswers = { ...current, [questionId]: next }
+          if (next.length === 0) delete nextAnswers[questionId]
+          return nextAnswers
+        })
     },
     startAgain,
     clearAnswers,

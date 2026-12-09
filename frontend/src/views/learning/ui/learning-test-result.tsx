@@ -45,11 +45,34 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
           )}
           {group.questions.map((question) => {
             const answer = questions.get(question.questionId)
-            const selected = question.options.find(
-              (option) => option.optionId === answer?.selectedOptionId
+            const selectedIds =
+              question.kind === 'MULTIPLE_CHOICE' &&
+              answer?.kind === 'MULTIPLE_CHOICE'
+                ? answer.selectedOptionIds
+                : question.kind === 'SINGLE_CHOICE' &&
+                    answer?.kind === 'SINGLE_CHOICE' &&
+                    answer.selectedOptionId
+                  ? [answer.selectedOptionId]
+                  : []
+            const correctIds =
+              question.kind === 'MULTIPLE_CHOICE' &&
+              answer?.kind === 'MULTIPLE_CHOICE'
+                ? answer.correctOptionIds
+                : question.kind === 'SINGLE_CHOICE' &&
+                    answer?.kind === 'SINGLE_CHOICE'
+                  ? [answer.correctOptionId]
+                  : []
+            const selected = question.options.filter((option) =>
+              selectedIds.includes(option.optionId)
             )
-            const correct = question.options.find(
-              (option) => option.optionId === answer?.correctOptionId
+            const correct = question.options.filter((option) =>
+              correctIds.includes(option.optionId)
+            )
+            const selectedLabels = selected.map((option) =>
+              textFromDocument(option.label)
+            )
+            const correctLabels = correct.map((option) =>
+              textFromDocument(option.label)
             )
             return (
               <article
@@ -68,12 +91,16 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
                   }
                 >
                   Your answer:{' '}
-                  {selected ? textFromDocument(selected.label) : 'No answer'}
+                  {selectedLabels.length > 0
+                    ? selectedLabels.join(', ')
+                    : 'No answer'}
                   {answer?.isCorrect ? ' · Correct' : ' · Incorrect'}
                 </p>
                 <p className='whitespace-pre-wrap'>
                   Correct answer:{' '}
-                  {correct ? textFromDocument(correct.label) : 'Unavailable'}
+                  {correctLabels.length > 0
+                    ? correctLabels.join(', ')
+                    : 'Unavailable'}
                 </p>
                 {answer?.explanation &&
                   textFromDocument(answer.explanation) && (
