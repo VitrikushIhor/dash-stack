@@ -16,6 +16,54 @@ import { validatePublishableContent } from './validate-learning-publication'
 describe('Learning test content', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('should_clear_choice_configuration_when_changing_question_kind', () => {
+    const question: LearningQuestion = {
+      questionId: 'question-1',
+      kind: 'MULTIPLE_CHOICE',
+      prompt: documentFromText('Choose every valid answer'),
+      configuration: {
+        options: [
+          { optionId: 'option-1', label: documentFromText('First') },
+          { optionId: 'option-2', label: documentFromText('Second') },
+        ],
+      },
+      solution: { correctOptionIds: ['option-2'] },
+      explanation: documentFromText('The second answer is correct.'),
+    }
+
+    expect(changeQuestionKind(question, 'SINGLE_CHOICE')).toEqual({
+      questionId: 'question-1',
+      kind: 'SINGLE_CHOICE',
+      prompt: question.prompt,
+      options: [],
+      solution: { correctOptionId: null },
+      explanation: question.explanation,
+    })
+  })
+
+  it('should_clear_choice_configuration_when_switching_to_multiple_choice', () => {
+    const question: LearningQuestion = {
+      questionId: 'question-1',
+      kind: 'SINGLE_CHOICE',
+      prompt: documentFromText('Choose one answer'),
+      options: [
+        { optionId: 'option-1', label: documentFromText('First') },
+        { optionId: 'option-2', label: documentFromText('Second') },
+      ],
+      solution: { correctOptionId: 'option-1' },
+      explanation: documentFromText('The first answer is correct.'),
+    }
+
+    expect(changeQuestionKind(question, 'MULTIPLE_CHOICE')).toEqual({
+      questionId: 'question-1',
+      kind: 'MULTIPLE_CHOICE',
+      prompt: question.prompt,
+      configuration: { options: [] },
+      solution: { correctOptionIds: [] },
+      explanation: question.explanation,
+    })
+  })
+
   it('should_validate_text_player_content_and_answer_limits', () => {
     const document = { schemaVersion: 1, type: 'doc', content: [] }
     const content = {
@@ -226,7 +274,7 @@ describe('Learning test content', () => {
     ).toEqual([])
   })
 
-  it('should_create_two_unanswered_choice_options_when_converting_text_questions', () => {
+  it('should_reset_choice_configuration_when_converting_text_questions', () => {
     const question: LearningQuestion = {
       questionId: 'question-text',
       kind: 'TEXT',
@@ -242,7 +290,7 @@ describe('Learning test content', () => {
     expect(multipleChoice.questionId).toBe(question.questionId)
     expect(multipleChoice.prompt).toEqual(question.prompt)
     expect(multipleChoice.explanation).toEqual(question.explanation)
-    expect(multipleChoice.configuration.options).toHaveLength(2)
+    expect(multipleChoice.configuration.options).toEqual([])
     expect(multipleChoice.solution.correctOptionIds).toEqual([])
   })
 

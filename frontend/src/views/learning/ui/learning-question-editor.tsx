@@ -68,8 +68,7 @@ export function LearningQuestionEditor({
       textFromDocument(question.prompt) ||
       textFromDocument(question.explanation) ||
       options.some((option) => textFromDocument(option.label)) ||
-      hasCorrectAnswer ||
-      question.kind !== 'SINGLE_CHOICE'
+      hasCorrectAnswer
     )
     if (!populated) {
       onRemove()
@@ -79,7 +78,9 @@ export function LearningQuestionEditor({
       action: 'remove-question',
       title: 'Remove question',
       description:
-        'Delete this question, its answer options and correct answer?',
+        question.kind === 'TEXT'
+          ? 'Delete this question and its accepted text answers?'
+          : 'Delete this question, its answer options and correct answer?',
       onConfirm: onRemove,
     })
   }
@@ -165,47 +166,42 @@ export function LearningQuestionEditor({
             onChange={(event) => {
               const kind = event.target.value
               if (
-                kind !== 'SINGLE_CHOICE' &&
-                kind !== 'MULTIPLE_CHOICE' &&
-                kind !== 'TEXT'
+                (kind !== 'SINGLE_CHOICE' &&
+                  kind !== 'MULTIPLE_CHOICE' &&
+                  kind !== 'TEXT') ||
+                kind === question.kind
               )
                 return
-              const hasChoiceContent =
+
+              const hasChoiceData =
                 question.kind !== 'TEXT' &&
-                (options.some(
-                  (option) => textFromDocument(option.label).length > 0
-                ) ||
+                (options.length > 0 ||
                   (question.kind === 'SINGLE_CHOICE'
                     ? question.solution.correctOptionId !== null
                     : question.solution.correctOptionIds.length > 0))
-              const hasTextAnswerContent =
+              const hasTextAnswerData =
                 question.kind === 'TEXT' &&
                 question.solution.acceptedAnswers.some(
                   (answer) => answer.length > 0
                 )
-              const convertsMultipleAnswersToSingle =
-                kind === 'SINGLE_CHOICE' &&
-                question.kind === 'MULTIPLE_CHOICE' &&
-                question.solution.correctOptionIds.length > 1
-              if (
-                (kind === 'TEXT' && hasChoiceContent) ||
-                (kind !== 'TEXT' && hasTextAnswerContent) ||
-                convertsMultipleAnswersToSingle
-              ) {
+              const changeKind = () =>
+                onChange((current) => changeQuestionKind(current, kind))
+
+              if (hasChoiceData || hasTextAnswerData) {
                 requestConfirmation({
                   action: 'change-question-type',
                   title: 'Change question type?',
-                  description: convertsMultipleAnswersToSingle
-                    ? 'Single choice can keep only one correct answer. The first correct answer in the option list will be kept and the others removed.'
-                    : question.kind === 'TEXT'
-                      ? 'Changing this question to a choice type will remove its accepted text answers.'
-                      : 'Changing this question to a text answer will remove its choice options and selected answer.',
-                  onConfirm: () =>
-                    onChange((current) => changeQuestionKind(current, kind)),
+                  description:
+                    question.kind === 'TEXT'
+                      ? 'Changing this question to a choice type clears all accepted text answers. The prompt and explanation will be kept.'
+                      : kind === 'TEXT'
+                        ? 'Changing this question to a text answer clears all choice options and correct answers. The prompt and explanation will be kept.'
+                        : 'Changing question type clears all choice options and correct answers. The prompt and explanation will be kept.',
+                  onConfirm: changeKind,
                 })
                 return
               }
-              onChange((current) => changeQuestionKind(current, kind))
+              changeKind()
             }}
           >
             <option value='SINGLE_CHOICE'>Single choice</option>

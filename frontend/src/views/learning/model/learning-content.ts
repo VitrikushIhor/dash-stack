@@ -123,71 +123,40 @@ export function duplicateQuestion(
 
 export function changeQuestionKind(
   question: LearningQuestion,
-  kind: LearningQuestion['kind']
+  kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TEXT'
 ): LearningQuestion {
-  if (question.kind === 'TEXT' && kind !== 'TEXT') {
-    const options = [
-      { optionId: crypto.randomUUID(), label: emptyDocument() },
-      { optionId: crypto.randomUUID(), label: emptyDocument() },
-    ]
-    return kind === 'SINGLE_CHOICE'
-      ? {
-          questionId: question.questionId,
-          kind,
-          prompt: question.prompt,
-          options,
-          solution: { correctOptionId: null },
-          explanation: question.explanation,
-        }
-      : {
-          questionId: question.questionId,
-          kind,
-          prompt: question.prompt,
-          configuration: { options },
-          solution: { correctOptionIds: [] },
-          explanation: question.explanation,
-        }
+  if (question.kind === kind) return question
+
+  const shared = {
+    questionId: question.questionId,
+    prompt: question.prompt,
+    explanation: question.explanation,
   }
-  if (question.kind !== 'TEXT' && kind === 'TEXT') {
+
+  if (kind === 'TEXT') {
     return {
-      questionId: question.questionId,
-      kind,
-      prompt: question.prompt,
+      ...shared,
+      kind: 'TEXT',
       configuration: {},
       solution: { acceptedAnswers: [''] },
-      explanation: question.explanation,
     }
   }
-  if (question.kind === 'SINGLE_CHOICE' && kind === 'MULTIPLE_CHOICE') {
+
+  if (kind === 'SINGLE_CHOICE') {
     return {
-      questionId: question.questionId,
-      kind,
-      prompt: question.prompt,
-      configuration: { options: question.options },
-      solution: {
-        correctOptionIds: question.solution.correctOptionId
-          ? [question.solution.correctOptionId]
-          : [],
-      },
-      explanation: question.explanation,
+      ...shared,
+      kind: 'SINGLE_CHOICE',
+      options: [],
+      solution: { correctOptionId: null },
     }
   }
-  if (question.kind === 'MULTIPLE_CHOICE' && kind === 'SINGLE_CHOICE') {
-    return {
-      questionId: question.questionId,
-      kind,
-      prompt: question.prompt,
-      options: question.configuration.options,
-      solution: {
-        correctOptionId:
-          question.configuration.options.find((option) =>
-            question.solution.correctOptionIds.includes(option.optionId)
-          )?.optionId ?? null,
-      },
-      explanation: question.explanation,
-    }
+
+  return {
+    ...shared,
+    kind: 'MULTIPLE_CHOICE',
+    configuration: { options: [] },
+    solution: { correctOptionIds: [] },
   }
-  return question
 }
 
 export function duplicateGroup(group: LearningGroup): LearningGroup {
