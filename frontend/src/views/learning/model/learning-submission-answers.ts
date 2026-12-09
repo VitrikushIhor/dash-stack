@@ -74,7 +74,7 @@ function getInvalidTextAnswerMessage({
   if (!canCountTextAnswerGraphemes()) {
     return `This browser cannot validate ${label.toLowerCase()} length. Update your browser to submit this answer.`
   }
-  return `${label} must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+  return `${label} must be ${MAX_TEXT_ANSWER_GRAPHEMES} graphemes or fewer.`
 }
 
 export function createLearningAnswerSnapshot(

@@ -263,6 +263,15 @@ function renderPlayer(topicId?: string) {
   return { ...view, client }
 }
 
+function openTopicExercise(content: LearningPlayerContent): void {
+  mocks.openExercise.mockResolvedValue({
+    openingId: 'opening-1',
+    openingCapability: 'guest-opening-capability',
+    expiresAt,
+    content,
+  })
+}
+
 describe('LearningPlayer', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -278,12 +287,7 @@ describe('LearningPlayer', () => {
       expiresAt,
       content: playerContent,
     })
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: playerContent,
-    })
+    openTopicExercise(playerContent)
     mocks.issueSubmissionTicket.mockResolvedValue({
       ticket: 'submission-ticket',
     })
@@ -344,12 +348,7 @@ describe('LearningPlayer', () => {
   })
 
   it('should_submit_multiple_choice_answers_in_a_topic_exercise', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: multipleChoiceContent,
-    })
+    openTopicExercise(multipleChoiceContent)
     mocks.submitTest
       .mockReset()
       .mockRejectedValueOnce(new Error('Connection lost'))
@@ -385,12 +384,7 @@ describe('LearningPlayer', () => {
   })
 
   it('should_submit_no_multiple_choice_options_after_the_learner_unchecks_all', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: multipleChoiceContent,
-    })
+    openTopicExercise(multipleChoiceContent)
 
     renderPlayer('topic-1')
     fireEvent.click(await screen.findByLabelText('A. First'))
@@ -408,12 +402,7 @@ describe('LearningPlayer', () => {
   })
 
   it('should_submit_text_answers_in_a_topic_exercise', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: textContent,
-    })
+    openTopicExercise(textContent)
     mocks.submitTest
       .mockReset()
       .mockRejectedValueOnce(new Error('Connection lost'))
@@ -450,12 +439,7 @@ describe('LearningPlayer', () => {
       configurable: true,
       value: vi.fn(),
     })
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: mixedGapsContent,
-    })
+    openTopicExercise(mixedGapsContent)
     mocks.submitTest
       .mockReset()
       .mockRejectedValueOnce(new Error('Connection lost'))
@@ -506,17 +490,38 @@ describe('LearningPlayer', () => {
     expect(screen.getByText('Gap 1: worked · Correct')).toBeInTheDocument()
   })
 
+  it('should_disable_select_gap_answers_while_submission_is_pending', async () => {
+    openTopicExercise(mixedGapsContent)
+    let resolveSubmission: ((result: LearningResult) => void) | undefined
+    mocks.submitTest.mockReset().mockImplementation(
+      () =>
+        new Promise<LearningResult>((resolve) => {
+          resolveSubmission = resolve
+        })
+    )
+
+    renderPlayer('topic-1')
+    const select = await screen.findByRole('combobox', {
+      name: 'Answer for gap 2 in question 1',
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    await waitFor(() => expect(select).toBeDisabled())
+    fireEvent.click(select)
+
+    expect(
+      screen.queryByRole('option', { name: 'rest' })
+    ).not.toBeInTheDocument()
+    expect(resolveSubmission).toBeDefined()
+    await act(async () => resolveSubmission?.(gapsResult))
+  })
+
   it('should_submit_partial_matching_pairs_and_render_results_in_a_topic_exercise', async () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: vi.fn(),
     })
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: matchingContent,
-    })
+    openTopicExercise(matchingContent)
     mocks.submitTest
       .mockReset()
       .mockRejectedValueOnce(new Error('Connection lost'))
@@ -561,12 +566,7 @@ describe('LearningPlayer', () => {
   })
 
   it('should_reject_overlong_text_gap_answers_before_requesting_a_ticket', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: mixedGapsContent,
-    })
+    openTopicExercise(mixedGapsContent)
 
     renderPlayer('topic-1')
     fireEvent.change(
@@ -582,7 +582,7 @@ describe('LearningPlayer', () => {
 
     expect(
       await screen.findByText(
-        'Answer for gap 1 in question 1 must be 500 characters or fewer.'
+        'Answer for gap 1 in question 1 must be 500 graphemes or fewer.'
       )
     ).toBeInTheDocument()
     expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
@@ -590,12 +590,7 @@ describe('LearningPlayer', () => {
   })
 
   it('should_reject_text_answers_over_the_grapheme_limit_before_requesting_a_ticket', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: textContent,
-    })
+    openTopicExercise(textContent)
 
     renderPlayer('topic-1')
     fireEvent.change(
@@ -607,19 +602,14 @@ describe('LearningPlayer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
 
     expect(
-      await screen.findByText('Text answers must be 500 characters or fewer.')
+      await screen.findByText('Text answers must be 500 graphemes or fewer.')
     ).toBeInTheDocument()
     expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
     expect(mocks.submitTest).not.toHaveBeenCalled()
   })
 
   it('should_reject_unpersistable_text_answers_before_requesting_a_ticket', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: textContent,
-    })
+    openTopicExercise(textContent)
 
     renderPlayer('topic-1')
     fireEvent.change(

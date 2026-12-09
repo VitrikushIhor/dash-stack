@@ -290,8 +290,11 @@ describe('Learning test content', () => {
     ).not.toContain('Question 1: choose at least one correct option.')
   })
 
-  it('should_parse_text_results_when_grapheme_validation_is_unavailable', () => {
+  it('should_parse_text_results_when_grapheme_validation_is_unavailable', async () => {
     vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+    vi.resetModules()
+    const { learningResultSchema: schemaWithoutSegmenter } =
+      await import('./learning-content.schema')
     const document = { schemaVersion: 1, type: 'doc', content: [] }
     const content = {
       schemaVersion: 1,
@@ -320,7 +323,7 @@ describe('Learning test content', () => {
         {
           questionId: 'question-1',
           kind: 'TEXT',
-          text: 'Answer',
+          text: '😀'.repeat(501),
           acceptedAnswers: ['Answer'],
           isCorrect: true,
           earnedPoints: 1,
@@ -329,7 +332,7 @@ describe('Learning test content', () => {
         },
       ],
     }
-    expect(learningResultSchema.safeParse(result).success).toBe(true)
+    expect(schemaWithoutSegmenter.safeParse(result).success).toBe(true)
   })
 
   it('should_validate_multiple_choice_player_content_and_result_option_ids', () => {
