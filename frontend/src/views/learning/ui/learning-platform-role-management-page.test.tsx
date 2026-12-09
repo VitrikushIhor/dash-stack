@@ -68,6 +68,18 @@ vi.mock('../api/mutations/use-revoke-learning-platform-role', () => ({
   })),
 }))
 
+async function fillRoleChangeForm(
+  user: ReturnType<typeof userEvent.setup>,
+  userId: string
+) {
+  await user.type(screen.getByLabelText('Account user ID'), userId)
+  await user.type(screen.getByLabelText('Reason'), 'Approved role assignment')
+  await user.type(
+    screen.getByLabelText('Confirmation'),
+    'CONFIRM_PLATFORM_ROLE_CHANGE'
+  )
+}
+
 describe('LearningPlatformRoleManagementPage', () => {
   beforeEach(() => {
     state.authStatus = AUTH_STATE_STATUS.AUTHENTICATED
@@ -170,6 +182,18 @@ describe('LearningPlatformRoleManagementPage', () => {
     )
   })
 
+  it('should_explain_the_required_revoke_fields_without_requesting_an_account_id', async () => {
+    const user = userEvent.setup()
+    render(<LearningPlatformRoleManagementPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Revoke role' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Enter a reason of 8–500 characters and the exact confirmation text.'
+    )
+    expect(state.revoke).not.toHaveBeenCalled()
+  })
+
   it('should_hide_privileged_controls_when_the_server_revokes_access', async () => {
     const user = userEvent.setup()
     state.manage.mockRejectedValue(
@@ -177,12 +201,7 @@ describe('LearningPlatformRoleManagementPage', () => {
     )
     render(<LearningPlatformRoleManagementPage />)
 
-    await user.type(screen.getByLabelText('Account user ID'), 'user-3')
-    await user.type(screen.getByLabelText('Reason'), 'Approved role assignment')
-    await user.type(
-      screen.getByLabelText('Confirmation'),
-      'CONFIRM_PLATFORM_ROLE_CHANGE'
-    )
+    await fillRoleChangeForm(user, 'user-3')
     await user.click(screen.getByRole('button', { name: 'Save role' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -201,12 +220,7 @@ describe('LearningPlatformRoleManagementPage', () => {
       .mockResolvedValueOnce({ changed: true })
     render(<LearningPlatformRoleManagementPage />)
 
-    await user.type(screen.getByLabelText('Account user ID'), 'user-3')
-    await user.type(screen.getByLabelText('Reason'), 'Approved role assignment')
-    await user.type(
-      screen.getByLabelText('Confirmation'),
-      'CONFIRM_PLATFORM_ROLE_CHANGE'
-    )
+    await fillRoleChangeForm(user, 'user-3')
     await user.click(screen.getByRole('button', { name: 'Save role' }))
     const firstKey = state.manage.mock.calls[0]?.[0].idempotencyKey
     await user.click(screen.getByRole('button', { name: 'Save role' }))
@@ -255,12 +269,7 @@ describe('LearningPlatformRoleManagementPage', () => {
     )
     render(<LearningPlatformRoleManagementPage />)
 
-    await user.type(screen.getByLabelText('Account user ID'), 'user-2')
-    await user.type(screen.getByLabelText('Reason'), 'Approved role assignment')
-    await user.type(
-      screen.getByLabelText('Confirmation'),
-      'CONFIRM_PLATFORM_ROLE_CHANGE'
-    )
+    await fillRoleChangeForm(user, 'user-2')
     await user.click(screen.getByRole('button', { name: 'Save role' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent(

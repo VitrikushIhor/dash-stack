@@ -32,6 +32,15 @@ const assignmentsPageSchema = z
     }
   })
 
+function roleMutationResponseSchema(targetUserId: string) {
+  return z.object({
+    targetUserId: z.literal(targetUserId),
+    role: roleSchema.nullable(),
+    revision: z.number().int().nonnegative().nullable(),
+    changed: z.boolean(),
+  })
+}
+
 export const platformRoleManagementApi = {
   list: async (variables: LearningPlatformRoleAssignmentsQueryVariables) => {
     const result = await executeLearningOperation(
@@ -46,12 +55,9 @@ export const platformRoleManagementApi = {
       ChangeLearningPlatformRoleDocument,
       variables,
       z.object({
-        changeLearningPlatformRole: z.object({
-          targetUserId: z.string().min(1),
-          role: roleSchema.nullable(),
-          revision: z.number().int().nonnegative().nullable(),
-          changed: z.boolean(),
-        }),
+        changeLearningPlatformRole: roleMutationResponseSchema(
+          variables.targetUserId
+        ),
       })
     )
     return result.changeLearningPlatformRole
@@ -61,12 +67,9 @@ export const platformRoleManagementApi = {
       RevokeLearningPlatformRoleDocument,
       variables,
       z.object({
-        revokeLearningPlatformRole: z.object({
-          targetUserId: z.string().min(1),
-          role: roleSchema.nullable(),
-          revision: z.number().int().nonnegative().nullable(),
-          changed: z.boolean(),
-        }),
+        revokeLearningPlatformRole: roleMutationResponseSchema(
+          variables.targetUserId
+        ),
       })
     )
     return result.revokeLearningPlatformRole

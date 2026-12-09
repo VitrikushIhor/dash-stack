@@ -199,7 +199,7 @@ function LearningPlatformRoleManagementSession({
     })
     if (!parsed.success) {
       setNotice(
-        'Enter a valid account ID, a reason of 8–500 characters, and the exact confirmation text.'
+        'Enter a reason of 8–500 characters and the exact confirmation text.'
       )
       return null
     }
