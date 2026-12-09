@@ -42,6 +42,10 @@ const learningLabelTextNodeSchema = z
       })
     }
   })
+export const LEARNING_LABEL_DOCUMENT_LIMITS = {
+  MAX_SERIALIZED_SIZE_BYTES: 1_048_576,
+  MAX_NODES: 10_000,
+} as const
 const learningLabelDocumentSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -56,6 +60,33 @@ const learningLabelDocumentSchema = z
     ),
   })
   .strict()
+  .superRefine((document, context) => {
+    const nodeCount =
+      1 +
+      document.content.reduce(
+        (count, paragraph) => count + 1 + paragraph.content.length,
+        0
+      )
+    if (nodeCount > LEARNING_LABEL_DOCUMENT_LIMITS.MAX_NODES) {
+      context.addIssue({
+        code: 'custom',
+        message: `Learning label documents may contain at most ${LEARNING_LABEL_DOCUMENT_LIMITS.MAX_NODES} nodes.`,
+      })
+    }
+
+    const serializedByteLength = new TextEncoder().encode(
+      JSON.stringify(document)
+    ).byteLength
+    if (
+      serializedByteLength >
+      LEARNING_LABEL_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: `Learning label documents may not exceed ${LEARNING_LABEL_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES} serialized bytes.`,
+      })
+    }
+  })
 
 const gapNodeSchema = z
   .object({ type: z.literal('gap'), gapId: z.string().min(1) })

@@ -7,6 +7,7 @@ import {
   duplicateQuestion,
 } from './learning-content'
 import {
+  LEARNING_LABEL_DOCUMENT_LIMITS,
   learningDraftSchema,
   learningResultSchema,
   playerContentSchema,
@@ -180,6 +181,121 @@ describe('Learning test content', () => {
           },
         ],
       }).success
+    ).toBe(true)
+  })
+
+  it('should_reject_choice_option_labels_over_the_document_byte_limit', () => {
+    const draft = createEmptyDraft()
+    const question = draft.groups[0]?.questions[0]
+    if (!question || question.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a single-choice question')
+    const oversizedLabel = documentFromText('a'.repeat(1_048_576))
+    const oversizedDraft = {
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [
+            {
+              ...question,
+              options: [{ ...question.options[0]!, label: oversizedLabel }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(oversizedDraft).success).toBe(false)
+  })
+
+  it('should_reject_choice_option_labels_over_the_document_node_limit', () => {
+    const draft = createEmptyDraft()
+    const question = draft.groups[0]?.questions[0]
+    if (!question || question.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a single-choice question')
+    const oversizedLabel = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: Array.from({ length: 5_000 }, () => ({
+        type: 'paragraph' as const,
+        content: [{ type: 'text' as const, text: 'a' }],
+      })),
+    }
+    const oversizedDraft = {
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [
+            {
+              ...question,
+              options: [{ ...question.options[0]!, label: oversizedLabel }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(learningDraftSchema.safeParse(oversizedDraft).success).toBe(false)
+  })
+
+  it('should_accept_choice_option_labels_at_document_size_and_node_limits', () => {
+    const draft = createEmptyDraft()
+    const question = draft.groups[0]?.questions[0]
+    if (!question || question.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a single-choice question')
+    const draftWithLabel = (
+      label: (typeof question.options)[number]['label']
+    ) => ({
+      ...draft,
+      groups: [
+        {
+          ...draft.groups[0]!,
+          questions: [
+            {
+              ...question,
+              options: [{ ...question.options[0]!, label }],
+            },
+          ],
+        },
+      ],
+    })
+    const labelWithText = (text: string) => ({
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text }],
+        },
+      ],
+    })
+    const sizeBoundaryLabel = labelWithText(
+      'a'.repeat(
+        LEARNING_LABEL_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES -
+          new TextEncoder().encode(JSON.stringify(labelWithText(''))).byteLength
+      )
+    )
+    const nodeBoundaryLabel = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        ...Array.from({ length: 4_999 }, () => ({
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text: 'a' }],
+        })),
+        { type: 'paragraph' as const, content: [] },
+      ],
+    }
+
+    expect(
+      new TextEncoder().encode(JSON.stringify(sizeBoundaryLabel)).byteLength
+    ).toBe(LEARNING_LABEL_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES)
+    expect(
+      learningDraftSchema.safeParse(draftWithLabel(sizeBoundaryLabel)).success
+    ).toBe(true)
+    expect(
+      learningDraftSchema.safeParse(draftWithLabel(nodeBoundaryLabel)).success
     ).toBe(true)
   })
 
