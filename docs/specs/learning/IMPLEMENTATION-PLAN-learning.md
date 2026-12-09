@@ -1,7 +1,7 @@
 # Learning Tests and Topics — Implementation Plan
 
 - Created: 2026-10-07
-- Updated: 2026-12-08
+- Updated: 2026-12-10
 - Status: Standalone single-choice test flow implemented and merged in PR #44; remaining v1 scope is in progress
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture proposal: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
@@ -159,3 +159,7 @@ The specification's decision register is canonical. O-09 product choices are res
 ## Current evidence
 
 Implementation is delivered through reviewable stacked branches/PRs; an open PR is evidence for its increment, not proof of merged or release-ready v1. The protected-media and cleanup branches change no Prisma schema or migration and add no dependency. Their unit/static/build evidence does not replace the pending isolated PostgreSQL integration checks, capability-based learner delivery, private deployment-routing verification, cleanup scheduling, or full browser/release matrix. Record those as NOT RUN until they are exercised in an isolated environment.
+
+## Current evidence (2026-12-10)
+
+Draft PR #117 (`feat/learning-expired-retention-cleanup-backend`) is stacked on PR #105. It adds a manually invokable bounded command that deletes only expired Learning operation receipts; batches are capped at 100, use `FOR UPDATE SKIP LOCKED`, share one validated cutoff, retry while a short batch still has backlog, and fail if expired receipts remain after ten batches. The existing `expiresAt` index is reused; no migration or dependency is added. Focused service tests pass (7/7), the full backend unit suite passes (235 suites / 1,610 tests with `--maxWorkers=50%`), and type-check, ESLint, Prettier, Nest build, and `git diff --check` pass. One earlier serial full-suite run hit an unrelated Unsplash timeout assertion under load; the same test passed isolated and the subsequent complete run passed. The PostgreSQL integration test is authored but **NOT RUN** because `LEARNING_TEST_DATABASE_URL` is unset. `agy` was attempted for the focused unit suite but failed its account eligibility check before running; current-branch `agy` QA is **NOT RUN**. Independent architecture/security review found no blockers; a transient bounded-run failure can still occur if a competing worker commits after the final backlog probe, and a later run will retry safely. CodeRabbit's final major finding that the provider was missing was verified as a false positive: `LearningModule` registers the provider, `AppModule` imports `LearningModule`, and Nest application-context `get()` defaults to non-strict lookup. Its date-fixture finding was addressed by deriving cutoffs from the current test clock. This PR does not schedule hourly execution; deployment scheduling needs separate infrastructure approval. Attempt results/openings/media cleanup remain follow-up work, and this PR is not merged.
