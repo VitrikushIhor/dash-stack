@@ -33,6 +33,16 @@ function learningDocumentLimitMessages(
   return []
 }
 
+function addLearningDocumentLimitIssues(
+  document: unknown,
+  nodeCount: number,
+  context: z.RefinementCtx
+): void {
+  for (const message of learningDocumentLimitMessages(document, nodeCount)) {
+    context.addIssue({ code: 'custom', message })
+  }
+}
+
 function countParagraphDocumentNodes(
   paragraphs: readonly { content: readonly unknown[] }[]
 ): number {
@@ -58,10 +68,11 @@ const documentSchema = z
   })
   .strict()
   .superRefine((document, context) => {
-    const nodeCount = countParagraphDocumentNodes(document.content)
-    for (const message of learningDocumentLimitMessages(document, nodeCount)) {
-      context.addIssue({ code: 'custom', message })
-    }
+    addLearningDocumentLimitIssues(
+      document,
+      countParagraphDocumentNodes(document.content),
+      context
+    )
   })
 
 const learningLabelMarkSchema = z
@@ -101,10 +112,11 @@ const learningLabelDocumentSchema = z
   })
   .strict()
   .superRefine((document, context) => {
-    const nodeCount = countParagraphDocumentNodes(document.content)
-    for (const message of learningDocumentLimitMessages(document, nodeCount)) {
-      context.addIssue({ code: 'custom', message })
-    }
+    addLearningDocumentLimitIssues(
+      document,
+      countParagraphDocumentNodes(document.content),
+      context
+    )
   })
 
 const gapNodeSchema = z
@@ -162,9 +174,7 @@ const gapPromptSchema = z
         }
       }
     }
-    for (const message of learningDocumentLimitMessages(prompt, nodeCount)) {
-      context.addIssue({ code: 'custom', message })
-    }
+    addLearningDocumentLimitIssues(prompt, nodeCount, context)
   })
 
 function gapPromptParagraphs(
