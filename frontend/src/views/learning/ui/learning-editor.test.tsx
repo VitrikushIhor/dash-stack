@@ -84,7 +84,7 @@ describe('LearningEditor', () => {
     )
   })
 
-  it('should_save_multiple_choice_authoring_with_the_backend_contract', async () => {
+  it('should_confirm_and_clear_choice_data_when_changing_question_kind', async () => {
     vi.mocked(learningApi.getDraft)
       .mockReset()
       .mockResolvedValue({
@@ -104,13 +104,21 @@ describe('LearningEditor', () => {
               questions: [
                 {
                   questionId: 'question-1',
-                  kind: 'SINGLE_CHOICE',
-                  prompt: choiceDocument('Choose one'),
-                  options: [
-                    { optionId: 'option-1', label: choiceDocument('First') },
-                    { optionId: 'option-2', label: choiceDocument('Second') },
-                  ],
-                  solution: { correctOptionId: null },
+                  kind: 'MULTIPLE_CHOICE',
+                  prompt: choiceDocument('Choose all that apply'),
+                  configuration: {
+                    options: [
+                      {
+                        optionId: 'option-1',
+                        label: choiceDocument('First'),
+                      },
+                      {
+                        optionId: 'option-2',
+                        label: choiceDocument('Second'),
+                      },
+                    ],
+                  },
+                  solution: { correctOptionIds: [] },
                   explanation: choiceDocument(''),
                 },
               ],
@@ -127,12 +135,8 @@ describe('LearningEditor', () => {
     const type = await screen.findByRole('combobox', {
       name: 'Question 1 type',
     })
-    fireEvent.change(type, { target: { value: 'MULTIPLE_CHOICE' } })
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'Correct answer option 2' })
-    )
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Correct answer option 1' })
     )
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
 
@@ -152,7 +156,7 @@ describe('LearningEditor', () => {
                       expect.objectContaining({ optionId: 'option-2' }),
                     ],
                   },
-                  solution: { correctOptionIds: ['option-2', 'option-1'] },
+                  solution: { correctOptionIds: ['option-2'] },
                 }),
               ],
             }),
@@ -163,25 +167,26 @@ describe('LearningEditor', () => {
 
     fireEvent.change(type, { target: { value: 'SINGLE_CHOICE' } })
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      /The first correct answer in the option list will be kept/
+      /Changing question type clears all answer options and correct answers/
     )
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(type).toHaveValue('MULTIPLE_CHOICE')
-    expect(
-      screen.getByRole('checkbox', { name: 'Correct answer option 1' })
-    ).toBeChecked()
     expect(
       screen.getByRole('checkbox', { name: 'Correct answer option 2' })
     ).toBeChecked()
 
     fireEvent.change(type, { target: { value: 'SINGLE_CHOICE' } })
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      /The first correct answer in the option list will be kept/
+      /The question prompt and explanation will be kept/
     )
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(type).toHaveValue('SINGLE_CHOICE'))
+    expect(screen.getByLabelText('Question prompt')).toHaveValue(
+      'Choose all that apply'
+    )
     expect(
-      await screen.findByRole('radio', { name: 'Correct answer option 1' })
-    ).toBeChecked()
+      screen.queryByRole('radio', { name: /Correct answer option/u })
+    ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     await waitFor(() => expect(learningApi.saveDraft).toHaveBeenCalledTimes(2))
     expect(learningApi.saveDraft).toHaveBeenLastCalledWith(
@@ -193,7 +198,8 @@ describe('LearningEditor', () => {
             questions: [
               expect.objectContaining({
                 kind: 'SINGLE_CHOICE',
-                solution: { correctOptionId: 'option-1' },
+                options: [],
+                solution: { correctOptionId: null },
               }),
             ],
           }),

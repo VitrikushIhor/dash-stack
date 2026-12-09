@@ -119,36 +119,29 @@ export function changeQuestionKind(
   question: LearningQuestion,
   kind: LearningQuestion['kind']
 ): LearningQuestion {
-  if (question.kind === 'SINGLE_CHOICE' && kind === 'MULTIPLE_CHOICE') {
+  if (question.kind === kind) return question
+
+  const shared = {
+    questionId: question.questionId,
+    prompt: question.prompt,
+    explanation: question.explanation,
+  }
+
+  if (kind === 'SINGLE_CHOICE') {
     return {
-      questionId: question.questionId,
-      kind,
-      prompt: question.prompt,
-      configuration: { options: question.options },
-      solution: {
-        correctOptionIds: question.solution.correctOptionId
-          ? [question.solution.correctOptionId]
-          : [],
-      },
-      explanation: question.explanation,
+      ...shared,
+      kind: 'SINGLE_CHOICE',
+      options: [],
+      solution: { correctOptionId: null },
     }
   }
-  if (question.kind === 'MULTIPLE_CHOICE' && kind === 'SINGLE_CHOICE') {
-    return {
-      questionId: question.questionId,
-      kind,
-      prompt: question.prompt,
-      options: question.configuration.options,
-      solution: {
-        correctOptionId:
-          question.configuration.options.find((option) =>
-            question.solution.correctOptionIds.includes(option.optionId)
-          )?.optionId ?? null,
-      },
-      explanation: question.explanation,
-    }
+
+  return {
+    ...shared,
+    kind: 'MULTIPLE_CHOICE',
+    configuration: { options: [] },
+    solution: { correctOptionIds: [] },
   }
-  return question
 }
 
 export function duplicateGroup(group: LearningGroup): LearningGroup {

@@ -155,25 +155,29 @@ export function LearningQuestionEditor({
             value={question.kind}
             onChange={(event) => {
               const kind = event.target.value
-              if (kind === 'SINGLE_CHOICE' || kind === 'MULTIPLE_CHOICE') {
-                if (
-                  kind === 'SINGLE_CHOICE' &&
-                  question.kind === 'MULTIPLE_CHOICE' &&
-                  question.solution.correctOptionIds.length > 1
-                ) {
+              if (
+                (kind === 'SINGLE_CHOICE' || kind === 'MULTIPLE_CHOICE') &&
+                kind !== question.kind
+              ) {
+                const hasKindSpecificData =
+                  options.length > 0 ||
+                  (question.kind === 'SINGLE_CHOICE'
+                    ? question.solution.correctOptionId !== null
+                    : question.solution.correctOptionIds.length > 0)
+                const changeKind = () =>
+                  onChange((current) => changeQuestionKind(current, kind))
+
+                if (hasKindSpecificData) {
                   requestConfirmation({
                     action: 'change-question-type',
                     title: 'Change question type?',
                     description:
-                      'Single choice can keep only one correct answer. The first correct answer in the option list will be kept and the others removed.',
-                    onConfirm: () =>
-                      onChange((current) =>
-                        changeQuestionKind(current, 'SINGLE_CHOICE')
-                      ),
+                      'Changing question type clears all answer options and correct answers. The question prompt and explanation will be kept.',
+                    onConfirm: changeKind,
                   })
                   return
                 }
-                onChange((current) => changeQuestionKind(current, kind))
+                changeKind()
               }
             }}
           >
