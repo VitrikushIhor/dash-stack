@@ -233,10 +233,10 @@ function LearningTestCopySourcePickerSession({
       try {
         const refreshResult = await topic.refetch()
         if (refreshResult.isError) refreshError = refreshResult.error.message
-      } catch (refreshFailure: unknown) {
+      } catch (error_: unknown) {
         refreshError =
-          refreshFailure instanceof Error
-            ? refreshFailure.message
+          error_ instanceof Error
+            ? error_.message
             : 'The topic could not be reloaded.'
       }
       setPendingRemoval(null)
@@ -409,7 +409,7 @@ function LearningTestCopySourcePickerSession({
                   id='keep-exercise-private'
                 />
                 <Label htmlFor='keep-exercise-private'>
-                  Keep private
+                  <span className='block'>Keep private</span>
                   <span className='text-muted-foreground block font-normal'>
                     Remove it from this topic and keep it in your test library.
                   </span>
@@ -418,7 +418,7 @@ function LearningTestCopySourcePickerSession({
               <div className='flex items-start gap-2'>
                 <RadioGroupItem value='DELETE' id='delete-exercise' />
                 <Label htmlFor='delete-exercise'>
-                  Delete test
+                  <span className='block'>Delete test</span>
                   <span className='text-muted-foreground block font-normal'>
                     Remove it from this topic and your test library.
                   </span>
@@ -438,11 +438,10 @@ function LearningTestCopySourcePickerSession({
               disabled={removeMutation.isPending || isRemovalRecoveryPending}
               onClick={() => void confirmRemoval()}
             >
-              {removeMutation.isPending
-                ? 'Removing…'
-                : isRemovalRecoveryPending
-                  ? 'Reloading topic…'
-                  : 'Confirm removal'}
+              {getRemovalActionLabel(
+                removeMutation.isPending,
+                isRemovalRecoveryPending
+              )}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -508,6 +507,15 @@ function CopyMutationError({
 function getCopyErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   return 'The selected test could not be added. Reload and try again.'
+}
+
+function getRemovalActionLabel(
+  isRemovalPending: boolean,
+  isRecoveryPending: boolean
+): string {
+  if (isRemovalPending) return 'Removing…'
+  if (isRecoveryPending) return 'Reloading topic…'
+  return 'Confirm removal'
 }
 
 function getTopicTitle(content: unknown): string {
