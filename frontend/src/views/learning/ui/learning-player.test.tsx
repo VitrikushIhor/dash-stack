@@ -95,121 +95,65 @@ vi.mock('../api/learning-api', () => ({
   },
 }))
 
-const playerContent = {
-  schemaVersion: 1,
-  title: 'Starter test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'SINGLE_CHOICE',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Choose one' }],
-              },
-            ],
+function createDocument(text: string) {
+  return {
+    schemaVersion: 1 as const,
+    type: 'doc' as const,
+    content: text
+      ? [
+          {
+            type: 'paragraph' as const,
+            content: [{ type: 'text' as const, text }],
           },
-          options: [
-            {
-              optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
-            },
-            {
-              optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
+        ]
+      : [],
+  }
+}
 
-const multipleChoiceContent = {
-  schemaVersion: 1,
-  title: 'Multiple choice test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'MULTIPLE_CHOICE',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Choose all correct answers' }],
-              },
-            ],
-          },
-          options: [
-            {
-              optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
-            },
-            {
-              optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
+function createPlayerContent(
+  kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE',
+  title: string,
+  prompt: string
+): LearningPlayerContent {
+  const question = {
+    questionId: 'question-1',
+    prompt: createDocument(prompt),
+    options: [
+      { optionId: 'option-1', label: createDocument('First') },
+      { optionId: 'option-2', label: createDocument('Second') },
+    ],
+  }
+  const playerQuestion =
+    kind === 'SINGLE_CHOICE'
+      ? { ...question, kind: 'SINGLE_CHOICE' as const }
+      : { ...question, kind: 'MULTIPLE_CHOICE' as const }
+
+  return {
+    schemaVersion: 1,
+    title,
+    description: '',
+    groups: [
+      {
+        groupId: 'group-1',
+        title: '',
+        instruction: createDocument(''),
+        material: createDocument(''),
+        questions: [playerQuestion],
+      },
+    ],
+  }
+}
+
+const playerContent = createPlayerContent(
+  'SINGLE_CHOICE',
+  'Starter test',
+  'Choose one'
+)
+const multipleChoiceContent = createPlayerContent(
+  'MULTIPLE_CHOICE',
+  'Multiple choice test',
+  'Choose all correct answers'
+)
 
 const textContent = {
   schemaVersion: 1,
@@ -240,6 +184,15 @@ const textContent = {
     },
   ],
 } satisfies LearningPlayerContent
+
+function openTopicExercise(content: LearningPlayerContent): void {
+  mocks.openExercise.mockResolvedValue({
+    openingId: 'opening-1',
+    openingCapability: 'guest-opening-capability',
+    expiresAt,
+    content,
+  })
+}
 
 const submittedResult = {
   attemptId: 'attempt-1',
@@ -333,12 +286,7 @@ describe('LearningPlayer', () => {
       expiresAt,
       content: playerContent,
     })
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: playerContent,
-    })
+    openTopicExercise(playerContent)
     mocks.issueSubmissionTicket.mockResolvedValue({
       ticket: 'submission-ticket',
     })
@@ -398,12 +346,7 @@ describe('LearningPlayer', () => {
   })
 
   it('should_submit_multiple_choice_answers_in_a_topic_exercise', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: multipleChoiceContent,
-    })
+    openTopicExercise(multipleChoiceContent)
     mocks.submitTest
       .mockReset()
       .mockRejectedValueOnce(new Error('Connection lost'))
@@ -413,6 +356,10 @@ describe('LearningPlayer', () => {
     expect(
       await screen.findByText(/Choose all correct answers/u)
     ).toBeInTheDocument()
+    const multipleChoiceGroup = screen.getByRole('group', {
+      name: 'Select all that apply for question 1',
+    })
+    expect(multipleChoiceGroup.tagName).toBe('FIELDSET')
     fireEvent.click(screen.getByLabelText('A. First'))
     fireEvent.click(screen.getByLabelText('B. Second'))
     fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
@@ -438,13 +385,20 @@ describe('LearningPlayer', () => {
     ).toBeInTheDocument()
   })
 
+  it('should_toggle_a_multiple_choice_answer_when_its_label_is_clicked', async () => {
+    openTopicExercise(multipleChoiceContent)
+
+    renderPlayer('topic-1')
+    const answer = await screen.findByText('A. First')
+    const checkbox = screen.getByRole('checkbox', { name: 'A. First' })
+
+    fireEvent.click(answer)
+
+    expect(checkbox).toHaveAttribute('data-state', 'checked')
+  })
+
   it('should_submit_no_multiple_choice_options_after_the_learner_unchecks_all', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: multipleChoiceContent,
-    })
+    openTopicExercise(multipleChoiceContent)
 
     renderPlayer('topic-1')
     fireEvent.click(await screen.findByLabelText('A. First'))
@@ -462,12 +416,7 @@ describe('LearningPlayer', () => {
   })
 
   it('should_submit_text_answers_in_a_topic_exercise', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: textContent,
-    })
+    openTopicExercise(textContent)
     mocks.submitTest
       .mockReset()
       .mockRejectedValueOnce(new Error('Connection lost'))
@@ -500,12 +449,7 @@ describe('LearningPlayer', () => {
   })
 
   it('should_reject_text_answers_over_the_grapheme_limit_before_requesting_a_ticket', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: textContent,
-    })
+    openTopicExercise(textContent)
 
     renderPlayer('topic-1')
     fireEvent.change(
@@ -517,19 +461,14 @@ describe('LearningPlayer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
 
     expect(
-      await screen.findByText('Text answers must be 500 characters or fewer.')
+      await screen.findByText('Text answers must be 500 graphemes or fewer.')
     ).toBeInTheDocument()
     expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
     expect(mocks.submitTest).not.toHaveBeenCalled()
   })
 
   it('should_reject_unpersistable_text_answers_before_requesting_a_ticket', async () => {
-    mocks.openExercise.mockResolvedValue({
-      openingId: 'opening-1',
-      openingCapability: 'guest-opening-capability',
-      expiresAt,
-      content: textContent,
-    })
+    openTopicExercise(textContent)
 
     renderPlayer('topic-1')
     fireEvent.change(

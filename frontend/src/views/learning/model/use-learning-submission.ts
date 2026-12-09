@@ -8,7 +8,7 @@ import {
   type LearningSubmissionOperation,
   useSubmitLearningTestMutation,
 } from '../api/mutations/use-submit-learning-test-mutation'
-import type { LearningResult } from './learning-content'
+import type { LearningPlayerContent, LearningResult } from './learning-content'
 import {
   isLearningAccessDenied,
   isLearningOperationTerminal,
@@ -73,26 +73,11 @@ export function useLearningSubmission({
       (Date.now() >= Date.parse(opened.expiresAt) && operation === null)
     )
       return
-    const invalidTextQuestion = opened.content.groups
-      .flatMap((group) => group.questions)
-      .find((question) => {
-        if (question.kind !== 'TEXT') return false
-        if (!canCountTextAnswerGraphemes()) return true
-        const answer = answers[question.questionId]
-        const value = typeof answer === 'string' ? answer : ''
-        return (
-          !isPersistableTextAnswer(value) ||
-          countTextAnswerGraphemes(value) > MAX_TEXT_ANSWER_GRAPHEMES
-        )
-      })
-    if (invalidTextQuestion?.kind === 'TEXT') {
+    const invalidTextQuestion = findInvalidTextQuestion(opened.content, answers)
+    if (invalidTextQuestion) {
       const answer = answers[invalidTextQuestion.questionId]
       const value = typeof answer === 'string' ? answer : ''
-      const message = !isPersistableTextAnswer(value)
-        ? 'A text answer contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.'
-        : !canCountTextAnswerGraphemes()
-          ? 'This browser cannot validate text answer length. Update your browser to submit this answer.'
-          : `Text answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+      const message = getTextAnswerValidationMessage(value)
       setTicketError(message)
       toast.error(message)
       return
@@ -104,33 +89,7 @@ export function useLearningSubmission({
       return
     }
     setIsIssuingTicket(true)
-    const snapshot: LearningAnswer[] = opened.content.groups.flatMap((group) =>
-      group.questions.map((question) => {
-        const answer = answers[question.questionId]
-        if (question.kind === 'SINGLE_CHOICE') {
-          return {
-            questionId: question.questionId,
-            kind: question.kind,
-            selectedOptionId: typeof answer === 'string' ? answer : null,
-          }
-        }
-        if (question.kind === 'MULTIPLE_CHOICE') {
-          return {
-            questionId: question.questionId,
-            kind: question.kind,
-            selectedOptionIds:
-              typeof answer === 'string' || answer === undefined
-                ? []
-                : [...answer],
-          }
-        }
-        return {
-          questionId: question.questionId,
-          kind: question.kind,
-          text: typeof answer === 'string' ? answer : '',
-        }
-      })
-    )
+    const snapshot = createAnswerSnapshot(opened.content, answers)
     try {
       const { ticket } = await ticketMutation.mutateAsync({
         openingId: opened.openingId,
@@ -190,5 +149,74 @@ export function useLearningSubmission({
       isLearningAccessDenied(ticketMutation.error),
     recoveryExpired,
     canEdit: () => !busyRef.current && operation === null,
+  }
+}
+
+type TextPlayerQuestion = Extract<
+  LearningPlayerContent['groups'][number]['questions'][number],
+  { kind: 'TEXT' }
+>
+
+function findInvalidTextQuestion(
+  content: LearningPlayerContent,
+  answers: Readonly<Record<string, string | readonly string[]>>
+): TextPlayerQuestion | undefined {
+  const canCount = canCountTextAnswerGraphemes()
+  return content.groups
+    .flatMap((group) => group.questions)
+    .find((question): question is TextPlayerQuestion => {
+      if (question.kind !== 'TEXT') return false
+      const answer = answers[question.questionId]
+      const value = typeof answer === 'string' ? answer : ''
+      if (!isPersistableTextAnswer(value) || !canCount) return true
+      return countTextAnswerGraphemes(value) > MAX_TEXT_ANSWER_GRAPHEMES
+    })
+}
+
+function getTextAnswerValidationMessage(value: string): string {
+  if (!isPersistableTextAnswer(value)) {
+    return 'A text answer contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.'
+  }
+  if (!canCountTextAnswerGraphemes()) {
+    return 'This browser cannot validate text answer length. Update your browser to submit this answer.'
+  }
+  return `Text answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} graphemes or fewer.`
+}
+
+function createAnswerSnapshot(
+  content: LearningPlayerContent,
+  answers: Readonly<Record<string, string | readonly string[]>>
+): LearningAnswer[] {
+  return content.groups.flatMap((group) =>
+    group.questions.map((question) =>
+      createQuestionAnswer(question, answers[question.questionId])
+    )
+  )
+}
+
+function createQuestionAnswer(
+  question: LearningPlayerContent['groups'][number]['questions'][number],
+  answer: string | readonly string[] | undefined
+): LearningAnswer {
+  switch (question.kind) {
+    case 'SINGLE_CHOICE':
+      return {
+        questionId: question.questionId,
+        kind: question.kind,
+        selectedOptionId: typeof answer === 'string' ? answer : null,
+      }
+    case 'MULTIPLE_CHOICE':
+      return {
+        questionId: question.questionId,
+        kind: question.kind,
+        selectedOptionIds:
+          typeof answer === 'string' || answer === undefined ? [] : [...answer],
+      }
+    case 'TEXT':
+      return {
+        questionId: question.questionId,
+        kind: question.kind,
+        text: typeof answer === 'string' ? answer : '',
+      }
   }
 }

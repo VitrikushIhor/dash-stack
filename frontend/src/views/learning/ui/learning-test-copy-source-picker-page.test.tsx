@@ -8,6 +8,10 @@ import { useLearningTestCopySources } from '../api/queries/use-learning-test-cop
 import { useLearningTopicDraft } from '../api/queries/use-learning-topic-draft'
 import { LearningTestCopySourcePickerPage } from './learning-test-copy-source-picker-page'
 
+type CopySourcesData = NonNullable<
+  ReturnType<typeof useLearningTestCopySources>['data']
+>
+
 const state = vi.hoisted(() => ({
   authState: {
     status: 'AUTHENTICATED' as string,
@@ -26,20 +30,7 @@ const state = vi.hoisted(() => ({
   setFilters: vi.fn(),
   removeExercise: vi.fn(),
   query: {
-    data: null as {
-      items: {
-        testId: string
-        snapshot: string
-        revision: number
-        title: string
-        description: string
-        englishLevel: string | null
-        isOwnedByActor: boolean
-      }[]
-      totalCount: number
-      page: number
-      pageSize: number
-    } | null,
+    data: null as CopySourcesData | null,
     isPending: true,
     isError: false,
     error: null as Error | null,
@@ -101,6 +92,29 @@ vi.mock('next/navigation', () => ({
 vi.mock('./topic-authoring-start-page', () => ({
   TopicAuthoringStartPage: vi.fn(() => <div>Create topic screen</div>),
 }))
+
+function mockTopicDraft(refetch: () => Promise<unknown>) {
+  vi.mocked(useLearningTopicDraft).mockReturnValue({
+    data: {
+      topicId: 'topic-1',
+      revision: 4,
+      accessRevision: 0,
+      content: { title: 'My lesson' },
+      exercises: [
+        {
+          testId: 'existing-exercise',
+          title: 'Already added',
+          draftPosition: 0,
+          publishedPosition: null,
+        },
+      ],
+    },
+    isPending: false,
+    isError: false,
+    error: null,
+    refetch,
+  } as unknown as ReturnType<typeof useLearningTopicDraft>)
+}
 
 describe('LearningTestCopySourcePickerPage', () => {
   beforeEach(() => {
@@ -403,26 +417,7 @@ describe('LearningTestCopySourcePickerPage', () => {
           finishRefresh = resolve
         })
     )
-    vi.mocked(useLearningTopicDraft).mockReturnValue({
-      data: {
-        topicId: 'topic-1',
-        revision: 4,
-        accessRevision: 0,
-        content: { title: 'My lesson' },
-        exercises: [
-          {
-            testId: 'existing-exercise',
-            title: 'Already added',
-            draftPosition: 0,
-            publishedPosition: null,
-          },
-        ],
-      },
-      isPending: false,
-      isError: false,
-      error: null,
-      refetch,
-    } as unknown as ReturnType<typeof useLearningTopicDraft>)
+    mockTopicDraft(refetch)
     render(<LearningTestCopySourcePickerPage />)
 
     await user.click(screen.getByRole('button', { name: 'Remove exercise' }))
@@ -454,26 +449,7 @@ describe('LearningTestCopySourcePickerPage', () => {
             finishReload = resolve
           })
       )
-    vi.mocked(useLearningTopicDraft).mockReturnValue({
-      data: {
-        topicId: 'topic-1',
-        revision: 4,
-        accessRevision: 0,
-        content: { title: 'My lesson' },
-        exercises: [
-          {
-            testId: 'existing-exercise',
-            title: 'Already added',
-            draftPosition: 0,
-            publishedPosition: null,
-          },
-        ],
-      },
-      isPending: false,
-      isError: false,
-      error: null,
-      refetch,
-    } as unknown as ReturnType<typeof useLearningTopicDraft>)
+    mockTopicDraft(refetch)
     render(<LearningTestCopySourcePickerPage />)
 
     await user.click(screen.getByRole('button', { name: 'Remove exercise' }))
