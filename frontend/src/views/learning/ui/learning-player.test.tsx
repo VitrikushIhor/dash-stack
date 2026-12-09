@@ -335,6 +335,23 @@ describe('LearningPlayer', () => {
     ).toBeInTheDocument()
   })
 
+  it('should_toggle_a_multiple_choice_answer_when_its_label_is_clicked', async () => {
+    mocks.openExercise.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: multipleChoiceContent,
+    })
+
+    renderPlayer('topic-1')
+    const answer = await screen.findByText('A. First')
+    const checkbox = screen.getByRole('checkbox', { name: 'A. First' })
+
+    fireEvent.click(answer)
+
+    expect(checkbox).toHaveAttribute('data-state', 'checked')
+  })
+
   it('should_submit_no_multiple_choice_options_after_the_learner_unchecks_all', async () => {
     mocks.openExercise.mockResolvedValue({
       openingId: 'opening-1',
