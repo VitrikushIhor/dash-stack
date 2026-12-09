@@ -57,13 +57,8 @@ vi.mock('sonner', () => ({
 }))
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
-vi.mock('@/entities/user', () => ({
-  AUTH_STATE_STATUS: {
-    LOADING: 'loading',
-    GUEST: 'guest',
-    AUTHENTICATED: 'authenticated',
-    ERROR: 'error',
-  },
+vi.mock('@/entities/user', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/user')>()),
   useCurrentUserState: () => ({
     authState: mocks.authState,
     refetch: vi.fn(),
@@ -87,63 +82,51 @@ vi.mock('../api/learning-api', () => ({
   },
 }))
 
-const playerContent = {
-  schemaVersion: 1,
-  title: 'Starter test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'SINGLE_CHOICE',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Choose one' }],
-              },
+type PlayerQuestionKind =
+  LearningPlayerContent['groups'][number]['questions'][number]['kind']
+
+function createPlayerContent<K extends PlayerQuestionKind>(
+  kind: K,
+  promptText: string
+): LearningPlayerContent {
+  const document = (text: string) => ({
+    schemaVersion: 1 as const,
+    type: 'doc' as const,
+    content: [
+      {
+        type: 'paragraph' as const,
+        content: [{ type: 'text' as const, text }],
+      },
+    ],
+  })
+
+  return {
+    schemaVersion: 1,
+    title: 'Starter test',
+    description: '',
+    groups: [
+      {
+        groupId: 'group-1',
+        title: '',
+        instruction: { schemaVersion: 1, type: 'doc', content: [] },
+        material: { schemaVersion: 1, type: 'doc', content: [] },
+        questions: [
+          {
+            questionId: 'question-1',
+            kind,
+            prompt: document(promptText),
+            options: [
+              { optionId: 'option-1', label: document('First') },
+              { optionId: 'option-2', label: document('Second') },
             ],
           },
-          options: [
-            {
-              optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
-            },
-            {
-              optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ],
-} satisfies LearningPlayerContent
+        ],
+      },
+    ],
+  }
+}
+
+const playerContent = createPlayerContent('SINGLE_CHOICE', 'Choose one')
 
 const submittedResult = {
   attemptId: 'attempt-1',
@@ -166,63 +149,10 @@ const submittedResult = {
   ],
 } satisfies LearningResult
 
-const multipleChoiceContent: LearningPlayerContent = {
-  schemaVersion: 1,
-  title: 'Starter test',
-  description: '',
-  groups: [
-    {
-      groupId: 'group-1',
-      title: '',
-      instruction: { schemaVersion: 1, type: 'doc', content: [] },
-      material: { schemaVersion: 1, type: 'doc', content: [] },
-      questions: [
-        {
-          questionId: 'question-1',
-          kind: 'MULTIPLE_CHOICE',
-          prompt: {
-            schemaVersion: 1,
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                content: [{ type: 'text', text: 'Choose all that apply' }],
-              },
-            ],
-          },
-          options: [
-            {
-              optionId: 'option-1',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'First' }],
-                  },
-                ],
-              },
-            },
-            {
-              optionId: 'option-2',
-              label: {
-                schemaVersion: 1,
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Second' }],
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ],
-}
+const multipleChoiceContent = createPlayerContent(
+  'MULTIPLE_CHOICE',
+  'Choose all that apply'
+)
 
 function renderPlayer() {
   const client = new QueryClient({
