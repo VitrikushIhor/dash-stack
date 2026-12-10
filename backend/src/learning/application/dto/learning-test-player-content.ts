@@ -1,8 +1,20 @@
 import { LearningDocument } from '../../domain/documents/learning-document.types';
 import { SingleChoiceContent } from '../../domain/questions/single-choice.types';
 import { TextQuestionContent } from '../../domain/questions/text-answer.types';
+import type {
+  MultipleChoiceContent,
+  MultipleChoiceOption,
+} from '../../domain/questions/multiple-choice.types';
 
-export type LearningTestPlayerQuestion = SingleChoiceContent | TextQuestionContent;
+export type MultipleChoicePlayerContent = {
+  readonly questionId: string;
+  readonly kind: MultipleChoiceContent['kind'];
+  readonly prompt: LearningDocument;
+  readonly options: readonly MultipleChoiceOption[];
+};
+
+export type LearningTestPlayerQuestion =
+  SingleChoiceContent | MultipleChoicePlayerContent | TextQuestionContent;
 
 export type LearningTestPlayerContent = {
   readonly schemaVersion: 1;

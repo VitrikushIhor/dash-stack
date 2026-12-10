@@ -92,6 +92,35 @@ const textContent = {
     },
   ],
 } satisfies LearningTestDraftContent;
+const multipleChoiceContent = {
+  schemaVersion: 1,
+  title: 'Multiple choice submission test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: 'First group',
+      instruction: doc('Select all that apply'),
+      material: doc('Read'),
+      questions: [
+        {
+          questionId: 'question-multiple',
+          kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+          prompt: doc('Select the future forms.'),
+          configuration: {
+            options: [
+              { optionId: 'option-a', label: doc('will go') },
+              { optionId: 'option-b', label: doc('went') },
+              { optionId: 'option-c', label: doc('is going to go') },
+            ],
+          },
+          solution: { correctOptionIds: ['option-a', 'option-c'] },
+          explanation: doc('Both forms refer to the future.'),
+        },
+      ],
+    },
+  ],
+} satisfies LearningTestDraftContent;
 const answers = [
   { questionId: 'question-1', kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId: 'a' },
 ] as const;
@@ -229,6 +258,70 @@ describe('Learning test submission PostgreSQL', () => {
       text: '  DO NOT  ',
       acceptedAnswers: ["don't", 'do not'],
       isCorrect: true,
+    });
+    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('solution');
+    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('explanation');
+    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
+  });
+
+  it('should_save_publish_submit_and_read_a_multiple_choice_result', async () => {
+    const draft = await new PrismaLearningTestDraftRepository(prisma).saveOwnedDraft({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: 1,
+      content: multipleChoiceContent,
+    });
+    await new PrismaLearningTestPublicationRepository(prisma).publishOwnedTest({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: draft.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TEST', testId, revision: draft.revision },
+        ownerId,
+      ),
+    });
+
+    const opened = await openGuest();
+    expect(opened.content.groups[0]?.questions[0]).toEqual({
+      questionId: 'question-multiple',
+      kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+      prompt: doc('Select the future forms.'),
+      options: [
+        { optionId: 'option-a', label: doc('will go') },
+        { optionId: 'option-b', label: doc('went') },
+        { optionId: 'option-c', label: doc('is going to go') },
+      ],
+    });
+
+    const multipleChoiceAnswers = [
+      {
+        questionId: 'question-multiple',
+        kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+        selectedOptionIds: ['option-c', 'option-a'],
+      },
+    ] as const;
+    const ticket = issuer.execute({
+      openingId: opened.openingId,
+      answers: multipleChoiceAnswers,
+    }).ticket;
+    const submitted = await submitter.execute({
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers: multipleChoiceAnswers,
+      ticket,
+    });
+    const result = await resultReader.execute({
+      attemptId: submitted.attemptId,
+      resultCapability: submitted.resultCapability ?? undefined,
+    });
+
+    expect(result.score).toEqual({ earnedPoints: 1, maxPoints: 1, percentage: 100 });
+    expect(result.questions[0]).toMatchObject({
+      kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+      selectedOptionIds: ['option-c', 'option-a'],
+      correctOptionIds: ['option-a', 'option-c'],
+      isCorrect: true,
+      earnedPoints: 1,
     });
     expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('solution');
     expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('explanation');

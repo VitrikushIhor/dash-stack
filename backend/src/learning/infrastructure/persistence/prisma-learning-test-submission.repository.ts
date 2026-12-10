@@ -5,6 +5,7 @@ import { PrismaService } from 'nestjs-prisma';
 import {
   ConflictException,
   ForbiddenException,
+  InternalErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@common/exceptions/domain.exception';
@@ -17,6 +18,7 @@ import type { LearningOperationTicketPort } from '../../application/ports/learni
 import { evaluateLearningTest } from '../../application/evaluation/evaluate-learning-test';
 import { toLearningTestPlayer } from '../../application/projections/to-learning-test-player';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import {
   canOpenLearningTest,
   isLearningOpeningExpired,
@@ -188,18 +190,28 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
               : { guestResultSecretHash: this.tickets.hashCapability(resultCapability) }),
             answers: command.answers.map((answer) => {
               switch (answer.kind) {
-                case 'SINGLE_CHOICE':
+                case QUESTION_TYPE.SINGLE_CHOICE:
                   return {
                     questionId: answer.questionId,
                     kind: answer.kind,
                     selectedOptionId: answer.selectedOptionId,
                   };
-                case 'TEXT':
+                case QUESTION_TYPE.MULTIPLE_CHOICE:
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    selectedOptionIds: answer.selectedOptionIds,
+                  };
+                case QUESTION_TYPE.TEXT:
                   return {
                     questionId: answer.questionId,
                     kind: answer.kind,
                     text: answer.text,
                   };
+                default: {
+                  const _unsupported: never = answer;
+                  throw new InternalErrorException(LEARNING_ERRORS.INVALID_ANSWER);
+                }
               }
             }),
             presentation: toPrismaJson(toLearningTestPlayer(version.content)),

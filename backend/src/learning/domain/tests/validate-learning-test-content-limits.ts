@@ -4,6 +4,11 @@ import { countTextGraphemes } from '../documents/count-text-graphemes';
 import { countDocumentGraphemes } from '../documents/count-document-graphemes';
 import type { LearningTestDraftContent } from './learning-test-content.types';
 import { LEARNING_TEST_LIMITS } from './learning-test-limits';
+import {
+  validateChoiceLabelContentLimits,
+  validateLearningQuestionContentLimits,
+} from '../questions/validate-learning-question-content-limits';
+import { QUESTION_TYPE } from '../enums/question-type';
 
 export function validateLearningTestContentLimits(draft: LearningTestDraftContent): void {
   if (countTextGraphemes(draft.title) > LEARNING_TEST_LIMITS.MAX_TITLE_GRAPHEMES) {
@@ -17,6 +22,14 @@ export function validateLearningTestContentLimits(draft: LearningTestDraftConten
       countDocumentGraphemes(group.material) > LEARNING_TEST_LIMITS.MAX_GROUP_MATERIAL_GRAPHEMES
     ) {
       throw new BadRequestException(LEARNING_ERRORS.GROUP_MATERIAL_LIMIT_EXCEEDED);
+    }
+    for (const question of group.questions) {
+      validateLearningQuestionContentLimits(question);
+      if (question.kind === QUESTION_TYPE.SINGLE_CHOICE) {
+        validateChoiceLabelContentLimits(question.options);
+      } else if (question.kind === QUESTION_TYPE.MULTIPLE_CHOICE) {
+        validateChoiceLabelContentLimits(question.configuration.options);
+      }
     }
   }
 }

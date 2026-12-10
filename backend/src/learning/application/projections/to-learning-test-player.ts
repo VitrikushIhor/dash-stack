@@ -3,6 +3,7 @@ import { type LearningTestPlayerContent } from '../dto/learning-test-player-cont
 import { toSingleChoicePlayer } from './to-single-choice-player';
 import { toTextQuestionPlayer } from './to-text-question-player';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { toMultipleChoicePlayer } from './to-multiple-choice-player';
 
 export function toLearningTestPlayer(
   test: PublishedLearningTestContent,
@@ -20,6 +21,8 @@ export function toLearningTestPlayer(
         switch (question.kind) {
           case QUESTION_TYPE.SINGLE_CHOICE:
             return toSingleChoicePlayer(question);
+          case QUESTION_TYPE.MULTIPLE_CHOICE:
+            return toMultipleChoicePlayer(question);
           case QUESTION_TYPE.TEXT:
             return toTextQuestionPlayer(question);
         }

@@ -48,6 +48,25 @@ describe('parseStoredLearningAttemptEvaluation', () => {
     expect(parseStoredLearningAttemptEvaluation(evaluation)).toEqual(evaluation);
   });
 
+  it('should_round_trip_a_multiple_choice_result_and_its_exact_answer_sets', () => {
+    const evaluation = {
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [
+        {
+          questionId: 'q-multiple',
+          kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+          selectedOptionIds: ['option-c', 'option-a'],
+          correctOptionIds: ['option-a', 'option-c'],
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+        },
+      ],
+    };
+
+    expect(parseStoredLearningAttemptEvaluation(toPrismaJson(evaluation))).toEqual(evaluation);
+  });
+
   it('should_round_trip_an_unanswered_text_result', () => {
     const evaluation = {
       score: { earnedPoints: 0, maxPoints: 1, percentage: 0 },
