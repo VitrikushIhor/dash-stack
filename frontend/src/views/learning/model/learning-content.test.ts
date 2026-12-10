@@ -254,6 +254,24 @@ describe('Learning test content', () => {
       playerContentSchema.safeParse({
         ...player,
         groups: [
+          ...player.groups,
+          {
+            ...player.groups[0]!,
+            groupId: 'group-2',
+            questions: [
+              {
+                ...player.groups[0]!.questions[0]!,
+                questionId: question.questionId,
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      playerContentSchema.safeParse({
+        ...player,
+        groups: [
           {
             ...player.groups[0]!,
             questions: [
@@ -370,6 +388,28 @@ describe('Learning test content', () => {
           {
             ...result.questions[0]!,
             selectedOptionIds: [option.optionId, option.optionId],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            ...result.questions[0]!,
+            earnedPoints: 0,
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            ...result.questions[0]!,
+            selectedOptionIds: [],
           },
         ],
       }).success

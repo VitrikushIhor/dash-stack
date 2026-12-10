@@ -89,6 +89,32 @@ describe('LearningTestResult', () => {
     )
   })
 
+  it('should_show_no_answer_when_a_typed_gap_was_left_blank', () => {
+    const [answer] = result.questions
+    const blankResult = {
+      ...result,
+      score: { earnedPoints: 0, maxPoints: 1, percentage: 0 },
+      questions: [
+        {
+          ...answer,
+          gaps: [
+            {
+              ...answer.gaps[0],
+              text: '',
+              isCorrect: false,
+              earnedPoints: 0,
+            },
+          ],
+          earnedPoints: 0,
+        },
+      ],
+    } satisfies LearningResult
+
+    render(<LearningTestResult result={blankResult} />)
+
+    expect(screen.getByText(/Gap 1: No answer · Incorrect/u)).toBeTruthy()
+  })
+
   it('should_render_gaps_and_matching_results_together', () => {
     const mixedResult: LearningResult = {
       ...result,
@@ -141,6 +167,6 @@ describe('LearningTestResult', () => {
 
     const questionHeadings = screen.getAllByRole('heading', { level: 4 })
     expect(questionHeadings[0]?.textContent).toContain('- I [Gap 1] can.')
-    expect(questionHeadings[1]?.textContent).toContain('Matching pairs')
+    expect(questionHeadings[1]?.textContent).toContain('Match the pairs')
   })
 })

@@ -40,8 +40,10 @@ const persistedTestContentSchema = z
   .strict();
 
 const persistedTestVersionSchema = persistedTestContentSchema.extend({ id: z.string().min(1) });
-const persistedSingleChoiceConfigurationSchema = z
-  .object({ options: z.array(z.unknown()) })
+const persistedChoiceConfigurationSchema = z.object({ options: z.array(z.unknown()) }).strict();
+const persistedGapsConfigurationSchema = z.object({ gaps: z.array(z.unknown()) }).strict();
+const persistedMatchingConfigurationSchema = z
+  .object({ left: z.array(z.unknown()), right: z.array(z.unknown()) })
   .strict();
 
 export type PersistedLearningTestVersion = {
@@ -80,13 +82,43 @@ export function toLearningTestDraftContentFromPersistence(
             return { ...common, configuration: question.configuration };
           }
           if (question.kind === QUESTION_TYPE.SINGLE_CHOICE) {
-            const configuration = persistedSingleChoiceConfigurationSchema.safeParse(
+            const configuration = persistedChoiceConfigurationSchema.safeParse(
               question.configuration,
             );
             if (!configuration.success) {
               throw new InternalErrorException(invalidStoredContentError);
             }
             return { ...common, options: configuration.data.options };
+          }
+          if (question.kind === QUESTION_TYPE.MULTIPLE_CHOICE) {
+            const configuration = persistedChoiceConfigurationSchema.safeParse(
+              question.configuration,
+            );
+            if (!configuration.success) {
+              throw new InternalErrorException(invalidStoredContentError);
+            }
+            return {
+              ...common,
+              configuration: { options: configuration.data.options },
+            };
+          }
+          if (question.kind === QUESTION_TYPE.GAPS) {
+            const configuration = persistedGapsConfigurationSchema.safeParse(
+              question.configuration,
+            );
+            if (!configuration.success) {
+              throw new InternalErrorException(invalidStoredContentError);
+            }
+            return { ...common, configuration: configuration.data };
+          }
+          if (question.kind === QUESTION_TYPE.MATCHING) {
+            const configuration = persistedMatchingConfigurationSchema.safeParse(
+              question.configuration,
+            );
+            if (!configuration.success) {
+              throw new InternalErrorException(invalidStoredContentError);
+            }
+            return { ...common, configuration: configuration.data };
           }
           throw new InternalErrorException(invalidStoredContentError);
         }),
