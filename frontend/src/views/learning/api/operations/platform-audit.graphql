@@ -1,0 +1,16 @@
+query LearningPlatformAuditEvents($first: Int!, $after: String) {
+  learningPlatformAuditEvents(first: $first, after: $after) {
+    events {
+      id
+      actorKey
+      action
+      targetKind
+      targetId
+      reason
+      occurredAt
+      expiresAt
+    }
+    endCursor
+    hasNextPage
+  }
+}

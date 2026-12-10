@@ -12,4 +12,6 @@ export const learningQueryKeys = {
     ['learning-test-draft', actorId, testId] as const,
   result: (actorId: string | null, attemptId: string) =>
     ['learning-test-result', actorId, attemptId] as const,
+  platformAuditEvents: (actorId: string | null) =>
+    ['learning-platform-audit-events', actorId] as const,
 }

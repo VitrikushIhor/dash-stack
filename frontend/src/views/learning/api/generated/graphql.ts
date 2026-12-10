@@ -104,6 +104,28 @@ export type ChangeLearningTestVisibilityMutation = {
   }
 }
 
+export type LearningPlatformAuditEventsQueryVariables = Exact<{
+  first: number
+  after?: string | null | undefined
+}>
+
+export type LearningPlatformAuditEventsQuery = {
+  learningPlatformAuditEvents: {
+    endCursor: string | null
+    hasNextPage: boolean
+    events: Array<{
+      id: string
+      actorKey: string
+      action: string
+      targetKind: string
+      targetId: string
+      reason: string
+      occurredAt: string
+      expiresAt: string
+    }>
+  }
+}
+
 export type IssueLearningTestOpeningTicketMutationVariables = Exact<{
   testId: string
 }>
@@ -455,6 +477,27 @@ export const ChangeLearningTestVisibilityDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   ChangeLearningTestVisibilityMutation,
   ChangeLearningTestVisibilityMutationVariables
+>
+export const LearningPlatformAuditEventsDocument = new TypedDocumentString(`
+    query LearningPlatformAuditEvents($first: Int!, $after: String) {
+  learningPlatformAuditEvents(first: $first, after: $after) {
+    events {
+      id
+      actorKey
+      action
+      targetKind
+      targetId
+      reason
+      occurredAt
+      expiresAt
+    }
+    endCursor
+    hasNextPage
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningPlatformAuditEventsQuery,
+  LearningPlatformAuditEventsQueryVariables
 >
 export const IssueLearningTestOpeningTicketDocument = new TypedDocumentString(`
     mutation IssueLearningTestOpeningTicket($testId: ID!) {
