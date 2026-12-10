@@ -3,9 +3,13 @@ import {
   type LearningDraft,
   type LearningQuestion,
   textFromDocument,
+  visibleTextFromDocument,
 } from './learning-content'
 import {
   CHOICE_OPTION_LIMITS,
+  GAP_LIMITS,
+  GAP_MODE,
+  LEARNING_TEXT_LIMITS,
   QUESTION_KIND,
 } from './learning-question-constants'
 import {
@@ -20,7 +24,13 @@ type TextQuestion = Extract<
   LearningQuestion,
   { kind: typeof QUESTION_KIND.TEXT }
 >
-type ChoiceQuestion = Exclude<LearningQuestion, TextQuestion>
+type GapsQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.GAPS }
+>
+type ChoiceQuestion = Exclude<LearningQuestion, TextQuestion | GapsQuestion>
+type GapDefinition = GapsQuestion['configuration']['gaps'][number]
+type GapSolution = GapsQuestion['solution']['gaps'][number]
 type ChoiceOption = { optionId: string; label: LearningDocument }
 
 export function validatePublishableContent(content: LearningDraft): string[] {
@@ -52,17 +62,84 @@ function validateTestDetails(content: LearningDraft): string[] {
 
 function validateQuestion(question: LearningQuestion, label: string): string[] {
   const issues: string[] = []
-  if (!textFromDocument(question.prompt).trim())
+  if (!visibleTextFromDocument(question.prompt).trim())
     issues.push(`${label}: enter a prompt.`)
-  if (graphemes(textFromDocument(question.prompt)) > 10_000)
-    issues.push(`${label}: prompt must be 10000 characters or fewer.`)
-  if (graphemes(textFromDocument(question.explanation)) > 10_000)
-    issues.push(`${label}: explanation must be 10000 characters or fewer.`)
-  const kindIssues =
-    question.kind === QUESTION_KIND.TEXT
-      ? validateTextAnswers(question.solution.acceptedAnswers)
-      : validateChoiceQuestion(question)
-  return [...issues, ...kindIssues.map((issue) => `${label}: ${issue}`)]
+  if (
+    graphemes(visibleTextFromDocument(question.prompt)) >
+    LEARNING_TEXT_LIMITS.PROMPT_GRAPHEMES
+  )
+    issues.push(
+      `${label}: prompt must be ${LEARNING_TEXT_LIMITS.PROMPT_GRAPHEMES} characters or fewer.`
+    )
+  if (
+    graphemes(textFromDocument(question.explanation)) >
+    LEARNING_TEXT_LIMITS.EXPLANATION_GRAPHEMES
+  )
+    issues.push(
+      `${label}: explanation must be ${LEARNING_TEXT_LIMITS.EXPLANATION_GRAPHEMES} characters or fewer.`
+    )
+  return [...issues, ...validateQuestionKind(question, label)]
+}
+
+function validateQuestionKind(
+  question: LearningQuestion,
+  label: string
+): string[] {
+  if (question.kind === QUESTION_KIND.TEXT)
+    return withLabel(
+      label,
+      validateTextAnswers(question.solution.acceptedAnswers)
+    )
+  if (question.kind === QUESTION_KIND.GAPS)
+    return validateGapsQuestion(question, label)
+  return withLabel(label, validateChoiceQuestion(question))
+}
+
+function withLabel(label: string, issues: readonly string[]): string[] {
+  return issues.map((issue) => `${label}: ${issue}`)
+}
+
+function validateGapsQuestion(question: GapsQuestion, label: string): string[] {
+  const gaps = question.configuration.gaps
+  const issues: string[] = []
+  if (gaps.length < GAP_LIMITS.MIN) issues.push('add at least one gap.')
+  if (gaps.length > GAP_LIMITS.MAX)
+    issues.push(`use no more than ${GAP_LIMITS.MAX} gaps.`)
+  return [
+    ...withLabel(label, issues),
+    ...gaps.flatMap((gap, index) =>
+      withLabel(
+        `${label}, gap ${index + 1}`,
+        validateGap(
+          gap,
+          question.solution.gaps.find(
+            (candidate) => candidate.gapId === gap.gapId
+          )
+        )
+      )
+    ),
+  ]
+}
+
+function validateGap(
+  gap: GapDefinition,
+  solution: GapSolution | undefined
+): string[] {
+  if (!solution || solution.mode !== gap.mode)
+    return ['complete the gap answer configuration.']
+  if (gap.mode === GAP_MODE.SELECT && solution.mode === GAP_MODE.SELECT) {
+    const hasValidCorrectOption = hasOption(
+      gap.options,
+      solution.correctOptionId
+    )
+    return [
+      ...validateChoiceOptions(gap.options),
+      ...(hasValidCorrectOption ? [] : ['choose the correct option.']),
+    ]
+  }
+  return solution.mode === GAP_MODE.TEXT
+    ? validateTextAnswers(solution.acceptedAnswers)
+    : []
 }
 
 function validateTextAnswers(answers: readonly string[]): string[] {
@@ -111,8 +188,14 @@ function validateChoiceQuestion(question: ChoiceQuestion): string[] {
 function validateChoiceOptions(options: readonly ChoiceOption[]): string[] {
   const issues: string[] = []
   const labels = options.map((option) => textFromDocument(option.label))
-  if (labels.some((text) => graphemes(text) > 1_000))
-    issues.push('option text must be 1000 characters or fewer.')
+  if (
+    labels.some(
+      (text) => graphemes(text) > LEARNING_TEXT_LIMITS.OPTION_GRAPHEMES
+    )
+  )
+    issues.push(
+      `option text must be ${LEARNING_TEXT_LIMITS.OPTION_GRAPHEMES} characters or fewer.`
+    )
   if (
     options.length < CHOICE_OPTION_LIMITS.MIN ||
     options.length > CHOICE_OPTION_LIMITS.MAX

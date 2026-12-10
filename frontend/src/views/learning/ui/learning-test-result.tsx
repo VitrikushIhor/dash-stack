@@ -1,9 +1,10 @@
 import {
   type LearningDocument,
   type LearningResult,
+  renderGapPrompt,
   textFromDocument,
 } from '../model/learning-content'
-import { QUESTION_KIND } from '../model/learning-question-constants'
+import { GAP_MODE, QUESTION_KIND } from '../model/learning-question-constants'
 
 export function LearningTestResult({ result }: { result: LearningResult }) {
   const percentage = result.score.percentage
@@ -54,7 +55,9 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
               >
                 <h4 className='font-medium whitespace-pre-wrap'>
                   {questionNumbers.get(question.questionId)}.{' '}
-                  {textFromDocument(question.prompt)}
+                  {question.kind === QUESTION_KIND.GAPS
+                    ? renderGapPrompt(question.prompt)
+                    : textFromDocument(question.prompt)}
                 </h4>
                 <QuestionAnswerResult question={question} answer={answer} />
                 {answer?.explanation &&
@@ -91,7 +94,7 @@ function QuestionAnswerResult({
       <AnswerLines
         isCorrect={answer.isCorrect}
         answerLabel='Your answer'
-        answerText={answer.text ?? 'No answer'}
+        answerText={typedAnswerText(answer.text)}
         correctLabel='Correct answers'
         correctText={answer.acceptedAnswers.join(' · ')}
       />
@@ -141,7 +144,72 @@ function QuestionAnswerResult({
     )
   }
 
+  if (
+    question.kind === QUESTION_KIND.GAPS &&
+    answer?.kind === QUESTION_KIND.GAPS
+  )
+    return <GapAnswerResults question={question} answer={answer} />
+
   return <p className='text-destructive'>Answer result unavailable.</p>
+}
+
+type GapsResultQuestion = Extract<
+  ResultQuestion,
+  { kind: typeof QUESTION_KIND.GAPS }
+>
+type GapsQuestionResult = Extract<
+  QuestionResult,
+  { kind: typeof QUESTION_KIND.GAPS }
+>
+
+function GapAnswerResults({
+  question,
+  answer,
+}: {
+  question: GapsResultQuestion
+  answer: GapsQuestionResult
+}) {
+  const resultsByGapId = new Map(answer.gaps.map((gap) => [gap.gapId, gap]))
+  return (
+    <div className='space-y-3'>
+      {question.configuration.gaps.map((gap, index) => {
+        const result = resultsByGapId.get(gap.gapId)
+        if (!result) return null
+        const answerLabel = `Gap ${index + 1}`
+        if (result.mode === GAP_MODE.TEXT)
+          return (
+            <div key={gap.gapId} className='border-l-2 pl-3'>
+              <AnswerLines
+                isCorrect={result.isCorrect}
+                answerLabel={answerLabel}
+                answerText={typedAnswerText(result.text)}
+                correctLabel='Accepted answers'
+                correctText={result.acceptedAnswers.join(' · ')}
+              />
+            </div>
+          )
+        const labelOf = (optionId: string | null) =>
+          gap.mode === GAP_MODE.SELECT
+            ? gap.options.find((option) => option.optionId === optionId)?.label
+            : undefined
+        return (
+          <div key={gap.gapId} className='border-l-2 pl-3'>
+            <AnswerLines
+              isCorrect={result.isCorrect}
+              answerLabel={answerLabel}
+              answerText={
+                joinLabels([labelOf(result.selectedOptionId)]) || 'No answer'
+              }
+              correctLabel='Correct answer'
+              correctText={
+                joinLabels([labelOf(result.correctOptionId)]) || 'Unavailable'
+              }
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 function AnswerLines({
@@ -173,6 +241,10 @@ function AnswerLines({
       </p>
     </>
   )
+}
+
+function typedAnswerText(text: string | null): string {
+  return text?.trim() ? text : 'No answer'
 }
 
 function joinLabels(labels: readonly (LearningDocument | undefined)[]): string {

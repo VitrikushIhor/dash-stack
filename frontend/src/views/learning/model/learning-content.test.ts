@@ -203,6 +203,23 @@ describe('Learning test content', () => {
         questions: [...result.questions, result.questions[0]],
       }).success
     ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        content: {
+          ...player,
+          groups: [
+            {
+              ...player.groups[0]!,
+              questions: [
+                ...player.groups[0]!.questions,
+                player.groups[0]!.questions[0]!,
+              ],
+            },
+          ],
+        },
+      }).success
+    ).toBe(false)
   })
 
   it('should_keep_multiple_choice_solutions_private_until_the_result', () => {

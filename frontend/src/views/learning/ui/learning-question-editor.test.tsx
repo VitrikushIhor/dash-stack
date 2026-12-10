@@ -4,9 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   type LearningQuestion,
   createEmptyQuestion,
+  createEmptyTextQuestion,
   documentFromText,
   textFromDocument,
 } from '../model/learning-content'
+import { createTextGapQuestion } from '../model/learning-gaps.test-fixtures'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { LearningQuestionEditor } from './learning-question-editor'
 
@@ -26,27 +28,38 @@ function populatedChoice(): LearningQuestion {
   }
 }
 
+function requestQuestionTypeChange(
+  question: LearningQuestion,
+  optionName: string
+) {
+  const onChange =
+    vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
+  const requestConfirmation = vi.fn<RequestLearningConfirmation>()
+  render(
+    <LearningQuestionEditor
+      question={question}
+      index={0}
+      count={1}
+      canDuplicate
+      onChange={onChange}
+      onMove={vi.fn()}
+      onDuplicate={vi.fn()}
+      onRemove={vi.fn()}
+      requestConfirmation={requestConfirmation}
+    />
+  )
+  fireEvent.click(screen.getByRole('combobox', { name: 'Question 1 type' }))
+  fireEvent.click(screen.getByRole('option', { name: optionName }))
+  return { onChange, requestConfirmation }
+}
+
 describe('LearningQuestionEditor', () => {
   it('should_confirm_before_changing_a_populated_question_type_and_preserve_shared_fields', () => {
     const question = populatedChoice()
-    const onChange =
-      vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
-    const requestConfirmation = vi.fn<RequestLearningConfirmation>()
-    render(
-      <LearningQuestionEditor
-        question={question}
-        index={0}
-        count={1}
-        canDuplicate
-        onChange={onChange}
-        onMove={vi.fn()}
-        onDuplicate={vi.fn()}
-        onRemove={vi.fn()}
-        requestConfirmation={requestConfirmation}
-      />
+    const { onChange, requestConfirmation } = requestQuestionTypeChange(
+      question,
+      'Text answer'
     )
-    fireEvent.click(screen.getByRole('combobox', { name: 'Question 1 type' }))
-    fireEvent.click(screen.getByRole('option', { name: 'Text answer' }))
 
     expect(onChange).not.toHaveBeenCalled()
     expect(requestConfirmation).toHaveBeenCalledWith(
@@ -71,26 +84,40 @@ describe('LearningQuestionEditor', () => {
     })
   })
 
+  it('should_explain_gap_marker_removal_and_preserve_surrounding_prompt_text', () => {
+    const question = createTextGapQuestion()
+    const { onChange, requestConfirmation } = requestQuestionTypeChange(
+      question,
+      'Single choice'
+    )
+
+    const pending = requestConfirmation.mock.calls[0]?.[0]
+    if (!pending) throw new Error('Expected confirmation request')
+    expect(pending.description).toContain('removes gap markers')
+    pending.onConfirm()
+    const update = onChange.mock.calls[0]?.[0]
+    if (!update) throw new Error('Expected question update')
+    expect(update(question)).toMatchObject({
+      kind: 'SINGLE_CHOICE',
+      prompt: {
+        content: [
+          {
+            content: [
+              { type: 'text', text: 'I ' },
+              { type: 'text', text: ' call.' },
+            ],
+          },
+        ],
+      },
+    })
+  })
+
   it('should_reset_choice_configuration_when_switching_to_multiple_choice_after_confirmation', () => {
     const question = populatedChoice()
-    const onChange =
-      vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
-    const requestConfirmation = vi.fn<RequestLearningConfirmation>()
-    render(
-      <LearningQuestionEditor
-        question={question}
-        index={0}
-        count={1}
-        canDuplicate
-        onChange={onChange}
-        onMove={vi.fn()}
-        onDuplicate={vi.fn()}
-        onRemove={vi.fn()}
-        requestConfirmation={requestConfirmation}
-      />
+    const { onChange, requestConfirmation } = requestQuestionTypeChange(
+      question,
+      'Multiple choice'
     )
-    fireEvent.click(screen.getByRole('combobox', { name: 'Question 1 type' }))
-    fireEvent.click(screen.getByRole('option', { name: 'Multiple choice' }))
 
     expect(onChange).not.toHaveBeenCalled()
     const pending = requestConfirmation.mock.calls[0]?.[0]
@@ -117,11 +144,8 @@ describe('LearningQuestionEditor', () => {
   })
 
   it('should_add_and_remove_text_answer_alternatives', () => {
-    const question = populatedChoice()
     const textQuestion: LearningQuestion = {
-      ...question,
-      kind: 'TEXT',
-      configuration: {},
+      ...createEmptyTextQuestion(),
       solution: { acceptedAnswers: ['first'] },
     }
     const updates: Array<(value: LearningQuestion) => LearningQuestion> = []

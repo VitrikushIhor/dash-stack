@@ -1,9 +1,9 @@
 # Learning — Question, Answer and Result Contracts
 
 - Date: 2026-10-09
-- Updated: 2026-12-07 (MULTIPLE_CHOICE backend implementation)
+- Updated: 2026-12-10 (GAPS frontend rebased onto dev)
 - Status: Contract proposal; agreed product rules distinguished from remaining decisions
-- Implementation: `SINGLE_CHOICE` and TEXT are merged. MULTIPLE_CHOICE backend support is implemented by PR #48, with its frontend in PR #49; GAPS and MATCHING remain unimplemented.
+- Implementation: `SINGLE_CHOICE`, `TEXT` and `MULTIPLE_CHOICE` are merged end to end. GAPS and MATCHING backends (PRs #50/#51) are merged; GAPS frontend PR #52 and MATCHING frontend PR #53 are open.
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
 - Persistence proposal: [Schema and dependencies](SCHEMA-AND-DEPENDENCIES-learning.md)
