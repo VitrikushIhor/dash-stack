@@ -13,6 +13,7 @@ describe('GetLearningMediaUseCase', () => {
       createUploading: jest.fn(),
       markReady: jest.fn(),
       findReadableOwned: jest.fn(),
+      findReadableForModeration: jest.fn(),
     };
     const storage: jest.Mocked<LearningMediaStoragePort> = {
       write: jest.fn(),

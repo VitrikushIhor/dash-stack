@@ -111,4 +111,50 @@ describe('Learning media PostgreSQL adapter', () => {
       repository.findReadableOwned({ assetId, actorUserId: ownerId }),
     ).resolves.toBeNull();
   });
+
+  it('should_allow_moderation_reads_only_for_media_in_the_requested_published_topic_version', async () => {
+    const assetId = await createUploadingAsset();
+    await repository.markReady(assetId);
+    const { topicId } = await topicCreationRepository.createOwnedTopic({ actorUserId: ownerId });
+    const version = await prisma.learningTopicVersion.create({
+      data: {
+        topicId,
+        versionNumber: 1,
+        title: 'Published topic',
+        description: '',
+        englishLevel: null,
+        materials: { schemaVersion: 1, type: 'doc', content: [] },
+      },
+      select: { id: true },
+    });
+    await prisma.learningTopic.update({
+      where: { id: topicId },
+      data: { currentVersionId: version.id, visibility: 'PUBLIC' },
+    });
+    await prisma.learningMediaUse.create({ data: { assetId, topicVersionId: version.id } });
+
+    await expect(
+      repository.findReadableForModeration({ assetId, topicId, versionNumber: 1 }),
+    ).resolves.toEqual({
+      id: assetId,
+      storageKey: `files/learning/${assetId}.png`,
+      mimeType: 'image/png',
+      byteSize: 12,
+      width: 2,
+      height: 2,
+    });
+    await expect(
+      repository.findReadableForModeration({ assetId, topicId, versionNumber: 2 }),
+    ).resolves.toBeNull();
+    await expect(
+      repository.findReadableForModeration({ assetId: randomUUID(), topicId, versionNumber: 1 }),
+    ).resolves.toBeNull();
+    await prisma.learningAsset.update({
+      where: { id: assetId },
+      data: { deletionClaimedAt: new Date(), state: 'DELETING' },
+    });
+    await expect(
+      repository.findReadableForModeration({ assetId, topicId, versionNumber: 1 }),
+    ).resolves.toBeNull();
+  });
 });

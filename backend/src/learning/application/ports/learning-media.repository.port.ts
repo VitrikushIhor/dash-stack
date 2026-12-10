@@ -22,4 +22,9 @@ export interface LearningMediaRepositoryPort {
     readonly assetId: string;
     readonly actorUserId: string;
   }): Promise<LearningMediaAsset | null>;
+  findReadableForModeration(input: {
+    readonly assetId: string;
+    readonly topicId: string;
+    readonly versionNumber: number;
+  }): Promise<LearningMediaAsset | null>;
 }

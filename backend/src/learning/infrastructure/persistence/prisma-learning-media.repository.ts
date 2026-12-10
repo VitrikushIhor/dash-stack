@@ -94,6 +94,44 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
       height: asset.height,
     };
   }
+
+  async findReadableForModeration(input: {
+    readonly assetId: string;
+    readonly topicId: string;
+    readonly versionNumber: number;
+  }): Promise<LearningMediaAsset | null> {
+    const asset = await this.prisma.learningAsset.findFirst({
+      where: {
+        id: input.assetId,
+        state: 'READY',
+        deletionClaimedAt: null,
+        uses: {
+          some: {
+            topicVersion: {
+              is: { topicId: input.topicId, versionNumber: input.versionNumber },
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+        storageKey: true,
+        mimeType: true,
+        byteSize: true,
+        width: true,
+        height: true,
+      },
+    });
+    if (asset === null || !isLearningMediaMimeType(asset.mimeType)) return null;
+    return {
+      id: asset.id,
+      storageKey: asset.storageKey,
+      mimeType: asset.mimeType,
+      byteSize: Number(asset.byteSize),
+      width: asset.width,
+      height: asset.height,
+    };
+  }
 }
 
 function isLearningMediaMimeType(value: string): value is LearningMediaMimeType {
