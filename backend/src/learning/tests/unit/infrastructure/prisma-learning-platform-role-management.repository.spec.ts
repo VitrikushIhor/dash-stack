@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -25,6 +26,22 @@ interface TransactionDouble {
     findMany: jest.Mock<Promise<{ userId: string; role: string; revision: number }[]>, [unknown]>;
   };
   platformAuditEvent: {
+    findUnique: jest.Mock<Promise<{ id: string; occurredAt: Date } | null>, [unknown]>;
+    findMany: jest.Mock<
+      Promise<
+        {
+          id: string;
+          actorUserId: string | null;
+          action: string;
+          targetKind: string;
+          targetId: string;
+          reason: string;
+          occurredAt: Date;
+          expiresAt: Date;
+        }[]
+      >,
+      [unknown]
+    >;
     findFirst: jest.Mock<
       Promise<{
         actorUserId: string | null;
@@ -98,6 +115,8 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
       platformAuditEvent: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({}),
       },
@@ -158,6 +177,101 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
       take: 3,
       select: { userId: true, role: true, revision: true },
     });
+  });
+
+  it('should_return_a_bounded_unexpired_audit_page_only_to_platform_admins', async () => {
+    const occurredAt = new Date('2026-12-09T10:00:00.000Z');
+    const expiresAt = new Date('2027-12-09T10:00:00.000Z');
+    transaction.platformAuditEvent.findMany.mockResolvedValue([
+      {
+        id: 'event-1',
+        actorUserId: null,
+        action: 'PLATFORM_ROLE_ASSIGNED',
+        targetKind: 'USER',
+        targetId: 'user-2',
+        reason: 'Approved moderator appointment',
+        occurredAt,
+        expiresAt,
+      },
+    ]);
+
+    await expect(repository.listAuditEvents('admin-1', 20, null)).resolves.toEqual({
+      events: [
+        {
+          id: 'event-1',
+          actorUserId: null,
+          action: 'PLATFORM_ROLE_ASSIGNED',
+          targetKind: 'USER',
+          targetId: 'user-2',
+          reason: 'Approved moderator appointment',
+          occurredAt,
+          expiresAt,
+        },
+      ],
+      endCursor: Buffer.from(
+        JSON.stringify({ id: 'event-1', occurredAt: occurredAt.toISOString() }),
+      ).toString('base64url'),
+      hasNextPage: false,
+    });
+    expect(transaction.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(transaction.platformAuditEvent.findMany).toHaveBeenCalledWith({
+      where: { expiresAt: { gt: expect.any(Date) } },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      take: 21,
+      select: {
+        id: true,
+        actorUserId: true,
+        action: true,
+        targetKind: true,
+        targetId: true,
+        reason: true,
+        occurredAt: true,
+        expiresAt: true,
+      },
+    });
+  });
+
+  it('should_reject_a_non_admin_before_reading_audit_events', async () => {
+    transaction.platformRoleAssignment.findUnique.mockImplementation(async (args: unknown) =>
+      queryUserId(args) === 'admin-1'
+        ? { userId: 'admin-1', role: 'MODERATOR', revision: 0 }
+        : null,
+    );
+
+    await expect(repository.listAuditEvents('admin-1', 20, null)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(transaction.platformAuditEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it('should_continue_keyset_pagination_after_the_cursor_row_has_been_cleaned_up', async () => {
+    const cursorDate = new Date('2026-12-09T10:00:00.000Z');
+    const afterCursor = Buffer.from(
+      JSON.stringify({ id: 'removed-event', occurredAt: cursorDate.toISOString() }),
+    ).toString('base64url');
+
+    await repository.listAuditEvents('admin-1', 10, afterCursor);
+
+    expect(transaction.platformAuditEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          expiresAt: { gt: expect.any(Date) },
+          OR: [
+            { occurredAt: { lt: cursorDate } },
+            { occurredAt: cursorDate, id: { lt: 'removed-event' } },
+          ],
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take: 11,
+      }),
+    );
+  });
+
+  it('should_reject_a_malformed_audit_cursor_before_querying_events', async () => {
+    await expect(repository.listAuditEvents('admin-1', 10, 'not-a-cursor')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(transaction.platformAuditEvent.findMany).not.toHaveBeenCalled();
   });
 
   it('should_deny_a_non_admin_before_any_role_change', async () => {

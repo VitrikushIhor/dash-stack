@@ -4,6 +4,7 @@ import {
   LEARNING_PLATFORM_ROLES,
   type LearningPlatformRoleManagementRepositoryPort,
   type LearningPlatformRoleAssignmentPage,
+  type LearningPlatformAuditEventPage,
   type ManageLearningPlatformRoleCommand,
   type ManagedLearningPlatformRole,
   type RevokeLearningPlatformRoleCommand,
@@ -37,11 +38,21 @@ const listSchema = z.object({
   first: z.number().int().min(1).max(100),
   afterUserId: z.string().trim().min(1).max(128).nullable(),
 });
+const auditListSchema = z.object({
+  actorUserId: z.string().trim().min(1).max(128),
+  first: z.number().int().min(1).max(100),
+  afterCursor: z.string().trim().min(1).max(512).nullable(),
+});
 
 export interface ListLearningPlatformRoleAssignmentsInput {
   readonly actorUserId: string;
   readonly first: number;
   readonly afterUserId: string | null;
+}
+export interface ListLearningPlatformAuditEventsInput {
+  readonly actorUserId: string;
+  readonly first: number;
+  readonly afterCursor: string | null;
 }
 
 export type ManageLearningPlatformRoleInput = ManageLearningPlatformRoleCommand & {
@@ -64,6 +75,18 @@ export class ManageLearningPlatformRoleUseCase {
       parsed.data.actorUserId,
       parsed.data.first,
       parsed.data.afterUserId ?? null,
+    );
+  }
+
+  async listAuditEvents(
+    input: ListLearningPlatformAuditEventsInput,
+  ): Promise<LearningPlatformAuditEventPage> {
+    const parsed = auditListSchema.safeParse(input);
+    if (!parsed.success) throw new BadRequestException('Invalid platform audit event page');
+    return this.repository.listAuditEvents(
+      parsed.data.actorUserId,
+      parsed.data.first,
+      parsed.data.afterCursor ?? null,
     );
   }
 

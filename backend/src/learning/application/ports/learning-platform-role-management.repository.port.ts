@@ -39,12 +39,34 @@ export interface LearningPlatformRoleAssignmentPage {
   readonly hasNextPage: boolean;
 }
 
+export interface LearningPlatformAuditEventSummary {
+  readonly id: string;
+  readonly actorUserId: string | null;
+  readonly action: string;
+  readonly targetKind: string;
+  readonly targetId: string;
+  readonly reason: string;
+  readonly occurredAt: Date;
+  readonly expiresAt: Date;
+}
+
+export interface LearningPlatformAuditEventPage {
+  readonly events: readonly LearningPlatformAuditEventSummary[];
+  readonly endCursor: string | null;
+  readonly hasNextPage: boolean;
+}
+
 export interface LearningPlatformRoleManagementRepositoryPort {
   listAssignments(
     actorUserId: string,
     first: number,
     afterUserId: string | null,
   ): Promise<LearningPlatformRoleAssignmentPage>;
+  listAuditEvents(
+    actorUserId: string,
+    first: number,
+    afterCursor: string | null,
+  ): Promise<LearningPlatformAuditEventPage>;
   changeRole(command: ManageLearningPlatformRoleCommand): Promise<ManagedLearningPlatformRole>;
   revokeRole(command: RevokeLearningPlatformRoleCommand): Promise<ManagedLearningPlatformRole>;
 }

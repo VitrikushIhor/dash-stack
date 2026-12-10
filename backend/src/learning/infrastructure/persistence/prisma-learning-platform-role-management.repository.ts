@@ -1,6 +1,8 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { addYears } from 'date-fns';
+import { z } from 'zod';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   InternalErrorException,
@@ -9,6 +11,7 @@ import {
 import {
   LEARNING_PLATFORM_ROLES,
   type LearningPlatformRole,
+  type LearningPlatformAuditEventPage,
   type LearningPlatformRoleAssignmentPage,
   type LearningPlatformRoleManagementRepositoryPort,
   type ManageLearningPlatformRoleCommand,
@@ -23,6 +26,35 @@ const ROLE_CHANGED_ACTIONS = [
   'PLATFORM_ROLE_UNCHANGED',
   'PLATFORM_ROLE_REVOKED',
 ] as const;
+
+const auditCursorSchema = z
+  .object({ id: z.string().min(1).max(128), occurredAt: z.string().datetime() })
+  .strict();
+
+function encodeAuditCursor(event: { readonly id: string; readonly occurredAt: Date }): string {
+  return Buffer.from(
+    JSON.stringify({ id: event.id, occurredAt: event.occurredAt.toISOString() }),
+  ).toString('base64url');
+}
+
+function decodeAuditCursor(value: string): { readonly id: string; readonly occurredAt: Date } {
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new BadRequestException('Invalid platform audit event cursor');
+  }
+  const decoded = Buffer.from(value, 'base64url').toString('utf8');
+  if (Buffer.from(decoded, 'utf8').toString('base64url') !== value) {
+    throw new BadRequestException('Invalid platform audit event cursor');
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(decoded) as unknown;
+  } catch {
+    throw new BadRequestException('Invalid platform audit event cursor');
+  }
+  const parsed = auditCursorSchema.safeParse(payload);
+  if (!parsed.success) throw new BadRequestException('Invalid platform audit event cursor');
+  return { id: parsed.data.id, occurredAt: new Date(parsed.data.occurredAt) };
+}
 
 function isLearningPlatformRole(value: string): value is LearningPlatformRole {
   return LEARNING_PLATFORM_ROLES.some((role) => role === value);
@@ -129,6 +161,54 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
       return {
         assignments,
         endCursor: assignments.at(-1)?.userId ?? null,
+        hasNextPage,
+      };
+    });
+  }
+
+  async listAuditEvents(
+    actorUserId: string,
+    first: number,
+    afterCursor: string | null,
+  ): Promise<LearningPlatformAuditEventPage> {
+    return this.prisma.$transaction(async (transaction) => {
+      await this.lockRoleManagement(transaction);
+      await this.assertAdministrator(transaction, actorUserId);
+
+      const cursor = afterCursor === null ? null : decodeAuditCursor(afterCursor);
+
+      const now = new Date();
+      const rows = await transaction.platformAuditEvent.findMany({
+        where: {
+          expiresAt: { gt: now },
+          ...(cursor === null
+            ? {}
+            : {
+                OR: [
+                  { occurredAt: { lt: cursor.occurredAt } },
+                  { occurredAt: cursor.occurredAt, id: { lt: cursor.id } },
+                ],
+              }),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take: first + 1,
+        select: {
+          id: true,
+          actorUserId: true,
+          action: true,
+          targetKind: true,
+          targetId: true,
+          reason: true,
+          occurredAt: true,
+          expiresAt: true,
+        },
+      });
+      const hasNextPage = rows.length > first;
+      const events = rows.slice(0, first);
+      const lastEvent = events.at(-1);
+      return {
+        events,
+        endCursor: lastEvent ? encodeAuditCursor(lastEvent) : null,
         hasNextPage,
       };
     });

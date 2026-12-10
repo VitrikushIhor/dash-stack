@@ -49,6 +49,23 @@ JSON input and output used by versioned learning content
 """
 scalar LearningJSON
 
+type LearningPlatformAuditEvent {
+  action: String!
+  actorUserId: ID
+  expiresAt: DateTime!
+  id: ID!
+  occurredAt: DateTime!
+  reason: String!
+  targetId: ID!
+  targetKind: String!
+}
+
+type LearningPlatformAuditEventPage {
+  endCursor: String
+  events: [LearningPlatformAuditEvent!]!
+  hasNextPage: Boolean!
+}
+
 enum LearningPlatformRole {
   MODERATOR
   PLATFORM_ADMIN
@@ -338,6 +355,10 @@ type PublishedLearningTopic {
 
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
+  learningPlatformAuditEvents(
+    after: String = null
+    first: Int! = 50
+  ): LearningPlatformAuditEventPage!
   learningPlatformRoleAssignments(
     afterUserId: ID = null
     first: Int! = 50

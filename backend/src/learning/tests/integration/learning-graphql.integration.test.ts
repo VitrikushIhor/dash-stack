@@ -123,6 +123,9 @@ describe('Learning GraphQL operations', () => {
   > = jest.fn();
   const listPlatformRolesExecute: jest.MockedFunction<ManageLearningPlatformRoleUseCase['list']> =
     jest.fn();
+  const listPlatformAuditEventsExecute: jest.MockedFunction<
+    ManageLearningPlatformRoleUseCase['listAuditEvents']
+  > = jest.fn();
   const reviewLearningTestExecute: jest.MockedFunction<ReviewLearningTestUseCase['execute']> =
     jest.fn();
   const reviewLearningTopicExecute: jest.MockedFunction<ReviewLearningTopicUseCase['execute']> =
@@ -227,6 +230,7 @@ describe('Learning GraphQL operations', () => {
           provide: ManageLearningPlatformRoleUseCase,
           useValue: {
             list: listPlatformRolesExecute,
+            listAuditEvents: listPlatformAuditEventsExecute,
             change: changePlatformRoleExecute,
             revoke: revokePlatformRoleExecute,
           },
@@ -713,6 +717,69 @@ describe('Learning GraphQL operations', () => {
       actorUserId: authenticatedUser.id,
       first: 20,
       afterUserId: null,
+    });
+  });
+
+  it('should_require_authentication_to_list_platform_audit_events', async () => {
+    const response = await execute(
+      'query { learningPlatformAuditEvents(first: 20) { events { id action targetId reason } endCursor hasNextPage } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(listPlatformAuditEventsExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_forward_a_bounded_audit_event_page_for_the_authenticated_user', async () => {
+    const occurredAt = new Date('2026-12-09T10:00:00.000Z');
+    const expiresAt = new Date('2027-12-09T10:00:00.000Z');
+    listPlatformAuditEventsExecute.mockResolvedValue({
+      events: [
+        {
+          id: 'event-1',
+          actorUserId: null,
+          action: 'PLATFORM_ROLE_ASSIGNED',
+          targetKind: 'USER',
+          targetId: 'user-2',
+          reason: 'Approved moderator appointment',
+          occurredAt,
+          expiresAt,
+        },
+      ],
+      endCursor: 'event-1',
+      hasNextPage: false,
+    });
+    const response = await execute(
+      'query { learningPlatformAuditEvents(first: 20) { events { id actorUserId action targetKind targetId reason occurredAt expiresAt } endCursor hasNextPage } }',
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toMatchObject({
+      data: {
+        learningPlatformAuditEvents: {
+          events: [
+            {
+              id: 'event-1',
+              actorUserId: null,
+              action: 'PLATFORM_ROLE_ASSIGNED',
+              targetKind: 'USER',
+              targetId: 'user-2',
+              reason: 'Approved moderator appointment',
+              occurredAt: occurredAt.toISOString(),
+              expiresAt: expiresAt.toISOString(),
+            },
+          ],
+          endCursor: 'event-1',
+          hasNextPage: false,
+        },
+      },
+    });
+    expect(listPlatformAuditEventsExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      first: 20,
+      afterCursor: null,
     });
   });
 

@@ -6,6 +6,7 @@ import type { AuthenticatedLearningGraphqlContext } from './learning-graphql-con
 import { ManageLearningPlatformRoleUseCase } from '../../application/use-cases/manage-learning-platform-role.use-case';
 import {
   LearningPlatformRoleAssignmentPageGraphqlDto,
+  LearningPlatformAuditEventPageGraphqlDto,
   LearningPlatformRoleGraphqlEnum,
   ManagedLearningPlatformRoleGraphqlDto,
 } from './learning-platform-role.graphql.dto';
@@ -25,6 +26,19 @@ export class LearningPlatformRoleResolver {
   ): Promise<LearningPlatformRoleAssignmentPageGraphqlDto> {
     return this.manageRoleUseCase
       .list({ actorUserId: context.req.user.id, first, afterUserId })
+      .then((result) => ({ ...result }));
+  }
+
+  @Query(() => LearningPlatformAuditEventPageGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard)
+  learningPlatformAuditEvents(
+    @Args('first', { type: () => Int, defaultValue: 50 }) first: number,
+    @Args('after', { type: () => String, nullable: true, defaultValue: null })
+    afterCursor: string | null,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<LearningPlatformAuditEventPageGraphqlDto> {
+    return this.manageRoleUseCase
+      .listAuditEvents({ actorUserId: context.req.user.id, first, afterCursor })
       .then((result) => ({ ...result }));
   }
 
