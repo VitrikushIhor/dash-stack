@@ -144,4 +144,38 @@ describe('parseLearningTestAnswers', () => {
       parseLearningTestAnswers([{ ...input[0], selectedOptionIds: ['option-a', 'option-a'] }]),
     ).toThrow(LEARNING_ERRORS.INVALID_MULTIPLE_CHOICE_ANSWER);
   });
+
+  it('should_accept_partial_matching_pairs_and_reject_reused_left_or_right_ids', () => {
+    const input = [
+      {
+        questionId: 'q-matching',
+        kind: QUESTION_TYPE.MATCHING,
+        pairs: [{ leftId: 'left-a', rightId: 'right-b' }],
+      },
+    ];
+
+    expect(parseLearningTestAnswers(input)).toEqual(input);
+    expect(() =>
+      parseLearningTestAnswers([
+        {
+          ...input[0],
+          pairs: [
+            { leftId: 'left-a', rightId: 'right-a' },
+            { leftId: 'left-a', rightId: 'right-b' },
+          ],
+        },
+      ]),
+    ).toThrow(LEARNING_ERRORS.INVALID_MATCHING_ANSWER);
+    expect(() =>
+      parseLearningTestAnswers([
+        {
+          ...input[0],
+          pairs: [
+            { leftId: 'left-a', rightId: 'right-a' },
+            { leftId: 'left-b', rightId: 'right-a' },
+          ],
+        },
+      ]),
+    ).toThrow(LEARNING_ERRORS.INVALID_MATCHING_ANSWER);
+  });
 });

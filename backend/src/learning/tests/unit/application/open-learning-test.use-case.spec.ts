@@ -77,6 +77,7 @@ describe('OpenLearningTestUseCase', () => {
       openingId: 'opening-1',
       openingCapability: 'capability',
       expiresAt: new Date(50_000),
+      presentationSeed: 'seed-1',
       publishedContent,
     });
 
@@ -112,6 +113,7 @@ describe('OpenLearningTestUseCase', () => {
       openingId: 'opening-2',
       openingCapability: null,
       expiresAt: new Date(50_000),
+      presentationSeed: 'seed-2',
       publishedContent,
     });
 

@@ -13,6 +13,7 @@ import { parseTextQuestionDraft } from './text-question-draft.schema';
 import { parseMultipleChoiceDraft } from './multiple-choice-draft.schema';
 import { isPersistableText } from './is-persistable-text';
 import { parseGapsQuestionDraft } from './gaps-question-draft.schema';
+import { parseMatchingQuestionDraft } from './matching-question-draft.schema';
 
 const MAX_GROUPS = 20;
 const MAX_QUESTIONS = 100;
@@ -75,6 +76,8 @@ export function parseLearningTestDraft(input: unknown): LearningTestDraftContent
         question = parseMultipleChoiceDraft(inputQuestion);
       } else if (inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.GAPS) {
         question = parseGapsQuestionDraft(inputQuestion);
+      } else if (inputRecord.success && inputRecord.data.kind === QUESTION_TYPE.MATCHING) {
+        question = parseMatchingQuestionDraft(inputQuestion);
       } else {
         question = parseSingleChoiceDraft(inputQuestion);
       }

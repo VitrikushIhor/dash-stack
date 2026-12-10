@@ -42,6 +42,9 @@ const persistedTestContentSchema = z
 const persistedTestVersionSchema = persistedTestContentSchema.extend({ id: z.string().min(1) });
 const persistedChoiceConfigurationSchema = z.object({ options: z.array(z.unknown()) }).strict();
 const persistedGapsConfigurationSchema = z.object({ gaps: z.array(z.unknown()) }).strict();
+const persistedMatchingConfigurationSchema = z
+  .object({ left: z.array(z.unknown()), right: z.array(z.unknown()) })
+  .strict();
 
 export type PersistedLearningTestVersion = {
   readonly id: string;
@@ -101,6 +104,15 @@ export function toLearningTestDraftContentFromPersistence(
           }
           if (question.kind === QUESTION_TYPE.GAPS) {
             const configuration = persistedGapsConfigurationSchema.safeParse(
+              question.configuration,
+            );
+            if (!configuration.success) {
+              throw new InternalErrorException(invalidStoredContentError);
+            }
+            return { ...common, configuration: configuration.data };
+          }
+          if (question.kind === QUESTION_TYPE.MATCHING) {
+            const configuration = persistedMatchingConfigurationSchema.safeParse(
               question.configuration,
             );
             if (!configuration.success) {

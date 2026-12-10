@@ -5,6 +5,7 @@ export type LearningTestOpeningSnapshot = {
   readonly openingId: string;
   readonly openingCapability: string | null;
   readonly expiresAt: Date;
+  readonly presentationSeed: string;
   readonly publishedContent: PublishedLearningTestContent;
 };
 

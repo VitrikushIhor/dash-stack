@@ -5,9 +5,11 @@ import { toTextQuestionPlayer } from './to-text-question-player';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { toMultipleChoicePlayer } from './to-multiple-choice-player';
 import { toGapsPlayer } from './to-gaps-player';
+import { toMatchingPlayer } from './to-matching-player';
 
 export function toLearningTestPlayer(
   test: PublishedLearningTestContent,
+  presentationSeed: string,
 ): LearningTestPlayerContent {
   return {
     schemaVersion: test.schemaVersion,
@@ -28,6 +30,8 @@ export function toLearningTestPlayer(
             return toTextQuestionPlayer(question);
           case QUESTION_TYPE.GAPS:
             return toGapsPlayer(question);
+          case QUESTION_TYPE.MATCHING:
+            return toMatchingPlayer(question, presentationSeed);
         }
       }),
     })),

@@ -180,6 +180,11 @@ describe('Learning GraphQL operations', () => {
           { gapId: 'select-gap', mode: 'SELECT', selectedOptionId: 'option-a' },
         ],
       },
+      {
+        questionId: 'q5',
+        kind: 'MATCHING',
+        pairs: [{ leftId: 'left-a', rightId: 'right-b' }],
+      },
     ];
 
     const response = await execute(
