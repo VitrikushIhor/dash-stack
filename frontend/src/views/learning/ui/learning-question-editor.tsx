@@ -14,7 +14,9 @@ import {
   documentFromText,
   textFromDocument,
 } from '../model/learning-content'
+import { QUESTION_KIND } from '../model/learning-question-constants'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
+import { MultipleChoiceQuestionFields } from './learning-question-editor-fields/multiple-choice-question-fields'
 import { SingleChoiceQuestionFields } from './learning-question-editor-fields/single-choice-question-fields'
 import { TextQuestionFields } from './learning-question-editor-fields/text-question-fields'
 
@@ -40,10 +42,15 @@ export function LearningQuestionEditor({
   requestConfirmation: RequestLearningConfirmation
 }) {
   const hasTypeSpecificContent = () =>
-    question.kind === 'TEXT'
+    question.kind === QUESTION_KIND.TEXT
       ? question.solution.acceptedAnswers.some((answer) => answer.length > 0)
-      : question.solution.correctOptionId !== null ||
-        question.options.some((option) => textFromDocument(option.label))
+      : question.kind === QUESTION_KIND.MULTIPLE_CHOICE
+        ? question.solution.correctOptionIds.length > 0 ||
+          question.configuration.options.some((option) =>
+            textFromDocument(option.label)
+          )
+        : question.solution.correctOptionId !== null ||
+          question.options.some((option) => textFromDocument(option.label))
 
   const hasRemovableContent = () => {
     if (
@@ -67,31 +74,56 @@ export function LearningQuestionEditor({
     })
   }
   const changeType = (kind: string) => {
-    if (kind !== 'SINGLE_CHOICE' && kind !== 'TEXT') return
+    if (
+      kind !== QUESTION_KIND.SINGLE_CHOICE &&
+      kind !== QUESTION_KIND.MULTIPLE_CHOICE &&
+      kind !== QUESTION_KIND.TEXT
+    )
+      return
     if (kind === question.kind) return
     const replace = () =>
-      onChange((current) =>
-        kind === 'TEXT'
-          ? {
-              questionId: current.questionId,
-              kind: 'TEXT',
-              prompt: current.prompt,
-              configuration: {},
-              solution: { acceptedAnswers: [''] },
-              explanation: current.explanation,
-            }
-          : {
-              questionId: current.questionId,
-              kind: 'SINGLE_CHOICE',
-              prompt: current.prompt,
+      onChange((current): LearningQuestion => {
+        if (kind === QUESTION_KIND.TEXT)
+          return {
+            questionId: current.questionId,
+            kind: QUESTION_KIND.TEXT,
+            prompt: current.prompt,
+            configuration: {},
+            solution: { acceptedAnswers: [''] },
+            explanation: current.explanation,
+          }
+        if (kind === QUESTION_KIND.MULTIPLE_CHOICE)
+          return {
+            questionId: current.questionId,
+            kind: QUESTION_KIND.MULTIPLE_CHOICE,
+            prompt: current.prompt,
+            configuration: {
               options: [
-                { optionId: crypto.randomUUID(), label: documentFromText('') },
-                { optionId: crypto.randomUUID(), label: documentFromText('') },
+                {
+                  optionId: crypto.randomUUID(),
+                  label: documentFromText(''),
+                },
+                {
+                  optionId: crypto.randomUUID(),
+                  label: documentFromText(''),
+                },
               ],
-              solution: { correctOptionId: null },
-              explanation: current.explanation,
-            }
-      )
+            },
+            solution: { correctOptionIds: [] },
+            explanation: current.explanation,
+          }
+        return {
+          questionId: current.questionId,
+          kind: QUESTION_KIND.SINGLE_CHOICE,
+          prompt: current.prompt,
+          options: [
+            { optionId: crypto.randomUUID(), label: documentFromText('') },
+            { optionId: crypto.randomUUID(), label: documentFromText('') },
+          ],
+          solution: { correctOptionId: null },
+          explanation: current.explanation,
+        }
+      })
     if (!hasTypeSpecificContent()) {
       replace()
       return
@@ -100,7 +132,7 @@ export function LearningQuestionEditor({
       action: 'change-question-type',
       title: 'Change question type',
       description:
-        'Changing the type clears this question’s answer options or accepted answers. The prompt and explanation will be kept.',
+        'Changing the type clears this question’s answer options, correct answers or accepted answers. The prompt and explanation will be kept.',
       onConfirm: replace,
     })
   }
@@ -145,8 +177,13 @@ export function LearningQuestionEditor({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value='SINGLE_CHOICE'>Single choice</SelectItem>
-              <SelectItem value='TEXT'>Text answer</SelectItem>
+              <SelectItem value={QUESTION_KIND.SINGLE_CHOICE}>
+                Single choice
+              </SelectItem>
+              <SelectItem value={QUESTION_KIND.MULTIPLE_CHOICE}>
+                Multiple choice
+              </SelectItem>
+              <SelectItem value={QUESTION_KIND.TEXT}>Text answer</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -189,8 +226,14 @@ export function LearningQuestionEditor({
         </div>
       </div>
       {common}
-      {question.kind === 'SINGLE_CHOICE' ? (
+      {question.kind === QUESTION_KIND.SINGLE_CHOICE ? (
         <SingleChoiceQuestionFields
+          question={question}
+          questionNumber={index + 1}
+          onChange={onChange}
+        />
+      ) : question.kind === QUESTION_KIND.MULTIPLE_CHOICE ? (
+        <MultipleChoiceQuestionFields
           question={question}
           questionNumber={index + 1}
           onChange={onChange}

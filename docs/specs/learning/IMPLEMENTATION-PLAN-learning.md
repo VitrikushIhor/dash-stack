@@ -1,7 +1,7 @@
 # Learning Tests and Topics — Implementation Plan
 
 - Created: 2026-10-07
-- Updated: 2026-12-07
+- Updated: 2026-12-08
 - Status: Standalone single-choice test flow implemented and merged in PR #44; remaining v1 scope is in progress
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture proposal: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
@@ -22,7 +22,8 @@ The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exa
 - The TEXT backend increment merged to `dev` through PR #46: draft parsing/persistence, publication validation, player projection, whole-test submission, scoring and result persistence support the approved `configuration: {}` / `solution: { acceptedAnswers: string[] }` shape. Backend unit/type/lint/build checks and the isolated PostgreSQL integration CI job passed; Antigravity QA passed the focused use-case (15 tests) and GraphQL integration suite (22 tests). Local PostgreSQL verification remains unconfigured because `LEARNING_TEST_DATABASE_URL` is absent from this checkout.
 - The TEXT frontend increment merged to `dev` through PR #47: authoring, player, submission and result flows. Its final frontend checks and Antigravity focused QA passed; no live browser-to-backend test was run.
 - The MULTIPLE_CHOICE backend increment is implemented by PR #48 targeting `dev`. Antigravity QA passed the focused use-case (3 tests), Learning GraphQL integration (22 tests), and full backend validation (183 suites / 1,315 tests), lint, build and formatting. CI run `47848380809` passed backend unit, lint/type/format, PostgreSQL integration, backend build, backend Docker build, and Vocabulary Browser E2E; the latter is not Learning-specific browser QA. SonarCloud passed. CodeRabbit was skipped and the separate GitHub Lint PR title workflow failed at startup. The security audit job is configured `continue-on-error`; its `pnpm audit` command reported 102 dependency vulnerabilities (3 low, 46 moderate, 50 high, 3 critical). This PR changes no dependencies.
-- The MULTIPLE_CHOICE frontend is in PR #49. GAPS, MATCHING, topics/copies/media, moderation, discovery and full release verification remain outstanding.
+- The MULTIPLE_CHOICE frontend increment is reconstructed on `feat/learning-multiple-choice-frontend-stacked`, based on PR #48, for draft PR #89. This keeps the review diff limited to the frontend increment; the earlier PR #49 branch was based on PR #47 and had divergent history after #47 merged. Antigravity `agy` passes five focused frontend test files (46 tests). Independent review findings about duplicate player question IDs and inconsistent multiple-choice score fields were fixed with parser validation and regression tests; both reviewers found no remaining blockers. Frontend `validate` and production build pass with temporary valid build URLs; lint/build report two existing shared UI warnings, and Knip reports existing unused exports/types. Learning-specific browser QA was not run. Choice labels currently use plain text inputs, so shared rich formatting for those labels remains outstanding.
+- GAPS, MATCHING, topics/copies/media, moderation, discovery and full release verification remain outstanding.
 
 These notes describe delivered or in-progress slices and do not mark a plan phase complete until its full exit evidence is met.
 
@@ -32,7 +33,7 @@ These notes describe delivered or in-progress slices and do not mark a plan phas
 - [x] 2. Review and implement the initial schema/dependency/CI scope in the merged Learning foundation. Future schema, dependency, or infrastructure changes still require their own approval.
 - [x] 3. Integrate GraphQL, session handling, and the same-origin frontend transport for the standalone test flow.
 - [x] 4. Deliver the standalone single-choice flow: create/save/publish, open, submit once, and read the result. The main browser path passed manual QA; expiry-boundary browser cases remain untested, so this is not a v1 release sign-off.
-- [ ] 5. Complete all question types and the authoring experience. `SINGLE_CHOICE` and TEXT are merged; MULTIPLE_CHOICE backend support is implemented by PR #48 and its frontend is in PR #49. GAPS, MATCHING and remaining shared authoring capabilities are still outstanding.
+- [ ] 5. Complete all question types and the authoring experience. `SINGLE_CHOICE` and TEXT are merged; MULTIPLE_CHOICE backend support is implemented by PR #48 and its frontend is prepared in stacked draft PR #89. GAPS, MATCHING and remaining shared authoring capabilities, including rich formatting for choice labels, are still outstanding.
 - [ ] 6. Implement topic authoring, independent copies, protected media, and atomic topic publication. The database schema foundation exists, but these workflows are not implemented.
 - [ ] 7. Implement platform role operations, moderation, deletion, account-deletion integration, and retention cleanup. Schema foundations and access checks do not complete these workflows.
 - [ ] 8. Complete paginated discovery/catalogs, topic counters, and release verification. Standalone test opening counts exist; catalog, Learning-specific Playwright coverage, and full v1 release evidence remain.
@@ -128,10 +129,12 @@ Typed tests use boundary ports/adapters, behavior-based assertions, AAA and `sho
 
 The specification's decision register is canonical. O-09 product choices are resolved. Authenticated three-day result retention and submit-only persistence, guest reset/sign-in behavior and 24-hour fixed opening-binding expiry, seed bootstrap, listed limits, removal choices and blocked-test/topic deletion rules are agreed. Product policy is agreed. The consolidated schema/dependency proposal section 14 now supplies concrete opening bindings, receipt enforcement, document/request budgets, protected media and moderation coordination for review; these engineering proposals require approval and future implementation evidence. Revisit the proposed ADR when resolving a policy changes the architecture.
 
-## Current evidence (2026-12-07)
+## Current evidence (2026-12-08)
 
 PR [#44](https://github.com/VitrikushIhor/dash-stack/pull/44) is merged into `dev` at `578b28ca`. It delivers the Learning backend and frontend for standalone single-choice authoring and taking: draft creation/save/read, publication and visibility, ticketed opening, whole-test submission, and result retrieval. CI passed backend/frontend builds, lint, tests, integration, Docker builds, security audit, SonarCloud, and Vocabulary Browser E2E. Manual browser QA passed the exercised main flow; expiry-boundary scenarios were explicitly not tested.
 
 The Learning Prisma models include topic, media, copy/provenance, and moderation foundations, but those do not represent working topic/media/moderation product flows. The handoff document tracks remaining work and known limits. Do not mark v1 complete until every required type and topic/moderation/catalog lifecycle is implemented and its acceptance evidence is recorded.
 
 PRs #46 and #47 are merged into `dev`. PR #48 adds MULTIPLE_CHOICE backend support; its full backend validation, lint, build, formatting, focused Antigravity QA, PostgreSQL integration, backend Docker build and repository Vocabulary Browser E2E passed. Learning-specific browser QA was not run. CodeRabbit was skipped and the separate Lint PR workflow failed before job startup. The non-blocking security audit reported 102 dependency vulnerabilities; this PR does not change dependencies.
+
+The original MULTIPLE_CHOICE frontend PR #49 had a stale base and a diff that depended on the backend in #48. Its branch was reconstructed from #48 as `feat/learning-multiple-choice-frontend-stacked` for a clean frontend-only draft PR #89. Two independent reviewers identified malformed player/result boundary cases; duplicate player question IDs and disagreement between selected options, correctness, and points now fail schema parsing. Follow-up reviews found no remaining blockers. Antigravity `agy` passed five focused frontend files / 46 tests on the reconstructed branch. Frontend GraphQL check, TypeScript, lint, FSD, formatting, Knip, and production build passed; existing shared UI warnings and unrelated Knip unused exports/types remain. Learning-specific browser QA was not run.

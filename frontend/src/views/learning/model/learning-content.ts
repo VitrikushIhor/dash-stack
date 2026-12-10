@@ -4,6 +4,7 @@ import type {
   LearningGroup,
   LearningQuestion,
 } from './learning-content.schema'
+import { QUESTION_KIND } from './learning-question-constants'
 
 export type {
   LearningDraft,
@@ -13,6 +14,8 @@ export type {
   LearningResult,
   LearningDocument,
 } from './learning-content.schema'
+
+export type LearningAnswerValue = string | string[]
 
 const emptyDocument = () => ({
   schemaVersion: 1 as const,
@@ -45,7 +48,7 @@ export function createEmptyQuestion(): LearningQuestion {
   const firstOptionId = crypto.randomUUID()
   return {
     questionId: crypto.randomUUID(),
-    kind: 'SINGLE_CHOICE',
+    kind: QUESTION_KIND.SINGLE_CHOICE,
     prompt: emptyDocument(),
     options: [
       { optionId: firstOptionId, label: emptyDocument() },
@@ -59,10 +62,26 @@ export function createEmptyQuestion(): LearningQuestion {
 export function createEmptyTextQuestion(): LearningQuestion {
   return {
     questionId: crypto.randomUUID(),
-    kind: 'TEXT',
+    kind: QUESTION_KIND.TEXT,
     prompt: emptyDocument(),
     configuration: {},
     solution: { acceptedAnswers: [''] },
+    explanation: emptyDocument(),
+  }
+}
+
+export function createEmptyMultipleChoiceQuestion(): LearningQuestion {
+  return {
+    questionId: crypto.randomUUID(),
+    kind: QUESTION_KIND.MULTIPLE_CHOICE,
+    prompt: emptyDocument(),
+    configuration: {
+      options: [
+        { optionId: crypto.randomUUID(), label: emptyDocument() },
+        { optionId: crypto.randomUUID(), label: emptyDocument() },
+      ],
+    },
+    solution: { correctOptionIds: [] },
     explanation: emptyDocument(),
   }
 }
@@ -89,8 +108,31 @@ export function createEmptyDraft(): LearningDraft {
 export function duplicateQuestion(
   question: LearningQuestion
 ): LearningQuestion {
-  if (question.kind === 'TEXT') {
+  if (question.kind === QUESTION_KIND.TEXT) {
     return { ...structuredClone(question), questionId: crypto.randomUUID() }
+  }
+  if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
+    const optionIds = new Map(
+      question.configuration.options.map(
+        (option) => [option.optionId, crypto.randomUUID()] as const
+      )
+    )
+    return {
+      ...structuredClone(question),
+      questionId: crypto.randomUUID(),
+      configuration: {
+        options: question.configuration.options.map((option) => ({
+          ...structuredClone(option),
+          optionId: optionIds.get(option.optionId) ?? crypto.randomUUID(),
+        })),
+      },
+      solution: {
+        correctOptionIds: question.solution.correctOptionIds.flatMap((id) => {
+          const duplicateId = optionIds.get(id)
+          return duplicateId ? [duplicateId] : []
+        }),
+      },
+    }
   }
   const optionIds = new Map(
     question.options.map(
