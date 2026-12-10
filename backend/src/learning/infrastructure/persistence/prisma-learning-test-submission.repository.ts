@@ -208,6 +208,12 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
                     kind: answer.kind,
                     text: answer.text,
                   };
+                case QUESTION_TYPE.GAPS:
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    gaps: answer.gaps,
+                  };
                 default: {
                   const _unsupported: never = answer;
                   throw new InternalErrorException(LEARNING_ERRORS.INVALID_ANSWER);

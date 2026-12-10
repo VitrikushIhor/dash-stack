@@ -10,6 +10,8 @@ export function learningQuestionMaxPoints(question: PublishedLearningTestQuestio
     case QUESTION_TYPE.MULTIPLE_CHOICE:
     case QUESTION_TYPE.TEXT:
       return 1;
+    case QUESTION_TYPE.GAPS:
+      return question.configuration.gaps.length;
   }
 }
 

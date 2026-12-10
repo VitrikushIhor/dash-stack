@@ -86,6 +86,42 @@ describe('parseStoredLearningAttemptEvaluation', () => {
     expect(parseStoredLearningAttemptEvaluation(toPrismaJson(evaluation))).toEqual(evaluation);
   });
 
+  it('should_round_trip_mixed_gap_results_with_answer_snapshots', () => {
+    const evaluation = {
+      score: { earnedPoints: 1, maxPoints: 2, percentage: 50 },
+      questions: [
+        {
+          questionId: 'q-gaps',
+          kind: QUESTION_TYPE.GAPS,
+          gaps: [
+            {
+              gapId: 'typed',
+              mode: 'TEXT',
+              text: ' WILL ',
+              acceptedAnswers: ['will', 'shall'],
+              isCorrect: true,
+              earnedPoints: 1,
+              maxPoints: 1,
+            },
+            {
+              gapId: 'selected',
+              mode: 'SELECT',
+              selectedOptionId: null,
+              correctOptionId: 'when',
+              isCorrect: false,
+              earnedPoints: 0,
+              maxPoints: 1,
+            },
+          ],
+          earnedPoints: 1,
+          maxPoints: 2,
+        },
+      ],
+    };
+
+    expect(parseStoredLearningAttemptEvaluation(toPrismaJson(evaluation))).toEqual(evaluation);
+  });
+
   it('should_reject_a_stored_text_result_that_leaks_unknown_fields', () => {
     expect(() =>
       parseStoredLearningAttemptEvaluation({

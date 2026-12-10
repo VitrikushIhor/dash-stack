@@ -172,6 +172,14 @@ describe('Learning GraphQL operations', () => {
       { questionId: 'q1', kind: 'SINGLE_CHOICE', selectedOptionId: 'a' },
       { questionId: 'q2', kind: 'TEXT', text: ' learner answer ' },
       { questionId: 'q3', kind: 'MULTIPLE_CHOICE', selectedOptionIds: ['a', 'c'] },
+      {
+        questionId: 'q4',
+        kind: 'GAPS',
+        gaps: [
+          { gapId: 'typed-gap', mode: 'TEXT', text: 'will' },
+          { gapId: 'select-gap', mode: 'SELECT', selectedOptionId: 'option-a' },
+        ],
+      },
     ];
 
     const response = await execute(
