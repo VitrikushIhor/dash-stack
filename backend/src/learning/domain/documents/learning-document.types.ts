@@ -12,7 +12,7 @@ export type GapLearningDocument = {
 
 export type Paragraph = {
   readonly type: 'paragraph';
-  readonly content: readonly DocumentInlineNode[];
+  readonly content: readonly TextNode[];
 };
 
 export type TextNode = {
@@ -43,5 +43,3 @@ export type GapPromptList = {
 };
 
 export type GapPromptBlock = GapPromptParagraph | GapPromptList;
-
-export type DocumentInlineNode = TextNode | GapNode;

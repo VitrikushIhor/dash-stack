@@ -5,6 +5,7 @@ import {
   type LearningQuestion,
   createEmptyQuestion,
   documentFromText,
+  textFromDocument,
 } from '../model/learning-content'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { LearningQuestionEditor } from './learning-question-editor'
@@ -68,6 +69,51 @@ describe('LearningQuestionEditor', () => {
       configuration: {},
       solution: { acceptedAnswers: [''] },
     })
+  })
+
+  it('should_reset_choice_configuration_when_switching_to_multiple_choice_after_confirmation', () => {
+    const question = populatedChoice()
+    const onChange =
+      vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
+    const requestConfirmation = vi.fn<RequestLearningConfirmation>()
+    render(
+      <LearningQuestionEditor
+        question={question}
+        index={0}
+        count={1}
+        canDuplicate
+        onChange={onChange}
+        onMove={vi.fn()}
+        onDuplicate={vi.fn()}
+        onRemove={vi.fn()}
+        requestConfirmation={requestConfirmation}
+      />
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: 'Question 1 type' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Multiple choice' }))
+
+    expect(onChange).not.toHaveBeenCalled()
+    const pending = requestConfirmation.mock.calls[0]?.[0]
+    if (!pending) throw new Error('Expected confirmation request')
+    pending.onConfirm()
+    const update = onChange.mock.calls[0]?.[0]
+    if (!update) throw new Error('Expected question update')
+    const changed = update(question)
+    expect(changed).toMatchObject({
+      questionId: question.questionId,
+      kind: 'MULTIPLE_CHOICE',
+      prompt: question.prompt,
+      explanation: question.explanation,
+      solution: { correctOptionIds: [] },
+    })
+    if (changed.kind !== 'MULTIPLE_CHOICE')
+      throw new Error('Expected multiple choice question')
+    expect(changed.configuration.options).toHaveLength(2)
+    expect(
+      changed.configuration.options.every(
+        (option) => textFromDocument(option.label) === ''
+      )
+    ).toBe(true)
   })
 
   it('should_add_and_remove_text_answer_alternatives', () => {

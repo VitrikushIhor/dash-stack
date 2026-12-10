@@ -1,5 +1,6 @@
 import type { GapLearningDocument, LearningDocument } from '../documents/learning-document.types';
 import { QUESTION_TYPE } from '../enums/question-type';
+import type { GAP_MODE } from '../enums/gap-mode';
 
 export const GAPS_LIMITS = {
   MAX_GAPS: 20,
@@ -12,12 +13,12 @@ export type GapOption = {
 
 export type TextGapDefinition = {
   readonly gapId: string;
-  readonly mode: 'TEXT';
+  readonly mode: typeof GAP_MODE.TEXT;
 };
 
 export type SelectGapDefinition = {
   readonly gapId: string;
-  readonly mode: 'SELECT';
+  readonly mode: typeof GAP_MODE.SELECT;
   readonly options: readonly GapOption[];
 };
 
@@ -25,13 +26,13 @@ export type GapDefinition = TextGapDefinition | SelectGapDefinition;
 
 export type TextGapSolution = {
   readonly gapId: string;
-  readonly mode: 'TEXT';
+  readonly mode: typeof GAP_MODE.TEXT;
   readonly acceptedAnswers: readonly string[];
 };
 
 export type SelectGapSolution = {
   readonly gapId: string;
-  readonly mode: 'SELECT';
+  readonly mode: typeof GAP_MODE.SELECT;
   readonly correctOptionId: string | null;
 };
 
@@ -51,7 +52,7 @@ export type GapsDraftContent = GapsQuestionContent & {
 
 export type PublishedSelectGapSolution = {
   readonly gapId: string;
-  readonly mode: 'SELECT';
+  readonly mode: typeof GAP_MODE.SELECT;
   readonly correctOptionId: string;
 };
 
@@ -62,8 +63,12 @@ export type PublishedGapsContent = Omit<GapsDraftContent, 'solution'> & {
 };
 
 export type GapsScoringDefinition =
-  | { readonly gapId: string; readonly mode: 'TEXT' }
-  | { readonly gapId: string; readonly mode: 'SELECT'; readonly optionIds: readonly string[] };
+  | { readonly gapId: string; readonly mode: typeof GAP_MODE.TEXT }
+  | {
+      readonly gapId: string;
+      readonly mode: typeof GAP_MODE.SELECT;
+      readonly optionIds: readonly string[];
+    };
 
 export type GapsScoringQuestion = {
   readonly questionId: string;
@@ -74,13 +79,13 @@ export type GapsScoringQuestion = {
 
 export type TextGapAnswer = {
   readonly gapId: string;
-  readonly mode: 'TEXT';
+  readonly mode: typeof GAP_MODE.TEXT;
   readonly text: string;
 };
 
 export type SelectGapAnswer = {
   readonly gapId: string;
-  readonly mode: 'SELECT';
+  readonly mode: typeof GAP_MODE.SELECT;
   readonly selectedOptionId: string | null;
 };
 
@@ -94,7 +99,7 @@ export type GapsAnswer = {
 
 export type TextGapResult = {
   readonly gapId: string;
-  readonly mode: 'TEXT';
+  readonly mode: typeof GAP_MODE.TEXT;
   readonly text: string | null;
   readonly acceptedAnswers: readonly string[];
   readonly isCorrect: boolean;
@@ -104,7 +109,7 @@ export type TextGapResult = {
 
 export type SelectGapResult = {
   readonly gapId: string;
-  readonly mode: 'SELECT';
+  readonly mode: typeof GAP_MODE.SELECT;
   readonly selectedOptionId: string | null;
   readonly correctOptionId: string;
   readonly isCorrect: boolean;
