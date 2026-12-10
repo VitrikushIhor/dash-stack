@@ -25,7 +25,9 @@ describe('Learning test lineage blocking PostgreSQL', () => {
     await database?.close();
   });
 
-  async function createFixture(options: { readonly actorOwnsDescendant?: boolean } = {}) {
+  async function createFixture(
+    options: { readonly actorOwnsDescendant?: boolean; readonly deletedDescendant?: boolean } = {},
+  ) {
     const actorUserId = randomUUID();
     const ownerUserId = randomUUID();
     const childOwnerUserId = options.actorOwnsDescendant ? actorUserId : randomUUID();
@@ -36,7 +38,9 @@ describe('Learning test lineage blocking PostgreSQL', () => {
     const grandchildLineageId = randomUUID();
     const siblingLineageId = randomUUID();
     const testId = randomUUID();
+    const testVersionId = randomUUID();
     const childTestId = randomUUID();
+    const childTestVersionId = randomUUID();
     const grandchildTestId = randomUUID();
     const siblingTestId = randomUUID();
     const now = new Date();
@@ -72,7 +76,6 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         lineageId: rootLineageId,
         visibility: 'PUBLIC',
         publishedAt: now,
-        currentVersionId: randomUUID(),
       },
     });
     await prisma.learningTest.create({
@@ -82,7 +85,9 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         lineageId: childLineageId,
         visibility: 'PUBLIC',
         publishedAt: new Date(now.getTime() + 1),
-        currentVersionId: randomUUID(),
+        ...(options.deletedDescendant
+          ? { deletedAt: new Date(now.getTime() - 31 * 24 * 60 * 60 * 1_000) }
+          : {}),
       },
     });
     await prisma.learningTest.create({
@@ -91,6 +96,26 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         ownerUserId: grandchildOwnerUserId,
         lineageId: grandchildLineageId,
       },
+    });
+    await prisma.learningTestVersion.createMany({
+      data: [
+        { id: testVersionId, testId, versionNumber: 1, scoringVersion: 1, maxPoints: 1 },
+        {
+          id: childTestVersionId,
+          testId: childTestId,
+          versionNumber: 1,
+          scoringVersion: 1,
+          maxPoints: 1,
+        },
+      ],
+    });
+    await prisma.learningTest.update({
+      where: { id: testId },
+      data: { currentVersionId: testVersionId },
+    });
+    await prisma.learningTest.update({
+      where: { id: childTestId },
+      data: { currentVersionId: childTestVersionId },
     });
     await prisma.learningTest.create({
       data: {
@@ -104,10 +129,12 @@ describe('Learning test lineage blocking PostgreSQL', () => {
       actorUserId,
       rootLineageId,
       testId,
+      testVersionId,
       childLineageId,
       grandchildLineageId,
       siblingLineageId,
       childTestId,
+      childTestVersionId,
       command: {
         actorUserId,
         testId,
@@ -120,7 +147,7 @@ describe('Learning test lineage blocking PostgreSQL', () => {
   }
 
   it('should_block_published_and_unpublished_descendants_with_one_audited_case', async () => {
-    const fixture = await createFixture();
+    const fixture = await createFixture({ deletedDescendant: true });
 
     const result = await blocker.blockTestLineage(fixture.command);
     await expect(
@@ -148,6 +175,17 @@ describe('Learning test lineage blocking PostgreSQL', () => {
       { lineageId: fixture.rootLineageId },
       { lineageId: fixture.siblingLineageId },
     ]);
+    await expect(
+      prisma.learningEvidence.findMany({
+        where: { caseId: result.caseId },
+        orderBy: { testVersionId: 'asc' },
+        select: { testVersionId: true },
+      }),
+    ).resolves.toEqual(
+      [fixture.testVersionId, fixture.childTestVersionId]
+        .sort()
+        .map((testVersionId) => ({ testVersionId })),
+    );
     await expect(
       prisma.platformAuditEvent.count({ where: { action: 'LEARNING_TEST_LINEAGE_BLOCKED' } }),
     ).resolves.toBe(1);

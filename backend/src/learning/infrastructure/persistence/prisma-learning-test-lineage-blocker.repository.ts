@@ -202,7 +202,14 @@ export class PrismaLearningTestLineageBlocker implements LearningTestLineageBloc
         const tests = await transaction.learningTest.findMany({
           where: { lineageId: { in: lineageIds } },
           orderBy: { lineageId: 'asc' },
-          select: { id: true, lineageId: true, ownerUserId: true, topicId: true },
+          select: {
+            id: true,
+            lineageId: true,
+            ownerUserId: true,
+            topicId: true,
+            currentVersionId: true,
+            publishedAt: true,
+          },
         });
         if (
           tests.length !== lineageIds.length ||
@@ -279,6 +286,18 @@ export class PrismaLearningTestLineageBlocker implements LearningTestLineageBloc
         for (let start = 0; start < restrictions.length; start += lockBatchSize) {
           await transaction.learningTestRestriction.createMany({
             data: restrictions.slice(start, start + lockBatchSize),
+          });
+        }
+        const evidence = tests.flatMap((test) =>
+          test.publishedAt !== null &&
+          test.publishedAt !== undefined &&
+          typeof test.currentVersionId === 'string'
+            ? [{ caseId: openedCase.id, testVersionId: test.currentVersionId }]
+            : [],
+        );
+        for (let start = 0; start < evidence.length; start += lockBatchSize) {
+          await transaction.learningEvidence.createMany({
+            data: evidence.slice(start, start + lockBatchSize),
           });
         }
 
