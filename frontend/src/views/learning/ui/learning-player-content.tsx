@@ -175,11 +175,7 @@ function MatchingAnswer({
     )
   }
   return (
-    <div
-      className='space-y-2'
-      role='group'
-      aria-label={`Matching pairs for question ${number}`}
-    >
+    <div className='space-y-2'>
       {left.map((leftElement, index) => {
         const takenElsewhere = new Set(
           Object.entries(selectedRightIds)

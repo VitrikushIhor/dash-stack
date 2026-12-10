@@ -483,45 +483,38 @@ export const learningDraftSchema = z
       })
     }
     for (const question of questions) {
-      if (question.kind === QUESTION_KIND.TEXT) continue
-      if (question.kind === QUESTION_KIND.MATCHING) continue
-      if (question.kind === QUESTION_KIND.GAPS) {
+      const issue = choiceDraftIssue(question)
+      if (issue) context.addIssue({ code: 'custom', message: issue })
+      if (question.kind === QUESTION_KIND.GAPS)
         addGapsDraftIssues(question, context)
-        continue
-      }
-      if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
-        const options = question.configuration.options
-        const optionIds = new Set(options.map((option) => option.optionId))
-        if (
-          optionIds.size !== options.length ||
-          new Set(question.solution.correctOptionIds).size !==
-            question.solution.correctOptionIds.length ||
-          question.solution.correctOptionIds.some((id) => !optionIds.has(id))
-        ) {
-          context.addIssue({
-            code: 'custom',
-            message:
-              'Options and correct option IDs must be unique and solutions must reference existing options.',
-          })
-        }
-        continue
-      }
-      const optionIds = new Set(
-        question.options.map((option) => option.optionId)
-      )
-      if (
-        optionIds.size !== question.options.length ||
-        (question.solution.correctOptionId !== null &&
-          !optionIds.has(question.solution.correctOptionId))
-      ) {
-        context.addIssue({
-          code: 'custom',
-          message:
-            'Options must have unique IDs and the solution must reference an existing option.',
-        })
-      }
     }
   })
+
+type DraftQuestion = z.infer<typeof learningQuestionSchema>
+
+function choiceDraftIssue(question: DraftQuestion): string | null {
+  if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
+    const { options } = question.configuration
+    const { correctOptionIds } = question.solution
+    const optionIds = new Set(options.map(({ optionId }) => optionId))
+    const isConsistent =
+      optionIds.size === options.length &&
+      hasUniqueValues(correctOptionIds) &&
+      correctOptionIds.every((id) => optionIds.has(id))
+    return isConsistent
+      ? null
+      : 'Options and correct option IDs must be unique and solutions must reference existing options.'
+  }
+  if (question.kind !== QUESTION_KIND.SINGLE_CHOICE) return null
+  const optionIds = new Set(question.options.map(({ optionId }) => optionId))
+  const { correctOptionId } = question.solution
+  const isConsistent =
+    optionIds.size === question.options.length &&
+    (correctOptionId === null || optionIds.has(correctOptionId))
+  return isConsistent
+    ? null
+    : 'Options must have unique IDs and the solution must reference an existing option.'
+}
 
 export type LearningDraft = z.infer<typeof learningDraftSchema>
 export type LearningGroup = z.infer<typeof learningGroupSchema>
