@@ -14,6 +14,7 @@ import {
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningQuestion,
+  applyGapPromptEdit,
   createEmptyOption,
   createEmptyOptions,
   documentFromText,
@@ -134,7 +135,16 @@ export function GapsQuestionFields({
         ref={promptRef}
         aria-label='Question prompt with gaps'
         value={editablePrompt}
-        onChange={(event) => updatePrompt(event.target.value)}
+        onChange={(event) => {
+          const edit = applyGapPromptEdit(
+            editablePrompt,
+            event.target.value,
+            event.target.selectionEnd
+          )
+          if (edit.value !== event.target.value)
+            nextCursor.current = edit.cursor
+          updatePrompt(edit.value)
+        }}
         rows={3}
       />
       <p className='text-muted-foreground text-xs'>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyGapPromptEdit,
   createEmptyDraft,
   createEmptyGapsQuestion,
   documentFromText,
@@ -482,5 +483,47 @@ describe('Learning GAPS content', () => {
         groups: [{ ...createEmptyDraft().groups[0]!, questions: [question] }],
       }).success
     ).toBe(false)
+  })
+
+  describe('applyGapPromptEdit', () => {
+    it('should_remove_the_whole_marker_when_an_edit_deletes_part_of_it', () => {
+      expect(
+        applyGapPromptEdit('I [Gap 1] x [Gap 2]', 'I [Gap 1 x [Gap 2]', 8)
+      ).toEqual({ value: 'I  x [Gap 2]', cursor: 2 })
+    })
+
+    it('should_replace_the_whole_marker_when_text_is_typed_inside_it', () => {
+      expect(applyGapPromptEdit('[Gap 1] x', '[Gap 1z] x', 7)).toEqual({
+        value: 'z x',
+        cursor: 1,
+      })
+    })
+
+    it('should_keep_text_typed_right_before_a_marker', () => {
+      expect(applyGapPromptEdit('a[Gap 1]', 'a[[Gap 1]', 2)).toEqual({
+        value: 'a[[Gap 1]',
+        cursor: 2,
+      })
+    })
+
+    it('should_keep_the_remaining_gap_settings_when_a_marker_is_broken', () => {
+      const empty = {
+        schemaVersion: 1 as const,
+        type: 'doc' as const,
+        content: [],
+      }
+      const first = parseGapPrompt('[Gap 1] x', empty, 'gap-1')
+      const both = parseGapPrompt('[Gap 1] x [Gap 2]', first, 'gap-2')
+      const edit = applyGapPromptEdit(
+        renderGapPrompt(both),
+        '[Gap 1 x [Gap 2]',
+        6
+      )
+
+      const edited = parseGapPrompt(edit.value, both)
+
+      expect(gapIdsFromDocument(edited)).toEqual(['gap-2'])
+      expect(renderGapPrompt(edited)).toBe(' x [Gap 1]')
+    })
   })
 })

@@ -259,6 +259,77 @@ function stripGapParagraph(
   }
 }
 
+type TextEdit = {
+  readonly start: number
+  readonly previousEnd: number
+  readonly inserted: string
+}
+
+function commonPrefixLength(a: string, b: string, limit: number): number {
+  let length = 0
+  while (length < limit && a[length] === b[length]) length += 1
+  return length
+}
+
+function commonSuffixLength(a: string, b: string, limit: number): number {
+  let length = 0
+  while (
+    length < limit &&
+    a[a.length - 1 - length] === b[b.length - 1 - length]
+  )
+    length += 1
+  return length
+}
+
+/**
+ * Finds the replaced range. The caret position after the edit disambiguates
+ * repeated characters, e.g. typing `[` right before `[Gap 1]`.
+ */
+function diffEdit(previous: string, next: string, cursor: number): TextEdit {
+  const caretSuffix = next.length - cursor
+  const caretSuffixMatches =
+    caretSuffix >= 0 &&
+    caretSuffix <= previous.length &&
+    previous.endsWith(next.slice(cursor))
+  const shorterLength = Math.min(previous.length, next.length)
+  const suffix = caretSuffixMatches
+    ? caretSuffix
+    : commonSuffixLength(previous, next, shorterLength)
+  const start = commonPrefixLength(previous, next, shorterLength - suffix)
+  return {
+    start,
+    previousEnd: previous.length - suffix,
+    inserted: next.slice(start, next.length - suffix),
+  }
+}
+
+/**
+ * Treats `[Gap N]` markers as atomic: an edit that changes part of a marker
+ * removes the whole marker, so the remaining markers keep their gap settings.
+ */
+export function applyGapPromptEdit(
+  previous: string,
+  next: string,
+  cursor = next.length
+): { readonly value: string; readonly cursor: number } {
+  const edit = diffEdit(previous, next, cursor)
+  let start = edit.start
+  let end = edit.previousEnd
+  for (const match of previous.matchAll(GAP_MARKER_PATTERN)) {
+    const markerStart = match.index
+    const markerEnd = markerStart + match[0].length
+    const overlapsMarker =
+      edit.start < markerEnd && edit.previousEnd > markerStart
+    if (!overlapsMarker) continue
+    start = Math.min(start, markerStart)
+    end = Math.max(end, markerEnd)
+  }
+  return {
+    value: `${previous.slice(0, start)}${edit.inserted}${previous.slice(end)}`,
+    cursor: start + edit.inserted.length,
+  }
+}
+
 export function insertGapPlaceholder(
   value: string,
   selectionStart: number,
