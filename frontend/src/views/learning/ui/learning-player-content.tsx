@@ -80,6 +80,12 @@ type AnswerProps = {
   disabled: boolean
 }
 
+const FIRST_OPTION_LETTER_CODE_POINT = 0x41
+
+function optionLetter(index: number): string {
+  return String.fromCodePoint(FIRST_OPTION_LETTER_CODE_POINT + index)
+}
+
 function questionNumberOf(
   content: PlayerContentModel,
   groupIndex: number,
@@ -162,7 +168,7 @@ function SingleChoiceAnswer({
             value={option.optionId}
           />
           <span className='whitespace-pre-wrap'>
-            {String.fromCharCode(65 + index)}. {textFromDocument(option.label)}
+            {optionLetter(index)}. {textFromDocument(option.label)}
           </span>
         </label>
       ))}
@@ -210,8 +216,7 @@ function MultipleChoiceAnswer({
               }}
             />
             <span className='whitespace-pre-wrap'>
-              {String.fromCharCode(65 + index)}.{' '}
-              {textFromDocument(option.label)}
+              {optionLetter(index)}. {textFromDocument(option.label)}
             </span>
           </label>
         )
@@ -225,6 +230,7 @@ function TextAnswer({
   number,
   answers,
   onAnswer,
+  disabled,
 }: AnswerProps & {
   question: Extract<PlayerQuestion, { kind: typeof QUESTION_KIND.TEXT }>
 }) {
@@ -236,6 +242,7 @@ function TextAnswer({
     <div className='space-y-1'>
       <Textarea
         aria-label={`Text answer for question ${number}`}
+        disabled={disabled}
         value={textAnswer}
         rows={2}
         onChange={(event) => onAnswer(question.questionId, event.target.value)}
