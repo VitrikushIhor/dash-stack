@@ -16,6 +16,13 @@ In: every v1 requirement in the specification, including images, all question ty
 
 The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exact first backend/schema approval scope, deferred frontend environment prerequisite and remaining engineering checks.
 
+## Where we stopped (2026-12-10)
+
+- Feature work pauses after PR #128 (`feat/learning-expired-version-media-use-cleanup`, stacked on #127). Next step is reviewing and merging the open stack bottom-up from PR #48; each PR is reviewed and prepared (CI, conflicts, review findings), and the owner merges it personally.
+- Retention decision for PR #128: a deleted descendant test keeps its version media while any ancestor test in its lineage is not deleted, published or not. A live ancestor can later be published and lineage-blocked, which makes the descendant reviewable again. Indefinite retention in that case is accepted.
+- Moderation UI will be built in Angular as the final step of v1. Until then moderation work is backend and tests only; no moderation screens are added to the current frontend. The existing admin screens in PR #112 (platform roles) and PR #123 (audit history) stay open, unmerged, until the owner decides their fate.
+- Not started or open, to resume after the merge pass: administrator-only permanent content deletion (branch created, no commits), hourly scheduling of cleanup commands (`@nestjs/schedule` not yet approved), and the isolated PostgreSQL test database (`LEARNING_TEST_DATABASE_URL`) needed to run the authored integration suites.
+
 ## Current implementation notes
 
 - Current status snapshot (2026-12-10): PRs #48–#127 are open and unmerged; PRs #44–#47 are merged. The open branches cover question types/authoring, topics/copies/media/catalogs, roles/moderation/deletion/retention, and platform audit. PR #124 refreshes the status summary on its own stack above #123. PR #125, stacked on #107, removes media-use references from tombstoned owned drafts while retaining version references and drafts for other owners. PR #126, stacked on #125, adds bounded cleanup for moderation evidence only after its case is closed, its evidence retention deadline has passed, and it has no active test or topic restriction. PR #127, stacked on #126, records exact published test-version evidence for every affected lineage member atomically with a new moderation case, including tombstoned descendants. Open PRs remain review evidence, not landed functionality.
@@ -112,6 +119,8 @@ Use protected media delivery, authorization at attachment time, bounded/validate
 Exit evidence: AC-01–08 and AC-15; transaction rollback, original deletion, missing/invalid media, direct private-media requests, concurrent copy/cleanup and save/publication. Old attempts retain old content only while current authorization permits access.
 
 ## 7. Deliver roles, moderation, and deletion
+
+Scope note (2026-12-10): this phase delivers moderation as backend APIs with unit, GraphQL and PostgreSQL tests. The moderation UI is out of this phase and is built in Angular at the end of v1.
 
 The first-administrator bootstrap command is implemented as a separate Learning operation, not part of the demo seed. It requires a PostgreSQL URL, explicit existing account ID, operator-supplied reason, and exact confirmation token `BOOTSTRAP_FIRST_PLATFORM_ADMIN`. Under a transaction-scoped platform-role advisory lock, one transaction writes the `PLATFORM_ADMIN` assignment, one-year audit event, and one-time bootstrap marker. The marker stores a SHA-256 account key; same-account reruns do not restore a later-revoked role, and a different account after completion is rejected. The command has not been run and no account has been promoted. Its PostgreSQL integration suite is authored but NOT RUN because `LEARNING_TEST_DATABASE_URL` is unset and Docker is unavailable. Draft PR #96 adds the audited role assignment/revocation API and last-admin guard; draft PR #97 adds read-only moderation review for published standalone tests; draft PR #98 adds read-only review of topic snapshots and their pinned exercises with inherited restrictions. Case adjudication, protected image review, account lifecycle coordination and deletion workflows remain incomplete.
 
