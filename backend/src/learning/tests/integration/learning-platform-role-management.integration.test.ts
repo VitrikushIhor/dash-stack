@@ -6,6 +6,7 @@ import {
 } from '../../../common/testing/isolated-postgres';
 import { PrismaLearningPlatformBootstrapRepository } from '../../infrastructure/persistence/prisma-learning-platform-bootstrap.repository';
 import { PrismaLearningPlatformRoleManagementRepository } from '../../infrastructure/persistence/prisma-learning-platform-role-management.repository';
+import { ForbiddenException } from '../../../common/exceptions/domain.exception';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
 if (!databaseUrl)
@@ -206,5 +207,88 @@ describe('Learning platform role management PostgreSQL', () => {
     await expect(
       prisma.platformRoleAssignment.count({ where: { role: 'PLATFORM_ADMIN' } }),
     ).resolves.toBe(1);
+  });
+
+  it('should_return_only_unexpired_audit_events_in_stable_pages_to_an_admin', async () => {
+    const actorUserId = await createFirstAdmin();
+    await prisma.platformAuditEvent.deleteMany();
+    const now = Date.now();
+    await prisma.platformAuditEvent.createMany({
+      data: [
+        {
+          id: 'audit-older',
+          actorUserId,
+          actorKey: `user:${actorUserId}`,
+          action: 'AUDIT_PAGE_OLDER',
+          targetKind: 'USER',
+          targetId: 'target-older',
+          reason: 'Audit pagination integration fixture',
+          requestId: randomUUID(),
+          occurredAt: new Date(now - 2_000),
+          expiresAt: new Date(now + 60_000),
+          details: {},
+        },
+        {
+          id: 'audit-tie-a',
+          actorUserId,
+          actorKey: `user:${actorUserId}`,
+          action: 'AUDIT_PAGE_NEWER',
+          targetKind: 'USER',
+          targetId: 'target-newer',
+          reason: 'Audit pagination integration fixture',
+          requestId: randomUUID(),
+          occurredAt: new Date(now - 1_000),
+          expiresAt: new Date(now + 60_000),
+          details: {},
+        },
+        {
+          id: 'audit-tie-z',
+          actorUserId,
+          actorKey: `user:${actorUserId}`,
+          action: 'AUDIT_PAGE_NEWER',
+          targetKind: 'USER',
+          targetId: 'target-newer',
+          reason: 'Audit pagination integration fixture',
+          requestId: randomUUID(),
+          occurredAt: new Date(now - 1_000),
+          expiresAt: new Date(now + 60_000),
+          details: {},
+        },
+        {
+          id: 'audit-expired',
+          actorUserId,
+          actorKey: `user:${actorUserId}`,
+          action: 'AUDIT_PAGE_EXPIRED',
+          targetKind: 'USER',
+          targetId: 'target-expired',
+          reason: 'Expired audit integration fixture',
+          requestId: randomUUID(),
+          occurredAt: new Date(now),
+          expiresAt: new Date(now - 1_000),
+          details: {},
+        },
+      ],
+    });
+
+    const firstPage = await repository.listAuditEvents(actorUserId, 1, null);
+    expect(firstPage.events.map(({ id }) => id)).toEqual(['audit-tie-z']);
+    expect(firstPage.hasNextPage).toBe(true);
+    expect(firstPage.events[0]?.actorKey).toBe(`user:${actorUserId}`);
+
+    const secondPage = await repository.listAuditEvents(actorUserId, 1, firstPage.endCursor);
+    expect(secondPage.events.map(({ id }) => id)).toEqual(['audit-tie-a']);
+    expect(secondPage.hasNextPage).toBe(true);
+
+    const thirdPage = await repository.listAuditEvents(actorUserId, 1, secondPage.endCursor);
+    expect(thirdPage.events.map(({ id }) => id)).toEqual(['audit-older']);
+    expect(thirdPage.hasNextPage).toBe(false);
+  });
+
+  it('should_deny_a_non_admin_from_reading_platform_audit_events', async () => {
+    const ordinaryUser = await createAccount();
+
+    await expect(repository.listAuditEvents(ordinaryUser, 20, null)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 });
