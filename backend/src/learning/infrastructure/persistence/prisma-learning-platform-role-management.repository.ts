@@ -194,7 +194,7 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
         take: first + 1,
         select: {
           id: true,
-          actorUserId: true,
+          actorKey: true,
           action: true,
           targetKind: true,
           targetId: true,

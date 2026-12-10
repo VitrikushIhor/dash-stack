@@ -739,7 +739,7 @@ describe('Learning GraphQL operations', () => {
       events: [
         {
           id: 'event-1',
-          actorUserId: null,
+          actorKey: 'user:deleted-account-key',
           action: 'PLATFORM_ROLE_ASSIGNED',
           targetKind: 'USER',
           targetId: 'user-2',
@@ -752,7 +752,7 @@ describe('Learning GraphQL operations', () => {
       hasNextPage: false,
     });
     const response = await execute(
-      'query { learningPlatformAuditEvents(first: 20) { events { id actorUserId action targetKind targetId reason occurredAt expiresAt } endCursor hasNextPage } }',
+      'query { learningPlatformAuditEvents(first: 20) { events { id actorKey action targetKind targetId reason occurredAt expiresAt } endCursor hasNextPage } }',
     );
 
     expect(response.status).toBe(200);
@@ -762,7 +762,7 @@ describe('Learning GraphQL operations', () => {
           events: [
             {
               id: 'event-1',
-              actorUserId: null,
+              actorKey: 'user:deleted-account-key',
               action: 'PLATFORM_ROLE_ASSIGNED',
               targetKind: 'USER',
               targetId: 'user-2',

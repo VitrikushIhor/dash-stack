@@ -41,7 +41,7 @@ export interface LearningPlatformRoleAssignmentPage {
 
 export interface LearningPlatformAuditEventSummary {
   readonly id: string;
-  readonly actorUserId: string | null;
+  readonly actorKey: string;
   readonly action: string;
   readonly targetKind: string;
   readonly targetId: string;

@@ -59,8 +59,8 @@ export class LearningPlatformAuditEventGraphqlDto implements LearningPlatformAud
   @Field(() => ID)
   id!: string;
 
-  @Field(() => ID, { nullable: true })
-  actorUserId!: string | null;
+  @Field()
+  actorKey!: string;
 
   @Field()
   action!: string;

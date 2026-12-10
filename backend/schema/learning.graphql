@@ -51,7 +51,7 @@ scalar LearningJSON
 
 type LearningPlatformAuditEvent {
   action: String!
-  actorUserId: ID
+  actorKey: String!
   expiresAt: DateTime!
   id: ID!
   occurredAt: DateTime!

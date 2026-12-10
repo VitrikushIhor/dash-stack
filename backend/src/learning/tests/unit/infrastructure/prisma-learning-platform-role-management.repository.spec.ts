@@ -31,7 +31,7 @@ interface TransactionDouble {
       Promise<
         {
           id: string;
-          actorUserId: string | null;
+          actorKey: string;
           action: string;
           targetKind: string;
           targetId: string;
@@ -185,7 +185,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
     transaction.platformAuditEvent.findMany.mockResolvedValue([
       {
         id: 'event-1',
-        actorUserId: null,
+        actorKey: 'user:deleted-account-key',
         action: 'PLATFORM_ROLE_ASSIGNED',
         targetKind: 'USER',
         targetId: 'user-2',
@@ -199,7 +199,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
       events: [
         {
           id: 'event-1',
-          actorUserId: null,
+          actorKey: 'user:deleted-account-key',
           action: 'PLATFORM_ROLE_ASSIGNED',
           targetKind: 'USER',
           targetId: 'user-2',
@@ -220,7 +220,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
       take: 21,
       select: {
         id: true,
-        actorUserId: true,
+        actorKey: true,
         action: true,
         targetKind: true,
         targetId: true,
