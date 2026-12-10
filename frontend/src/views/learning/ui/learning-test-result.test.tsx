@@ -88,4 +88,30 @@ describe('LearningTestResult', () => {
       '- I [Gap 1] can.'
     )
   })
+
+  it('should_show_no_answer_when_a_typed_gap_was_left_blank', () => {
+    const [answer] = result.questions
+    const blankResult = {
+      ...result,
+      score: { earnedPoints: 0, maxPoints: 1, percentage: 0 },
+      questions: [
+        {
+          ...answer,
+          gaps: [
+            {
+              ...answer.gaps[0],
+              text: '',
+              isCorrect: false,
+              earnedPoints: 0,
+            },
+          ],
+          earnedPoints: 0,
+        },
+      ],
+    } satisfies LearningResult
+
+    render(<LearningTestResult result={blankResult} />)
+
+    expect(screen.getByText(/Gap 1: No answer · Incorrect/u)).toBeTruthy()
+  })
 })

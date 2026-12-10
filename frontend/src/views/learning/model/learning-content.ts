@@ -127,13 +127,14 @@ export function parseGapPrompt(
   addedGapId?: string
 ): GapLearningDocument {
   const existingGapIds = gapIdsFromDocument(previous)
-  const gapIdsByNumber = new Map(
+  // Each marker number claims its gap once; a repeated marker stays text.
+  const unclaimedGapIds = new Map(
     existingGapIds.map((id, index) => [index + 1, id])
   )
-  if (addedGapId) gapIdsByNumber.set(existingGapIds.length + 1, addedGapId)
+  if (addedGapId) unclaimedGapIds.set(existingGapIds.length + 1, addedGapId)
   const lines = value.length === 0 ? [] : value.split(/\r?\n/u)
   const content = lines.reduce<GapPromptBlock[]>(
-    (blocks, line) => appendPromptLine(blocks, line, gapIdsByNumber),
+    (blocks, line) => appendPromptLine(blocks, line, unclaimedGapIds),
     []
   )
   return { schemaVersion: 1, type: 'doc', content }
@@ -142,11 +143,11 @@ export function parseGapPrompt(
 function appendPromptLine(
   blocks: GapPromptBlock[],
   line: string,
-  gapIdsByNumber: ReadonlyMap<number, string>
+  unclaimedGapIds: Map<number, string>
 ): GapPromptBlock[] {
   const parse = (text: string) => ({
     type: 'paragraph' as const,
-    content: parseGapPromptLine(text, gapIdsByNumber),
+    content: parseGapPromptLine(text, unclaimedGapIds),
   })
   const previousBlock = blocks.at(-1)
   const isContinuation =
@@ -194,15 +195,17 @@ function appendToLastItem(
 
 function parseGapPromptLine(
   line: string,
-  gapIdsByNumber: ReadonlyMap<number, string>
+  unclaimedGapIds: Map<number, string>
 ): GapPromptInlineNode[] {
   const nodes: GapPromptInlineNode[] = []
   let lastIndex = 0
   for (const match of line.matchAll(GAP_MARKER_PATTERN)) {
     const index = match.index
     const marker = match[0]
-    const gapId = gapIdsByNumber.get(Number(match[1]))
+    const gapNumber = Number(match[1])
+    const gapId = unclaimedGapIds.get(gapNumber)
     if (gapId === undefined) continue
+    unclaimedGapIds.delete(gapNumber)
     if (index > lastIndex)
       nodes.push({ type: 'text', text: line.slice(lastIndex, index) })
     nodes.push({ type: 'gap', gapId })

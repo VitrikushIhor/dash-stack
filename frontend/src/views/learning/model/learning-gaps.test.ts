@@ -501,6 +501,24 @@ describe('Learning GAPS content', () => {
     ).toBe(false)
   })
 
+  it('should_keep_a_repeated_marker_as_text_when_its_gap_is_already_placed', () => {
+    const empty = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [],
+    }
+    const prompt = parseGapPrompt('I [Gap 1] call.', empty, 'gap-1')
+
+    const edited = parseGapPrompt('I [Gap 1] call [Gap 1].', prompt)
+
+    expect(gapIdsFromDocument(edited)).toEqual(['gap-1'])
+    expect(renderGapPrompt(edited)).toBe('I [Gap 1] call [Gap 1].')
+    expect(edited.content[0]?.content.at(-1)).toEqual({
+      type: 'text',
+      text: ' call [Gap 1].',
+    })
+  })
+
   describe('applyGapPromptEdit', () => {
     it('should_remove_the_whole_marker_when_an_edit_deletes_part_of_it', () => {
       expect(

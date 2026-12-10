@@ -94,7 +94,7 @@ function QuestionAnswerResult({
       <AnswerLines
         isCorrect={answer.isCorrect}
         answerLabel='Your answer'
-        answerText={answer.text ?? 'No answer'}
+        answerText={typedAnswerText(answer.text)}
         correctLabel='Correct answers'
         correctText={answer.acceptedAnswers.join(' · ')}
       />
@@ -182,7 +182,7 @@ function GapAnswerResults({
               <AnswerLines
                 isCorrect={result.isCorrect}
                 answerLabel={answerLabel}
-                answerText={result.text ?? 'No answer'}
+                answerText={typedAnswerText(result.text)}
                 correctLabel='Accepted answers'
                 correctText={result.acceptedAnswers.join(' · ')}
               />
@@ -241,6 +241,10 @@ function AnswerLines({
       </p>
     </>
   )
+}
+
+function typedAnswerText(text: string | null): string {
+  return text?.trim() ? text : 'No answer'
 }
 
 function joinLabels(labels: readonly (LearningDocument | undefined)[]): string {
