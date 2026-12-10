@@ -8,13 +8,14 @@ import {
   type LearningSubmissionOperation,
   useSubmitLearningTestMutation,
 } from '../api/mutations/use-submit-learning-test-mutation'
-import type { LearningResult } from './learning-content'
+import type { LearningAnswerValue, LearningResult } from './learning-content'
 import {
   isLearningAccessDenied,
   isLearningOperationTerminal,
   isLearningReceiptExpired,
   learningErrorMessage,
 } from './learning-errors'
+import { QUESTION_KIND } from './learning-question-constants'
 import {
   MAX_TEXT_ANSWER_GRAPHEMES,
   countTextAnswerGraphemes,
@@ -65,7 +66,9 @@ export function useLearningSubmission({
     },
   })
 
-  const submit = async (answers: Readonly<Record<string, string>>) => {
+  const submit = async (
+    answers: Readonly<Record<string, LearningAnswerValue>>
+  ) => {
     if (
       !opened ||
       busyRef.current ||
@@ -76,7 +79,7 @@ export function useLearningSubmission({
       .flatMap((group) => group.questions)
       .find(
         (question) =>
-          question.kind === 'TEXT' &&
+          question.kind === QUESTION_KIND.TEXT &&
           (!isPersistableTextAnswer(
             readAnswerValue(answers, question.questionId)
           ) ||
@@ -86,7 +89,7 @@ export function useLearningSubmission({
       )
     if (invalidTextAnswer) {
       const message =
-        invalidTextAnswer.kind === 'TEXT' &&
+        invalidTextAnswer.kind === QUESTION_KIND.TEXT &&
         !isPersistableTextAnswer(
           readAnswerValue(answers, invalidTextAnswer.questionId)
         )
@@ -104,21 +107,30 @@ export function useLearningSubmission({
     }
     setIsIssuingTicket(true)
     const snapshot: LearningAnswer[] = opened.content.groups.flatMap((group) =>
-      group.questions.map((question): LearningAnswer =>
-        question.kind === 'TEXT'
-          ? {
-              questionId: question.questionId,
-              kind: 'TEXT',
-              text: readAnswerValue(answers, question.questionId),
-            }
-          : {
-              questionId: question.questionId,
-              kind: 'SINGLE_CHOICE',
-              selectedOptionId: hasAnswerValue(answers, question.questionId)
-                ? (answers[question.questionId] ?? null)
-                : null,
-            }
-      )
+      group.questions.map((question): LearningAnswer => {
+        const answer = answers[question.questionId]
+        if (question.kind === QUESTION_KIND.TEXT)
+          return {
+            questionId: question.questionId,
+            kind: QUESTION_KIND.TEXT,
+            text: readAnswerValue(answers, question.questionId),
+          }
+        if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE)
+          return {
+            questionId: question.questionId,
+            kind: QUESTION_KIND.MULTIPLE_CHOICE,
+            selectedOptionIds: Array.isArray(answer) ? [...answer] : [],
+          }
+        return {
+          questionId: question.questionId,
+          kind: QUESTION_KIND.SINGLE_CHOICE,
+          selectedOptionId:
+            hasAnswerValue(answers, question.questionId) &&
+            typeof answer === 'string'
+              ? answer
+              : null,
+        }
+      })
     )
     try {
       const { ticket } = await ticketMutation.mutateAsync({

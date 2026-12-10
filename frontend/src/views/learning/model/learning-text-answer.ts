@@ -14,14 +14,17 @@ export function normalizeTextAnswer(value: string): string {
 }
 
 export function readAnswerValue(
-  answers: Readonly<Record<string, string>>,
+  answers: Readonly<Record<string, string | string[]>>,
   questionId: string
 ): string {
-  return Object.hasOwn(answers, questionId) ? (answers[questionId] ?? '') : ''
+  const answer = Object.hasOwn(answers, questionId)
+    ? answers[questionId]
+    : undefined
+  return typeof answer === 'string' ? answer : ''
 }
 
 export function hasAnswerValue(
-  answers: Readonly<Record<string, string>>,
+  answers: Readonly<Record<string, string | string[]>>,
   questionId: string
 ): boolean {
   return Object.hasOwn(answers, questionId)
