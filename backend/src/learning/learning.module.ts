@@ -68,6 +68,7 @@ import { ResolveLearningModerationCaseUseCase } from './application/use-cases/re
 import { PrismaLearningModerationCaseResolverRepository } from './infrastructure/persistence/prisma-learning-moderation-case-resolver.repository';
 import { PrismaLearningBlockedTestDeletionRepository } from './infrastructure/persistence/prisma-learning-blocked-test-deletion.repository';
 import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete-blocked-learning-test.use-case';
+import { LearningExpiredModerationEvidenceCleanupService } from './infrastructure/maintenance/learning-expired-moderation-evidence-cleanup.service';
 
 @Module({
   imports: [AuthModule],
@@ -107,6 +108,7 @@ import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete
     PrismaLearningTestPublicationRepository,
     PrismaLearningTestVisibilityRepository,
     LearningAttemptRetentionService,
+    LearningExpiredModerationEvidenceCleanupService,
     {
       provide: PrismaLearningTestSubmissionRepository,
       useFactory: (prisma: PrismaService, tickets: LearningOperationTicketService) =>
