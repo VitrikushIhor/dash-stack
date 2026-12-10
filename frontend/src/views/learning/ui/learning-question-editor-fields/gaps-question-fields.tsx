@@ -20,12 +20,20 @@ import {
   parseGapPrompt,
   renderGapPrompt,
 } from '../../model/learning-content'
+import {
+  GAP_LIMITS,
+  GAP_MODE,
+  QUESTION_KIND,
+} from '../../model/learning-question-constants'
 import { moveLearningItem } from '../../model/move-learning-item'
 
-type GapsQuestion = Extract<LearningQuestion, { kind: 'GAPS' }>
+type GapsQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.GAPS }
+>
 type GapDefinition = GapsQuestion['configuration']['gaps'][number]
 type GapSolution = GapsQuestion['solution']['gaps'][number]
-type SelectGap = Extract<GapDefinition, { mode: 'SELECT' }>
+type SelectGap = Extract<GapDefinition, { mode: typeof GAP_MODE.SELECT }>
 
 export function GapsQuestionFields({
   question,
@@ -57,7 +65,7 @@ export function GapsQuestionFields({
 
   const updatePrompt = (value: string, addedGap?: GapDefinition) =>
     onChange((current) => {
-      if (current.kind !== 'GAPS') return current
+      if (current.kind !== QUESTION_KIND.GAPS) return current
       const prompt = parseGapPrompt(value, current.prompt, addedGap?.gapId)
       const gapIds = gapIdsFromDocument(prompt)
       const nextDefinitions = new Map(
@@ -72,9 +80,17 @@ export function GapsQuestionFields({
         nextDefinitions.set(addedGap.gapId, addedGap)
         nextSolutions.set(
           addedGap.gapId,
-          addedGap.mode === 'TEXT'
-            ? { gapId: addedGap.gapId, mode: 'TEXT', acceptedAnswers: [''] }
-            : { gapId: addedGap.gapId, mode: 'SELECT', correctOptionId: null }
+          addedGap.mode === GAP_MODE.TEXT
+            ? {
+                gapId: addedGap.gapId,
+                mode: GAP_MODE.TEXT,
+                acceptedAnswers: [''],
+              }
+            : {
+                gapId: addedGap.gapId,
+                mode: GAP_MODE.SELECT,
+                correctOptionId: null,
+              }
         )
       }
       return {
@@ -96,7 +112,7 @@ export function GapsQuestionFields({
     })
 
   const addGap = () => {
-    if (question.configuration.gaps.length >= 20) return
+    if (question.configuration.gaps.length >= GAP_LIMITS.MAX) return
     const gapId = crypto.randomUUID()
     const insertion = insertGapPlaceholder(
       editablePrompt,
@@ -105,7 +121,7 @@ export function GapsQuestionFields({
       question.configuration.gaps.length + 1
     )
     nextCursor.current = insertion.cursor
-    updatePrompt(insertion.value, { gapId, mode: 'TEXT' })
+    updatePrompt(insertion.value, { gapId, mode: GAP_MODE.TEXT })
   }
 
   return (
@@ -145,7 +161,7 @@ export function GapsQuestionFields({
             gapNumber={index + 1}
             onChange={(nextGap, nextSolution) =>
               onChange((current) => {
-                if (current.kind !== 'GAPS') return current
+                if (current.kind !== QUESTION_KIND.GAPS) return current
                 return {
                   ...current,
                   configuration: {
@@ -181,22 +197,22 @@ function GapDefinitionFields({
 }) {
   const changeMode = (mode: string) => {
     if (mode === gap.mode) return
-    if (mode === 'TEXT') {
+    if (mode === GAP_MODE.TEXT) {
       onChange(
-        { gapId: gap.gapId, mode: 'TEXT' },
-        { gapId: gap.gapId, mode: 'TEXT', acceptedAnswers: [''] }
+        { gapId: gap.gapId, mode: GAP_MODE.TEXT },
+        { gapId: gap.gapId, mode: GAP_MODE.TEXT, acceptedAnswers: [''] }
       )
-    } else if (mode === 'SELECT') {
+    } else if (mode === GAP_MODE.SELECT) {
       onChange(
         {
           gapId: gap.gapId,
-          mode: 'SELECT',
+          mode: GAP_MODE.SELECT,
           options: [
             { optionId: crypto.randomUUID(), label: documentFromText('') },
             { optionId: crypto.randomUUID(), label: documentFromText('') },
           ],
         },
-        { gapId: gap.gapId, mode: 'SELECT', correctOptionId: null }
+        { gapId: gap.gapId, mode: GAP_MODE.SELECT, correctOptionId: null }
       )
     }
   }
@@ -210,12 +226,12 @@ function GapDefinitionFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value='TEXT'>Type an answer</SelectItem>
-            <SelectItem value='SELECT'>Choose an option</SelectItem>
+            <SelectItem value={GAP_MODE.TEXT}>Type an answer</SelectItem>
+            <SelectItem value={GAP_MODE.SELECT}>Choose an option</SelectItem>
           </SelectContent>
         </Select>
       </div>
-      {gap.mode === 'TEXT' && solution.mode === 'TEXT' ? (
+      {gap.mode === GAP_MODE.TEXT && solution.mode === GAP_MODE.TEXT ? (
         <TextGapSolutionFields
           gapNumber={gapNumber}
           answers={solution.acceptedAnswers}
@@ -223,7 +239,7 @@ function GapDefinitionFields({
             onChange(gap, { ...solution, acceptedAnswers })
           }
         />
-      ) : gap.mode === 'SELECT' && solution.mode === 'SELECT' ? (
+      ) : gap.mode === GAP_MODE.SELECT && solution.mode === GAP_MODE.SELECT ? (
         <SelectGapSolutionFields
           gap={gap}
           gapNumber={gapNumber}
@@ -301,7 +317,11 @@ function SelectGapSolutionFields({
   ) =>
     onChange(
       { ...gap, options },
-      { gapId: gap.gapId, mode: 'SELECT', correctOptionId: nextCorrectId }
+      {
+        gapId: gap.gapId,
+        mode: GAP_MODE.SELECT,
+        correctOptionId: nextCorrectId,
+      }
     )
 
   return (

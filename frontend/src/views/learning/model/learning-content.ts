@@ -6,6 +6,7 @@ import type {
   LearningGroup,
   LearningQuestion,
 } from './learning-content.schema'
+import { GAP_MODE, QUESTION_KIND } from './learning-question-constants'
 
 type GapPromptInlineNode = GapPromptParagraph['content'][number]
 
@@ -218,15 +219,22 @@ export function stripGapNodes(document: GapLearningDocument): LearningDocument {
           stripGapParagraph(
             paragraph,
             paragraphIndex === 0
-              ? block.type === 'bulletList'
-                ? '- '
-                : `${itemIndex + 1}. `
-              : '  '
+              ? listItemMarker(block.type, itemIndex)
+              : LIST_CONTINUATION_INDENT
           )
         )
       )
     }),
   }
+}
+
+const LIST_CONTINUATION_INDENT = '  '
+
+function listItemMarker(
+  listType: 'bulletList' | 'orderedList',
+  itemIndex: number
+): string {
+  return listType === 'bulletList' ? '- ' : `${itemIndex + 1}. `
 }
 
 function stripGapParagraph(
@@ -263,7 +271,7 @@ export function createEmptyQuestion(): LearningQuestion {
   const firstOptionId = crypto.randomUUID()
   return {
     questionId: crypto.randomUUID(),
-    kind: 'SINGLE_CHOICE',
+    kind: QUESTION_KIND.SINGLE_CHOICE,
     prompt: emptyDocument(),
     options: [
       { optionId: firstOptionId, label: emptyDocument() },
@@ -276,11 +284,11 @@ export function createEmptyQuestion(): LearningQuestion {
 
 export function createEmptyTextQuestion(): Extract<
   LearningQuestion,
-  { kind: 'TEXT' }
+  { kind: typeof QUESTION_KIND.TEXT }
 > {
   return {
     questionId: crypto.randomUUID(),
-    kind: 'TEXT',
+    kind: QUESTION_KIND.TEXT,
     prompt: emptyDocument(),
     configuration: {},
     solution: { acceptedAnswers: [''] },
@@ -291,7 +299,7 @@ export function createEmptyTextQuestion(): Extract<
 export function createEmptyMultipleChoiceQuestion(): LearningQuestion {
   return {
     questionId: crypto.randomUUID(),
-    kind: 'MULTIPLE_CHOICE',
+    kind: QUESTION_KIND.MULTIPLE_CHOICE,
     prompt: emptyDocument(),
     configuration: {
       options: [
@@ -306,11 +314,11 @@ export function createEmptyMultipleChoiceQuestion(): LearningQuestion {
 
 export function createEmptyGapsQuestion(): Extract<
   LearningQuestion,
-  { kind: 'GAPS' }
+  { kind: typeof QUESTION_KIND.GAPS }
 > {
   return {
     questionId: crypto.randomUUID(),
-    kind: 'GAPS',
+    kind: QUESTION_KIND.GAPS,
     prompt: emptyDocument(),
     configuration: { gaps: [] },
     solution: { gaps: [] },
@@ -340,10 +348,10 @@ export function createEmptyDraft(): LearningDraft {
 export function duplicateQuestion(
   question: LearningQuestion
 ): LearningQuestion {
-  if (question.kind === 'TEXT') {
+  if (question.kind === QUESTION_KIND.TEXT) {
     return { ...structuredClone(question), questionId: crypto.randomUUID() }
   }
-  if (question.kind === 'MULTIPLE_CHOICE') {
+  if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
     const optionIds = new Map(
       question.configuration.options.map(
         (option) => [option.optionId, crypto.randomUUID()] as const
@@ -366,7 +374,7 @@ export function duplicateQuestion(
       },
     }
   }
-  if (question.kind === 'GAPS') {
+  if (question.kind === QUESTION_KIND.GAPS) {
     const gapIds = new Map(
       question.configuration.gaps.map(
         ({ gapId }) => [gapId, crypto.randomUUID()] as const
@@ -374,7 +382,7 @@ export function duplicateQuestion(
     )
     const optionIds = new Map(
       question.configuration.gaps.flatMap((gap) =>
-        gap.mode === 'SELECT'
+        gap.mode === GAP_MODE.SELECT
           ? gap.options.map(
               ({ optionId }) =>
                 [`${gap.gapId}\u0000${optionId}`, crypto.randomUUID()] as const
@@ -404,7 +412,7 @@ export function duplicateQuestion(
       configuration: {
         gaps: question.configuration.gaps.map((gap) => {
           const gapId = gapIds.get(gap.gapId) ?? crypto.randomUUID()
-          return gap.mode === 'TEXT'
+          return gap.mode === GAP_MODE.TEXT
             ? { ...structuredClone(gap), gapId }
             : {
                 ...structuredClone(gap),
@@ -421,7 +429,7 @@ export function duplicateQuestion(
       solution: {
         gaps: question.solution.gaps.map((solution) => {
           const gapId = gapIds.get(solution.gapId) ?? crypto.randomUUID()
-          return solution.mode === 'TEXT'
+          return solution.mode === GAP_MODE.TEXT
             ? { ...structuredClone(solution), gapId }
             : {
                 ...structuredClone(solution),

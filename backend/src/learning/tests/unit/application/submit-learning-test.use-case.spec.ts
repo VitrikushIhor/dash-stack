@@ -69,6 +69,12 @@ describe('SubmitLearningTestUseCase', () => {
         description: '',
         groups: [],
       },
+      playerContent: {
+        schemaVersion: 1,
+        title: 'Test',
+        description: '',
+        groups: [],
+      },
     });
 
     const result = await useCase.execute({

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Checkbox } from '@/shared/ui/core/checkbox'
 import { Input } from '@/shared/ui/core/input'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
@@ -15,6 +16,7 @@ import {
   type LearningPlayerContent as PlayerContentModel,
   textFromDocument,
 } from '../model/learning-content'
+import { GAP_MODE, QUESTION_KIND } from '../model/learning-question-constants'
 import {
   MAX_TEXT_ANSWER_GRAPHEMES,
   countTextAnswerGraphemes,
@@ -65,101 +67,36 @@ export function LearningPlayerContent({
               questionIndex +
               1
             const textAnswer =
-              question.kind === 'TEXT'
+              question.kind === QUESTION_KIND.TEXT
                 ? readAnswerValue(answers, question.questionId)
                 : ''
             const textAnswerLength =
-              question.kind === 'TEXT'
+              question.kind === QUESTION_KIND.TEXT
                 ? countTextAnswerGraphemes(textAnswer)
                 : 0
             const textAnswerTooLong =
               textAnswerLength > MAX_TEXT_ANSWER_GRAPHEMES
             const textAnswerPersistable = isPersistableTextAnswer(textAnswer)
             const selectedAnswer = answers[question.questionId]
-            const gapAnswers =
-              question.kind === 'GAPS'
-                ? readGapAnswerValues(answers, question.questionId)
-                : {}
-            const renderGapParagraph = (
-              paragraph: GapPromptParagraph,
-              key: string
-            ) => {
-              if (question.kind !== 'GAPS') return null
-              return (
-                <p key={key}>
-                  {paragraph.content.map((node) => {
-                    if (node.type === 'text') return node.text
-                    const gapIndex = question.configuration.gaps.findIndex(
-                      (gap) => gap.gapId === node.gapId
-                    )
-                    const gap = question.configuration.gaps[gapIndex]
-                    if (!gap) return null
-                    return (
-                      <GapAnswerField
-                        key={node.gapId}
-                        gap={gap}
-                        gapNumber={gapIndex + 1}
-                        questionNumber={number}
-                        value={gapAnswers[node.gapId] ?? ''}
-                        onChange={(value) =>
-                          onAnswer(question.questionId, {
-                            ...gapAnswers,
-                            [node.gapId]: value,
-                          })
-                        }
-                      />
-                    )
-                  })}
-                </p>
-              )
-            }
             return (
               <fieldset
                 key={question.questionId}
                 className='space-y-3 border-t pt-4'
                 disabled={disabled}
               >
-                {question.kind === 'GAPS' ? (
-                  <>
-                    <legend className='sr-only'>Question {number}</legend>
-                    <div className='leading-9 font-medium whitespace-pre-wrap'>
-                      {question.prompt.content.map((block, blockIndex) => {
-                        if (block.type === 'paragraph')
-                          return renderGapParagraph(
-                            block,
-                            `${question.questionId}-prompt-${blockIndex}`
-                          )
-                        const List = block.type === 'bulletList' ? 'ul' : 'ol'
-                        return (
-                          <List
-                            key={`${question.questionId}-list-${blockIndex}`}
-                            className={
-                              block.type === 'bulletList'
-                                ? 'list-inside list-disc pl-6'
-                                : 'list-inside list-decimal pl-6'
-                            }
-                          >
-                            {block.content.map((item, itemIndex) => (
-                              <li key={`${blockIndex}-${itemIndex}`}>
-                                {item.content.map((paragraph, paragraphIndex) =>
-                                  renderGapParagraph(
-                                    paragraph,
-                                    `${blockIndex}-${itemIndex}-${paragraphIndex}`
-                                  )
-                                )}
-                              </li>
-                            ))}
-                          </List>
-                        )
-                      })}
-                    </div>
-                  </>
+                {question.kind === QUESTION_KIND.GAPS ? (
+                  <GapsQuestionPrompt
+                    question={question}
+                    questionNumber={number}
+                    answers={answers}
+                    onAnswer={onAnswer}
+                  />
                 ) : (
                   <legend className='font-medium whitespace-pre-wrap'>
                     {number}. {textFromDocument(question.prompt)}
                   </legend>
                 )}
-                {question.kind === 'SINGLE_CHOICE' ? (
+                {question.kind === QUESTION_KIND.SINGLE_CHOICE ? (
                   <RadioGroup
                     aria-label={`Answer for question ${number}`}
                     value={
@@ -188,7 +125,7 @@ export function LearningPlayerContent({
                       </label>
                     ))}
                   </RadioGroup>
-                ) : question.kind === 'MULTIPLE_CHOICE' ? (
+                ) : question.kind === QUESTION_KIND.MULTIPLE_CHOICE ? (
                   <div
                     role='group'
                     aria-label={`Select all that apply for question ${number}`}
@@ -227,7 +164,7 @@ export function LearningPlayerContent({
                       )
                     })}
                   </div>
-                ) : question.kind === 'TEXT' ? (
+                ) : question.kind === QUESTION_KIND.TEXT ? (
                   <div className='space-y-1'>
                     <Textarea
                       aria-label={`Text answer for question ${number}`}
@@ -261,6 +198,100 @@ export function LearningPlayerContent({
   )
 }
 
+type PlayerQuestion = PlayerContentModel['groups'][number]['questions'][number]
+type PlayerGapsQuestion = Extract<
+  PlayerQuestion,
+  { kind: typeof QUESTION_KIND.GAPS }
+>
+type PlayerGap = PlayerGapsQuestion['configuration']['gaps'][number]
+type GapPromptBlock = PlayerGapsQuestion['prompt']['content'][number]
+
+function GapsQuestionPrompt({
+  question,
+  questionNumber,
+  answers,
+  onAnswer,
+}: {
+  question: PlayerGapsQuestion
+  questionNumber: number
+  answers: Readonly<Record<string, LearningAnswerValue>>
+  onAnswer: (questionId: string, answer: LearningAnswerValue) => void
+}) {
+  const gapAnswers = readGapAnswerValues(answers, question.questionId)
+  const renderParagraph = (paragraph: GapPromptParagraph, key: string) => (
+    <p key={key}>
+      {paragraph.content.map((node) => {
+        if (node.type === 'text') return node.text
+        const gapIndex = question.configuration.gaps.findIndex(
+          (gap) => gap.gapId === node.gapId
+        )
+        const gap = question.configuration.gaps[gapIndex]
+        if (!gap) return null
+        return (
+          <GapAnswerField
+            key={node.gapId}
+            gap={gap}
+            gapNumber={gapIndex + 1}
+            questionNumber={questionNumber}
+            value={gapAnswers[node.gapId] ?? ''}
+            onChange={(value) =>
+              onAnswer(question.questionId, {
+                ...gapAnswers,
+                [node.gapId]: value,
+              })
+            }
+          />
+        )
+      })}
+    </p>
+  )
+  return (
+    <>
+      <legend className='sr-only'>Question {questionNumber}</legend>
+      <div className='leading-9 font-medium whitespace-pre-wrap'>
+        {question.prompt.content.map((block, blockIndex) => (
+          <GapPromptBlockView
+            key={`${question.questionId}-prompt-${blockIndex}`}
+            block={block}
+            blockKey={`${question.questionId}-prompt-${blockIndex}`}
+            renderParagraph={renderParagraph}
+          />
+        ))}
+      </div>
+    </>
+  )
+}
+
+function GapPromptBlockView({
+  block,
+  blockKey,
+  renderParagraph,
+}: {
+  block: GapPromptBlock
+  blockKey: string
+  renderParagraph: (paragraph: GapPromptParagraph, key: string) => ReactNode
+}) {
+  if (block.type === 'paragraph') return renderParagraph(block, blockKey)
+  const isBulleted = block.type === 'bulletList'
+  const List = isBulleted ? 'ul' : 'ol'
+  return (
+    <List
+      className={`list-inside pl-6 ${isBulleted ? 'list-disc' : 'list-decimal'}`}
+    >
+      {block.content.map((item, itemIndex) => (
+        <li key={`${blockKey}-${itemIndex}`}>
+          {item.content.map((paragraph, paragraphIndex) =>
+            renderParagraph(
+              paragraph,
+              `${blockKey}-${itemIndex}-${paragraphIndex}`
+            )
+          )}
+        </li>
+      ))}
+    </List>
+  )
+}
+
 function GapAnswerField({
   gap,
   gapNumber,
@@ -268,17 +299,14 @@ function GapAnswerField({
   value,
   onChange,
 }: {
-  gap: Extract<
-    PlayerContentModel['groups'][number]['questions'][number],
-    { kind: 'GAPS' }
-  >['configuration']['gaps'][number]
+  gap: PlayerGap
   gapNumber: number
   questionNumber: number
   value: string
   onChange: (value: string) => void
 }) {
   const label = `Answer for gap ${gapNumber} in question ${questionNumber}`
-  if (gap.mode === 'TEXT') {
+  if (gap.mode === GAP_MODE.TEXT) {
     return (
       <Input
         aria-label={label}

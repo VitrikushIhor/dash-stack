@@ -33,6 +33,7 @@ export const learningOpeningWithVersionSelect = {
   principalKind: true,
   principalKey: true,
   guestSecretHash: true,
+  presentationSeed: true,
   expiresAt: true,
   revokedAt: true,
   testVersion: { select: learningTestOpeningVersionSelect },

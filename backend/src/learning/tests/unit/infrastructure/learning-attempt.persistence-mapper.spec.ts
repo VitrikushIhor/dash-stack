@@ -48,6 +48,25 @@ describe('parseStoredLearningAttemptEvaluation', () => {
     expect(parseStoredLearningAttemptEvaluation(evaluation)).toEqual(evaluation);
   });
 
+  it('should_round_trip_a_multiple_choice_result_and_its_exact_answer_sets', () => {
+    const evaluation = {
+      score: { earnedPoints: 1, maxPoints: 1, percentage: 100 },
+      questions: [
+        {
+          questionId: 'q-multiple',
+          kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+          selectedOptionIds: ['option-c', 'option-a'],
+          correctOptionIds: ['option-a', 'option-c'],
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+        },
+      ],
+    };
+
+    expect(parseStoredLearningAttemptEvaluation(toPrismaJson(evaluation))).toEqual(evaluation);
+  });
+
   it('should_round_trip_an_unanswered_text_result', () => {
     const evaluation = {
       score: { earnedPoints: 0, maxPoints: 1, percentage: 0 },
@@ -60,6 +79,76 @@ describe('parseStoredLearningAttemptEvaluation', () => {
           isCorrect: false,
           earnedPoints: 0,
           maxPoints: 1,
+        },
+      ],
+    };
+
+    expect(parseStoredLearningAttemptEvaluation(toPrismaJson(evaluation))).toEqual(evaluation);
+  });
+
+  it('should_round_trip_mixed_gap_results_with_answer_snapshots', () => {
+    const evaluation = {
+      score: { earnedPoints: 1, maxPoints: 2, percentage: 50 },
+      questions: [
+        {
+          questionId: 'q-gaps',
+          kind: QUESTION_TYPE.GAPS,
+          gaps: [
+            {
+              gapId: 'typed',
+              mode: 'TEXT',
+              text: ' WILL ',
+              acceptedAnswers: ['will', 'shall'],
+              isCorrect: true,
+              earnedPoints: 1,
+              maxPoints: 1,
+            },
+            {
+              gapId: 'selected',
+              mode: 'SELECT',
+              selectedOptionId: null,
+              correctOptionId: 'when',
+              isCorrect: false,
+              earnedPoints: 0,
+              maxPoints: 1,
+            },
+          ],
+          earnedPoints: 1,
+          maxPoints: 2,
+        },
+      ],
+    };
+
+    expect(parseStoredLearningAttemptEvaluation(toPrismaJson(evaluation))).toEqual(evaluation);
+  });
+
+  it('should_round_trip_matching_result_units_and_selected_right_ids', () => {
+    const evaluation = {
+      score: { earnedPoints: 1, maxPoints: 2, percentage: 50 },
+      questions: [
+        {
+          questionId: 'q-match',
+          kind: QUESTION_TYPE.MATCHING,
+          pairs: [
+            {
+              leftId: 'left-a',
+              selectedRightId: 'right-a',
+              correctRightId: 'right-a',
+              isCorrect: true,
+              earnedPoints: 1,
+              maxPoints: 1,
+            },
+            {
+              leftId: 'left-b',
+              selectedRightId: null,
+              correctRightId: 'right-b',
+              isCorrect: false,
+              earnedPoints: 0,
+              maxPoints: 1,
+            },
+          ],
+          earnedPoints: 1,
+          maxPoints: 2,
         },
       ],
     };

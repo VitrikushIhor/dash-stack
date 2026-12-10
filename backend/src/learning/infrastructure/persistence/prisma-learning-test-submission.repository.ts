@@ -5,6 +5,7 @@ import { PrismaService } from 'nestjs-prisma';
 import {
   ConflictException,
   ForbiddenException,
+  InternalErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@common/exceptions/domain.exception';
@@ -17,6 +18,7 @@ import type { LearningOperationTicketPort } from '../../application/ports/learni
 import { evaluateLearningTest } from '../../application/evaluation/evaluate-learning-test';
 import { toLearningTestPlayer } from '../../application/projections/to-learning-test-player';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import {
   canOpenLearningTest,
   isLearningOpeningExpired,
@@ -30,6 +32,7 @@ import {
   toPrismaJson,
 } from './mappers/learning-attempt.persistence-mapper';
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
+import { parseStoredLearningTestPlayerContent } from './mappers/learning-player-content.persistence-mapper';
 
 const AUTHENTICATED_RESULT_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
 const GUEST_RESULT_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -73,6 +76,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
             principalKind: true,
             principalKey: true,
             guestSecretHash: true,
+            presentationSeed: true,
             expiresAt: true,
             revokedAt: true,
             testVersion: { select: learningTestOpeningVersionSelect },
@@ -137,6 +141,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
               erasedAt: true,
               guestResultSecretHash: true,
               result: true,
+              presentation: true,
             },
           });
           if (
@@ -188,21 +193,45 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
               : { guestResultSecretHash: this.tickets.hashCapability(resultCapability) }),
             answers: command.answers.map((answer) => {
               switch (answer.kind) {
-                case 'SINGLE_CHOICE':
+                case QUESTION_TYPE.SINGLE_CHOICE:
                   return {
                     questionId: answer.questionId,
                     kind: answer.kind,
                     selectedOptionId: answer.selectedOptionId,
                   };
-                case 'TEXT':
+                case QUESTION_TYPE.MULTIPLE_CHOICE:
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    selectedOptionIds: answer.selectedOptionIds,
+                  };
+                case QUESTION_TYPE.TEXT:
                   return {
                     questionId: answer.questionId,
                     kind: answer.kind,
                     text: answer.text,
                   };
+                case QUESTION_TYPE.GAPS:
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    gaps: answer.gaps,
+                  };
+                case QUESTION_TYPE.MATCHING:
+                  return {
+                    questionId: answer.questionId,
+                    kind: answer.kind,
+                    pairs: answer.pairs,
+                  };
+                default: {
+                  const _unsupported: never = answer;
+                  throw new InternalErrorException(LEARNING_ERRORS.INVALID_ANSWER);
+                }
               }
             }),
-            presentation: toPrismaJson(toLearningTestPlayer(version.content)),
+            presentation: toPrismaJson(
+              toLearningTestPlayer(version.content, opening.presentationSeed),
+            ),
             result: toPrismaJson(evaluation),
             submittedAt: now,
             expiresAt,
@@ -215,6 +244,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
             erasedAt: true,
             guestResultSecretHash: true,
             result: true,
+            presentation: true,
           },
         });
         await tx.learningReceipt.create({
@@ -241,6 +271,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
       readonly expiresAt: Date;
       readonly guestResultSecretHash: string | null;
       readonly result: unknown;
+      readonly presentation: unknown;
     },
     storedVersion: unknown,
     claims: SubmitLearningTestCommand['claims'],
@@ -262,6 +293,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
       submittedAt: attempt.submittedAt,
       expiresAt: attempt.expiresAt,
       evaluation: parseStoredLearningAttemptEvaluation(attempt.result),
+      playerContent: parseStoredLearningTestPlayerContent(attempt.presentation),
       publishedContent: version.content,
     };
   }

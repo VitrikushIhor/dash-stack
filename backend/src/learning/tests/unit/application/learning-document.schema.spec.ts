@@ -100,9 +100,9 @@ describe('parseLearningDocument', () => {
         character.repeat(Math.floor(DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES / 2)),
       );
 
-      expect(input.content[0].content[0].text.length).toBeLessThanOrEqual(
-        DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES,
-      );
+      const node = input.content[0].content[0];
+      if (node?.type !== 'text') throw new Error('Expected a text node');
+      expect(node.text.length).toBeLessThanOrEqual(DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES);
       expect(Buffer.byteLength(JSON.stringify(input), 'utf8')).toBeGreaterThan(
         DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES,
       );

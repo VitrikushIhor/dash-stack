@@ -34,6 +34,9 @@ export function parseTextQuestionDraft(input: unknown): TextQuestionDraftContent
   }
 
   const acceptedAnswers = parsed.data.solution.acceptedAnswers;
+  if (!isPersistableText(parsed.data.questionId)) {
+    throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
+  }
   if (acceptedAnswers.some((answer) => !isPersistableText(answer))) {
     throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
   }
