@@ -14,17 +14,22 @@ import {
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningQuestion,
+  createEmptyOption,
+  createEmptyOptions,
   documentFromText,
   gapIdsFromDocument,
   insertGapPlaceholder,
   parseGapPrompt,
   renderGapPrompt,
+  textFromDocument,
 } from '../../model/learning-content'
 import {
+  CHOICE_OPTION_LIMITS,
   GAP_LIMITS,
   GAP_MODE,
   QUESTION_KIND,
 } from '../../model/learning-question-constants'
+import { MAX_TEXT_ANSWER_ALTERNATIVES } from '../../model/learning-text-answer'
 import { moveLearningItem } from '../../model/move-learning-item'
 
 type GapsQuestion = Extract<
@@ -34,6 +39,17 @@ type GapsQuestion = Extract<
 type GapDefinition = GapsQuestion['configuration']['gaps'][number]
 type GapSolution = GapsQuestion['solution']['gaps'][number]
 type SelectGap = Extract<GapDefinition, { mode: typeof GAP_MODE.SELECT }>
+type GapMode = GapDefinition['mode']
+
+function isGapMode(value: string): value is GapMode {
+  return Object.values<string>(GAP_MODE).includes(value)
+}
+
+function emptyGapSolution(gap: GapDefinition): GapSolution {
+  return gap.mode === GAP_MODE.TEXT
+    ? { gapId: gap.gapId, mode: gap.mode, acceptedAnswers: [''] }
+    : { gapId: gap.gapId, mode: gap.mode, correctOptionId: null }
+}
 
 export function GapsQuestionFields({
   question,
@@ -78,20 +94,7 @@ export function GapsQuestionFields({
       )
       if (addedGap) {
         nextDefinitions.set(addedGap.gapId, addedGap)
-        nextSolutions.set(
-          addedGap.gapId,
-          addedGap.mode === GAP_MODE.TEXT
-            ? {
-                gapId: addedGap.gapId,
-                mode: GAP_MODE.TEXT,
-                acceptedAnswers: [''],
-              }
-            : {
-                gapId: addedGap.gapId,
-                mode: GAP_MODE.SELECT,
-                correctOptionId: null,
-              }
-        )
+        nextSolutions.set(addedGap.gapId, emptyGapSolution(addedGap))
       }
       return {
         ...current,
@@ -144,7 +147,7 @@ export function GapsQuestionFields({
       <Button
         type='button'
         variant='outline'
-        disabled={question.configuration.gaps.length >= 20}
+        disabled={question.configuration.gaps.length >= GAP_LIMITS.MAX}
         onClick={addGap}
       >
         Insert gap
@@ -196,25 +199,12 @@ function GapDefinitionFields({
   onChange: (gap: GapDefinition, solution: GapSolution) => void
 }) {
   const changeMode = (mode: string) => {
-    if (mode === gap.mode) return
-    if (mode === GAP_MODE.TEXT) {
-      onChange(
-        { gapId: gap.gapId, mode: GAP_MODE.TEXT },
-        { gapId: gap.gapId, mode: GAP_MODE.TEXT, acceptedAnswers: [''] }
-      )
-    } else if (mode === GAP_MODE.SELECT) {
-      onChange(
-        {
-          gapId: gap.gapId,
-          mode: GAP_MODE.SELECT,
-          options: [
-            { optionId: crypto.randomUUID(), label: documentFromText('') },
-            { optionId: crypto.randomUUID(), label: documentFromText('') },
-          ],
-        },
-        { gapId: gap.gapId, mode: GAP_MODE.SELECT, correctOptionId: null }
-      )
-    }
+    if (!isGapMode(mode) || mode === gap.mode) return
+    const nextGap: GapDefinition =
+      mode === GAP_MODE.TEXT
+        ? { gapId: gap.gapId, mode }
+        : { gapId: gap.gapId, mode, options: createEmptyOptions() }
+    onChange(nextGap, emptyGapSolution(nextGap))
   }
 
   return (
@@ -231,24 +221,47 @@ function GapDefinitionFields({
           </SelectContent>
         </Select>
       </div>
-      {gap.mode === GAP_MODE.TEXT && solution.mode === GAP_MODE.TEXT ? (
-        <TextGapSolutionFields
-          gapNumber={gapNumber}
-          answers={solution.acceptedAnswers}
-          onChange={(acceptedAnswers) =>
-            onChange(gap, { ...solution, acceptedAnswers })
-          }
-        />
-      ) : gap.mode === GAP_MODE.SELECT && solution.mode === GAP_MODE.SELECT ? (
-        <SelectGapSolutionFields
-          gap={gap}
-          gapNumber={gapNumber}
-          correctOptionId={solution.correctOptionId}
-          onChange={onChange}
-        />
-      ) : null}
+      <GapSolutionFields
+        gap={gap}
+        solution={solution}
+        gapNumber={gapNumber}
+        onChange={onChange}
+      />
     </section>
   )
+}
+
+function GapSolutionFields({
+  gap,
+  solution,
+  gapNumber,
+  onChange,
+}: {
+  gap: GapDefinition
+  solution: GapSolution
+  gapNumber: number
+  onChange: (gap: GapDefinition, solution: GapSolution) => void
+}) {
+  if (gap.mode === GAP_MODE.TEXT && solution.mode === GAP_MODE.TEXT)
+    return (
+      <TextGapSolutionFields
+        gapNumber={gapNumber}
+        answers={solution.acceptedAnswers}
+        onChange={(acceptedAnswers) =>
+          onChange(gap, { ...solution, acceptedAnswers })
+        }
+      />
+    )
+  if (gap.mode === GAP_MODE.SELECT && solution.mode === GAP_MODE.SELECT)
+    return (
+      <SelectGapSolutionFields
+        gap={gap}
+        gapNumber={gapNumber}
+        correctOptionId={solution.correctOptionId}
+        onChange={onChange}
+      />
+    )
+  return null
 }
 
 function TextGapSolutionFields({
@@ -291,7 +304,7 @@ function TextGapSolutionFields({
       <Button
         type='button'
         variant='outline'
-        disabled={answers.length >= 20}
+        disabled={answers.length >= MAX_TEXT_ANSWER_ALTERNATIVES}
         onClick={() => onChange([...answers, ''])}
       >
         Add accepted answer
@@ -347,10 +360,7 @@ function SelectGapSolutionFields({
             <Input
               aria-label={`Option ${index + 1} for gap ${gapNumber}`}
               className='min-w-32 flex-1'
-              value={option.label.content
-                .flatMap((paragraph) => paragraph.content)
-                .map((node) => node.text)
-                .join('\n')}
+              value={textFromDocument(option.label)}
               onChange={(event) =>
                 update(
                   gap.options.map((candidate) =>
@@ -411,13 +421,8 @@ function SelectGapSolutionFields({
       <Button
         type='button'
         variant='outline'
-        disabled={gap.options.length >= 10}
-        onClick={() =>
-          update([
-            ...gap.options,
-            { optionId: crypto.randomUUID(), label: documentFromText('') },
-          ])
-        }
+        disabled={gap.options.length >= CHOICE_OPTION_LIMITS.MAX}
+        onClick={() => update([...gap.options, createEmptyOption()])}
       >
         Add option
       </Button>

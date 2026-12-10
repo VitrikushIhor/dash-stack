@@ -63,13 +63,23 @@ const gapPromptSchema = z
   })
   .strict()
 
-function gapPromptParagraphs(
+export function gapPromptParagraphs(
   prompt: z.infer<typeof gapPromptSchema>
 ): z.infer<typeof gapPromptParagraphSchema>[] {
   return prompt.content.flatMap((block) =>
     block.type === 'paragraph'
       ? [block]
       : block.content.flatMap((item) => item.content)
+  )
+}
+
+export function gapIdsFromDocument(
+  prompt: z.infer<typeof gapPromptSchema>
+): string[] {
+  return gapPromptParagraphs(prompt).flatMap((paragraph) =>
+    paragraph.content.flatMap((node) =>
+      node.type === 'gap' ? [node.gapId] : []
+    )
   )
 }
 
@@ -242,7 +252,7 @@ const gapsPlayerQuestionSchema = z
   .strict()
   .superRefine((question, context) => {
     const gapIds = question.configuration.gaps.map(({ gapId }) => gapId)
-    if (!promptMatchesGapIds(gapIdsInPrompt(question.prompt), gapIds)) {
+    if (!promptMatchesGapIds(gapIdsFromDocument(question.prompt), gapIds)) {
       context.addIssue({
         code: 'custom',
         message: 'Player prompt nodes must match the gap configuration.',
@@ -273,14 +283,6 @@ type GapSolution = z.infer<typeof gapSolutionSchema>
 
 function hasUniqueValues(values: readonly string[]): boolean {
   return new Set(values).size === values.length
-}
-
-function gapIdsInPrompt(prompt: z.infer<typeof gapPromptSchema>): string[] {
-  return gapPromptParagraphs(prompt).flatMap((paragraph) =>
-    paragraph.content.flatMap((node) =>
-      node.type === 'gap' ? [node.gapId] : []
-    )
-  )
 }
 
 function promptMatchesGapIds(
@@ -325,7 +327,7 @@ function addGapsDraftIssues(
     question.solution.gaps.length === definitionIds.length &&
     solutionsById.size === definitionIds.length
   if (
-    !promptMatchesGapIds(gapIdsInPrompt(question.prompt), definitionIds) ||
+    !promptMatchesGapIds(gapIdsFromDocument(question.prompt), definitionIds) ||
     !hasOneSolutionPerGap
   ) {
     context.addIssue({

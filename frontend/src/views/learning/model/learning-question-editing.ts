@@ -1,8 +1,7 @@
 import {
-  type GapLearningDocument,
   type LearningDocument,
   type LearningQuestion,
-  documentFromText,
+  createEmptyOptions,
   stripGapNodes,
   textFromDocument,
 } from './learning-content'
@@ -41,17 +40,6 @@ function hasOptionText(
   return options.some((option) => textFromDocument(option.label).length > 0)
 }
 
-function emptyOptions() {
-  return [
-    { optionId: crypto.randomUUID(), label: documentFromText('') },
-    { optionId: crypto.randomUUID(), label: documentFromText('') },
-  ]
-}
-
-function toGapPrompt(document: LearningDocument): GapLearningDocument {
-  return document
-}
-
 export function convertQuestionKind(
   current: LearningQuestion,
   kind: QuestionKind
@@ -69,10 +57,7 @@ export function convertQuestionKind(
       return {
         ...shared,
         kind,
-        prompt:
-          current.kind === QUESTION_KIND.GAPS
-            ? current.prompt
-            : toGapPrompt(current.prompt),
+        prompt: current.prompt,
         configuration: { gaps: [] },
         solution: { gaps: [] },
       }
@@ -89,7 +74,7 @@ export function convertQuestionKind(
         ...shared,
         kind,
         prompt: plainPrompt,
-        configuration: { options: emptyOptions() },
+        configuration: { options: createEmptyOptions() },
         solution: { correctOptionIds: [] },
       }
     case QUESTION_KIND.SINGLE_CHOICE:
@@ -97,7 +82,7 @@ export function convertQuestionKind(
         ...shared,
         kind,
         prompt: plainPrompt,
-        options: emptyOptions(),
+        options: createEmptyOptions(),
         solution: { correctOptionId: null },
       }
   }
