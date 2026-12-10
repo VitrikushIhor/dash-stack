@@ -18,6 +18,7 @@ interface LockedUser {
 
 interface LearningDeletionSnapshot {
   readonly topicIds: readonly string[];
+  readonly ownedTestIds: readonly string[];
   readonly topicTests: readonly {
     readonly id: string;
     readonly ownerUserId: string | null;
@@ -132,6 +133,16 @@ export class PrismaAccountDeletionRepository implements AccountDeletionPort {
             data: { deletedAt },
           });
         }
+        const tombstonedDraftUses: Prisma.LearningMediaUseWhereInput[] = [];
+        if (learningContent.ownedTestIds.length > 0) {
+          tombstonedDraftUses.push({ testDraftId: { in: [...learningContent.ownedTestIds] } });
+        }
+        if (learningContent.topicIds.length > 0) {
+          tombstonedDraftUses.push({ topicDraftId: { in: [...learningContent.topicIds] } });
+        }
+        if (tombstonedDraftUses.length > 0) {
+          await transaction.learningMediaUse.deleteMany({ where: { OR: tombstonedDraftUses } });
+        }
         await transaction.learningOpening.updateMany({
           where: { userId, revokedAt: null },
           data: { revokedAt: deletedAt },
@@ -242,6 +253,9 @@ export class PrismaAccountDeletionRepository implements AccountDeletionPort {
     }
     return {
       topicIds,
+      ownedTestIds: initialTests
+        .filter(({ ownerUserId }) => ownerUserId === userId)
+        .map(({ id }) => id),
       topicTests: initialTests.flatMap((test) =>
         test.topicId === null || !topicIds.includes(test.topicId)
           ? []
