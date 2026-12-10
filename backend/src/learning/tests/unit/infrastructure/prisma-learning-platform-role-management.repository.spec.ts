@@ -12,7 +12,7 @@ import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrast
 
 interface TransactionDouble {
   $executeRaw: jest.Mock<Promise<number>, []>;
-  user: { findUnique: jest.Mock<Promise<{ id: string } | null>, [unknown]> };
+  user: { findFirst: jest.Mock<Promise<{ id: string } | null>, [unknown]> };
   platformRoleAssignment: {
     findUnique: jest.Mock<
       Promise<{ userId: string; role: string; revision: number } | null>,
@@ -82,7 +82,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
   beforeEach(() => {
     transaction = {
       $executeRaw: jest.fn().mockResolvedValue(1),
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-2' }) },
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-2' }) },
       platformRoleAssignment: {
         findUnique: jest
           .fn()
@@ -219,9 +219,20 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
   });
 
   it('should_reject_a_missing_target_account', async () => {
-    transaction.user.findUnique.mockResolvedValue(null);
+    transaction.user.findFirst.mockResolvedValue(null);
 
     await expect(repository.changeRole(changeCommand)).rejects.toBeInstanceOf(NotFoundException);
+    expect(transaction.platformRoleAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('should_reject_a_deleted_target_account', async () => {
+    transaction.user.findFirst.mockResolvedValue(null);
+
+    await expect(repository.changeRole(changeCommand)).rejects.toBeInstanceOf(NotFoundException);
+    expect(transaction.user.findFirst).toHaveBeenCalledWith({
+      where: { id: 'user-2', deletedAt: null },
+      select: { id: true },
+    });
     expect(transaction.platformRoleAssignment.create).not.toHaveBeenCalled();
   });
 

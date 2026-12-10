@@ -302,8 +302,8 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
     transaction: Prisma.TransactionClient,
     targetUserId: string,
   ): Promise<void> {
-    const target = await transaction.user.findUnique({
-      where: { id: targetUserId },
+    const target = await transaction.user.findFirst({
+      where: { id: targetUserId, deletedAt: null },
       select: { id: true },
     });
     if (target === null) throw new NotFoundException('Target account not found');

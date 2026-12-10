@@ -34,8 +34,8 @@ export class PrismaLearningPlatformBootstrapRepository implements LearningPlatfo
         return 'already_bootstrapped';
       }
 
-      const account = await transaction.user.findUnique({
-        where: { id: userId },
+      const account = await transaction.user.findFirst({
+        where: { id: userId, deletedAt: null },
         select: { id: true },
       });
       if (!account)
