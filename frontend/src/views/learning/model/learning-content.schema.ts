@@ -1,5 +1,9 @@
 import { z } from 'zod'
 import {
+  CHOICE_OPTION_LIMITS,
+  QUESTION_KIND,
+} from './learning-question-constants'
+import {
   MAX_TEXT_ANSWER_ALTERNATIVES,
   MAX_TEXT_ANSWER_GRAPHEMES,
   countTextAnswerGraphemes,
@@ -29,7 +33,7 @@ const learningOptionSchema = z
 
 const learningOptionsSchema = z
   .array(learningOptionSchema)
-  .max(10)
+  .max(CHOICE_OPTION_LIMITS.MAX)
   .superRefine((options, context) => {
     if (
       new Set(options.map((option) => option.optionId)).size !== options.length
@@ -40,11 +44,13 @@ const learningOptionsSchema = z
       })
   })
 
-const multipleChoicePlayerOptionsSchema = learningOptionsSchema.min(2)
+const multipleChoicePlayerOptionsSchema = learningOptionsSchema.min(
+  CHOICE_OPTION_LIMITS.MIN
+)
 
 const optionIdsSchema = z
   .array(z.string().min(1))
-  .max(10)
+  .max(CHOICE_OPTION_LIMITS.MAX)
   .superRefine((optionIds, context) => {
     if (new Set(optionIds).size !== optionIds.length)
       context.addIssue({
@@ -71,7 +77,7 @@ const textAlternativeSchema = z.string().superRefine((answer, context) => {
 const singleChoiceQuestionSchema = z
   .object({
     questionId: z.string().min(1),
-    kind: z.literal('SINGLE_CHOICE'),
+    kind: z.literal(QUESTION_KIND.SINGLE_CHOICE),
     prompt: documentSchema,
     options: learningOptionsSchema,
     solution: z
@@ -84,7 +90,7 @@ const singleChoiceQuestionSchema = z
 const textQuestionSchema = z
   .object({
     questionId: z.string().min(1),
-    kind: z.literal('TEXT'),
+    kind: z.literal(QUESTION_KIND.TEXT),
     prompt: documentSchema,
     configuration: z.object({}).strict(),
     solution: z
@@ -101,7 +107,7 @@ const textQuestionSchema = z
 const multipleChoiceQuestionSchema = z
   .object({
     questionId: z.string().min(1),
-    kind: z.literal('MULTIPLE_CHOICE'),
+    kind: z.literal(QUESTION_KIND.MULTIPLE_CHOICE),
     prompt: documentSchema,
     configuration: z.object({ options: learningOptionsSchema }).strict(),
     solution: z
@@ -151,8 +157,8 @@ export const learningDraftSchema = z
       })
     }
     for (const question of questions) {
-      if (question.kind === 'TEXT') continue
-      if (question.kind === 'MULTIPLE_CHOICE') {
+      if (question.kind === QUESTION_KIND.TEXT) continue
+      if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
         const options = question.configuration.options
         const optionIds = new Set(options.map((option) => option.optionId))
         if (
@@ -207,7 +213,7 @@ export const playerContentSchema = z
               z
                 .object({
                   questionId: z.string(),
-                  kind: z.literal('SINGLE_CHOICE'),
+                  kind: z.literal(QUESTION_KIND.SINGLE_CHOICE),
                   prompt: documentSchema,
                   options: learningOptionsSchema,
                 })
@@ -215,14 +221,14 @@ export const playerContentSchema = z
               z
                 .object({
                   questionId: z.string(),
-                  kind: z.literal('TEXT'),
+                  kind: z.literal(QUESTION_KIND.TEXT),
                   prompt: documentSchema,
                 })
                 .strict(),
               z
                 .object({
                   questionId: z.string(),
-                  kind: z.literal('MULTIPLE_CHOICE'),
+                  kind: z.literal(QUESTION_KIND.MULTIPLE_CHOICE),
                   prompt: documentSchema,
                   options: multipleChoicePlayerOptionsSchema,
                 })
@@ -266,7 +272,7 @@ export const learningResultSchema = z
         z
           .object({
             questionId: z.string(),
-            kind: z.literal('SINGLE_CHOICE'),
+            kind: z.literal(QUESTION_KIND.SINGLE_CHOICE),
             selectedOptionId: z.string().nullable(),
             correctOptionId: z.string(),
             isCorrect: z.boolean(),
@@ -278,7 +284,7 @@ export const learningResultSchema = z
         z
           .object({
             questionId: z.string(),
-            kind: z.literal('TEXT'),
+            kind: z.literal(QUESTION_KIND.TEXT),
             text: z.string().nullable(),
             acceptedAnswers: z
               .array(textAlternativeSchema)
@@ -293,7 +299,7 @@ export const learningResultSchema = z
         z
           .object({
             questionId: z.string(),
-            kind: z.literal('MULTIPLE_CHOICE'),
+            kind: z.literal(QUESTION_KIND.MULTIPLE_CHOICE),
             selectedOptionIds: optionIdsSchema,
             correctOptionIds: optionIdsSchema.min(1),
             isCorrect: z.boolean(),
@@ -337,8 +343,8 @@ export const learningResultSchema = z
       resultsByQuestionId.set(answer.questionId, answer)
 
       if (
-        answer.kind !== 'MULTIPLE_CHOICE' ||
-        question?.kind !== 'MULTIPLE_CHOICE'
+        answer.kind !== QUESTION_KIND.MULTIPLE_CHOICE ||
+        question?.kind !== QUESTION_KIND.MULTIPLE_CHOICE
       ) {
         return
       }

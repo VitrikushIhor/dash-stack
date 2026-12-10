@@ -6,6 +6,7 @@ import {
   type LearningPlayerContent as PlayerContentModel,
   textFromDocument,
 } from '../model/learning-content'
+import { QUESTION_KIND } from '../model/learning-question-constants'
 import {
   MAX_TEXT_ANSWER_GRAPHEMES,
   countTextAnswerGraphemes,
@@ -55,11 +56,11 @@ export function LearningPlayerContent({
               questionIndex +
               1
             const textAnswer =
-              question.kind === 'TEXT'
+              question.kind === QUESTION_KIND.TEXT
                 ? readAnswerValue(answers, question.questionId)
                 : ''
             const textAnswerLength =
-              question.kind === 'TEXT'
+              question.kind === QUESTION_KIND.TEXT
                 ? countTextAnswerGraphemes(textAnswer)
                 : 0
             const textAnswerTooLong =
@@ -75,7 +76,7 @@ export function LearningPlayerContent({
                 <legend className='font-medium whitespace-pre-wrap'>
                   {number}. {textFromDocument(question.prompt)}
                 </legend>
-                {question.kind === 'SINGLE_CHOICE' ? (
+                {question.kind === QUESTION_KIND.SINGLE_CHOICE ? (
                   <RadioGroup
                     aria-label={`Answer for question ${number}`}
                     value={
@@ -104,7 +105,7 @@ export function LearningPlayerContent({
                       </label>
                     ))}
                   </RadioGroup>
-                ) : question.kind === 'MULTIPLE_CHOICE' ? (
+                ) : question.kind === QUESTION_KIND.MULTIPLE_CHOICE ? (
                   <div
                     role='group'
                     aria-label={`Select all that apply for question ${number}`}

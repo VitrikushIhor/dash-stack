@@ -4,6 +4,7 @@ import type {
   LearningGroup,
   LearningQuestion,
 } from './learning-content.schema'
+import { QUESTION_KIND } from './learning-question-constants'
 
 export type {
   LearningDraft,
@@ -47,7 +48,7 @@ export function createEmptyQuestion(): LearningQuestion {
   const firstOptionId = crypto.randomUUID()
   return {
     questionId: crypto.randomUUID(),
-    kind: 'SINGLE_CHOICE',
+    kind: QUESTION_KIND.SINGLE_CHOICE,
     prompt: emptyDocument(),
     options: [
       { optionId: firstOptionId, label: emptyDocument() },
@@ -61,7 +62,7 @@ export function createEmptyQuestion(): LearningQuestion {
 export function createEmptyTextQuestion(): LearningQuestion {
   return {
     questionId: crypto.randomUUID(),
-    kind: 'TEXT',
+    kind: QUESTION_KIND.TEXT,
     prompt: emptyDocument(),
     configuration: {},
     solution: { acceptedAnswers: [''] },
@@ -72,7 +73,7 @@ export function createEmptyTextQuestion(): LearningQuestion {
 export function createEmptyMultipleChoiceQuestion(): LearningQuestion {
   return {
     questionId: crypto.randomUUID(),
-    kind: 'MULTIPLE_CHOICE',
+    kind: QUESTION_KIND.MULTIPLE_CHOICE,
     prompt: emptyDocument(),
     configuration: {
       options: [
@@ -107,10 +108,10 @@ export function createEmptyDraft(): LearningDraft {
 export function duplicateQuestion(
   question: LearningQuestion
 ): LearningQuestion {
-  if (question.kind === 'TEXT') {
+  if (question.kind === QUESTION_KIND.TEXT) {
     return { ...structuredClone(question), questionId: crypto.randomUUID() }
   }
-  if (question.kind === 'MULTIPLE_CHOICE') {
+  if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
     const optionIds = new Map(
       question.configuration.options.map(
         (option) => [option.optionId, crypto.randomUUID()] as const

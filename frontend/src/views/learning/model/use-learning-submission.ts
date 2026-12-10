@@ -15,6 +15,7 @@ import {
   isLearningReceiptExpired,
   learningErrorMessage,
 } from './learning-errors'
+import { QUESTION_KIND } from './learning-question-constants'
 import {
   MAX_TEXT_ANSWER_GRAPHEMES,
   countTextAnswerGraphemes,
@@ -78,7 +79,7 @@ export function useLearningSubmission({
       .flatMap((group) => group.questions)
       .find(
         (question) =>
-          question.kind === 'TEXT' &&
+          question.kind === QUESTION_KIND.TEXT &&
           (!isPersistableTextAnswer(
             readAnswerValue(answers, question.questionId)
           ) ||
@@ -88,7 +89,7 @@ export function useLearningSubmission({
       )
     if (invalidTextAnswer) {
       const message =
-        invalidTextAnswer.kind === 'TEXT' &&
+        invalidTextAnswer.kind === QUESTION_KIND.TEXT &&
         !isPersistableTextAnswer(
           readAnswerValue(answers, invalidTextAnswer.questionId)
         )
@@ -108,21 +109,21 @@ export function useLearningSubmission({
     const snapshot: LearningAnswer[] = opened.content.groups.flatMap((group) =>
       group.questions.map((question): LearningAnswer => {
         const answer = answers[question.questionId]
-        if (question.kind === 'TEXT')
+        if (question.kind === QUESTION_KIND.TEXT)
           return {
             questionId: question.questionId,
-            kind: 'TEXT',
+            kind: QUESTION_KIND.TEXT,
             text: readAnswerValue(answers, question.questionId),
           }
-        if (question.kind === 'MULTIPLE_CHOICE')
+        if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE)
           return {
             questionId: question.questionId,
-            kind: 'MULTIPLE_CHOICE',
+            kind: QUESTION_KIND.MULTIPLE_CHOICE,
             selectedOptionIds: Array.isArray(answer) ? [...answer] : [],
           }
         return {
           questionId: question.questionId,
-          kind: 'SINGLE_CHOICE',
+          kind: QUESTION_KIND.SINGLE_CHOICE,
           selectedOptionId:
             hasAnswerValue(answers, question.questionId) &&
             typeof answer === 'string'

@@ -1,16 +1,42 @@
-import { type LearningDraft, textFromDocument } from './learning-content'
+import {
+  type LearningDocument,
+  type LearningDraft,
+  type LearningQuestion,
+  textFromDocument,
+} from './learning-content'
+import {
+  CHOICE_OPTION_LIMITS,
+  QUESTION_KIND,
+} from './learning-question-constants'
 import {
   MAX_TEXT_ANSWER_ALTERNATIVES,
   MAX_TEXT_ANSWER_GRAPHEMES,
-  countTextAnswerGraphemes,
+  countTextAnswerGraphemes as graphemes,
   isPersistableTextAnswer,
   normalizeTextAnswer,
 } from './learning-text-answer'
 
+type TextQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.TEXT }
+>
+type ChoiceQuestion = Exclude<LearningQuestion, TextQuestion>
+type ChoiceOption = { optionId: string; label: LearningDocument }
+
 export function validatePublishableContent(content: LearningDraft): string[] {
+  const questions = content.groups.flatMap((group) => group.questions)
+  return [
+    ...validateTestDetails(content),
+    ...(questions.length === 0 ? ['Add at least one question.'] : []),
+    ...questions.flatMap((question, index) =>
+      validateQuestion(question, `Question ${index + 1}`)
+    ),
+  ]
+}
+
+function validateTestDetails(content: LearningDraft): string[] {
   const issues: string[] = []
   if (!content.title.trim()) issues.push('Enter a title.')
-  const graphemes = countTextAnswerGraphemes
   if (graphemes(content.title) > 200)
     issues.push('The title must be 200 characters or fewer.')
   if (graphemes(content.description) > 2_000)
@@ -21,84 +47,92 @@ export function validatePublishableContent(content: LearningDraft): string[] {
         `Group ${index + 1}: shared text must be 30000 characters or fewer.`
       )
   }
-  const questions = content.groups.flatMap((group) => group.questions)
-  if (questions.length === 0) issues.push('Add at least one question.')
-
-  for (const [index, question] of questions.entries()) {
-    const label = `Question ${index + 1}`
-    if (!textFromDocument(question.prompt).trim())
-      issues.push(`${label}: enter a prompt.`)
-    if (graphemes(textFromDocument(question.prompt)) > 10_000)
-      issues.push(`${label}: prompt must be 10000 characters or fewer.`)
-    if (graphemes(textFromDocument(question.explanation)) > 10_000)
-      issues.push(`${label}: explanation must be 10000 characters or fewer.`)
-    if (question.kind === 'TEXT') {
-      const answers = question.solution.acceptedAnswers
-      if (answers.length === 0) issues.push(`${label}: add an accepted answer.`)
-      if (answers.length > MAX_TEXT_ANSWER_ALTERNATIVES)
-        issues.push(
-          `${label}: add no more than ${MAX_TEXT_ANSWER_ALTERNATIVES} accepted answers.`
-        )
-      if (answers.some((answer) => !answer.trim()))
-        issues.push(`${label}: every accepted answer needs text.`)
-      if (
-        answers.some((answer) => graphemes(answer) > MAX_TEXT_ANSWER_GRAPHEMES)
-      )
-        issues.push(
-          `${label}: accepted answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
-        )
-      if (answers.some((answer) => !isPersistableTextAnswer(answer)))
-        issues.push(
-          `${label}: accepted answers contain unsupported characters.`
-        )
-      const normalized = answers.map(normalizeTextAnswer)
-      if (new Set(normalized).size !== normalized.length)
-        issues.push(`${label}: accepted answers must be unique.`)
-    } else {
-      const options =
-        question.kind === 'MULTIPLE_CHOICE'
-          ? question.configuration.options
-          : question.options
-      if (
-        options.some(
-          (option) => graphemes(textFromDocument(option.label)) > 1_000
-        )
-      )
-        issues.push(`${label}: option text must be 1000 characters or fewer.`)
-      if (options.length < 2 || options.length > 10) {
-        issues.push(`${label}: add between 2 and 10 options.`)
-      }
-      const labels = options.map((option) => textFromDocument(option.label))
-      if (labels.some((option) => !option.trim()))
-        issues.push(`${label}: every option needs text.`)
-      if (
-        new Set(
-          labels.map((option) =>
-            option.normalize('NFC').trim().replace(/ +/gu, ' ')
-          )
-        ).size !== labels.length
-      ) {
-        issues.push(`${label}: option text must be unique.`)
-      }
-      if (question.kind === 'MULTIPLE_CHOICE') {
-        const correctIds = question.solution.correctOptionIds
-        if (
-          correctIds.length === 0 ||
-          correctIds.some(
-            (id) => !options.some((option) => option.optionId === id)
-          )
-        ) {
-          issues.push(`${label}: choose at least one correct option.`)
-        }
-      } else if (
-        !question.solution.correctOptionId ||
-        !options.some(
-          (option) => option.optionId === question.solution.correctOptionId
-        )
-      ) {
-        issues.push(`${label}: choose the correct option.`)
-      }
-    }
-  }
   return issues
+}
+
+function validateQuestion(question: LearningQuestion, label: string): string[] {
+  const issues: string[] = []
+  if (!textFromDocument(question.prompt).trim())
+    issues.push(`${label}: enter a prompt.`)
+  if (graphemes(textFromDocument(question.prompt)) > 10_000)
+    issues.push(`${label}: prompt must be 10000 characters or fewer.`)
+  if (graphemes(textFromDocument(question.explanation)) > 10_000)
+    issues.push(`${label}: explanation must be 10000 characters or fewer.`)
+  const kindIssues =
+    question.kind === QUESTION_KIND.TEXT
+      ? validateTextAnswers(question.solution.acceptedAnswers)
+      : validateChoiceQuestion(question)
+  return [...issues, ...kindIssues.map((issue) => `${label}: ${issue}`)]
+}
+
+function validateTextAnswers(answers: readonly string[]): string[] {
+  const issues: string[] = []
+  if (answers.length === 0) issues.push('add an accepted answer.')
+  if (answers.length > MAX_TEXT_ANSWER_ALTERNATIVES)
+    issues.push(
+      `add no more than ${MAX_TEXT_ANSWER_ALTERNATIVES} accepted answers.`
+    )
+  if (answers.some((answer) => !answer.trim()))
+    issues.push('every accepted answer needs text.')
+  if (answers.some((answer) => graphemes(answer) > MAX_TEXT_ANSWER_GRAPHEMES))
+    issues.push(
+      `accepted answers must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+    )
+  if (answers.some((answer) => !isPersistableTextAnswer(answer)))
+    issues.push('accepted answers contain unsupported characters.')
+  const normalized = answers.map(normalizeTextAnswer)
+  if (new Set(normalized).size !== normalized.length)
+    issues.push('accepted answers must be unique.')
+  return issues
+}
+
+function validateChoiceQuestion(question: ChoiceQuestion): string[] {
+  if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
+    const options = question.configuration.options
+    const correctIds = question.solution.correctOptionIds
+    const hasValidCorrectOptions =
+      correctIds.length > 0 && correctIds.every((id) => hasOption(options, id))
+    return [
+      ...validateChoiceOptions(options),
+      ...(hasValidCorrectOptions
+        ? []
+        : ['choose at least one correct option.']),
+    ]
+  }
+  const correctId = question.solution.correctOptionId
+  const hasValidCorrectOption =
+    Boolean(correctId) && hasOption(question.options, correctId)
+  return [
+    ...validateChoiceOptions(question.options),
+    ...(hasValidCorrectOption ? [] : ['choose the correct option.']),
+  ]
+}
+
+function validateChoiceOptions(options: readonly ChoiceOption[]): string[] {
+  const issues: string[] = []
+  const labels = options.map((option) => textFromDocument(option.label))
+  if (labels.some((text) => graphemes(text) > 1_000))
+    issues.push('option text must be 1000 characters or fewer.')
+  if (
+    options.length < CHOICE_OPTION_LIMITS.MIN ||
+    options.length > CHOICE_OPTION_LIMITS.MAX
+  )
+    issues.push(
+      `add between ${CHOICE_OPTION_LIMITS.MIN} and ${CHOICE_OPTION_LIMITS.MAX} options.`
+    )
+  if (labels.some((text) => !text.trim()))
+    issues.push('every option needs text.')
+  const normalizedLabels = labels.map((text) =>
+    text.normalize('NFC').trim().replace(/ +/gu, ' ')
+  )
+  if (new Set(normalizedLabels).size !== labels.length)
+    issues.push('option text must be unique.')
+  return issues
+}
+
+function hasOption(
+  options: readonly ChoiceOption[],
+  optionId: string | null
+): boolean {
+  return options.some((option) => option.optionId === optionId)
 }

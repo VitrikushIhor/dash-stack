@@ -1,11 +1,12 @@
 import type { LearningQuestion } from './learning-content'
+import { QUESTION_KIND } from './learning-question-constants'
 
 export function removeLearningOption(
   question: LearningQuestion,
   optionId: string
 ): LearningQuestion {
-  if (question.kind === 'TEXT') return question
-  if (question.kind === 'MULTIPLE_CHOICE') {
+  if (question.kind === QUESTION_KIND.TEXT) return question
+  if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
     return {
       ...question,
       configuration: {
