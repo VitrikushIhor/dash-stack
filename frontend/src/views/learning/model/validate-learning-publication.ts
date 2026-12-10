@@ -62,7 +62,7 @@ function validateTestDetails(content: LearningDraft): string[] {
 
 function validateQuestion(question: LearningQuestion, label: string): string[] {
   const issues: string[] = []
-  if (!textFromDocument(question.prompt).trim())
+  if (!visibleTextFromDocument(question.prompt).trim())
     issues.push(`${label}: enter a prompt.`)
   if (
     graphemes(visibleTextFromDocument(question.prompt)) >

@@ -33,6 +33,22 @@ describe('Learning GAPS content', () => {
     )
   })
 
+  it('should_require_prompt_text_when_the_prompt_contains_only_gaps', () => {
+    const draft = {
+      ...createEmptyDraft(),
+      groups: [
+        {
+          ...createEmptyDraft().groups[0]!,
+          questions: [createSelectGapQuestion()],
+        },
+      ],
+    }
+
+    expect(validatePublishableContent(draft)).toContain(
+      'Question 1: enter a prompt.'
+    )
+  })
+
   it('should_allow_gap_nodes_inside_paragraphs_in_list_items', () => {
     const question = createSelectGapQuestion()
     const draft = {
