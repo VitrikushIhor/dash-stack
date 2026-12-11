@@ -89,10 +89,15 @@ describe('LearningTopicEditorForm', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
-    expect(save).toHaveBeenCalledWith('topic-1', 4, {
-      ...initialDraft.content,
-      title: 'Updated topic',
-    })
+    expect(save).toHaveBeenCalledWith(
+      'topic-1',
+      4,
+      {
+        ...initialDraft.content,
+        title: 'Updated topic',
+      },
+      []
+    )
     await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument())
 
     fireEvent.click(
@@ -187,24 +192,29 @@ describe('LearningTopicEditorForm', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     await waitFor(() => expect(save).toHaveBeenCalledOnce())
-    expect(save).toHaveBeenCalledWith('topic-1', 5, {
-      ...initialDraft.content,
-      materials: {
-        ...initialDraft.content.materials,
-        content: [
-          {
-            ...initialDraft.content.materials.content[0],
-            content: [
-              {
-                type: 'text',
-                text: 'Unsaved material text',
-                marks: [{ type: 'bold' }],
-              },
-            ],
-          },
-        ],
+    expect(save).toHaveBeenCalledWith(
+      'topic-1',
+      5,
+      {
+        ...initialDraft.content,
+        materials: {
+          ...initialDraft.content.materials,
+          content: [
+            {
+              ...initialDraft.content.materials.content[0],
+              content: [
+                {
+                  type: 'text',
+                  text: 'Unsaved material text',
+                  marks: [{ type: 'bold' }],
+                },
+              ],
+            },
+          ],
+        },
       },
-    })
+      ['copy-1']
+    )
   })
 
   it('should_hide_the_topic_draft_after_the_server_revokes_access_and_restore_it_only_after_a_successful_check', async () => {
@@ -345,6 +355,51 @@ describe('LearningTopicEditorForm', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(publish).toHaveBeenCalledOnce())
     expect(screen.queryByText('Pending removal')).not.toBeInTheDocument()
+  })
+
+  it('should_save_a_keyboard_reordered_exercise_list_with_the_topic_draft', async () => {
+    const draft: LearningTopicDraft = {
+      ...initialDraft,
+      exercises: [
+        {
+          testId: 'exercise-1',
+          title: 'First exercise',
+          draftPosition: 0,
+          publishedPosition: 0,
+          status: 'AVAILABLE',
+        },
+        {
+          testId: 'exercise-2',
+          title: 'Second exercise',
+          draftPosition: 1,
+          publishedPosition: 1,
+          status: 'AVAILABLE',
+        },
+        {
+          testId: 'exercise-3',
+          title: 'Pending removal',
+          draftPosition: null,
+          publishedPosition: 2,
+          status: 'AVAILABLE',
+        },
+      ],
+    }
+    const save = vi
+      .spyOn(topicAuthoringApi, 'saveDraft')
+      .mockResolvedValue({ topicId: 'topic-1', revision: 5 })
+    renderEditor({ draft })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Move Second exercise up' })
+    )
+
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(save).toHaveBeenCalledOnce())
+    expect(save).toHaveBeenCalledWith('topic-1', 4, initialDraft.content, [
+      'exercise-2',
+      'exercise-1',
+    ])
   })
 
   it('should_offer_to_keep_a_never_published_exercise_as_private', async () => {

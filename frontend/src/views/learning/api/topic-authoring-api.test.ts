@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { LearningTopicDraft } from '../model/learning-topic-content.schema'
 import type { LearningTestCopySourcesQueryVariables } from './generated/graphql'
 import { topicAuthoringApi } from './topic-authoring-api'
 
-const topicDraft = {
+const topicDraft: LearningTopicDraft = {
   topicId: 'topic-1',
   revision: 3,
   accessRevision: 2,
@@ -100,6 +101,37 @@ describe('topicAuthoringApi.create', () => {
     const request = fetchMock.mock.calls[0]?.[1]
     expect(JSON.parse(String(request?.body))).toMatchObject({
       variables: { operationId: '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7' },
+    })
+  })
+})
+
+describe('topicAuthoringApi.saveDraft', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sends the selected exercise order with the topic draft', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: { saveLearningTopicDraft: { topicId: 'topic-1', revision: 5 } },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const exerciseOrder = ['exercise-2', 'exercise-1']
+
+    await expect(
+      topicAuthoringApi.saveDraft(
+        'topic-1',
+        4,
+        topicDraft.content,
+        exerciseOrder
+      )
+    ).resolves.toEqual({ topicId: 'topic-1', revision: 5 })
+    expect(
+      JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))
+    ).toMatchObject({
+      variables: { topicId: 'topic-1', expectedRevision: 4, exerciseOrder },
     })
   })
 })
