@@ -272,7 +272,10 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
     if (!isPublishedPublicTopic(sourceTopic)) {
       throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
     }
-    if (!isActiveTopicOwnedBy(destinationTopic, input.actorUserId) || destinationTopic.draft === null) {
+    if (
+      !isActiveTopicOwnedBy(destinationTopic, input.actorUserId) ||
+      destinationTopic.draft === null
+    ) {
       throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
     }
     const [sourceRestriction, destinationRestriction] = await Promise.all([
