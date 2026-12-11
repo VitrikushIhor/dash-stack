@@ -46,11 +46,11 @@ function exerciseStatus(
   return LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE;
 }
 
-async function readPublishedExercises(
+function readPublishedExercises(
   tx: TransactionClient,
   currentVersionId: string | null,
 ): Promise<readonly ExercisePosition[]> {
-  if (currentVersionId === null) return [];
+  if (currentVersionId === null) return Promise.resolve([]);
   return tx.learningTopicVersionExercise.findMany({
     where: { topicVersionId: currentVersionId },
     orderBy: { position: 'asc' },
