@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
@@ -7,104 +6,190 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
-  UnauthorizedException,
 } from '@common/exceptions/domain.exception';
 import {
   LEARNING_TOPIC_EXERCISE_REMOVAL,
+  type LearningTopicExerciseRemovalChoice,
   type RemoveLearningTopicExerciseCommand,
 } from '../../application/commands/remove-learning-topic-exercise.command';
 import {
   LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
   type LearningTopicExerciseRemovalRepositoryPort,
+  type LearningTopicExerciseRemovalResult,
   type RemovedLearningTopicExercise,
 } from '../../application/ports/learning-topic-exercise-removal.repository.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
-import { LEARNING_OPERATION_RECEIPT_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
-import { createLearningPrincipalKey } from '../security/learning-opening-identity';
-import { recoverOperationReceiptConflict } from './operation-receipt-conflict-recovery';
+import { LEARNING_TOPIC_LIMITS } from '../../domain/topics/learning-topic-limits';
+import { isActiveTopicOwnedBy } from './learning-topic-ownership';
+import {
+  recordUserOperation,
+  replayUserOperation,
+  runIdempotentUserOperation,
+  userOperation,
+  type UserOperation,
+} from './learning-user-operation-receipt';
+
+type TransactionClient = Prisma.TransactionClient;
+type RemovalOperation = UserOperation<RemovedLearningTopicExercise>;
 
 const OPERATION_NAME = 'REMOVE_TOPIC_EXERCISE';
+
 const removalReceiptSchema = z
   .object({
     topicId: z.string().min(1),
     testId: z.string().min(1),
     revision: z.number().int().nonnegative(),
-    result: z.enum([
-      LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT,
-      LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
-      LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.DELETED,
-    ]),
+    result: z.enum(LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT),
   })
   .strict();
+
+type RemovableTest = {
+  readonly ownerUserId: string;
+  readonly topicId: string | null;
+  readonly deletedAt: Date | null;
+  readonly lineage: { readonly rootId: string };
+};
+
+type LockedTopic = {
+  readonly currentVersionId: string | null;
+  readonly draftRevision: number;
+};
+
+function isRemovableTopicTest(
+  test: RemovableTest | null,
+  input: RemoveLearningTopicExerciseCommand,
+  lockedRootId: string,
+): test is RemovableTest {
+  if (test === null || test.deletedAt !== null) return false;
+  const ownedInTopic = test.ownerUserId === input.actorUserId && test.topicId === input.topicId;
+  return ownedInTopic && test.lineage.rootId === lockedRootId;
+}
+
+function draftMembership(input: RemoveLearningTopicExerciseCommand) {
+  return { topicId_testId: { topicId: input.topicId, testId: input.testId } };
+}
+
+function removalResult(
+  appearedInPublication: boolean,
+  choice: LearningTopicExerciseRemovalChoice,
+): LearningTopicExerciseRemovalResult {
+  if (appearedInPublication) return LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT;
+  return choice === LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE
+    ? LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.DELETED
+    : LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE;
+}
+
+// A never-published exercise leaves the topic as a private standalone test, or is
+// logically deleted; either way its access revision advances.
+function detachedTestData(
+  result: LearningTopicExerciseRemovalResult,
+  now: Date,
+): Prisma.LearningTestUncheckedUpdateInput {
+  const deleted =
+    result === LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.DELETED ? { deletedAt: now } : {};
+  return {
+    topicId: null,
+    visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
+    accessRevision: { increment: 1 },
+    updatedAt: now,
+    ...deleted,
+  };
+}
 
 @Injectable()
 export class PrismaLearningTopicExerciseRemovalRepository implements LearningTopicExerciseRemovalRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async removeFromOwnedTopic(
+  removeFromOwnedTopic(
     input: RemoveLearningTopicExerciseCommand,
   ): Promise<RemovedLearningTopicExercise> {
-    const receiptKey = {
-      principalKey: createLearningPrincipalKey('USER', input.actorUserId),
+    const operation = userOperation({
+      actorUserId: input.actorUserId,
       operationName: OPERATION_NAME,
       operationId: input.operationId,
-    };
-    const payloadHash = createHash('sha256')
-      .update(
-        JSON.stringify({
-          topicId: input.topicId,
-          testId: input.testId,
-          expectedRevision: input.expectedRevision,
-          choice: input.choice,
-        }),
-      )
-      .digest('hex');
-
-    try {
-      return await this.prisma.$transaction((tx) =>
-        this.removeWithinTransaction(tx, input, receiptKey, payloadHash),
-      );
-    } catch (error: unknown) {
-      return recoverOperationReceiptConflict(error, {
-        payloadHash,
-        readReceipt: () =>
-          this.prisma.learningReceipt.findUnique({
-            where: { principalKey_operationName_operationId: receiptKey },
-            select: { payloadHash: true, expiresAt: true, outcome: true },
-          }),
-        parseOutcome: (outcome) => this.parseReceipt(outcome),
-      });
-    }
+      payload: {
+        topicId: input.topicId,
+        testId: input.testId,
+        expectedRevision: input.expectedRevision,
+        choice: input.choice,
+      },
+      outcomeSchema: removalReceiptSchema,
+    });
+    return runIdempotentUserOperation(this.prisma, operation, (tx) =>
+      this.removeWithinTransaction(tx, input, operation),
+    );
   }
 
   private async removeWithinTransaction(
-    tx: Prisma.TransactionClient,
+    tx: TransactionClient,
     input: RemoveLearningTopicExerciseCommand,
-    receiptKey: { principalKey: string; operationName: string; operationId: string },
-    payloadHash: string,
+    operation: RemovalOperation,
   ): Promise<RemovedLearningTopicExercise> {
-    const priorReceipt = await this.readReceipt(tx, receiptKey, payloadHash);
-    if (priorReceipt !== null) return priorReceipt;
+    const priorOutcome = await replayUserOperation(tx, operation);
+    if (priorOutcome !== null) return priorOutcome;
 
+    const rootId = await this.lockSourceLineage(tx, input.testId);
+    await tx.$queryRaw`SELECT "id" FROM "learning_topics" WHERE "id" = ${input.topicId} FOR UPDATE`;
+    const concurrentOutcome = await replayUserOperation(tx, operation);
+    if (concurrentOutcome !== null) return concurrentOutcome;
+
+    const topic = await this.authorizeTopic(tx, input);
+    await this.authorizeTest(tx, input, rootId);
+    if (topic.draftRevision !== input.expectedRevision) {
+      throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
+    }
+
+    const membership = draftMembership(input);
+    const existing = await tx.learningTopicDraftExercise.findUnique({
+      where: membership,
+      select: { position: true },
+    });
+    if (existing === null) throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+
+    const appearedInPublication = await this.appearsInPublication(tx, topic, input.testId);
+    const requestsDeletion = input.choice === LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE;
+    if (appearedInPublication && requestsDeletion) {
+      throw new ConflictException(LEARNING_ERRORS.TOPIC_EXERCISE_PUBLICATION_STATE_CHANGED);
+    }
+
+    await this.removeDraftMembership(tx, input.topicId, membership);
+    const result = removalResult(appearedInPublication, input.choice);
+    if (result !== LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT) {
+      await tx.learningTest.update({
+        where: { id: input.testId },
+        data: detachedTestData(result, new Date()),
+      });
+    }
+
+    const updatedDraft = await tx.learningTopicDraft.update({
+      where: { topicId: input.topicId },
+      data: { revision: { increment: 1 } },
+      select: { revision: true },
+    });
+    return recordUserOperation(tx, operation, {
+      topicId: input.topicId,
+      testId: input.testId,
+      revision: updatedDraft.revision,
+      result,
+    });
+  }
+
+  private async lockSourceLineage(tx: TransactionClient, testId: string): Promise<string> {
     const reference = await tx.learningTest.findUnique({
-      where: { id: input.testId },
+      where: { id: testId },
       select: { lineage: { select: { rootId: true } } },
     });
     if (reference === null) throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
-    await tx.$queryRaw`
-      SELECT "id" FROM "learning_test_lineage"
-      WHERE "id" = ${reference.lineage.rootId}
-      FOR UPDATE
-    `;
-    await tx.$queryRaw`
-      SELECT "id" FROM "learning_topics"
-      WHERE "id" = ${input.topicId}
-      FOR UPDATE
-    `;
-    const concurrentReceipt = await this.readReceipt(tx, receiptKey, payloadHash);
-    if (concurrentReceipt !== null) return concurrentReceipt;
+    const { rootId } = reference.lineage;
+    await tx.$queryRaw`SELECT "id" FROM "learning_test_lineage" WHERE "id" = ${rootId} FOR UPDATE`;
+    return rootId;
+  }
 
+  private async authorizeTopic(
+    tx: TransactionClient,
+    input: RemoveLearningTopicExerciseCommand,
+  ): Promise<LockedTopic> {
     const topic = await tx.learningTopic.findUnique({
       where: { id: input.topicId },
       select: {
@@ -114,164 +199,76 @@ export class PrismaLearningTopicExerciseRemovalRepository implements LearningTop
         draft: { select: { revision: true } },
       },
     });
-    if (
-      topic === null ||
-      topic.deletedAt !== null ||
-      topic.ownerUserId !== input.actorUserId ||
-      topic.draft === null
-    ) {
+    if (!isActiveTopicOwnedBy(topic, input.actorUserId) || topic.draft === null) {
       throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
     }
-    const topicRestriction = await tx.learningTopicRestriction.findFirst({
+    const restriction = await tx.learningTopicRestriction.findFirst({
       where: { topicId: input.topicId, liftedAt: null },
       select: { caseId: true },
     });
-    if (topicRestriction !== null) {
+    if (restriction !== null) {
       throw new ForbiddenException(LEARNING_ERRORS.TOPIC_IS_RESTRICTED);
     }
+    return { currentVersionId: topic.currentVersionId, draftRevision: topic.draft.revision };
+  }
 
+  private async authorizeTest(
+    tx: TransactionClient,
+    input: RemoveLearningTopicExerciseCommand,
+    lockedRootId: string,
+  ): Promise<void> {
     await tx.$queryRaw`SELECT "id" FROM "learning_tests" WHERE "id" = ${input.testId} FOR UPDATE`;
     const test = await tx.learningTest.findUnique({
       where: { id: input.testId },
       select: {
         ownerUserId: true,
         topicId: true,
-        lineageId: true,
         deletedAt: true,
         lineage: { select: { rootId: true } },
       },
     });
-    if (
-      test === null ||
-      test.deletedAt !== null ||
-      test.ownerUserId !== input.actorUserId ||
-      test.topicId !== input.topicId ||
-      test.lineage.rootId !== reference.lineage.rootId
-    ) {
+    if (!isRemovableTopicTest(test, input, lockedRootId)) {
       throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
     }
-    if (topic.draft.revision !== input.expectedRevision) {
-      throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
-    }
+  }
 
-    const membership = await tx.learningTopicDraftExercise.findUnique({
-      where: { topicId_testId: { topicId: input.topicId, testId: input.testId } },
-      select: { position: true },
+  private async appearsInPublication(
+    tx: TransactionClient,
+    topic: LockedTopic,
+    testId: string,
+  ): Promise<boolean> {
+    if (topic.currentVersionId === null) return false;
+    const published = await tx.learningTopicVersionExercise.findUnique({
+      where: { topicVersionId_testId: { topicVersionId: topic.currentVersionId, testId } },
+      select: { testId: true },
     });
-    if (membership === null) throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    return published !== null;
+  }
 
-    const appearedInPublication =
-      topic.currentVersionId !== null &&
-      (await tx.learningTopicVersionExercise.findUnique({
-        where: {
-          topicVersionId_testId: {
-            topicVersionId: topic.currentVersionId,
-            testId: input.testId,
-          },
-        },
-        select: { testId: true },
-      })) !== null;
-    if (appearedInPublication && input.choice === LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE) {
-      throw new ConflictException(LEARNING_ERRORS.TOPIC_EXERCISE_PUBLICATION_STATE_CHANGED);
-    }
-
-    await tx.learningTopicDraftExercise.delete({
-      where: { topicId_testId: { topicId: input.topicId, testId: input.testId } },
-    });
+  // Positions are unique per topic, so the remaining exercises are first moved past
+  // every possible position and then renumbered from zero.
+  private async removeDraftMembership(
+    tx: TransactionClient,
+    topicId: string,
+    membership: Prisma.LearningTopicDraftExerciseWhereUniqueInput,
+  ): Promise<void> {
+    await tx.learningTopicDraftExercise.delete({ where: membership });
     const remaining = await tx.learningTopicDraftExercise.findMany({
-      where: { topicId: input.topicId },
+      where: { topicId },
       orderBy: [{ position: 'asc' }, { testId: 'asc' }],
-      select: { testId: true, position: true },
+      select: { testId: true },
     });
     await tx.learningTopicDraftExercise.updateMany({
-      where: { topicId: input.topicId },
-      data: { position: { increment: 50 } },
+      where: { topicId },
+      data: { position: { increment: LEARNING_TOPIC_LIMITS.MAX_EXERCISES } },
     });
     await Promise.all(
       remaining.map((exercise, position) =>
         tx.learningTopicDraftExercise.update({
-          where: { topicId_testId: { topicId: input.topicId, testId: exercise.testId } },
+          where: { topicId_testId: { topicId, testId: exercise.testId } },
           data: { position },
         }),
       ),
     );
-
-    let result: RemovedLearningTopicExercise['result'];
-    if (appearedInPublication) {
-      result = LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT;
-    } else if (input.choice === LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE) {
-      await tx.learningTest.update({
-        where: { id: input.testId },
-        data: {
-          topicId: null,
-          visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
-          accessRevision: { increment: 1 },
-          deletedAt: new Date(),
-          updatedAt: new Date(),
-        },
-      });
-      result = LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.DELETED;
-    } else {
-      await tx.learningTest.update({
-        where: { id: input.testId },
-        data: {
-          topicId: null,
-          visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
-          accessRevision: { increment: 1 },
-          updatedAt: new Date(),
-        },
-      });
-      result = LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE;
-    }
-
-    const updatedDraft = await tx.learningTopicDraft.update({
-      where: { topicId: input.topicId },
-      data: { revision: { increment: 1 } },
-      select: { revision: true },
-    });
-    const outcome: RemovedLearningTopicExercise = {
-      topicId: input.topicId,
-      testId: input.testId,
-      revision: updatedDraft.revision,
-      result,
-    };
-    const now = new Date();
-    await tx.learningReceipt.create({
-      data: {
-        ...receiptKey,
-        payloadHash,
-        outcome,
-        createdAt: now,
-        expiresAt: new Date(now.getTime() + LEARNING_OPERATION_RECEIPT_LIFETIME_MS),
-      },
-    });
-    return outcome;
-  }
-
-  private parseReceipt(value: Prisma.JsonValue): RemovedLearningTopicExercise {
-    const parsed = removalReceiptSchema.safeParse(value);
-    if (!parsed.success) {
-      throw new Error('Stored topic exercise removal receipt is invalid');
-    }
-    return parsed.data;
-  }
-
-  private async readReceipt(
-    tx: Prisma.TransactionClient,
-    receiptKey: { principalKey: string; operationName: string; operationId: string },
-    payloadHash: string,
-  ): Promise<RemovedLearningTopicExercise | null> {
-    const receipt = await tx.learningReceipt.findUnique({
-      where: { principalKey_operationName_operationId: receiptKey },
-      select: { payloadHash: true, expiresAt: true, outcome: true },
-    });
-    if (receipt === null) return null;
-    if (receipt.payloadHash !== payloadHash) {
-      throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
-    }
-    if (receipt.expiresAt.getTime() <= Date.now()) {
-      throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
-    }
-    return this.parseReceipt(receipt.outcome);
   }
 }

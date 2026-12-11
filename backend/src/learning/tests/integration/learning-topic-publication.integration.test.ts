@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT } from '../../application/ports/learning-topic-exercise-removal.repository.port';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
 import { PrismaService } from 'nestjs-prisma';
 import {
   createIsolatedPostgres,
@@ -21,6 +24,8 @@ import type { LearningTopicDraftContent } from '../../domain/topics/learning-top
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { parseLearningTopicDraft } from '../../application/validation/learning-topic-draft.schema';
+import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
+import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
 import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/prisma-learning-topic-draft.reader';
 import { PrismaLearningTopicExerciseRemovalRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
 import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/prisma-learning-media.repository';
@@ -182,7 +187,7 @@ describe('Learning topic publication PostgreSQL', () => {
           title: 'Future forms',
           draftPosition: 0,
           publishedPosition: null,
-          status: 'AVAILABLE',
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
         },
       ],
     });
@@ -376,7 +381,7 @@ describe('Learning topic publication PostgreSQL', () => {
           title: null,
           draftPosition: 0,
           publishedPosition: null,
-          status: 'RESTRICTED',
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.RESTRICTED,
         },
       ],
     });
@@ -386,7 +391,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
     await publication.publishOwnedTopic({
@@ -414,7 +423,7 @@ describe('Learning topic publication PostgreSQL', () => {
           title: 'Future forms',
           draftPosition: null,
           publishedPosition: 0,
-          status: 'AVAILABLE',
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
         },
       ],
     });
@@ -449,7 +458,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
 
@@ -511,7 +524,7 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     await createIncludedExercise(topic.topicId);
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: 2 },
+      { operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC, topicId: topic.topicId, revision: 2 },
       ownerUserId,
     );
     const input = {
@@ -535,7 +548,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const firstClaims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
     await publication.publishOwnedTopic({
@@ -556,7 +573,11 @@ describe('Learning topic publication PostgreSQL', () => {
     ]);
     const nextRevision = included.topicRevision + 1;
     const secondClaims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: nextRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: nextRevision,
+      },
       ownerUserId,
     );
 
@@ -572,7 +593,7 @@ describe('Learning topic publication PostgreSQL', () => {
       prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
     ).resolves.toMatchObject({
       topicId: null,
-      visibility: 'PRIVATE',
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       accessRevision: 1,
     });
     await expect(
@@ -595,7 +616,7 @@ describe('Learning topic publication PostgreSQL', () => {
       topicId: topic.topicId,
       testId: first.testId,
       expectedRevision: second.topicRevision,
-      choice: 'KEEP_PRIVATE',
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
       operationId,
     });
 
@@ -603,13 +624,13 @@ describe('Learning topic publication PostgreSQL', () => {
       topicId: topic.topicId,
       testId: first.testId,
       revision: second.topicRevision + 1,
-      result: 'KEPT_PRIVATE',
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
     });
     await expect(
       prisma.learningTest.findUniqueOrThrow({ where: { id: first.testId } }),
     ).resolves.toMatchObject({
       topicId: null,
-      visibility: 'PRIVATE',
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       deletedAt: null,
       accessRevision: 1,
     });
@@ -626,7 +647,7 @@ describe('Learning topic publication PostgreSQL', () => {
         topicId: topic.topicId,
         testId: first.testId,
         expectedRevision: second.topicRevision,
-        choice: 'KEEP_PRIVATE',
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
         operationId,
       }),
     ).resolves.toEqual(result);
@@ -642,13 +663,20 @@ describe('Learning topic publication PostgreSQL', () => {
         topicId: topic.topicId,
         testId: included.testId,
         expectedRevision: included.topicRevision,
-        choice: 'DELETE',
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
         operationId: randomUUID(),
       }),
-    ).resolves.toMatchObject({ result: 'DELETED', revision: included.topicRevision + 1 });
+    ).resolves.toMatchObject({
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.DELETED,
+      revision: included.topicRevision + 1,
+    });
     await expect(
       prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
-    ).resolves.toMatchObject({ topicId: null, visibility: 'PRIVATE', deletedAt: expect.any(Date) });
+    ).resolves.toMatchObject({
+      topicId: null,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
+      deletedAt: expect.any(Date),
+    });
     await expect(
       prisma.learningTopicDraftExercise.count({
         where: { topicId: topic.topicId, testId: included.testId },
@@ -660,7 +688,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const publishClaims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
     await publication.publishOwnedTopic({
@@ -676,7 +708,7 @@ describe('Learning topic publication PostgreSQL', () => {
         topicId: topic.topicId,
         testId: included.testId,
         expectedRevision: included.topicRevision,
-        choice: 'DELETE',
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
         operationId: randomUUID(),
       }),
     ).rejects.toBeInstanceOf(ConflictException);
@@ -686,11 +718,13 @@ describe('Learning topic publication PostgreSQL', () => {
       topicId: topic.topicId,
       testId: included.testId,
       expectedRevision: included.topicRevision,
-      choice: 'KEEP_PRIVATE',
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
       operationId: randomUUID(),
     });
 
-    expect(result).toMatchObject({ result: 'REMOVED_FROM_DRAFT' });
+    expect(result).toMatchObject({
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT,
+    });
     await expect(
       prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
     ).resolves.toMatchObject({ topicId: topic.topicId, visibility: null, deletedAt: null });
@@ -709,7 +743,7 @@ describe('Learning topic publication PostgreSQL', () => {
       topicId: topic.topicId,
       testId: included.testId,
       expectedRevision: included.topicRevision,
-      choice: 'KEEP_PRIVATE' as const,
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
       operationId: randomUUID(),
     };
 
@@ -733,7 +767,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
 
@@ -749,7 +787,7 @@ describe('Learning topic publication PostgreSQL', () => {
         topicId: topic.topicId,
         testId: included.testId,
         expectedRevision: included.topicRevision,
-        choice: 'DELETE',
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
         operationId: randomUUID(),
       }),
     ]);
@@ -812,7 +850,7 @@ describe('Learning topic publication PostgreSQL', () => {
         topicId: topic.topicId,
         testId: included.testId,
         expectedRevision: included.topicRevision,
-        choice: 'KEEP_PRIVATE',
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
         operationId: randomUUID(),
       }),
     ).rejects.toBeInstanceOf(ForbiddenException);
@@ -843,10 +881,10 @@ describe('Learning topic publication PostgreSQL', () => {
         topicId: topic.topicId,
         testId: included.testId,
         expectedRevision: included.topicRevision,
-        choice: 'KEEP_PRIVATE',
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
         operationId: randomUUID(),
       }),
-    ).resolves.toMatchObject({ result: 'KEPT_PRIVATE' });
+    ).resolves.toMatchObject({ result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE });
     await expect(
       prisma.learningTopicDraftExercise.count({
         where: { topicId: topic.topicId, testId: included.testId },
@@ -857,7 +895,11 @@ describe('Learning topic publication PostgreSQL', () => {
     ).resolves.toBe(1);
     await expect(
       prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
-    ).resolves.toMatchObject({ topicId: null, visibility: 'PRIVATE', deletedAt: null });
+    ).resolves.toMatchObject({
+      topicId: null,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
+      deletedAt: null,
+    });
   });
 
   it('should_soft_delete_a_restricted_exercise_without_removing_moderation_evidence', async () => {
@@ -880,10 +922,10 @@ describe('Learning topic publication PostgreSQL', () => {
         topicId: topic.topicId,
         testId: included.testId,
         expectedRevision: included.topicRevision,
-        choice: 'DELETE',
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
         operationId: randomUUID(),
       }),
-    ).resolves.toMatchObject({ result: 'DELETED' });
+    ).resolves.toMatchObject({ result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.DELETED });
     await expect(
       prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
     ).resolves.toMatchObject({ topicId: null, deletedAt: expect.any(Date) });
@@ -907,13 +949,16 @@ describe('Learning topic publication PostgreSQL', () => {
       topicId: topic.topicId,
       testId: included.testId,
       expectedRevision: included.topicRevision,
-      choice: 'KEEP_PRIVATE' as const,
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
       operationId,
     };
     const result = await exerciseRemoval.removeFromOwnedTopic(input);
 
     await expect(
-      exerciseRemoval.removeFromOwnedTopic({ ...input, choice: 'DELETE' }),
+      exerciseRemoval.removeFromOwnedTopic({
+        ...input,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
     await expect(
       prisma.learningTopicDraft.findUniqueOrThrow({ where: { topicId: topic.topicId } }),
@@ -939,7 +984,11 @@ describe('Learning topic publication PostgreSQL', () => {
       select: { revision: true },
     });
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: topicDraft.revision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: topicDraft.revision,
+      },
       ownerUserId,
     );
 
@@ -968,7 +1017,11 @@ describe('Learning topic publication PostgreSQL', () => {
   it('should_reject_a_stale_topic_revision_before_writing_any_version', async () => {
     const topic = await createDraftTopic();
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: topic.revision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: topic.revision,
+      },
       ownerUserId,
     );
 
@@ -994,7 +1047,11 @@ describe('Learning topic publication PostgreSQL', () => {
       data: { caseId: moderationCase.id, topicId: topic.topicId },
     });
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: topic.revision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: topic.revision,
+      },
       ownerUserId,
     );
 
@@ -1026,7 +1083,7 @@ describe('Learning topic publication PostgreSQL', () => {
     });
     const claims = createAuthoringClaims(
       {
-        operationName: 'PUBLISH_TOPIC',
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
         topicId: topic.topicId,
         revision: exercise.topicRevision,
       },
