@@ -36,8 +36,7 @@ export class PublishedLearningTopicGraphqlDto implements PublishedLearningTopic 
   versionNumber!: number;
 }
 
-export const LearningTestCopySnapshotGraphqlEnum = LEARNING_TEST_COPY_SNAPSHOT;
-registerEnumType(LearningTestCopySnapshotGraphqlEnum, { name: 'LearningTestCopySnapshot' });
+registerEnumType(LEARNING_TEST_COPY_SNAPSHOT, { name: 'LearningTestCopySnapshot' });
 registerEnumType(LEARNING_TOPIC_DRAFT_EXERCISE_STATUS, {
   name: 'LearningTopicDraftExerciseStatus',
 });
@@ -101,7 +100,7 @@ export class LearningTopicDraftExerciseGraphqlDto implements LearningTopicDraftE
   @Field(() => ID)
   testId!: string;
 
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   title!: string | null;
 
   @Field(() => Int, { nullable: true })

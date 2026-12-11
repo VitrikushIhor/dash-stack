@@ -6,10 +6,7 @@ import type { UploadFileDto } from './interfaces/storage.interface';
 
 export function resolveUploadKey(input: UploadFileDto): string {
   const folderSegments = input.folder.split('/');
-  if (
-    folderSegments.length === 0 ||
-    folderSegments.some((segment) => !/^[A-Za-z0-9_-]+$/.test(segment))
-  ) {
+  if (folderSegments.some((segment) => !/^[A-Za-z0-9_-]+$/.test(segment))) {
     throw new StorageValidationException(STORAGE_ERRORS.INVALID_STORAGE_KEY);
   }
 

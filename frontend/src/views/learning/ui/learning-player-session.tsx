@@ -121,8 +121,8 @@ export function LearningPlayerSession({
               content={opened.content}
               answers={answers}
               disabled={locked}
-              onChoose={(questionId, optionId) =>
-                chooseAnswer(questionId, optionId)
+              onAnswer={(questionId, answer) =>
+                chooseAnswer(questionId, answer)
               }
             />
           )}

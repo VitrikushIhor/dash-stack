@@ -1,13 +1,14 @@
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import type {
   IssuedLearningOperationTicket,
+  LEARNING_OPERATION_NAME,
   LearningOperationTicketClaims,
 } from './learning-operation-ticket.port';
 
 export type LearningAuthoringOperation =
   | { readonly operationName: 'PUBLISH_TEST'; readonly testId: string; readonly revision: number }
   | {
-      readonly operationName: 'PUBLISH_TOPIC';
+      readonly operationName: typeof LEARNING_OPERATION_NAME.PUBLISH_TOPIC;
       readonly topicId: string;
       readonly revision: number;
     }
