@@ -61,8 +61,10 @@ export function LearningLabelEditor({
           </Button>
         ))}
       </div>
-      <div
+      {/* Native inputs cannot hold inline marks, so this is a contentEditable textbox. */}
+      <div // NOSONAR
         role='textbox'
+        tabIndex={0}
         aria-label={ariaLabel}
         aria-multiline='false'
         contentEditable
