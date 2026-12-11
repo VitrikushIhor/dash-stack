@@ -1,0 +1,26 @@
+import { BadRequestException } from '@common/exceptions/domain.exception';
+import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import type { SaveLearningTopicDraftCommand } from '../commands/save-learning-topic-draft.command';
+import type {
+  LearningTopicDraftRepositoryPort,
+  SavedLearningTopicDraft,
+} from '../ports/learning-topic-draft.repository.port';
+import { parseLearningTopicDraft } from '../validation/learning-topic-draft.schema';
+
+export class SaveLearningTopicDraftUseCase {
+  constructor(private readonly repository: LearningTopicDraftRepositoryPort) {}
+
+  async execute(command: SaveLearningTopicDraftCommand): Promise<SavedLearningTopicDraft> {
+    if (!Number.isSafeInteger(command.expectedRevision) || command.expectedRevision < 0) {
+      throw new BadRequestException(LEARNING_ERRORS.EXPECTED_REVISION_MUST_BE_NON_NEGATIVE);
+    }
+
+    const content = parseLearningTopicDraft(command.content);
+    return this.repository.saveOwnedDraft({
+      topicId: command.topicId,
+      actorUserId: command.actorUserId,
+      expectedRevision: command.expectedRevision,
+      content,
+    });
+  }
+}

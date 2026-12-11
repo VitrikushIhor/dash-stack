@@ -2,8 +2,6 @@ import { IssueLearningTestAuthoringTicketUseCase } from '../../application/use-c
 import { UseGuards } from '@nestjs/common';
 import { Args, Context, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Throttle } from '@nestjs/throttler';
-import type { Request } from 'express';
-import type { AuthUser } from '@common/types/auth-user';
 import { GqlJwtAuthGuard } from '../../../auth/presentation/guards/gql-jwt-auth.guard';
 import { GqlOptionalJwtAuthGuard } from '../../../auth/presentation/guards/gql-optional-jwt-auth.guard';
 import { GqlThrottlerGuard } from '../../../auth/presentation/guards/gql-throttler.guard';
@@ -33,14 +31,10 @@ import {
 } from './learning-test.graphql.dto';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningJsonScalar } from './learning-json.scalar';
-
-type LearningGraphqlContext = {
-  readonly req: Request & { user?: AuthUser };
-};
-
-type AuthenticatedLearningGraphqlContext = {
-  readonly req: Request & { user: AuthUser };
-};
+import type {
+  AuthenticatedLearningGraphqlContext,
+  LearningGraphqlContext,
+} from './learning-graphql-context';
 
 const KNOWN_BOT_USER_AGENT =
   /bot|crawler|spider|slurp|preview|facebookexternalhit|whatsapp|telegram/i;

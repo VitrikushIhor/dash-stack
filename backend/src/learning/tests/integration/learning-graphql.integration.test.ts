@@ -33,6 +33,10 @@ import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-le
 import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
 import { LearningJsonScalar } from '../../presentation/graphql/learning-json.scalar';
 import { LearningTestResolver } from '../../presentation/graphql/learning-test.resolver';
+import { LearningTopicResolver } from '../../presentation/graphql/learning-topic.resolver';
+import { CreateLearningTopicUseCase } from '../../application/use-cases/create-learning-topic.use-case';
+import { GetLearningTopicDraftUseCase } from '../../application/use-cases/get-learning-topic-draft.use-case';
+import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-learning-topic-draft.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -74,6 +78,11 @@ describe('Learning GraphQL operations', () => {
   const getResultExecute: jest.MockedFunction<GetLearningTestResultUseCase['execute']> = jest.fn();
   const latestResultExecute: jest.MockedFunction<GetLearningTestResultUseCase['latest']> =
     jest.fn();
+  const createTopicExecute: jest.MockedFunction<CreateLearningTopicUseCase['execute']> = jest.fn();
+  const getTopicDraftExecute: jest.MockedFunction<GetLearningTopicDraftUseCase['execute']> =
+    jest.fn();
+  const saveTopicDraftExecute: jest.MockedFunction<SaveLearningTopicDraftUseCase['execute']> =
+    jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningTestAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -98,6 +107,7 @@ describe('Learning GraphQL operations', () => {
       ],
       providers: [
         LearningTestResolver,
+        LearningTopicResolver,
         {
           provide: IssueLearningTestAuthoringTicketUseCase,
           useValue: { execute: authoringTicketExecute },
@@ -129,6 +139,9 @@ describe('Learning GraphQL operations', () => {
           provide: GetLearningTestResultUseCase,
           useValue: { execute: getResultExecute, latest: latestResultExecute },
         },
+        { provide: CreateLearningTopicUseCase, useValue: { execute: createTopicExecute } },
+        { provide: GetLearningTopicDraftUseCase, useValue: { execute: getTopicDraftExecute } },
+        { provide: SaveLearningTopicDraftUseCase, useValue: { execute: saveTopicDraftExecute } },
       ],
     }).compile();
 
@@ -331,6 +344,88 @@ describe('Learning GraphQL operations', () => {
         .parse(response.payload),
     ).toEqual({ data: { createLearningTest: { testId: 'test-1', revision: 0 } } });
     expect(createExecute).toHaveBeenCalledWith({ actorUserId: authenticatedUser.id });
+  });
+
+  it('should_create_a_topic_using_the_authenticated_user_from_context', async () => {
+    createTopicExecute.mockResolvedValue({ topicId: 'topic-1', revision: 0 });
+
+    const response = await execute('mutation { createLearningTopic { topicId revision } }');
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: { createLearningTopic: { topicId: 'topic-1', revision: 0 } },
+    });
+    expect(createTopicExecute).toHaveBeenCalledWith({ actorUserId: authenticatedUser.id });
+  });
+
+  it('should_read_a_topic_draft_for_the_authenticated_user', async () => {
+    const draft = {
+      topicId: 'topic-2',
+      revision: 3,
+      accessRevision: 0,
+      content: {
+        schemaVersion: 1,
+        title: 'Future forms',
+        description: 'Grammar guide',
+        englishLevel: 'B1',
+        materials: { schemaVersion: 1, type: 'doc', content: [] },
+      },
+    } as const;
+    getTopicDraftExecute.mockResolvedValue(draft);
+
+    const response = await execute(
+      'query ReadTopicDraft($topicId: ID!) { learningTopicDraft(topicId: $topicId) { topicId revision accessRevision content } }',
+      { topicId: 'topic-2' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({ data: { learningTopicDraft: draft } });
+    expect(getTopicDraftExecute).toHaveBeenCalledWith({
+      topicId: 'topic-2',
+      actorUserId: authenticatedUser.id,
+    });
+  });
+
+  it('should_save_a_topic_draft_with_the_authenticated_user_and_expected_revision', async () => {
+    saveTopicDraftExecute.mockResolvedValue({ topicId: 'topic-3', revision: 4 });
+    const content = {
+      schemaVersion: 1,
+      title: 'Future forms',
+      description: 'Grammar guide',
+      englishLevel: 'B1',
+      materials: { schemaVersion: 1, type: 'doc', content: [] },
+    };
+
+    const response = await execute(
+      'mutation SaveTopicDraft($topicId: ID!, $expectedRevision: Int!, $content: LearningJSON!) { saveLearningTopicDraft(topicId: $topicId, expectedRevision: $expectedRevision, content: $content) { topicId revision } }',
+      { topicId: 'topic-3', expectedRevision: 3, content },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: { saveLearningTopicDraft: { topicId: 'topic-3', revision: 4 } },
+    });
+    expect(saveTopicDraftExecute).toHaveBeenCalledWith({
+      topicId: 'topic-3',
+      actorUserId: authenticatedUser.id,
+      expectedRevision: 3,
+      content,
+    });
+  });
+
+  it('should_require_authentication_to_read_a_topic_draft', async () => {
+    const response = await execute(
+      'query { learningTopicDraft(topicId: "topic-4") { topicId revision } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    const result = z
+      .object({ errors: z.array(z.object({ message: z.string() })) })
+      .parse(response.payload);
+    expect(result.errors.length).toBeGreaterThan(0);
+    expect(getTopicDraftExecute).not.toHaveBeenCalled();
   });
 
   it('should_reject_a_request_without_a_valid_access_token', async () => {
