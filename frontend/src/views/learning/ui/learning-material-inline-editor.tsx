@@ -80,7 +80,7 @@ export function LearningMaterialInlineEditor({
 
   const updateText = (index: number, value: string, selectionStart: number) => {
     const node = editorNodes[index]
-    if (!node || node.type !== 'text') return
+    if (node?.type !== 'text') return
 
     const pattern = /\r\n|[\r\n\u0085\u2028\u2029]/u
     const cursorParts = value.slice(0, selectionStart).split(pattern)
@@ -107,7 +107,7 @@ export function LearningMaterialInlineEditor({
     index: number
   ) => {
     const node = editorNodes[index]
-    if (!node || node.type !== 'text') return
+    if (node?.type !== 'text') return
     const html = event.clipboardData.getData('text/html')
     const plainText = event.clipboardData.getData('text/plain')
     if (!html && !plainText) return

@@ -110,35 +110,33 @@ export function isTrustedMutation(req: NextRequest): boolean {
   return true
 }
 
+const MULTIPART_CONTENT_TYPE = 'multipart/form-data;'
+
+const MULTIPART_UPLOAD_LIMITS: Readonly<Record<string, number>> = {
+  'storage/file': BODY_LIMITS.FILE_UPLOAD,
+  'storage/image': BODY_LIMITS.IMAGE_UPLOAD,
+  'learning/media': BODY_LIMITS.LEARNING_MEDIA_UPLOAD,
+}
+
+function multipartUploadLimit(path: string[]): number | undefined {
+  return MULTIPART_UPLOAD_LIMITS[path.join('/')]
+}
+
 export function maxRequestBodyBytes(
   path: string[],
   method: string,
   contentType: string | null
 ): number {
   const normalizedContentType = contentType?.toLowerCase()
-  if (
-    method === HTTP_METHODS.POST &&
-    path.length === 1 &&
-    path[0] === 'graphql' &&
-    normalizedContentType?.startsWith('application/json')
-  )
-    return BODY_LIMITS.LEARNING_GRAPHQL_DRAFT
-  const multipartUpload =
-    method === HTTP_METHODS.POST &&
-    path.length === 2 &&
-    path[0] === 'storage' &&
-    normalizedContentType?.startsWith('multipart/form-data;')
-
-  if (multipartUpload && path[1] === 'file') return BODY_LIMITS.FILE_UPLOAD
-  if (multipartUpload && path[1] === 'image') return BODY_LIMITS.IMAGE_UPLOAD
-  if (
-    method === HTTP_METHODS.POST &&
-    path.length === 2 &&
-    path[0] === 'learning' &&
-    path[1] === 'media' &&
-    normalizedContentType?.startsWith('multipart/form-data;')
-  )
-    return BODY_LIMITS.LEARNING_MEDIA_UPLOAD
+  const isPost = method === HTTP_METHODS.POST
+  const route = path.join('/')
+  if (isPost && route === 'graphql') {
+    if (normalizedContentType?.startsWith('application/json'))
+      return BODY_LIMITS.LEARNING_GRAPHQL_DRAFT
+  }
+  const uploadLimit = isPost ? multipartUploadLimit(path) : undefined
+  if (uploadLimit && normalizedContentType?.startsWith(MULTIPART_CONTENT_TYPE))
+    return uploadLimit
   if (normalizedContentType?.startsWith('application/x-www-form-urlencoded'))
     return BODY_LIMITS.FORM
   return BODY_LIMITS.DEFAULT

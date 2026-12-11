@@ -3,9 +3,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/core/button'
 import {
+  LEARNING_MEDIA_MIME_TYPES,
   type UploadedLearningMedia,
   learningMediaApi,
 } from '../api/learning-media-api'
+
+const ACCEPTED_IMAGE_TYPES = LEARNING_MEDIA_MIME_TYPES.join(',')
 
 export function LearningMaterialImageUpload({
   label,
@@ -59,13 +62,13 @@ export function LearningMaterialImageUpload({
       <input
         ref={inputRef}
         type='file'
-        accept='image/jpeg,image/png,image/webp'
+        accept={ACCEPTED_IMAGE_TYPES}
         disabled={disabled || isUploading}
         aria-label={`${label} file input`}
         className='sr-only'
         onChange={(event) => {
           const file = event.currentTarget.files?.[0]
-          if (file) void upload(file)
+          return file ? upload(file) : undefined
         }}
       />
       <Button

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TOPIC_EXERCISE_STATUSES } from './learning-topic-exercise'
 
 export const MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS = 50
 
@@ -139,7 +140,7 @@ export const learningTopicDraftSchema = z
           title: z.string().nullable(),
           draftPosition: z.number().int().nonnegative().nullable(),
           publishedPosition: z.number().int().nonnegative().nullable(),
-          status: z.enum(['AVAILABLE', 'RESTRICTED', 'DELETED']),
+          status: z.enum(TOPIC_EXERCISE_STATUSES),
         })
         .strict()
     ),

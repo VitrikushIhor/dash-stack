@@ -6,7 +6,8 @@ import type { LearningMaterialDocument } from '../model/learning-topic-content.s
 import { LearningMaterialBlockEditor } from './learning-material-block-editor'
 import { LearningTopicMaterialsEditor } from './learning-topic-materials-editor'
 
-vi.mock('../api/learning-media-api', () => ({
+vi.mock('../api/learning-media-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/learning-media-api')>()),
   learningMediaApi: { upload: vi.fn() },
 }))
 
