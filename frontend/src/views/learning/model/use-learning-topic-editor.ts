@@ -21,6 +21,13 @@ import {
   learningErrorMessage,
 } from './learning-errors'
 import { learningTopicDraftContentSchema } from './learning-topic-content.schema'
+import {
+  TOPIC_EXERCISE_REMOVAL,
+  type TopicExerciseRemovalChoice,
+  canRemoveTopicExercise,
+  isPublishedTopicExercise,
+  topicExerciseRemovalCopy,
+} from './learning-topic-exercise'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import { useLearningNavigationWarning } from './use-learning-navigation-warning'
 import { useLearningPageLifetime } from './use-learning-page-lifetime'
@@ -37,7 +44,7 @@ type CopyOperation = {
 }
 type RemovalOperation = {
   testId: string
-  choice: 'DELETE' | 'KEEP_PRIVATE'
+  choice: TopicExerciseRemovalChoice
   operationId: string
   expectedRevision: number
 }
@@ -50,6 +57,39 @@ const initialFeedback: Feedback = {
   error: null,
   conflicted: false,
   accessDenied: false,
+}
+
+const NAVIGATION_WARNING = {
+  PUBLICATION:
+    'Leaving now will discard the publication ticket needed to retry safely.',
+  COPY: 'A copy may still be processing. Leave only after the copy finishes or retry it here.',
+  UNSAVED:
+    'Leave without saving? Unsaved topic changes in this tab will be lost.',
+} as const
+
+function endsPendingOperation(error: unknown): boolean {
+  if (!(error instanceof LearningApiError) || error.code === 'UNAUTHORIZED')
+    return false
+  return (
+    isDefinitiveLearningFailure(error) || isLearningOperationTerminal(error)
+  )
+}
+
+function isSameCopySource(left: CopySource, right: CopySource): boolean {
+  return (
+    left.testId === right.testId &&
+    left.snapshot === right.snapshot &&
+    left.revision === right.revision
+  )
+}
+
+function navigationWarning(
+  hasPendingPublication: boolean,
+  hasPendingCopy: boolean
+): string {
+  if (hasPendingPublication) return NAVIGATION_WARNING.PUBLICATION
+  if (hasPendingCopy) return NAVIGATION_WARNING.COPY
+  return NAVIGATION_WARNING.UNSAVED
 }
 
 export function useLearningTopicEditor({
@@ -93,11 +133,7 @@ export function useLearningTopicEditor({
           current.accessDenied ||
           (topicAccessOperation && isLearningAccessDenied(error)),
       }))
-      const shouldClearPendingOperation =
-        error instanceof LearningApiError &&
-        error.code !== 'UNAUTHORIZED' &&
-        (isDefinitiveLearningFailure(error) ||
-          isLearningOperationTerminal(error))
+      const shouldClearPendingOperation = endsPendingOperation(error)
       if (shouldClearPendingOperation) setPublicationOperation(null)
       if (shouldClearPendingOperation) {
         copyOperationRef.current = null
@@ -254,30 +290,25 @@ export function useLearningTopicEditor({
     },
   })
 
-  const operationPending =
-    saveMutation.isPending ||
-    publicationMutation.isPending ||
-    copyMutation.isPending ||
-    removalMutation.isPending ||
-    isReloadingLatest
+  const operationPending = [
+    saveMutation.isPending,
+    publicationMutation.isPending,
+    copyMutation.isPending,
+    removalMutation.isPending,
+    isReloadingLatest,
+  ].some(Boolean)
   const hasPendingPublication = publicationOperation !== null
   const hasPendingCopy = copyOperation !== null
   const hasPendingRemoval = removalOperation !== null
-  const canSave =
-    draft.dirty &&
-    !operationPending &&
-    !feedback.accessDenied &&
-    !hasPendingPublication &&
-    !hasPendingCopy &&
-    !hasPendingRemoval &&
-    !feedback.conflicted
-  const canPublish =
-    !operationPending &&
-    !feedback.accessDenied &&
-    !feedback.conflicted &&
-    !hasPendingCopy &&
-    !hasPendingRemoval &&
-    (hasPendingPublication || !draft.dirty)
+  const editingBlocked = [
+    operationPending,
+    feedback.accessDenied,
+    feedback.conflicted,
+    hasPendingCopy,
+    hasPendingRemoval,
+  ].some(Boolean)
+  const canSave = draft.dirty && !editingBlocked && !hasPendingPublication
+  const canPublish = !editingBlocked && (hasPendingPublication || !draft.dirty)
 
   const save = () => {
     if (!canSave || saveLock.current) return
@@ -323,22 +354,15 @@ export function useLearningTopicEditor({
   }
 
   const copyExercise = (source?: CopySource) => {
-    if (
-      operationPending ||
-      hasPendingPublication ||
-      hasPendingRemoval ||
-      publishLock.current
-    )
-      return
+    const copyBlocked = [
+      operationPending,
+      hasPendingPublication,
+      hasPendingRemoval,
+    ].some(Boolean)
+    if (copyBlocked || publishLock.current) return
     let operation = copyOperationRef.current
     if (operation) {
-      if (
-        source &&
-        (source.testId !== operation.source.testId ||
-          source.snapshot !== operation.source.snapshot ||
-          source.revision !== operation.source.revision)
-      )
-        return
+      if (source && !isSameCopySource(source, operation.source)) return
     } else {
       if (!source || feedback.conflicted) return
       operation = {
@@ -359,58 +383,27 @@ export function useLearningTopicEditor({
     })
   }
 
-  const removeExercise = (
-    testId?: string,
-    choice: 'DELETE' | 'KEEP_PRIVATE' = 'KEEP_PRIVATE'
+  const removalBlocked = [
+    operationPending,
+    hasPendingPublication,
+    hasPendingCopy,
+    feedback.conflicted,
+  ].some(Boolean)
+
+  const confirmExerciseRemoval = (
+    testId: string,
+    choice: TopicExerciseRemovalChoice
   ) => {
-    if (removalOperationRef.current) {
-      removalMutation.mutate({
-        topicId,
-        ...removalOperationRef.current,
-      })
-      return
-    }
-    if (
-      !testId ||
-      operationPending ||
-      hasPendingPublication ||
-      hasPendingCopy ||
-      feedback.conflicted ||
-      publishLock.current
-    )
-      return
     const exercise = draft.exercises.find((item) => item.testId === testId)
-    if (
-      !exercise ||
-      exercise.status === 'DELETED' ||
-      (exercise.status === 'RESTRICTED' &&
-        exercise.publishedPosition === null &&
-        choice !== 'DELETE')
-    )
-      return
-    const wasPublished = exercise.publishedPosition !== null
+    if (!exercise || !canRemoveTopicExercise(exercise, choice)) return
+    const wasPublished = isPublishedTopicExercise(exercise)
     requestConfirmation({
       action: 'remove-exercise',
-      title:
-        exercise.status === 'RESTRICTED' && !wasPublished
-          ? 'Delete restricted test?'
-          : wasPublished
-            ? 'Remove exercise from the draft?'
-            : choice === 'DELETE'
-              ? 'Delete this exercise copy?'
-              : 'Keep this exercise as a private test?',
-      description:
-        exercise.status === 'RESTRICTED' && !wasPublished
-          ? 'This removes the restricted test from the topic and your library without opening its content or changing its moderation restriction or evidence.'
-          : wasPublished
-            ? 'The current published topic keeps showing this exercise. It becomes private only after you publish the topic without it.'
-            : choice === 'DELETE'
-              ? 'This removes the never-published copy from the topic and deletes it from your library. Its source and other independent copies remain unchanged.'
-              : 'This removes the never-published copy from the topic and keeps it as a private test in your library. Its source and other independent copies remain unchanged.',
+      ...topicExerciseRemovalCopy(exercise, choice),
       onConfirm: () => {
         const operation: RemovalOperation = {
           testId,
-          choice: wasPublished ? 'KEEP_PRIVATE' : choice,
+          choice: wasPublished ? TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE : choice,
           operationId: crypto.randomUUID(),
           expectedRevision: draft.revision,
         }
@@ -419,6 +412,21 @@ export function useLearningTopicEditor({
         removalMutation.mutate({ topicId, ...operation })
       },
     })
+  }
+
+  const removeExercise = (
+    testId?: string,
+    choice: TopicExerciseRemovalChoice = TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE
+  ) => {
+    if (removalOperationRef.current) {
+      removalMutation.mutate({
+        topicId,
+        ...removalOperationRef.current,
+      })
+      return
+    }
+    if (!testId || removalBlocked || publishLock.current) return
+    confirmExerciseRemoval(testId, choice)
   }
 
   const reloadLatest = () => {
@@ -466,18 +474,16 @@ export function useLearningTopicEditor({
     }
   }
 
+  const hasUnfinishedWork = [
+    draft.dirty,
+    operationPending,
+    hasPendingPublication,
+    hasPendingCopy,
+    hasPendingRemoval,
+  ].some(Boolean)
   useLearningNavigationWarning(
-    !feedback.accessDenied &&
-      (draft.dirty ||
-        operationPending ||
-        hasPendingPublication ||
-        hasPendingCopy ||
-        hasPendingRemoval),
-    hasPendingPublication
-      ? 'Leaving now will discard the publication ticket needed to retry safely.'
-      : hasPendingCopy
-        ? 'A copy may still be processing. Leave only after the copy finishes or retry it here.'
-        : 'Leave without saving? Unsaved topic changes in this tab will be lost.',
+    !feedback.accessDenied && hasUnfinishedWork,
+    navigationWarning(hasPendingPublication, hasPendingCopy),
     requestConfirmation
   )
 

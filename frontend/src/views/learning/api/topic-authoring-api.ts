@@ -5,6 +5,10 @@ import {
   learningTopicDraftSchema,
 } from '../model/learning-topic-content.schema'
 import {
+  TOPIC_EXERCISE_REMOVAL_RESULTS,
+  TOPIC_EXERCISE_STATUSES,
+} from '../model/learning-topic-exercise'
+import {
   CopyLearningTestToTopicDocument,
   CreateLearningTopicDocument,
   IssueLearningTopicPublicationTicketDocument,
@@ -44,7 +48,7 @@ const removedExerciseSchema = z.object({
   topicId: z.string(),
   testId: z.string(),
   revision: z.number().int(),
-  result: z.enum(['DELETED', 'KEPT_PRIVATE', 'REMOVED_FROM_DRAFT']),
+  result: z.enum(TOPIC_EXERCISE_REMOVAL_RESULTS),
 })
 const copySourcesPageSchema = z.object({
   items: z.array(
@@ -87,7 +91,7 @@ export const topicAuthoringApi = {
               title: z.string().nullable(),
               draftPosition: z.number().int().nullable(),
               publishedPosition: z.number().int().nullable(),
-              status: z.enum(['AVAILABLE', 'RESTRICTED', 'DELETED']),
+              status: z.enum(TOPIC_EXERCISE_STATUSES),
             })
           ),
         }),

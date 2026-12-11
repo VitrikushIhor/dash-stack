@@ -8,6 +8,24 @@ import type {
 } from '../model/learning-topic-content.schema'
 import { LearningMaterialInlineEditor } from './learning-material-inline-editor'
 
+const HEADING_LEVELS = [1, 2, 3] as const
+function emptyParagraph(): Extract<
+  LearningMaterialBlock,
+  { type: 'paragraph' }
+> {
+  return { type: 'paragraph', content: [] }
+}
+
+function updateAt<T>(items: T[], index: number, update: (item: T) => T): T[] {
+  return items.map((item, itemIndex) =>
+    itemIndex === index ? update(item) : item
+  )
+}
+
+function removeAt<T>(items: T[], index: number): T[] {
+  return items.filter((_, itemIndex) => itemIndex !== index)
+}
+
 function ParagraphFields({
   content,
   onChange,
@@ -38,7 +56,7 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
     return (
       <div className='space-y-3'>
         <label className='block space-y-1 text-sm font-medium'>
-          Heading level
+          <span>Heading level</span>
           <select
             aria-label='Heading level'
             className='border-input bg-background h-9 rounded-md border px-2'
@@ -47,9 +65,11 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
               onChange({ ...block, level: Number(event.target.value) })
             }
           >
-            <option value={1}>Heading 1</option>
-            <option value={2}>Heading 2</option>
-            <option value={3}>Heading 3</option>
+            {HEADING_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                Heading {level}
+              </option>
+            ))}
           </select>
         </label>
         <ParagraphFields
@@ -70,9 +90,10 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
               onChange={(content) =>
                 onChange({
                   ...block,
-                  content: block.content.map((item, itemIndex) =>
-                    itemIndex === index ? { ...item, content } : item
-                  ),
+                  content: updateAt(block.content, index, (item) => ({
+                    ...item,
+                    content,
+                  })),
                 })
               }
             />
@@ -81,12 +102,7 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
               variant='ghost'
               size='sm'
               onClick={() =>
-                onChange({
-                  ...block,
-                  content: block.content.filter(
-                    (_, itemIndex) => itemIndex !== index
-                  ),
-                })
+                onChange({ ...block, content: removeAt(block.content, index) })
               }
             >
               Remove quote paragraph
@@ -100,7 +116,7 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
           onClick={() =>
             onChange({
               ...block,
-              content: [...block.content, { type: 'paragraph', content: [] }],
+              content: [...block.content, emptyParagraph()],
             })
           }
         >
@@ -129,6 +145,20 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
     )
   }
 
+  const items = block.content
+  type ListChildren = (typeof items)[number]['content']
+  const updateItem = (
+    itemIndex: number,
+    update: (children: ListChildren) => ListChildren
+  ) =>
+    onChange({
+      ...block,
+      content: updateAt(items, itemIndex, (item) => ({
+        ...item,
+        content: update(item.content),
+      })),
+    })
+
   return (
     <div className='space-y-3'>
       {block.content.map((item, itemIndex) => (
@@ -143,23 +173,9 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
                 <LearningMaterialBlockEditor
                   block={child}
                   onChange={(nextChild) =>
-                    onChange({
-                      ...block,
-                      content: block.content.map(
-                        (currentItem, currentItemIndex) =>
-                          currentItemIndex === itemIndex
-                            ? {
-                                ...currentItem,
-                                content: currentItem.content.map(
-                                  (currentChild, currentChildIndex) =>
-                                    currentChildIndex === childIndex
-                                      ? nextChild
-                                      : currentChild
-                                ),
-                              }
-                            : currentItem
-                      ),
-                    })
+                    updateItem(itemIndex, (children) =>
+                      updateAt(children, childIndex, () => nextChild)
+                    )
                   }
                 />
                 <Button
@@ -168,21 +184,9 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
                   size='sm'
                   className='mt-2'
                   onClick={() =>
-                    onChange({
-                      ...block,
-                      content: block.content.map(
-                        (currentItem, currentItemIndex) =>
-                          currentItemIndex === itemIndex
-                            ? {
-                                ...currentItem,
-                                content: currentItem.content.filter(
-                                  (_, currentChildIndex) =>
-                                    currentChildIndex !== childIndex
-                                ),
-                              }
-                            : currentItem
-                      ),
-                    })
+                    updateItem(itemIndex, (children) =>
+                      removeAt(children, childIndex)
+                    )
                   }
                 >
                   Remove list content block
@@ -194,20 +198,10 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
               variant='outline'
               size='sm'
               onClick={() =>
-                onChange({
-                  ...block,
-                  content: block.content.map((currentItem, currentItemIndex) =>
-                    currentItemIndex === itemIndex
-                      ? {
-                          ...currentItem,
-                          content: [
-                            ...currentItem.content,
-                            { type: 'paragraph', content: [] },
-                          ],
-                        }
-                      : currentItem
-                  ),
-                })
+                updateItem(itemIndex, (children) => [
+                  ...children,
+                  emptyParagraph(),
+                ])
               }
             >
               Add list text
@@ -221,9 +215,7 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
             onClick={() =>
               onChange({
                 ...block,
-                content: block.content.filter(
-                  (_, index) => index !== itemIndex
-                ),
+                content: removeAt(block.content, itemIndex),
               })
             }
           >
@@ -240,10 +232,7 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
             ...block,
             content: [
               ...block.content,
-              {
-                type: 'listItem',
-                content: [{ type: 'paragraph', content: [] }],
-              },
+              { type: 'listItem', content: [emptyParagraph()] },
             ],
           })
         }

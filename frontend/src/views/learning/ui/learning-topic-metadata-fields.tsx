@@ -42,7 +42,7 @@ export function LearningTopicMetadataFields({
         />
       </label>
       <label className='block space-y-1.5 text-sm font-medium'>
-        English level
+        <span>English level</span>
         <select
           className='border-input bg-background h-9 w-full rounded-md border px-3'
           value={englishLevel ?? 'unspecified'}

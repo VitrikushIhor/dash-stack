@@ -6,11 +6,14 @@ export const LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT = {
   DELETED: 'DELETED',
 } as const;
 
+export type LearningTopicExerciseRemovalResult =
+  (typeof LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT)[keyof typeof LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT];
+
 export type RemovedLearningTopicExercise = {
   readonly topicId: string;
   readonly testId: string;
   readonly revision: number;
-  readonly result: (typeof LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT)[keyof typeof LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT];
+  readonly result: LearningTopicExerciseRemovalResult;
 };
 
 export interface LearningTopicExerciseRemovalRepositoryPort {

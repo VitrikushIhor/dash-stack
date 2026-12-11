@@ -4,6 +4,10 @@ import { useCallback, useMemo, useState } from 'react'
 import type { topicAuthoringApi } from '../api/topic-authoring-api'
 import type { LearningTopicDraft } from './learning-topic-content.schema'
 import {
+  TOPIC_EXERCISE_REMOVAL_RESULT,
+  type TopicExerciseRemovalResult,
+} from './learning-topic-exercise'
+import {
   getLearningTopicExerciseOrder,
   moveLearningTopicExercise,
 } from './learning-topic-exercise-order'
@@ -110,15 +114,11 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     []
   )
   const markExerciseRemoved = useCallback(
-    (
-      testId: string,
-      result: 'DELETED' | 'KEPT_PRIVATE' | 'REMOVED_FROM_DRAFT',
-      revision: number
-    ) => {
+    (testId: string, result: TopicExerciseRemovalResult, revision: number) => {
       setExercises((current) => {
         const remaining = current.flatMap((exercise) => {
           if (exercise.testId !== testId) return [{ ...exercise }]
-          return result === 'REMOVED_FROM_DRAFT'
+          return result === TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT
             ? [{ ...exercise, draftPosition: null }]
             : []
         })
