@@ -166,7 +166,7 @@ describe('Learning topic catalog PostgreSQL', () => {
 
     const firstPage = await reader.searchTopics(
       query({
-        search: 'sort-case-',
+        search: 'sort-case',
         englishLevel: LEARNING_TOPIC_CATALOG_LEVEL_FILTER.NONE,
         sort: LEARNING_TOPIC_CATALOG_SORT.TITLE,
         pageSize: 1,
@@ -174,7 +174,7 @@ describe('Learning topic catalog PostgreSQL', () => {
     );
     const secondPage = await reader.searchTopics(
       query({
-        search: 'sort-case-',
+        search: 'sort-case',
         englishLevel: LEARNING_TOPIC_CATALOG_LEVEL_FILTER.NONE,
         sort: LEARNING_TOPIC_CATALOG_SORT.TITLE,
         page: 2,
@@ -183,16 +183,16 @@ describe('Learning topic catalog PostgreSQL', () => {
     );
     const beyondLastPage = await reader.searchTopics(
       query({
-        search: 'sort-case-',
+        search: 'sort-case',
         englishLevel: LEARNING_TOPIC_CATALOG_LEVEL_FILTER.NONE,
         sort: LEARNING_TOPIC_CATALOG_SORT.TITLE,
         page: 3,
         pageSize: 1,
       }),
     );
-    const newest = await reader.searchTopics(query({ search: 'sort-case-' }));
+    const newest = await reader.searchTopics(query({ search: 'sort-case' }));
     const mostViewed = await reader.searchTopics(
-      query({ search: 'sort-case-', sort: LEARNING_TOPIC_CATALOG_SORT.MOST_VIEWED }),
+      query({ search: 'sort-case', sort: LEARNING_TOPIC_CATALOG_SORT.MOST_VIEWED }),
     );
 
     expect(firstPage).toMatchObject({ totalCount: 2, page: 1, pageSize: 1 });

@@ -51,28 +51,28 @@ function isTopicRow(row: TopicCatalogRow): row is TopicCatalogPageRow {
 function englishLevelFilter(englishLevel: LearningTopicCatalogSearch['englishLevel']): Prisma.Sql {
   if (englishLevel === null) return Prisma.empty;
   if (englishLevel === LEARNING_TOPIC_CATALOG_LEVEL_FILTER.NONE) {
-    return Prisma.sql`AND topic_version."english_level" IS NULL`;
+    return Prisma.sql`AND topic."english_level" IS NULL`;
   }
-  return Prisma.sql`AND topic_version."english_level" = ${englishLevel}`;
+  return Prisma.sql`AND topic."english_level" = ${englishLevel}`;
 }
 
 function searchFilters(input: LearningTopicCatalogSearch) {
   const search =
     input.search.length === 0
       ? Prisma.empty
-      : Prisma.sql`AND (POSITION(LOWER(${input.search}) IN LOWER(topic_version."title")) > 0
-          OR POSITION(LOWER(${input.search}) IN LOWER(topic_version."description")) > 0)`;
+      : Prisma.sql`AND (POSITION(LOWER(${input.search}) IN LOWER(topic."title")) > 0
+          OR POSITION(LOWER(${input.search}) IN LOWER(topic."description")) > 0)`;
   return Prisma.sql`${search} ${englishLevelFilter(input.englishLevel)}`;
 }
 
 function sortClause(sort: LearningTopicCatalogSearch['sort']): Prisma.Sql {
   switch (sort) {
     case LEARNING_TOPIC_CATALOG_SORT.MOST_VIEWED:
-      return Prisma.sql`topic."page_open_count" DESC, topic."published_at" DESC, topic."id" ASC`;
+      return Prisma.sql`topic."page_open_count" DESC, topic."published_at" DESC, topic."topic_id" ASC`;
     case LEARNING_TOPIC_CATALOG_SORT.TITLE:
-      return Prisma.sql`LOWER(topic_version."title") ASC, topic."id" ASC`;
+      return Prisma.sql`LOWER(topic."title") ASC, topic."topic_id" ASC`;
     case LEARNING_TOPIC_CATALOG_SORT.NEWEST:
-      return Prisma.sql`topic."published_at" DESC, topic."id" ASC`;
+      return Prisma.sql`topic."published_at" DESC, topic."topic_id" ASC`;
   }
 }
 
