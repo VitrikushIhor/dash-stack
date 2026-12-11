@@ -3,6 +3,7 @@
 import { Button } from '@/shared/ui/core/button'
 import { Textarea } from '@/shared/ui/core/textarea'
 import type { LearningQuestion } from '../../model/learning-content'
+import { QUESTION_KIND } from '../../model/learning-question-constants'
 import {
   MAX_TEXT_ANSWER_ALTERNATIVES,
   MAX_TEXT_ANSWER_GRAPHEMES,
@@ -10,7 +11,10 @@ import {
   isPersistableTextAnswer,
 } from '../../model/learning-text-answer'
 
-type TextQuestion = Extract<LearningQuestion, { kind: 'TEXT' }>
+type TextQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.TEXT }
+>
 
 export function TextQuestionFields({
   question,
@@ -33,7 +37,7 @@ export function TextQuestionFields({
             value={answer}
             onChange={(event) =>
               onChange((current) =>
-                current.kind === 'TEXT'
+                current.kind === QUESTION_KIND.TEXT
                   ? {
                       ...current,
                       solution: {
@@ -75,7 +79,7 @@ export function TextQuestionFields({
             aria-label={`Remove accepted answer ${answerIndex + 1}`}
             onClick={() =>
               onChange((current) =>
-                current.kind === 'TEXT'
+                current.kind === QUESTION_KIND.TEXT
                   ? {
                       ...current,
                       solution: {
@@ -103,7 +107,7 @@ export function TextQuestionFields({
         }
         onClick={() =>
           onChange((current) =>
-            current.kind === 'TEXT'
+            current.kind === QUESTION_KIND.TEXT
               ? {
                   ...current,
                   solution: {

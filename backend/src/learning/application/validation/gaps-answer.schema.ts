@@ -6,30 +6,31 @@ import { GAPS_LIMITS, type GapsAnswer } from '../../domain/questions/gaps.types'
 import { TEXT_ANSWER_LIMITS } from '../../domain/questions/text-answer.types';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { isPersistableText } from './is-persistable-text';
+import { GAP_MODE } from '../../domain/enums/gap-mode';
 
 const gapAnswerSchema = z
   .discriminatedUnion('mode', [
     z
       .object({
         gapId: z.string().min(1),
-        mode: z.literal('TEXT'),
+        mode: z.literal(GAP_MODE.TEXT),
         text: z.string(),
       })
       .strict(),
     z
       .object({
         gapId: z.string().min(1),
-        mode: z.literal('SELECT'),
+        mode: z.literal(GAP_MODE.SELECT),
         selectedOptionId: z.string().min(1).nullable(),
       })
       .strict(),
   ])
   .transform((answer): GapsAnswer['gaps'][number] =>
-    answer.mode === 'TEXT'
-      ? { gapId: answer.gapId, mode: 'TEXT', text: answer.text }
+    answer.mode === GAP_MODE.TEXT
+      ? { gapId: answer.gapId, mode: GAP_MODE.TEXT, text: answer.text }
       : {
           gapId: answer.gapId,
-          mode: 'SELECT',
+          mode: GAP_MODE.SELECT,
           selectedOptionId: answer.selectedOptionId ?? null,
         },
   );
@@ -47,7 +48,7 @@ const gapsAnswerSchema = z
     }
     answer.gaps.forEach((gap, index) => {
       if (
-        gap.mode === 'TEXT' &&
+        gap.mode === GAP_MODE.TEXT &&
         countTextGraphemes(gap.text) > TEXT_ANSWER_LIMITS.MAX_ANSWER_GRAPHEMES
       ) {
         context.addIssue({
@@ -64,7 +65,7 @@ export function parseGapsAnswer(input: unknown): GapsAnswer {
   if (!parsed.success) {
     throw new BadRequestException(LEARNING_ERRORS.INVALID_GAPS_ANSWER);
   }
-  if (parsed.data.gaps.some((gap) => gap.mode === 'TEXT' && !isPersistableText(gap.text))) {
+  if (parsed.data.gaps.some((gap) => gap.mode === GAP_MODE.TEXT && !isPersistableText(gap.text))) {
     throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
   }
   return parsed.data;

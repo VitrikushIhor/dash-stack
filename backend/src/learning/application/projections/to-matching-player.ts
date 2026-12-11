@@ -1,11 +1,14 @@
 import { createHmac } from 'node:crypto';
-import { InternalErrorException } from '@common/exceptions/domain.exception';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import type { PublishedMatchingContent } from '../../domain/questions/matching.types';
+import type { MatchingDraftContent } from '../../domain/questions/matching.types';
 import type { MatchingPlayerContent } from '../dto/learning-test-player-content';
+import {
+  PRESENTATION_ALGORITHM,
+  type PresentationAlgorithm,
+  presentationAlgorithmOf,
+} from './learning-presentation-seed';
 
 export function toMatchingPlayer(
-  question: PublishedMatchingContent,
+  question: MatchingDraftContent,
   presentationSeed: string,
 ): MatchingPlayerContent {
   return {
@@ -19,15 +22,22 @@ export function toMatchingPlayer(
   };
 }
 
+type RightSideShuffle = <T extends { readonly elementId: string }>(
+  elements: readonly T[],
+  seed: string,
+  questionId: string,
+) => T[];
+
+const RIGHT_SIDE_SHUFFLES: Readonly<Record<PresentationAlgorithm, RightSideShuffle>> = {
+  [PRESENTATION_ALGORITHM.V1]: shuffleRightV1,
+};
+
 function shuffleRight<T extends { readonly elementId: string }>(
   elements: readonly T[],
   seed: string,
   questionId: string,
 ): T[] {
-  switch (getPresentationAlgorithmVersion(seed)) {
-    case 'v1':
-      return shuffleRightV1(elements, seed, questionId);
-  }
+  return RIGHT_SIDE_SHUFFLES[presentationAlgorithmOf(seed)](elements, seed, questionId);
 }
 
 function shuffleRightV1<T extends { readonly elementId: string }>(
@@ -50,14 +60,6 @@ function shuffleRightV1<T extends { readonly elementId: string }>(
         : compareStrings(left.rank, right.rank),
     )
     .map(({ element }) => structuredClone(element));
-}
-
-function getPresentationAlgorithmVersion(seed: string): 'v1' {
-  const separatorIndex = seed.indexOf(':');
-  if (separatorIndex === -1) return 'v1';
-  const prefix = seed.slice(0, separatorIndex);
-  if (prefix === 'v1') return 'v1';
-  throw new InternalErrorException(LEARNING_ERRORS.UNSUPPORTED_PRESENTATION_VERSION);
 }
 
 function compareStrings(left: string, right: string): number {

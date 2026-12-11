@@ -5,6 +5,7 @@ import {
 } from '../../domain/documents/learning-document.types';
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { INLINE_MARK, MAX_INLINE_MARKS } from '../../domain/enums/inline-mark';
 import { DOCUMENT_LIMITS } from './learning-document-limits';
 import { isPersistableText } from './is-persistable-text';
 
@@ -13,14 +14,8 @@ export const textNodeSchema = z
     type: z.literal('text'),
     text: z.string(),
     marks: z
-      .array(
-        z
-          .object({
-            type: z.enum(['bold', 'italic', 'underline']),
-          })
-          .strict(),
-      )
-      .max(3)
+      .array(z.object({ type: z.enum(INLINE_MARK) }).strict())
+      .max(MAX_INLINE_MARKS)
       .optional(),
   })
   .strict()
