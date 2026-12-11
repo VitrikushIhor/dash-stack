@@ -43,6 +43,7 @@
     "migrate:deploy": "pnpm exec prisma migrate deploy",
     "migrate:status": "pnpm exec prisma migrate status",
     "files:cleanup:pending": "ts-node -r tsconfig-paths/register src/storage/maintenance/cleanup-pending-files.ts",
+    "learning:media:cleanup": "ts-node -r tsconfig-paths/register src/learning/maintenance/cleanup-learning-media.ts",
     "auth:cleanup:expired": "ts-node -r tsconfig-paths/register src/auth/maintenance/cleanup-expired-credentials.ts",
     "migrate:resolve": "pnpm exec prisma migrate resolve",
     "db:reset": "ts-node prisma/reset.ts",

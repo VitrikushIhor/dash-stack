@@ -7,6 +7,7 @@ import {
   type LearningMediaMimeType,
   learningMediaStorageKey,
 } from '../../domain/topics/learning-media.types';
+import { MS_PER_HOUR } from '../../domain/time-units';
 
 export type UploadLearningMediaCommand = {
   readonly actorUserId: string;
@@ -20,8 +21,6 @@ export type UploadedLearningMedia = {
   readonly width: number;
   readonly height: number;
 };
-
-const MS_PER_HOUR = 3_600_000;
 
 export class UploadLearningMediaUseCase {
   constructor(

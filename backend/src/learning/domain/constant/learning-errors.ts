@@ -118,6 +118,8 @@ export const LEARNING_ERRORS = {
   STORED_LEARNING_MEDIA_METADATA_MISMATCH:
     'Private storage returned inconsistent Learning image metadata',
   MEDIA_UPLOAD_STATE_CHANGED: 'Learning image upload state changed before completion',
+  MEDIA_CLEANUP_CLAIM_LOST: 'Learning media cleanup claim is no longer valid',
+  INVALID_MEDIA_CLEANUP_BATCH: 'Invalid Learning media cleanup batch',
   LEARNING_TEST_NOT_FOUND: 'Learning test not found',
   LEARNING_TEST_AUTHOR_MISMATCH: 'Learning test author mismatch',
 } as const;

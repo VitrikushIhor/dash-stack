@@ -84,7 +84,8 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
 type TransactionClient = Prisma.TransactionClient;
 
 // Locks every asset the draft references now or referenced before, in id order,
-// so concurrent saves and media cleanup cannot interleave on the same asset.
+// so concurrent saves cannot interleave and media cleanup claims cannot race the
+// READY check and media-use replacement.
 async function lockAssets(tx: TransactionClient, assetIds: readonly string[]): Promise<void> {
   if (assetIds.length === 0) return;
   await tx.$queryRaw`

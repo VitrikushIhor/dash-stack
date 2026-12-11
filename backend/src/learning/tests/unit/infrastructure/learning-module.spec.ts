@@ -1,3 +1,4 @@
+import { LEARNING_MEDIA_TOKENS } from '../../../application/ports/learning-media-tokens';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -7,6 +8,9 @@ import { AuthModule } from '../../../../auth/auth.module';
 import { LearningModule } from '../../../learning.module';
 import { OpenLearningTestUseCase } from '../../../application/use-cases/open-learning-test.use-case';
 import { STORAGE_PROVIDER } from '../../../../storage/interfaces/storage.interface';
+import { LearningMediaCleanupService } from '../../../infrastructure/maintenance/learning-media-cleanup.service';
+import { PrismaLearningMediaCleanupRepository } from '../../../infrastructure/persistence/prisma-learning-media-cleanup.repository';
+import { LearningMediaStorageAdapter } from '../../../infrastructure/media/learning-media-storage.adapter';
 
 @Global()
 @Module({
@@ -43,6 +47,11 @@ describe('LearningModule', () => {
       .compile();
     try {
       expect(module.get(OpenLearningTestUseCase)).toBeInstanceOf(OpenLearningTestUseCase);
+      expect(module.get(LearningMediaCleanupService)).toBeInstanceOf(LearningMediaCleanupService);
+      expect(module.get(LEARNING_MEDIA_TOKENS.CLEANUP_REPOSITORY)).toBeInstanceOf(
+        PrismaLearningMediaCleanupRepository,
+      );
+      expect(module.get(LEARNING_MEDIA_TOKENS.STORAGE)).toBeInstanceOf(LearningMediaStorageAdapter);
     } finally {
       await module.close();
     }

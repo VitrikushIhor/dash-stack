@@ -13,6 +13,7 @@ export const LEARNING_MEDIA_STORAGE_FOLDER = 'files/learning';
 export const LEARNING_MEDIA_STATE = {
   UPLOADING: 'UPLOADING',
   READY: 'READY',
+  DELETING: 'DELETING',
 } as const;
 
 export type ProcessedLearningImage = {
@@ -39,6 +40,8 @@ export const LEARNING_MEDIA_LIMITS = {
   UPLOAD_TIMEOUT_MS: 30_000,
   UPLOADS_PER_WINDOW: 10,
   UPLOAD_RATE_WINDOW_MS: 60_000,
+  CLEANUP_CLAIM_LEASE_HOURS: 1,
+  MAX_CLEANUP_BATCH_SIZE: 100,
 } as const;
 
 export function isLearningMediaFormat(format: string | undefined): format is LearningMediaFormat {
