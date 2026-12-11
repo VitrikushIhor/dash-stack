@@ -23,6 +23,8 @@ import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
 import { singleChoiceTestDraft } from '../fixtures/single-choice-test-draft';
 import { LEARNING_OPERATION_RECEIPT_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
 
@@ -381,6 +383,20 @@ describe('Learning topic exercise copy PostgreSQL', () => {
     await expect(
       copyRepository.copyIntoOwnedTopic(copyInput({ sourceTestId, sourceSnapshot: 'DRAFT' })),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('should_not_disclose_another_authors_public_test_that_was_never_published', async () => {
+    const sourceTestId = await createSource(sourceOwnerId);
+    await prisma.learningTest.update({
+      where: { id: sourceTestId },
+      data: { visibility: LEARNING_TEST_VISIBILITY.PUBLIC },
+    });
+
+    await expect(
+      copyRepository.copyIntoOwnedTopic(
+        copyInput({ sourceTestId, sourceSnapshot: LEARNING_TEST_COPY_SNAPSHOT.PUBLISHED }),
+      ),
+    ).rejects.toThrow(new NotFoundException(LEARNING_ERRORS.NOT_FOUND));
   });
 
   it('should_deny_copying_into_another_authors_topic', async () => {

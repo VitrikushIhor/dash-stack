@@ -46,14 +46,18 @@ type StoredCopyReceipt = {
 
 type CopySourceAccess = {
   readonly visibility: string | null;
+  readonly publishedAt: Date | null;
 };
+
+function isPublishedPublicSource(source: CopySourceAccess): boolean {
+  return source.visibility === LEARNING_TEST_VISIBILITY.PUBLIC && source.publishedAt !== null;
+}
 
 function isForeignPublicPublishedCopy(
   source: CopySourceAccess,
   snapshot: CopyLearningTestToTopicCommand['sourceSnapshot'],
 ): boolean {
-  const isPublic = source.visibility === LEARNING_TEST_VISIBILITY.PUBLIC;
-  return isPublic && snapshot === LEARNING_TEST_COPY_SNAPSHOT.PUBLISHED;
+  return isPublishedPublicSource(source) && snapshot === LEARNING_TEST_COPY_SNAPSHOT.PUBLISHED;
 }
 
 function nextExercisePosition(lastExercise: { readonly position: number } | null): number {
