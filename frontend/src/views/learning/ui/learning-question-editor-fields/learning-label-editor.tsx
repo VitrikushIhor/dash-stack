@@ -14,6 +14,10 @@ import { parseLearningLabelEditor } from './parse-learning-label-editor'
 
 const LINE_BREAK_PATTERN = /\r?\n/gu
 const PLAIN_TEXT_MIME_TYPE = 'text/plain'
+const LINE_BREAK_INPUT_TYPES: ReadonlySet<string> = new Set([
+  'insertParagraph',
+  'insertLineBreak',
+])
 
 export function LearningLabelEditor({
   label,
@@ -68,6 +72,10 @@ export function LearningLabelEditor({
         onInput={(event) => readEditor(event.currentTarget)}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.preventDefault()
+        }}
+        onBeforeInput={(event) => {
+          if (LINE_BREAK_INPUT_TYPES.has(event.nativeEvent.inputType))
+            event.preventDefault()
         }}
         onPaste={(event) => {
           const text = event.clipboardData.getData(PLAIN_TEXT_MIME_TYPE)

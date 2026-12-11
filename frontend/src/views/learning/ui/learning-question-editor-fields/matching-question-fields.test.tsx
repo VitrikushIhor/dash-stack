@@ -64,6 +64,18 @@ describe('MatchingQuestionFields', () => {
     })
   })
 
+  it('should_ignore_browser_line_break_placeholders_in_label_editor', () => {
+    const typed = document.createElement('div')
+    typed.innerHTML = 'Lyon<br>'
+    const emptied = document.createElement('div')
+    emptied.innerHTML = '<br>'
+
+    expect(parseLearningLabelEditor(typed).content).toEqual([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Lyon' }] },
+    ])
+    expect(parseLearningLabelEditor(emptied).content).toEqual([])
+  })
+
   it('should_apply_an_inline_mark_only_to_the_selected_label_text', () => {
     const question = populatedMatchingQuestion()
     const onChange =

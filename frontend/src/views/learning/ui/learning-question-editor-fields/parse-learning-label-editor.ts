@@ -9,8 +9,8 @@ import {
   inlineMarkForTagName,
 } from '../inline-mark-tags'
 
+// Browsers insert <br> placeholders into contentEditable; labels are single-line.
 const LINE_BREAK_TAG_NAME = 'BR'
-const LINE_BREAK = '\n'
 
 export function parseLearningLabelEditor(
   element: HTMLElement
@@ -44,10 +44,7 @@ function appendElementNode(
   inheritedMarks: readonly InlineMarkType[],
   output: LearningTextNode[]
 ): void {
-  if (element.tagName === LINE_BREAK_TAG_NAME) {
-    appendTextNode(LINE_BREAK, inheritedMarks, output)
-    return
-  }
+  if (element.tagName === LINE_BREAK_TAG_NAME) return
   const mark = inlineMarkForTagName(element.tagName)
   const marks = mark ? sortMarks([...inheritedMarks, mark]) : inheritedMarks
   appendEditableNodes(element.childNodes, marks, output)
