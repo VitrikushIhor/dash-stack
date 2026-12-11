@@ -34,7 +34,11 @@ const inlineMarkSchema = z.object({ type: z.enum(INLINE_MARK) }).strict();
 const linkMarkSchema = z
   .object({
     type: z.literal(MATERIAL_LINK_MARK),
-    href: z.string().max(DOCUMENT_LIMITS.MAX_LINK_URL_LENGTH).refine(isAllowedLinkUrl),
+    href: z
+      .string()
+      .max(DOCUMENT_LIMITS.MAX_LINK_URL_LENGTH)
+      .refine(isAllowedLinkUrl)
+      .refine(isPersistableText),
   })
   .strict();
 const markSchema: z.ZodType<LearningMaterialMark> = z.union([inlineMarkSchema, linkMarkSchema]);
@@ -68,10 +72,13 @@ const listSchema: z.ZodType<LearningMaterialList> = z.lazy(() => {
   const listItemSchema: z.ZodType<LearningMaterialListItem> = z
     .object({
       type: z.literal('listItem'),
-      content: z.array(z.union([paragraphSchema, listSchema])),
+      // Like the editor, a list item starts with a paragraph.
+      content: z.tuple([paragraphSchema]).rest(z.union([paragraphSchema, listSchema])),
     })
     .strict();
-  return z.object({ type: z.enum(MATERIAL_LIST_TYPE), content: z.array(listItemSchema) }).strict();
+  return z
+    .object({ type: z.enum(MATERIAL_LIST_TYPE), content: z.array(listItemSchema).min(1) })
+    .strict();
 });
 const blockquoteSchema = z
   .object({ type: z.literal('blockquote'), content: z.array(paragraphSchema) })
@@ -108,8 +115,9 @@ function assertWithinDepth(depth: number, listDepth: number): void {
   }
 }
 
-// Walks the raw input iteratively so oversized or cyclic input is rejected
-// before zod recurses into it.
+// Walks the raw input iteratively so deep, cyclic or node-heavy input is
+// rejected before zod recurses into it. Runs after the size check, which
+// bounds how many values the walk can visit.
 function assertDocumentBudgets(input: unknown): void {
   const stack: BudgetNode[] = [{ value: input, depth: 0, listDepth: 0 }];
   const visited = new WeakSet<object>();
@@ -118,7 +126,7 @@ function assertDocumentBudgets(input: unknown): void {
     const { value, depth, listDepth } = current;
     if (Array.isArray(value)) {
       markVisited(visited, value);
-      stack.push(...value.map((child: unknown) => ({ value: child, depth, listDepth })));
+      for (const child of value) stack.push({ value: child, depth, listDepth });
     } else if (isRecord(value)) {
       nodeCount += 1;
       if (nodeCount > DOCUMENT_LIMITS.MAX_NODES) {
@@ -127,13 +135,9 @@ function assertDocumentBudgets(input: unknown): void {
       markVisited(visited, value);
       const childListDepth = listDepth + Number(LIST_TYPES.has(value.type));
       assertWithinDepth(depth, childListDepth);
-      stack.push(
-        ...Object.values(value).map((child) => ({
-          value: child,
-          depth: depth + 1,
-          listDepth: childListDepth,
-        })),
-      );
+      for (const child of Object.values(value)) {
+        stack.push({ value: child, depth: depth + 1, listDepth: childListDepth });
+      }
     }
   }
 }
@@ -204,11 +208,11 @@ function serializeDocument(input: unknown): string {
 }
 
 export function parseLearningMaterialDocument(input: unknown): LearningMaterialDocument {
-  assertDocumentBudgets(input);
   const serialized = serializeDocument(input);
   if (Buffer.byteLength(serialized, 'utf8') > DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES) {
     throw new BadRequestException(LEARNING_ERRORS.DOCUMENT_SIZE_LIMIT_EXCEEDED);
   }
+  assertDocumentBudgets(input);
 
   const parsed = materialDocumentSchema.safeParse(input);
   if (!parsed.success) throw new BadRequestException(LEARNING_ERRORS.INVALID_PARSE_DOCUMENT);
