@@ -38,3 +38,11 @@ export const MATCHING_SIDE = {
 } as const
 
 export const MATCHING_DEFAULT_PROMPT = 'Match the pairs'
+
+export const INLINE_MARK = {
+  BOLD: 'bold',
+  ITALIC: 'italic',
+  UNDERLINE: 'underline',
+} as const
+
+export const MAX_INLINE_MARKS = Object.keys(INLINE_MARK).length

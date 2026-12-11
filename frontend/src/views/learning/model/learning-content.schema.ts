@@ -3,7 +3,9 @@ import {
   CHOICE_OPTION_LIMITS,
   GAP_LIMITS,
   GAP_MODE,
+  INLINE_MARK,
   MATCHING_LIMITS,
+  MAX_INLINE_MARKS,
   QUESTION_KIND,
 } from './learning-question-constants'
 import {
@@ -13,9 +15,24 @@ import {
   isPersistableTextAnswer,
 } from './learning-text-answer'
 
+const inlineMarkSchema = z.object({ type: z.enum(INLINE_MARK) }).strict()
 const textNodeSchema = z
-  .object({ type: z.literal('text'), text: z.string() })
+  .object({
+    type: z.literal('text'),
+    text: z.string(),
+    marks: z.array(inlineMarkSchema).max(MAX_INLINE_MARKS).optional(),
+  })
   .strict()
+  .superRefine((node, context) => {
+    const markTypes = node.marks?.map(({ type }) => type) ?? []
+    if (new Set(markTypes).size !== markTypes.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['marks'],
+        message: 'Text node marks must be unique.',
+      })
+    }
+  })
 const paragraphSchema = z
   .object({ type: z.literal('paragraph'), content: z.array(textNodeSchema) })
   .strict()

@@ -1,3 +1,5 @@
+import type { InlineMarkType } from '../enums/inline-mark';
+
 export type LearningDocument = {
   readonly schemaVersion: 1;
   readonly type: 'doc';
@@ -18,6 +20,11 @@ export type Paragraph = {
 export type TextNode = {
   readonly type: 'text';
   readonly text: string;
+  readonly marks?: readonly LearningInlineMark[];
+};
+
+export type LearningInlineMark = {
+  readonly type: InlineMarkType;
 };
 
 export type GapNode = {

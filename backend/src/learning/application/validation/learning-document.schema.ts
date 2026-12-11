@@ -5,6 +5,7 @@ import {
 } from '../../domain/documents/learning-document.types';
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { INLINE_MARK, MAX_INLINE_MARKS } from '../../domain/enums/inline-mark';
 import { DOCUMENT_LIMITS } from './learning-document-limits';
 import { isPersistableText } from './is-persistable-text';
 
@@ -12,8 +13,22 @@ export const textNodeSchema = z
   .object({
     type: z.literal('text'),
     text: z.string(),
+    marks: z
+      .array(z.object({ type: z.enum(INLINE_MARK) }).strict())
+      .max(MAX_INLINE_MARKS)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((node, context) => {
+    const markTypes = node.marks?.map(({ type }) => type) ?? [];
+    if (new Set(markTypes).size !== markTypes.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['marks'],
+        message: 'Text node marks must be unique.',
+      });
+    }
+  });
 
 export const gapNodeSchema = z
   .object({
