@@ -13,6 +13,9 @@ import {
 // A paragraph holding one text node adds two nodes; the document root adds one.
 const NODES_PER_TEXT_PARAGRAPH = 2
 const ROOT_NODE_COUNT = 1
+const PARAGRAPH_NODE_COUNT = 1
+const LIST_NODE_COUNT = 1
+const TEXT_NODES_PER_LIST_ITEM = 1
 // A list item adds itself, its paragraph and the paragraph's text node.
 const NODES_PER_LIST_ITEM = 3
 
@@ -105,34 +108,58 @@ describe('Learning document limits', () => {
     ).toBe(false)
   })
 
-  it('should_count_list_and_list_item_nodes_in_gap_prompts', () => {
+  it('should_accept_a_gap_prompt_with_lists_exactly_at_the_node_limit', () => {
     const question = createEmptyGapsQuestion()
     if (question.kind !== QUESTION_KIND.GAPS)
       throw new Error('Expected a gaps question')
-    const listItems = Math.ceil(
-      LEARNING_DOCUMENT_LIMITS.MAX_NODES / NODES_PER_LIST_ITEM
-    )
-    const prompt = {
+    const baseNodes = question.prompt.content.reduce((count, block) => {
+      if (block.type !== 'paragraph')
+        throw new Error('Expected a paragraph-only gap prompt')
+      return count + PARAGRAPH_NODE_COUNT + block.content.length
+    }, ROOT_NODE_COUNT)
+    const listBudget =
+      LEARNING_DOCUMENT_LIMITS.MAX_NODES - baseNodes - LIST_NODE_COUNT
+    const listItems = Math.floor(listBudget / NODES_PER_LIST_ITEM)
+    const paddingTextNodes = listBudget - listItems * NODES_PER_LIST_ITEM
+    const promptWithList = (extraTextNodes: number) => ({
       ...question.prompt,
       content: [
         ...question.prompt.content,
         {
           type: 'bulletList' as const,
-          content: Array.from({ length: listItems }, () => ({
+          content: Array.from({ length: listItems }, (_, index) => ({
             type: 'listItem' as const,
-            content: [textParagraph('a')],
+            content: [
+              {
+                type: 'paragraph' as const,
+                content: Array.from(
+                  {
+                    length:
+                      index === listItems - 1
+                        ? TEXT_NODES_PER_LIST_ITEM + extraTextNodes
+                        : TEXT_NODES_PER_LIST_ITEM,
+                  },
+                  () => ({ type: 'text' as const, text: 'a' })
+                ),
+              },
+            ],
           })),
         },
       ],
-    }
+    })
     const draft = createEmptyDraft()
     const group = draft.groups[0]!
-    const draftWithPrompt = (gapPrompt: typeof prompt) => ({
+    const draftWithPrompt = (extraTextNodes: number) => ({
       ...draft,
-      groups: [{ ...group, questions: [{ ...question, prompt: gapPrompt }] }],
+      groups: [
+        {
+          ...group,
+          questions: [{ ...question, prompt: promptWithList(extraTextNodes) }],
+        },
+      ],
     })
 
-    expect(isValidDraft(draftWithPrompt(question.prompt))).toBe(true)
-    expect(isValidDraft(draftWithPrompt(prompt))).toBe(false)
+    expect(isValidDraft(draftWithPrompt(paddingTextNodes))).toBe(true)
+    expect(isValidDraft(draftWithPrompt(paddingTextNodes + 1))).toBe(false)
   })
 })
