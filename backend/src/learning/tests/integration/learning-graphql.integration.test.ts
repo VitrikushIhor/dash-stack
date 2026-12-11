@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
 import { HttpAdapterHost } from '@nestjs/core';
 import { GraphqlAwarePrismaClientExceptionFilter } from '../../../common/filters/graphql-aware-prisma-client-exception.filter';
 import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
@@ -387,7 +388,7 @@ describe('Learning GraphQL operations', () => {
           title: 'Future forms practice',
           draftPosition: 0,
           publishedPosition: null,
-          status: 'AVAILABLE',
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
         },
       ],
     } as const;

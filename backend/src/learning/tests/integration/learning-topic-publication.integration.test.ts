@@ -17,6 +17,8 @@ import type { LearningTopicDraftContent } from '../../domain/topics/learning-top
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { parseLearningTopicDraft } from '../../application/validation/learning-topic-draft.schema';
+import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
+import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
 import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/prisma-learning-topic-draft.reader';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
@@ -174,7 +176,7 @@ describe('Learning topic publication PostgreSQL', () => {
           title: 'Future forms',
           draftPosition: 0,
           publishedPosition: null,
-          status: 'AVAILABLE',
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
         },
       ],
     });
@@ -203,7 +205,7 @@ describe('Learning topic publication PostgreSQL', () => {
           title: null,
           draftPosition: 0,
           publishedPosition: null,
-          status: 'RESTRICTED',
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.RESTRICTED,
         },
       ],
     });
@@ -213,7 +215,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
     await publication.publishOwnedTopic({
@@ -241,7 +247,7 @@ describe('Learning topic publication PostgreSQL', () => {
           title: 'Future forms',
           draftPosition: null,
           publishedPosition: 0,
-          status: 'AVAILABLE',
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
         },
       ],
     });
@@ -275,7 +281,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
 
@@ -337,7 +347,7 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     await createIncludedExercise(topic.topicId);
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: 2 },
+      { operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC, topicId: topic.topicId, revision: 2 },
       ownerUserId,
     );
     const input = {
@@ -361,7 +371,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const firstClaims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
     await publication.publishOwnedTopic({
@@ -382,7 +396,11 @@ describe('Learning topic publication PostgreSQL', () => {
     ]);
     const nextRevision = included.topicRevision + 1;
     const secondClaims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: nextRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: nextRevision,
+      },
       ownerUserId,
     );
 
@@ -425,7 +443,11 @@ describe('Learning topic publication PostgreSQL', () => {
       select: { revision: true },
     });
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: topicDraft.revision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: topicDraft.revision,
+      },
       ownerUserId,
     );
 
@@ -454,7 +476,11 @@ describe('Learning topic publication PostgreSQL', () => {
   it('should_reject_a_stale_topic_revision_before_writing_any_version', async () => {
     const topic = await createDraftTopic();
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: topic.revision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: topic.revision,
+      },
       ownerUserId,
     );
 
@@ -480,7 +506,11 @@ describe('Learning topic publication PostgreSQL', () => {
       data: { caseId: moderationCase.id, topicId: topic.topicId },
     });
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: topic.revision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: topic.revision,
+      },
       ownerUserId,
     );
 
