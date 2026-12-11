@@ -31,9 +31,18 @@ import {
   LEARNING_TOPIC_EXERCISE_REMOVAL,
   type LearningTopicExerciseRemovalChoice,
 } from '../../application/commands/remove-learning-topic-exercise.command';
+import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
+import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-source.graphql.dto';
+import {
+  LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
+  LEARNING_TEST_COPY_SOURCE_LIMITS,
+  LEARNING_TEST_COPY_SOURCE_SORT,
+} from '../../domain/tests/learning-test-copy-source-search';
 
 const PUBLICATION_TICKETS_PER_WINDOW = 10;
 const PUBLICATION_TICKET_WINDOW_MS = 60_000;
+const COPY_SOURCE_SEARCHES_PER_WINDOW = 30;
+const COPY_SOURCE_SEARCH_WINDOW_MS = 60_000;
 
 @Resolver()
 export class LearningTopicResolver {
@@ -45,7 +54,48 @@ export class LearningTopicResolver {
     private readonly authoringTickets: IssueLearningAuthoringTicketUseCase,
     private readonly publishLearningTopicUseCase: PublishLearningTopicUseCase,
     private readonly removeLearningTopicExerciseUseCase: RemoveLearningTopicExerciseUseCase,
+    private readonly searchLearningTestCopySourcesUseCase: SearchLearningTestCopySourcesUseCase,
   ) {}
+
+  @Query(() => LearningTestCopySourcesPageGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: COPY_SOURCE_SEARCHES_PER_WINDOW,
+      ttl: COPY_SOURCE_SEARCH_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  learningTestCopySources(
+    @Args('search', { type: () => String, defaultValue: '' }) search: string,
+    @Args('englishLevel', {
+      type: () => LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
+      nullable: true,
+    })
+    englishLevel: string | undefined,
+    @Args('sort', {
+      type: () => LEARNING_TEST_COPY_SOURCE_SORT,
+      defaultValue: LEARNING_TEST_COPY_SOURCE_SORT.NEWEST,
+    })
+    sort: string,
+    @Args('page', { type: () => Int, defaultValue: LEARNING_TEST_COPY_SOURCE_LIMITS.FIRST_PAGE })
+    page: number,
+    @Args('pageSize', {
+      type: () => Int,
+      defaultValue: LEARNING_TEST_COPY_SOURCE_LIMITS.DEFAULT_PAGE_SIZE,
+    })
+    pageSize: number,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): ReturnType<SearchLearningTestCopySourcesUseCase['execute']> {
+    return this.searchLearningTestCopySourcesUseCase.execute({
+      actorUserId: context.req.user.id,
+      search,
+      englishLevel,
+      sort,
+      page,
+      pageSize,
+    });
+  }
 
   @Mutation(() => CreatedLearningTopicGraphqlDto)
   @UseGuards(GqlJwtAuthGuard)

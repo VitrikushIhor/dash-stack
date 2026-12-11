@@ -39,6 +39,39 @@ enum LearningTestCopySnapshot {
   PUBLISHED
 }
 
+type LearningTestCopySource {
+  description: String!
+  englishLevel: String
+  isOwnedByActor: Boolean!
+  revision: Int!
+  snapshot: LearningTestCopySnapshot!
+  testId: ID!
+  title: String!
+}
+
+enum LearningTestCopySourceEnglishLevelFilter {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+  NONE
+}
+
+enum LearningTestCopySourceSort {
+  MOST_VIEWED
+  NEWEST
+  TITLE
+}
+
+type LearningTestCopySourcesPage {
+  items: [LearningTestCopySource!]!
+  page: Int!
+  pageSize: Int!
+  totalCount: Float!
+}
+
 type LearningTestDraft {
   accessRevision: Int!
   content: LearningJSON!
@@ -185,6 +218,13 @@ type PublishedLearningTopic {
 
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
+  learningTestCopySources(
+    englishLevel: LearningTestCopySourceEnglishLevelFilter
+    page: Int! = 1
+    pageSize: Int! = 20
+    search: String! = ""
+    sort: LearningTestCopySourceSort! = NEWEST
+  ): LearningTestCopySourcesPage!
   learningTestDraft(testId: ID!): LearningTestDraft!
   learningTopicDraft(topicId: ID!): LearningTopicDraft!
 }

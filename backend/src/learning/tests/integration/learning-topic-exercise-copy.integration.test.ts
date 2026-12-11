@@ -18,6 +18,7 @@ import { PrismaLearningTestPublicationRepository } from '../../infrastructure/pe
 import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/prisma-learning-topic-creation.repository';
 import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persistence/prisma-learning-topic-draft.repository';
 import { PrismaLearningTopicExerciseCopyRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
+import { PrismaLearningTestCopySourceReader } from '../../infrastructure/persistence/prisma-learning-test-copy-source.reader';
 import { createAuthoringClaims } from '../fixtures/learning-operation-tickets';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
@@ -71,6 +72,7 @@ describe('Learning topic exercise copy PostgreSQL', () => {
   let topicCreation: PrismaLearningTopicCreationRepository;
   let topicDrafts: PrismaLearningTopicDraftRepository;
   let copyRepository: PrismaLearningTopicExerciseCopyRepository;
+  let copySourceReader: PrismaLearningTestCopySourceReader;
   let actorUserId: string;
   let sourceOwnerId: string;
   let topicId: string;
@@ -84,6 +86,7 @@ describe('Learning topic exercise copy PostgreSQL', () => {
     topicCreation = new PrismaLearningTopicCreationRepository(prisma);
     topicDrafts = new PrismaLearningTopicDraftRepository(prisma);
     copyRepository = new PrismaLearningTopicExerciseCopyRepository(prisma);
+    copySourceReader = new PrismaLearningTestCopySourceReader(prisma);
   }, 60_000);
 
   afterAll(async () => {
@@ -163,6 +166,254 @@ describe('Learning topic exercise copy PostgreSQL', () => {
       materials: { schemaVersion: 1, type: 'doc', content: [] },
     };
   }
+
+  it('should_list_owned_drafts_and_only_public_published_sources_from_other_authors', async () => {
+    const searchPrefix = randomUUID();
+    const ownDraftTestId = await createSource();
+    await saveSourceDraft(
+      ownDraftTestId,
+      actorUserId,
+      sourceContent(`${searchPrefix} 100% Future forms`),
+    );
+    await prisma.learningTestDraft.update({
+      where: { testId: ownDraftTestId },
+      data: { englishLevel: 'B1' },
+    });
+
+    const ownPublishedTestId = await createSource();
+    const ownPublishedRevision = await saveSourceDraft(
+      ownPublishedTestId,
+      actorUserId,
+      sourceContent(`${searchPrefix} Owned published future forms`),
+    );
+    await publishSource(ownPublishedTestId, actorUserId, ownPublishedRevision);
+
+    const unpublishedCurrentVersionTestId = await createSource();
+    const unpublishedRevision = await saveSourceDraft(
+      unpublishedCurrentVersionTestId,
+      actorUserId,
+      sourceContent(`${searchPrefix} Unpublished current version`),
+    );
+    await publishSource(unpublishedCurrentVersionTestId, actorUserId, unpublishedRevision);
+    await prisma.learningTest.update({
+      where: { id: unpublishedCurrentVersionTestId },
+      data: { publishedAt: null },
+    });
+
+    const publicTestId = await createSource(sourceOwnerId);
+    const publicRevision = await saveSourceDraft(
+      publicTestId,
+      sourceOwnerId,
+      sourceContent(`${searchPrefix} Public future forms`),
+    );
+    await publishSource(publicTestId, sourceOwnerId, publicRevision);
+    await prisma.learningTest.update({
+      where: { id: publicTestId },
+      data: { visibility: 'PUBLIC' },
+    });
+
+    const privateTestId = await createSource(sourceOwnerId);
+    const privateRevision = await saveSourceDraft(
+      privateTestId,
+      sourceOwnerId,
+      sourceContent(`${searchPrefix} Private future forms`),
+    );
+    await publishSource(privateTestId, sourceOwnerId, privateRevision);
+
+    const unlistedTestId = await createSource(sourceOwnerId);
+    const unlistedRevision = await saveSourceDraft(
+      unlistedTestId,
+      sourceOwnerId,
+      sourceContent(`${searchPrefix} Unlisted future forms`),
+    );
+    await publishSource(unlistedTestId, sourceOwnerId, unlistedRevision);
+    await prisma.learningTest.update({
+      where: { id: unlistedTestId },
+      data: { visibility: 'UNLISTED' },
+    });
+
+    const deletedTestId = await createSource(sourceOwnerId);
+    const deletedRevision = await saveSourceDraft(
+      deletedTestId,
+      sourceOwnerId,
+      sourceContent(`${searchPrefix} Deleted future forms`),
+    );
+    await publishSource(deletedTestId, sourceOwnerId, deletedRevision);
+    await prisma.learningTest.update({
+      where: { id: deletedTestId },
+      data: { visibility: 'PUBLIC', deletedAt: new Date() },
+    });
+
+    const restrictedTestId = await createSource(sourceOwnerId);
+    const restrictedRevision = await saveSourceDraft(
+      restrictedTestId,
+      sourceOwnerId,
+      sourceContent(`${searchPrefix} Restricted future forms`),
+    );
+    await publishSource(restrictedTestId, sourceOwnerId, restrictedRevision);
+    const restrictedSource = await prisma.learningTest.update({
+      where: { id: restrictedTestId },
+      data: { visibility: 'PUBLIC' },
+      select: { lineageId: true },
+    });
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: {
+        scope: 'TEST',
+        rootLineageId: restrictedSource.lineageId,
+        reason: 'Copy source reader integration fixture',
+      },
+    });
+    await prisma.learningTestRestriction.create({
+      data: { caseId: moderationCase.id, lineageId: restrictedSource.lineageId },
+    });
+
+    const embeddedSourceId = await createSource(sourceOwnerId);
+    const embeddedSourceRevision = await saveSourceDraft(
+      embeddedSourceId,
+      sourceOwnerId,
+      sourceContent(`${searchPrefix} Embedded future forms`),
+    );
+    await publishSource(embeddedSourceId, sourceOwnerId, embeddedSourceRevision);
+    await prisma.learningTest.update({
+      where: { id: embeddedSourceId },
+      data: { visibility: 'PUBLIC' },
+    });
+    const embeddedCopy = await copyRepository.copyIntoOwnedTopic(
+      copyInput({
+        sourceTestId: embeddedSourceId,
+        sourceSnapshot: 'PUBLISHED',
+      }),
+    );
+
+    const page = await copySourceReader.searchCopySources({
+      actorUserId,
+      search: searchPrefix,
+      englishLevel: null,
+      sort: 'TITLE',
+      page: 1,
+      pageSize: 50,
+    });
+
+    expect(page.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          testId: ownDraftTestId,
+          snapshot: 'DRAFT',
+          title: `${searchPrefix} 100% Future forms`,
+          isOwnedByActor: true,
+        }),
+        expect.objectContaining({
+          testId: publicTestId,
+          snapshot: 'PUBLISHED',
+          title: `${searchPrefix} Public future forms`,
+          isOwnedByActor: false,
+        }),
+      ]),
+    );
+    expect(page.items).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ testId: privateTestId }),
+        expect.objectContaining({ testId: unlistedTestId }),
+        expect.objectContaining({ testId: deletedTestId }),
+        expect.objectContaining({ testId: restrictedTestId }),
+        expect.objectContaining({ testId: embeddedCopy.testId }),
+      ]),
+    );
+    expect(page.items.map(({ testId, snapshot }) => `${testId}:${snapshot}`).sort()).toEqual(
+      [
+        `${ownDraftTestId}:DRAFT`,
+        `${ownPublishedTestId}:DRAFT`,
+        `${ownPublishedTestId}:PUBLISHED`,
+        `${publicTestId}:PUBLISHED`,
+        `${embeddedSourceId}:PUBLISHED`,
+        `${unpublishedCurrentVersionTestId}:DRAFT`,
+      ].sort(),
+    );
+
+    const literalSearch = await copySourceReader.searchCopySources({
+      actorUserId,
+      search: `${searchPrefix} 100%`,
+      englishLevel: null,
+      sort: 'NEWEST',
+      page: 1,
+      pageSize: 20,
+    });
+    expect(literalSearch.items.map((item) => item.testId)).toEqual([ownDraftTestId]);
+
+    const levelFilter = await copySourceReader.searchCopySources({
+      actorUserId,
+      search: searchPrefix,
+      englishLevel: 'B1',
+      sort: 'TITLE',
+      page: 1,
+      pageSize: 20,
+    });
+    expect(levelFilter.items.map(({ testId, englishLevel }) => [testId, englishLevel])).toEqual([
+      [ownDraftTestId, 'B1'],
+    ]);
+  });
+
+  it('should_return_search_pages_in_requested_title_order', async () => {
+    const searchPrefix = randomUUID();
+    const sources = await Promise.all(
+      ['Charlie', 'Alpha', 'Bravo', 'Bravo'].map(async (title) => {
+        const testId = await createSource();
+        await saveSourceDraft(testId, actorUserId, sourceContent(`${searchPrefix} ${title}`));
+        return { testId, title };
+      }),
+    );
+    const expected = [...sources].sort((left, right) => {
+      const leftTitle = left.title.toLowerCase();
+      const rightTitle = right.title.toLowerCase();
+      if (leftTitle !== rightTitle) return leftTitle < rightTitle ? -1 : 1;
+      if (left.testId === right.testId) return 0;
+      return left.testId < right.testId ? -1 : 1;
+    });
+
+    const firstPage = await copySourceReader.searchCopySources({
+      actorUserId,
+      search: searchPrefix,
+      englishLevel: null,
+      sort: 'TITLE',
+      page: 1,
+      pageSize: 2,
+    });
+    const secondPage = await copySourceReader.searchCopySources({
+      actorUserId,
+      search: searchPrefix,
+      englishLevel: null,
+      sort: 'TITLE',
+      page: 2,
+      pageSize: 2,
+    });
+
+    expect(firstPage.items.map(({ title }) => title)).toEqual([
+      `${searchPrefix} Alpha`,
+      `${searchPrefix} Bravo`,
+    ]);
+    expect(secondPage.items.map(({ title }) => title)).toEqual([
+      `${searchPrefix} Bravo`,
+      `${searchPrefix} Charlie`,
+    ]);
+    expect(firstPage.items.map(({ testId }) => testId)).toEqual(
+      expected.slice(0, 2).map(({ testId }) => testId),
+    );
+    expect(secondPage.items.map(({ testId }) => testId)).toEqual(
+      expected.slice(2).map(({ testId }) => testId),
+    );
+    expect(firstPage.totalCount).toBe(4);
+    expect(secondPage.totalCount).toBe(4);
+    await expect(
+      copySourceReader.searchCopySources({
+        actorUserId,
+        search: searchPrefix,
+        englishLevel: null,
+        sort: 'TITLE',
+        page: 1,
+        pageSize: 2,
+      }),
+    ).resolves.toEqual(firstPage);
+  });
 
   it('should_set_copy_receipt_expiry_from_its_creation_time', async () => {
     const sourceTestId = await createSource();
