@@ -1,5 +1,6 @@
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { isValidLearningId } from '../validation/learning-command-fields';
 import type { OpenedLearningTopic } from '../dto/opened-learning-topic';
 import type { OpenLearningTopicCommand } from '../commands/open-learning-topic.command';
 import type { LearningTopicOpeningTicketPort } from '../ports/learning-topic-opening-ticket.port';
@@ -13,8 +14,9 @@ export class OpenLearningTopicUseCase {
 
   async execute(command: OpenLearningTopicCommand): Promise<OpenedLearningTopic> {
     if (!command.topicId) throw new BadRequestException(LEARNING_ERRORS.TOPIC_ID_IS_REQUIRED);
-    if (command.topicId.length > 256)
+    if (!isValidLearningId(command.topicId)) {
       throw new BadRequestException(LEARNING_ERRORS.INVALID_TOPIC_ID);
+    }
     if (!command.ticket) throw new BadRequestException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
 
     const claims = this.tickets.verifyTopicOpeningTicket(

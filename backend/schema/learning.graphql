@@ -83,6 +83,7 @@ type LearningTestDraft {
   content: LearningJSON!
   revision: Int!
   testId: ID!
+  topicId: ID
 }
 
 type LearningTestOpeningTicket {
@@ -162,6 +163,14 @@ type Mutation {
     sourceSnapshot: LearningTestCopySnapshot!
     sourceTestId: ID!
     topicId: ID!
+  ): CopiedLearningTestToTopic!
+  copyPublishedTopicExerciseToTopic(
+    destinationTopicId: ID!
+    expectedDestinationRevision: Int!
+    operationId: String!
+    sourceTestId: ID!
+    sourceTopicId: ID!
+    sourceTopicVersion: Int!
   ): CopiedLearningTestToTopic!
   createLearningTest: CreatedLearningTest!
   createLearningTopic(operationId: String!): CreatedLearningTopic!
