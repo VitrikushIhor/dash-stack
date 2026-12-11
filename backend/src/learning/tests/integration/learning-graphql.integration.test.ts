@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
 import { HttpAdapterHost } from '@nestjs/core';
 import { GraphqlAwarePrismaClientExceptionFilter } from '../../../common/filters/graphql-aware-prisma-client-exception.filter';
 import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
@@ -381,11 +382,20 @@ describe('Learning GraphQL operations', () => {
         englishLevel: 'B1',
         materials: { schemaVersion: 1, type: 'doc', content: [] },
       },
+      exercises: [
+        {
+          testId: 'test-2',
+          title: 'Future forms practice',
+          draftPosition: 0,
+          publishedPosition: null,
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
+        },
+      ],
     } as const;
     getTopicDraftExecute.mockResolvedValue(draft);
 
     const response = await execute(
-      'query ReadTopicDraft($topicId: ID!) { learningTopicDraft(topicId: $topicId) { topicId revision accessRevision content } }',
+      'query ReadTopicDraft($topicId: ID!) { learningTopicDraft(topicId: $topicId) { topicId revision accessRevision content exercises { testId title draftPosition publishedPosition status } } }',
       { topicId: 'topic-2' },
     );
 

@@ -119,6 +119,7 @@ describe('Learning topic draft PostgreSQL', () => {
         englishLevel: null,
         materials: emptyDocument,
       },
+      exercises: [],
     });
   });
 
@@ -131,6 +132,7 @@ describe('Learning topic draft PostgreSQL', () => {
       revision: 1,
       accessRevision: 0,
       content: content(),
+      exercises: [],
     });
     expect(
       await prisma.learningTopic.findUniqueOrThrow({

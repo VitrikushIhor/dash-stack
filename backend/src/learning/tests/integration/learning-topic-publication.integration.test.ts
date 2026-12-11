@@ -17,6 +17,9 @@ import type { LearningTopicDraftContent } from '../../domain/topics/learning-top
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { parseLearningTopicDraft } from '../../application/validation/learning-topic-draft.schema';
+import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
+import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
+import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/prisma-learning-topic-draft.reader';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
 if (!databaseUrl)
@@ -104,6 +107,7 @@ describe('Learning topic publication PostgreSQL', () => {
   let testDrafts: PrismaLearningTestDraftRepository;
   let copy: PrismaLearningTopicExerciseCopyRepository;
   let publication: PrismaLearningTopicPublicationRepository;
+  let topicDraftReader: PrismaLearningTopicDraftReader;
   let ownerUserId: string;
 
   beforeAll(async () => {
@@ -115,6 +119,7 @@ describe('Learning topic publication PostgreSQL', () => {
     testDrafts = new PrismaLearningTestDraftRepository(prisma);
     copy = new PrismaLearningTopicExerciseCopyRepository(prisma);
     publication = new PrismaLearningTopicPublicationRepository(prisma);
+    topicDraftReader = new PrismaLearningTopicDraftReader(prisma);
   }, 60_000);
 
   afterAll(async () => {
@@ -156,6 +161,98 @@ describe('Learning topic publication PostgreSQL', () => {
     expect(parseLearningTopicDraft(savedDraft)).toEqual(topicContent());
   });
 
+  it('should_return_current_draft_exercise_membership_for_topic_authoring', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+
+    await expect(
+      topicDraftReader.getOwnedDraft({ topicId: topic.topicId, actorUserId: ownerUserId }),
+    ).resolves.toMatchObject({
+      topicId: topic.topicId,
+      revision: included.topicRevision,
+      exercises: [
+        {
+          testId: included.testId,
+          title: 'Future forms',
+          draftPosition: 0,
+          publishedPosition: null,
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
+        },
+      ],
+    });
+  });
+
+  it('should_redact_restricted_exercise_titles_from_topic_draft_metadata', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const test = await prisma.learningTest.findUniqueOrThrow({
+      where: { id: included.testId },
+      select: { lineageId: true },
+    });
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: { scope: 'TEST', rootLineageId: test.lineageId, reason: 'Test fixture' },
+    });
+    await prisma.learningTestRestriction.create({
+      data: { caseId: moderationCase.id, lineageId: test.lineageId },
+    });
+
+    await expect(
+      topicDraftReader.getOwnedDraft({ topicId: topic.topicId, actorUserId: ownerUserId }),
+    ).resolves.toMatchObject({
+      exercises: [
+        {
+          testId: included.testId,
+          title: null,
+          draftPosition: 0,
+          publishedPosition: null,
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.RESTRICTED,
+        },
+      ],
+    });
+  });
+
+  it('should_include_published_membership_when_an_exercise_is_pending_removal', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const claims = createAuthoringClaims(
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
+      ownerUserId,
+    );
+    await publication.publishOwnedTopic({
+      topicId: topic.topicId,
+      actorUserId: ownerUserId,
+      expectedRevision: included.topicRevision,
+      claims,
+    });
+    await prisma.$transaction([
+      prisma.learningTopicDraftExercise.deleteMany({
+        where: { topicId: topic.topicId, testId: included.testId },
+      }),
+      prisma.learningTopicDraft.update({
+        where: { topicId: topic.topicId },
+        data: { revision: { increment: 1 } },
+      }),
+    ]);
+
+    await expect(
+      topicDraftReader.getOwnedDraft({ topicId: topic.topicId, actorUserId: ownerUserId }),
+    ).resolves.toMatchObject({
+      exercises: [
+        {
+          testId: included.testId,
+          title: 'Future forms',
+          draftPosition: null,
+          publishedPosition: 0,
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
+        },
+      ],
+    });
+  });
+
   async function createIncludedExercise(
     topicId: string,
     content: LearningTestDraftContent = validTestContent(),
@@ -184,7 +281,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
 
@@ -246,7 +347,7 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     await createIncludedExercise(topic.topicId);
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: 2 },
+      { operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC, topicId: topic.topicId, revision: 2 },
       ownerUserId,
     );
     const input = {
@@ -270,7 +371,11 @@ describe('Learning topic publication PostgreSQL', () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
     const firstClaims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: included.topicRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
       ownerUserId,
     );
     await publication.publishOwnedTopic({
@@ -291,7 +396,11 @@ describe('Learning topic publication PostgreSQL', () => {
     ]);
     const nextRevision = included.topicRevision + 1;
     const secondClaims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: nextRevision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: nextRevision,
+      },
       ownerUserId,
     );
 
@@ -334,7 +443,11 @@ describe('Learning topic publication PostgreSQL', () => {
       select: { revision: true },
     });
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: topicDraft.revision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: topicDraft.revision,
+      },
       ownerUserId,
     );
 
@@ -363,7 +476,11 @@ describe('Learning topic publication PostgreSQL', () => {
   it('should_reject_a_stale_topic_revision_before_writing_any_version', async () => {
     const topic = await createDraftTopic();
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: topic.revision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: topic.revision,
+      },
       ownerUserId,
     );
 
@@ -389,7 +506,11 @@ describe('Learning topic publication PostgreSQL', () => {
       data: { caseId: moderationCase.id, topicId: topic.topicId },
     });
     const claims = createAuthoringClaims(
-      { operationName: 'PUBLISH_TOPIC', topicId: topic.topicId, revision: topic.revision },
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: topic.revision,
+      },
       ownerUserId,
     );
 

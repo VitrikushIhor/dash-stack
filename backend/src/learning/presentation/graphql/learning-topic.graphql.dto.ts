@@ -1,7 +1,11 @@
 import { Field, Float, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
 import type { CreatedLearningTopic } from '../../application/ports/learning-topic-creation.repository.port';
 import type { SavedLearningTopicDraft } from '../../application/ports/learning-topic-draft.repository.port';
-import type { LearningTopicDraftView } from '../../application/dto/learning-topic-draft-view';
+import {
+  LEARNING_TOPIC_DRAFT_EXERCISE_STATUS,
+  type LearningTopicDraftExerciseView,
+  type LearningTopicDraftView,
+} from '../../application/dto/learning-topic-draft-view';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 import { LearningJsonScalar } from './learning-json.scalar';
 import type { CopiedLearningTestToTopic } from '../../application/ports/learning-topic-exercise-copy.repository.port';
@@ -28,6 +32,9 @@ export class PublishedLearningTopicGraphqlDto implements PublishedLearningTopic 
 }
 
 registerEnumType(LEARNING_TEST_COPY_SNAPSHOT, { name: 'LearningTestCopySnapshot' });
+registerEnumType(LEARNING_TOPIC_DRAFT_EXERCISE_STATUS, {
+  name: 'LearningTopicDraftExerciseStatus',
+});
 
 @ObjectType('CreatedLearningTopic')
 export class CreatedLearningTopicGraphqlDto implements CreatedLearningTopic {
@@ -72,4 +79,25 @@ export class LearningTopicDraftGraphqlDto implements LearningTopicDraftView {
 
   @Field(() => LearningJsonScalar)
   content!: LearningTopicDraftContent;
+
+  @Field(() => [LearningTopicDraftExerciseGraphqlDto])
+  exercises!: readonly LearningTopicDraftExerciseGraphqlDto[];
+}
+
+@ObjectType('LearningTopicDraftExercise')
+export class LearningTopicDraftExerciseGraphqlDto implements LearningTopicDraftExerciseView {
+  @Field(() => ID)
+  testId!: string;
+
+  @Field(() => String, { nullable: true })
+  title!: string | null;
+
+  @Field(() => Int, { nullable: true })
+  draftPosition!: number | null;
+
+  @Field(() => Int, { nullable: true })
+  publishedPosition!: number | null;
+
+  @Field(() => LEARNING_TOPIC_DRAFT_EXERCISE_STATUS)
+  status!: LearningTopicDraftExerciseView['status'];
 }
