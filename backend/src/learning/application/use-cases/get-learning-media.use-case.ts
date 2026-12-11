@@ -1,4 +1,4 @@
-import { NotFoundException } from '@common/exceptions/domain.exception';
+import { InternalErrorException, NotFoundException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import type { LearningMediaRepositoryPort } from '../ports/learning-media.repository.port';
 import type { LearningMediaStoragePort } from '../ports/learning-media-storage.port';
@@ -25,7 +25,7 @@ export class GetLearningMediaUseCase {
 
     const bytes = await this.storage.read(asset.storageKey);
     if (bytes.length !== asset.byteSize) {
-      throw new Error('Stored Learning image size does not match its asset record');
+      throw new InternalErrorException(LEARNING_ERRORS.STORED_LEARNING_MEDIA_SIZE_MISMATCH);
     }
 
     return { mimeType: asset.mimeType, bytes };

@@ -14,14 +14,20 @@ import {
   LearningTopicDraftGraphqlDto,
   SavedLearningTopicDraftGraphqlDto,
   CopiedLearningTestToTopicGraphqlDto,
-  LearningTestCopySnapshotGraphqlEnum,
   LearningTopicAuthoringTicketGraphqlDto,
   PublishedLearningTopicGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
-import type { LearningTestCopySnapshot } from '../../domain/enums/learning-test-copy-snapshot';
+import {
+  LEARNING_TEST_COPY_SNAPSHOT,
+  type LearningTestCopySnapshot,
+} from '../../domain/enums/learning-test-copy-snapshot';
 import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
+import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
+
+const PUBLICATION_TICKETS_PER_WINDOW = 10;
+const PUBLICATION_TICKET_WINDOW_MS = 60_000;
 
 @Resolver()
 export class LearningTopicResolver {
@@ -75,7 +81,7 @@ export class LearningTopicResolver {
   copyLearningTestToTopic(
     @Args('topicId', { type: () => ID }) topicId: string,
     @Args('sourceTestId', { type: () => ID }) sourceTestId: string,
-    @Args('sourceSnapshot', { type: () => LearningTestCopySnapshotGraphqlEnum })
+    @Args('sourceSnapshot', { type: () => LEARNING_TEST_COPY_SNAPSHOT })
     sourceSnapshot: LearningTestCopySnapshot,
     @Args('expectedSourceRevision', { type: () => Int })
     expectedSourceRevision: number,
@@ -96,14 +102,20 @@ export class LearningTopicResolver {
 
   @Mutation(() => LearningTopicAuthoringTicketGraphqlDto)
   @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
-  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  @Throttle({
+    default: {
+      limit: PUBLICATION_TICKETS_PER_WINDOW,
+      ttl: PUBLICATION_TICKET_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
   issueLearningTopicPublicationTicket(
     @Args('topicId', { type: () => ID }) topicId: string,
     @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
     @Context() context: AuthenticatedLearningGraphqlContext,
   ): LearningTopicAuthoringTicketGraphqlDto {
     return this.authoringTickets.execute(
-      { operationName: 'PUBLISH_TOPIC', topicId, revision: expectedRevision },
+      { operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC, topicId, revision: expectedRevision },
       context.req.user.id,
     );
   }

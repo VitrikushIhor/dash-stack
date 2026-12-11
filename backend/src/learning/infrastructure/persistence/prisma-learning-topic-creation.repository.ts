@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
-import { NotFoundException } from '@common/exceptions/domain.exception';
+import { InternalErrorException, NotFoundException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { EMPTY_LEARNING_DOCUMENT } from '../../domain/documents/empty-learning-document';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_TOPIC_DRAFT_SCHEMA_VERSION } from '../../domain/topics/learning-topic-schema-version';
 import type {
   CreatedLearningTopic,
   CreateLearningTopicInput,
@@ -29,10 +31,8 @@ export class PrismaLearningTopicCreationRepository implements LearningTopicCreat
           visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
           draft: {
             create: {
-              title: '',
-              description: '',
-              schemaVersion: 1,
-              materials: { schemaVersion: 1, type: 'doc', content: [] },
+              schemaVersion: LEARNING_TOPIC_DRAFT_SCHEMA_VERSION,
+              materials: EMPTY_LEARNING_DOCUMENT,
             },
           },
         },
@@ -43,7 +43,7 @@ export class PrismaLearningTopicCreationRepository implements LearningTopicCreat
       });
 
       if (topic.draft === null) {
-        throw new Error('Created learning topic is missing its initial draft');
+        throw new InternalErrorException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_CREATED);
       }
       return { topicId: topic.id, revision: topic.draft.revision };
     });
