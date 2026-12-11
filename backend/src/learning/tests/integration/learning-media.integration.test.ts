@@ -1,0 +1,114 @@
+import { randomUUID } from 'node:crypto';
+import { PrismaService } from 'nestjs-prisma';
+import {
+  createIsolatedPostgres,
+  type IsolatedPostgres,
+} from '../../../common/testing/isolated-postgres';
+import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/prisma-learning-media.repository';
+import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/prisma-learning-topic-creation.repository';
+
+const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
+if (!databaseUrl) {
+  throw new Error('LEARNING_TEST_DATABASE_URL is required; no application database fallback');
+}
+const target = new URL(databaseUrl);
+if (
+  !['localhost', '127.0.0.1'].includes(target.hostname) ||
+  target.pathname !== '/learning_foundation_test'
+) {
+  throw new Error(
+    'Learning media tests require the dedicated loopback learning_foundation_test database',
+  );
+}
+
+describe('Learning media PostgreSQL adapter', () => {
+  let database: IsolatedPostgres;
+  let prisma: PrismaService;
+  let repository: PrismaLearningMediaRepository;
+  let topicCreationRepository: PrismaLearningTopicCreationRepository;
+  let ownerId: string;
+
+  beforeAll(async () => {
+    database = await createIsolatedPostgres(databaseUrl);
+    prisma = database.prisma;
+    repository = new PrismaLearningMediaRepository(prisma);
+    topicCreationRepository = new PrismaLearningTopicCreationRepository(prisma);
+  }, 60_000);
+
+  afterAll(async () => {
+    await database?.close();
+  });
+
+  beforeEach(async () => {
+    ownerId = randomUUID();
+    await prisma.user.create({ data: { id: ownerId, email: `${ownerId}@example.test` } });
+  });
+
+  async function createUploadingAsset(): Promise<string> {
+    const now = new Date();
+    const id = randomUUID();
+    await repository.createUploading({
+      id,
+      storageKey: `files/learning/${id}.png`,
+      uploaderUserId: ownerId,
+      mimeType: 'image/png',
+      byteSize: 12,
+      width: 2,
+      height: 2,
+      createdAt: now,
+      leaseExpiresAt: new Date(now.getTime() + 86_400_000),
+    });
+    return id;
+  }
+
+  it('should_mark_an_uploaded_asset_ready_and_limit_reads_to_its_owner', async () => {
+    const assetId = await createUploadingAsset();
+
+    await repository.markReady(assetId);
+
+    await expect(repository.findReadableOwned({ assetId, actorUserId: ownerId })).resolves.toEqual({
+      id: assetId,
+      storageKey: `files/learning/${assetId}.png`,
+      mimeType: 'image/png',
+      byteSize: 12,
+      width: 2,
+      height: 2,
+    });
+    await expect(
+      repository.findReadableOwned({ assetId, actorUserId: randomUUID() }),
+    ).resolves.toBeNull();
+  });
+
+  it('should_hide_assets_claimed_for_deletion_and_reject_invalid_state_transitions', async () => {
+    const assetId = await createUploadingAsset();
+    await repository.markReady(assetId);
+    await prisma.learningAsset.update({
+      where: { id: assetId },
+      data: { state: 'DELETING', deletionClaimedAt: new Date() },
+    });
+
+    await expect(
+      repository.findReadableOwned({ assetId, actorUserId: ownerId }),
+    ).resolves.toBeNull();
+    await expect(repository.markReady(assetId)).rejects.toThrow(
+      'Learning image upload state changed before completion',
+    );
+  });
+
+  it('should_deny_owner_reads_when_the_only_topic_reference_is_restricted', async () => {
+    const assetId = await createUploadingAsset();
+    await repository.markReady(assetId);
+    const { topicId } = await topicCreationRepository.createOwnedTopic({ actorUserId: ownerId });
+    await prisma.learningMediaUse.create({ data: { assetId, topicDraftId: topicId } });
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: { scope: 'TOPIC', topicId, reason: 'Learning media access fixture' },
+    });
+    await prisma.learningTopicRestriction.create({
+      data: { caseId: moderationCase.id, topicId },
+    });
+
+    await expect(
+      repository.findReadableOwned({ assetId, actorUserId: ownerId }),
+    ).resolves.toBeNull();
+  });
+});

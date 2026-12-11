@@ -6,14 +6,24 @@ import { PrismaService } from 'nestjs-prisma';
 import { AuthModule } from '../../../../auth/auth.module';
 import { LearningModule } from '../../../learning.module';
 import { OpenLearningTestUseCase } from '../../../application/use-cases/open-learning-test.use-case';
+import { STORAGE_PROVIDER } from '../../../../storage/interfaces/storage.interface';
 
 @Global()
 @Module({
   providers: [
     { provide: PrismaService, useValue: {} },
     { provide: ConfigService, useValue: new ConfigService() },
+    {
+      provide: STORAGE_PROVIDER,
+      useValue: {
+        upload: jest.fn(),
+        delete: jest.fn(),
+        read: jest.fn(),
+        getPublicUrl: jest.fn(),
+      },
+    },
   ],
-  exports: [PrismaService, ConfigService],
+  exports: [PrismaService, ConfigService, STORAGE_PROVIDER],
 })
 class TestInfrastructureModule {}
 

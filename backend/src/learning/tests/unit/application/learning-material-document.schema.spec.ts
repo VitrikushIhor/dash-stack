@@ -1,4 +1,5 @@
 import {
+  countLearningMaterialGraphemes,
   extractLearningMaterialText,
   parseLearningMaterialDocument,
 } from '../../../application/validation/learning-material-document.schema';
@@ -85,6 +86,67 @@ describe('Learning material document schema', () => {
     expect(extractLearningMaterialText(parsed)).toBe(
       'Predictions\nWe use will\nfor a prediction.\nI think he will win.\nShe will be a doctor.\nFuture facts\nFirst step',
     );
+  });
+
+  it('should_render_figure_captions_as_visible_text_without_counting_asset_ids', () => {
+    const document = parseLearningMaterialDocument({
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Rule' }] },
+        { type: 'figure', assetId: 'asset-1', caption: 'Example image' },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Next rule' }] },
+      ],
+    });
+
+    expect(extractLearningMaterialText(document)).toBe('Rule\nExample image\nNext rule');
+    expect(countLearningMaterialGraphemes(document)).toBe('Rule\nExample image\nNext rule'.length);
+  });
+
+  it('should_reject_more_than_50_topic_material_image_insertions', () => {
+    const figures = Array.from({ length: 51 }, (_, index) => ({
+      type: 'figure',
+      assetId: `asset-${index}`,
+      caption: '',
+    }));
+
+    expect(() =>
+      parseLearningMaterialDocument({ schemaVersion: 1, type: 'doc', content: figures }),
+    ).toThrow('Learning topic materials exceed the image insertion limit');
+  });
+
+  it('should_reject_a_figure_with_an_invalid_or_unbounded_caption', () => {
+    expect(() =>
+      parseLearningMaterialDocument({
+        schemaVersion: 1,
+        type: 'doc',
+        content: [{ type: 'figure', assetId: '', caption: '' }],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseLearningMaterialDocument({
+        schemaVersion: 1,
+        type: 'doc',
+        content: [{ type: 'figure', assetId: 'asset-1', caption: 'x'.repeat(2_001) }],
+      }),
+    ).toThrow();
+  });
+
+  it('should_count_caption_limits_as_extended_grapheme_clusters', () => {
+    expect(() =>
+      parseLearningMaterialDocument({
+        schemaVersion: 1,
+        type: 'doc',
+        content: [{ type: 'figure', assetId: 'asset-1', caption: '😀'.repeat(2_000) }],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      parseLearningMaterialDocument({
+        schemaVersion: 1,
+        type: 'doc',
+        content: [{ type: 'figure', assetId: 'asset-1', caption: '😀'.repeat(2_001) }],
+      }),
+    ).toThrow();
   });
 
   it.each([

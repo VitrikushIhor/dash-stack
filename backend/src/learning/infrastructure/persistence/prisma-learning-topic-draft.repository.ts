@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -11,6 +13,8 @@ import type {
   SavedLearningTopicDraft,
 } from '../../application/ports/learning-topic-draft.repository.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { extractLearningMaterialAssetIds } from '../../domain/documents/learning-material-document-assets';
+import { LEARNING_MEDIA_STATE } from '../../domain/topics/learning-media.types';
 import { isActiveTopicOwnedBy } from './learning-topic-ownership';
 
 @Injectable()
@@ -53,6 +57,8 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
         throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
       }
 
+      await syncDraftMediaUses(tx, input);
+
       const saved = await tx.learningTopicDraft.update({
         where: { topicId: input.topicId },
         data: {
@@ -71,6 +77,67 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
       });
 
       return { topicId: input.topicId, revision: saved.revision };
+    });
+  }
+}
+
+type TransactionClient = Prisma.TransactionClient;
+
+// Locks every asset the draft references now or referenced before, in id order,
+// so concurrent saves and media cleanup cannot interleave on the same asset.
+async function lockAssets(tx: TransactionClient, assetIds: readonly string[]): Promise<void> {
+  if (assetIds.length === 0) return;
+  await tx.$queryRaw`
+    SELECT "id"
+    FROM "learning_media_assets"
+    WHERE "id" IN (${Prisma.join([...assetIds])})
+    ORDER BY "id"
+    FOR UPDATE
+  `;
+}
+
+async function assertOwnedReadyAssets(
+  tx: TransactionClient,
+  assetIds: readonly string[],
+  actorUserId: string,
+): Promise<void> {
+  if (assetIds.length === 0) return;
+  const ownedReadyAssets = await tx.learningAsset.findMany({
+    where: {
+      id: { in: [...assetIds] },
+      uploaderUserId: actorUserId,
+      state: LEARNING_MEDIA_STATE.READY,
+      deletionClaimedAt: null,
+    },
+    select: { id: true },
+  });
+  if (ownedReadyAssets.length !== assetIds.length) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_MEDIA);
+  }
+}
+
+async function syncDraftMediaUses(
+  tx: TransactionClient,
+  input: SaveLearningTopicDraftInput,
+): Promise<void> {
+  const assetIds = extractLearningMaterialAssetIds(input.content.materials);
+  const existingUses = await tx.learningMediaUse.findMany({
+    where: { topicDraftId: input.topicId },
+    select: { assetId: true },
+  });
+  const previousAssetIds = existingUses.map((use) => use.assetId);
+  await lockAssets(
+    tx,
+    [...new Set([...assetIds, ...previousAssetIds])].sort((left, right) =>
+      left.localeCompare(right),
+    ),
+  );
+  await assertOwnedReadyAssets(tx, assetIds, input.actorUserId);
+
+  await tx.learningMediaUse.deleteMany({ where: { topicDraftId: input.topicId } });
+  if (assetIds.length > 0) {
+    await tx.learningMediaUse.createMany({
+      data: assetIds.map((assetId) => ({ assetId, topicDraftId: input.topicId })),
     });
   }
 }

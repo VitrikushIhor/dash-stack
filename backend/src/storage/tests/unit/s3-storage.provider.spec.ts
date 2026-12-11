@@ -43,6 +43,56 @@ describe('S3StorageProvider private attachment isolation', () => {
     expect(send.mock.calls[1][0].input.Bucket).toBe('private-files');
   });
 
+  it('should_write_a_requested_learning_asset_key_to_the_private_bucket', async () => {
+    const provider = new S3StorageProvider(config);
+    const abortSignal = AbortSignal.timeout(30_000);
+    const result = await provider.upload({
+      buffer: Buffer.from('test'),
+      originalName: 'asset.webp',
+      mimeType: 'image/webp',
+      folder: 'files/learning',
+      key: 'files/learning/asset-1.webp',
+      abortSignal,
+    });
+
+    expect(result.key).toBe('files/learning/asset-1.webp');
+    expect(send.mock.calls[0][0].input).toMatchObject({
+      Bucket: 'private-files',
+      Key: 'files/learning/asset-1.webp',
+      CacheControl: 'private, no-store',
+    });
+    expect(send.mock.calls[0][1]).toEqual({ abortSignal });
+  });
+
+  it('should_reject_a_requested_key_outside_its_private_namespace', async () => {
+    const provider = new S3StorageProvider(config);
+
+    await expect(
+      provider.upload({
+        buffer: Buffer.from('test'),
+        originalName: 'asset.webp',
+        mimeType: 'image/webp',
+        folder: 'files/learning',
+        key: 'images/asset-1.webp',
+      }),
+    ).rejects.toThrow('Invalid storage key');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('should_reject_a_unsafe_upload_folder_before_accessing_storage', async () => {
+    const provider = new S3StorageProvider(config);
+
+    await expect(
+      provider.upload({
+        buffer: Buffer.from('test'),
+        originalName: 'asset.webp',
+        mimeType: 'image/webp',
+        folder: '../outside',
+      }),
+    ).rejects.toThrow('Invalid storage key');
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('should_keep_images_in_public_bucket', async () => {
     const provider = new S3StorageProvider(config);
     const result = await provider.upload({
