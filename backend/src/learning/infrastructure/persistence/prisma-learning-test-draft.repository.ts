@@ -11,6 +11,7 @@ import {
   NotFoundException,
 } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
 
 @Injectable()
 export class PrismaLearningTestDraftRepository implements LearningTestDraftRepositoryPort {
@@ -178,7 +179,7 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
           kind: question.kind,
           prompt: question.prompt,
           configuration:
-            question.kind === 'SINGLE_CHOICE'
+            question.kind === QUESTION_TYPE.SINGLE_CHOICE
               ? {
                   options: question.options.map((option) => ({
                     optionId: option.optionId,

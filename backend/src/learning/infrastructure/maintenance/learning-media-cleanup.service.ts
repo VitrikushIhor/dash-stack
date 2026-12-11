@@ -1,8 +1,20 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException } from '@common/exceptions/domain.exception';
+import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { LEARNING_MEDIA_LIMITS } from '../../domain/topics/learning-media.types';
+import { LEARNING_MEDIA_TOKENS } from '../../application/ports/learning-media-tokens';
 import type { LearningMediaStoragePort } from '../../application/ports/learning-media-storage.port';
 import type { LearningMediaCleanupRepositoryPort } from '../../application/ports/learning-media-cleanup.repository.port';
 
-const MAX_CLEANUP_BATCH_SIZE = 100;
+function isPastCutoff(before: Date): boolean {
+  const cutoff = before.getTime();
+  return !Number.isNaN(cutoff) && cutoff <= Date.now();
+}
+
+function isValidBatchSize(limit: number): boolean {
+  const positiveInteger = Number.isInteger(limit) && limit >= 1;
+  return positiveInteger && limit <= LEARNING_MEDIA_LIMITS.MAX_CLEANUP_BATCH_SIZE;
+}
 
 export class LearningMediaCleanupFailure extends Error {
   constructor(
@@ -26,9 +38,9 @@ export class LearningMediaCleanupService {
   private readonly logger = new Logger(LearningMediaCleanupService.name);
 
   constructor(
-    @Inject('LearningMediaCleanupRepositoryPort')
+    @Inject(LEARNING_MEDIA_TOKENS.CLEANUP_REPOSITORY)
     private readonly repository: LearningMediaCleanupRepositoryPort,
-    @Inject('LearningMediaStoragePort')
+    @Inject(LEARNING_MEDIA_TOKENS.STORAGE)
     private readonly storage: LearningMediaStoragePort,
   ) {}
 
@@ -61,14 +73,8 @@ export class LearningMediaCleanupService {
   }
 
   private validateBatch(before: Date, limit: number): void {
-    if (
-      Number.isNaN(before.getTime()) ||
-      before.getTime() > Date.now() ||
-      !Number.isInteger(limit) ||
-      limit < 1 ||
-      limit > MAX_CLEANUP_BATCH_SIZE
-    ) {
-      throw new Error('Invalid Learning media cleanup batch');
+    if (!isPastCutoff(before) || !isValidBatchSize(limit)) {
+      throw new BadRequestException(LEARNING_ERRORS.INVALID_MEDIA_CLEANUP_BATCH);
     }
   }
 }

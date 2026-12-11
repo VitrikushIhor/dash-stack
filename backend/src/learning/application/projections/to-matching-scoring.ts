@@ -1,9 +1,9 @@
 import type {
-  PublishedMatchingContent,
+  MatchingDraftContent,
   MatchingScoringQuestion,
 } from '../../domain/questions/matching.types';
 
-export function toMatchingScoring(question: PublishedMatchingContent): MatchingScoringQuestion {
+export function toMatchingScoring(question: MatchingDraftContent): MatchingScoringQuestion {
   return {
     questionId: question.questionId,
     kind: question.kind,

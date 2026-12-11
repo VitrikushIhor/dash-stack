@@ -1,3 +1,4 @@
+import { LEARNING_MEDIA_TOKENS } from './application/ports/learning-media-tokens';
 import { IssueLearningTestAuthoringTicketUseCase } from './application/use-cases/issue-learning-test-authoring-ticket.use-case';
 import { Module } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
@@ -53,11 +54,11 @@ import { LearningMediaCleanupService } from './infrastructure/maintenance/learni
     LearningMediaCleanupService,
     SharpLearningImageProcessor,
     {
-      provide: 'LearningMediaCleanupRepositoryPort',
+      provide: LEARNING_MEDIA_TOKENS.CLEANUP_REPOSITORY,
       useExisting: PrismaLearningMediaCleanupRepository,
     },
     {
-      provide: 'LearningMediaStoragePort',
+      provide: LEARNING_MEDIA_TOKENS.STORAGE,
       useExisting: LearningMediaStorageAdapter,
     },
     PrismaLearningTestDraftReader,

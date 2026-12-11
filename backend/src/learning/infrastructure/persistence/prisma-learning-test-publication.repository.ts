@@ -22,6 +22,7 @@ import {
 } from './learning-authoring-receipt';
 import { parseLearningPublicationReceiptOutcome } from './mappers/learning-receipt.persistence-mapper';
 import { toLearningTestDraftContentFromPersistence } from './mappers/learning-test-content.persistence-mapper';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
 
 @Injectable()
 export class PrismaLearningTestPublicationRepository implements LearningTestPublicationRepositoryPort {
@@ -171,7 +172,7 @@ export class PrismaLearningTestPublicationRepository implements LearningTestPubl
                   kind: question.kind,
                   prompt: structuredClone(question.prompt),
                   configuration:
-                    question.kind === 'SINGLE_CHOICE'
+                    question.kind === QUESTION_TYPE.SINGLE_CHOICE
                       ? {
                           options: question.options.map((option) => ({
                             optionId: option.optionId,
