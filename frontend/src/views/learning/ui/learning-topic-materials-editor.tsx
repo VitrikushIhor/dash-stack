@@ -8,6 +8,34 @@ import type {
 } from '../model/learning-topic-content.schema'
 import { LearningMaterialBlockEditor } from './learning-material-block-editor'
 
+type BlockControl = 'up' | 'down' | 'remove'
+type PendingFocus =
+  { blockId: string; control: BlockControl } | { addHeading: true }
+
+const BLOCK_LABEL: Readonly<Record<string, string>> = {
+  bulletList: 'Bulleted list',
+  orderedList: 'Numbered list',
+  blockquote: 'Quote',
+  figure: 'Image',
+}
+
+function blockLabel(block: LearningMaterialBlock): string {
+  if (block.type === 'heading') return `Heading ${block.level}`
+  return BLOCK_LABEL[block.type] ?? 'Paragraph'
+}
+
+// After a move to either end, the button that moved the block disappears from its
+// position; keep focus on the opposite move button of the same block.
+function focusAfterMove(
+  blockId: string,
+  destination: number,
+  lastIndex: number
+): PendingFocus | null {
+  if (destination === 0) return { blockId, control: 'down' }
+  if (destination === lastIndex) return { blockId, control: 'up' }
+  return null
+}
+
 function moveItem<T>(items: T[], index: number, offset: -1 | 1): T[] {
   const destination = index + offset
   if (destination < 0 || destination >= items.length) return items
@@ -28,16 +56,9 @@ export function LearningTopicMaterialsEditor({
     materials.content.map(() => crypto.randomUUID())
   )
   const moveButtonRefs = useRef(
-    new Map<
-      string,
-      Partial<Record<'up' | 'down' | 'remove', HTMLButtonElement | null>>
-    >()
+    new Map<string, Partial<Record<BlockControl, HTMLButtonElement | null>>>()
   )
-  const pendingFocus = useRef<
-    | { blockId: string; control: 'up' | 'down' | 'remove' }
-    | { addHeading: true }
-    | null
-  >(null)
+  const pendingFocus = useRef<PendingFocus | null>(null)
   const addHeadingButtonRef = useRef<HTMLButtonElement | null>(null)
 
   useLayoutEffect(() => {
@@ -70,12 +91,11 @@ export function LearningTopicMaterialsEditor({
     const blockId = blockIds[index]
     if (!blockId) return
 
-    pendingFocus.current =
-      offset === -1 && destination === 0
-        ? { blockId, control: 'down' }
-        : offset === 1 && destination === materials.content.length - 1
-          ? { blockId, control: 'up' }
-          : null
+    pendingFocus.current = focusAfterMove(
+      blockId,
+      destination,
+      materials.content.length - 1
+    )
 
     updateBlocks(
       moveItem(materials.content, index, offset),
@@ -127,20 +147,7 @@ export function LearningTopicMaterialsEditor({
           return (
             <li key={blockId} className='rounded-lg border p-4'>
               <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
-                <h3 className='font-medium'>
-                  {block.type === 'heading'
-                    ? `Heading ${block.level}`
-                    : block.type === 'bulletList' ||
-                        block.type === 'orderedList'
-                      ? block.type === 'bulletList'
-                        ? 'Bulleted list'
-                        : 'Numbered list'
-                      : block.type === 'blockquote'
-                        ? 'Quote'
-                        : block.type === 'figure'
-                          ? 'Image'
-                          : 'Paragraph'}
-                </h3>
+                <h3 className='font-medium'>{blockLabel(block)}</h3>
                 <div className='flex gap-1'>
                   <Button
                     type='button'

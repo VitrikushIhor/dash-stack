@@ -35,19 +35,7 @@ import type {
   AuthenticatedLearningGraphqlContext,
   LearningGraphqlContext,
 } from './learning-graphql-context';
-
-const KNOWN_BOT_USER_AGENT =
-  /bot|crawler|spider|slurp|preview|facebookexternalhit|whatsapp|telegram/i;
-
-function isPrefetchRequest(context: LearningGraphqlContext): boolean {
-  const purposeHeaders = [context.req.headers.purpose, context.req.headers['sec-purpose']].filter(
-    (value): value is string => value !== undefined,
-  );
-
-  return purposeHeaders.some((value) =>
-    value.split(',').some((purpose) => purpose.trim().toLowerCase() === 'prefetch'),
-  );
-}
+import { shouldExcludeFromLearningViewCount } from './learning-view-count-exclusion';
 
 @Resolver()
 export class LearningTestResolver {
@@ -194,12 +182,11 @@ export class LearningTestResolver {
     @Args('ticket') ticket: string,
     @Context() context: LearningGraphqlContext,
   ): ReturnType<OpenLearningTestUseCase['execute']> {
-    const userAgent = context.req.headers['user-agent'] ?? '';
     return this.openLearningTestUseCase.execute({
       testId,
       ticket,
       actorUserId: context.req.user?.id,
-      excludeFromViewCount: KNOWN_BOT_USER_AGENT.test(userAgent) || isPrefetchRequest(context),
+      excludeFromViewCount: shouldExcludeFromLearningViewCount(context),
     });
   }
 

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TOPIC_EXERCISE_STATUSES } from './learning-topic-exercise'
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -125,7 +126,7 @@ export const learningTopicDraftSchema = z
           title: z.string().nullable(),
           draftPosition: z.number().int().nonnegative().nullable(),
           publishedPosition: z.number().int().nonnegative().nullable(),
-          status: z.enum(['AVAILABLE', 'RESTRICTED', 'DELETED']),
+          status: z.enum(TOPIC_EXERCISE_STATUSES),
         })
         .strict()
     ),

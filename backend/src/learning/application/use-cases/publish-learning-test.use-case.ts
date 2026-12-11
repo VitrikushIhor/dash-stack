@@ -1,3 +1,4 @@
+import { LEARNING_OPERATION_NAME } from '../ports/learning-operation-ticket.port';
 import type { LearningAuthoringTicketPort } from '../ports/learning-authoring-ticket.port';
 import { validateLearningAuthoringOperation } from '../validation/learning-authoring-operation';
 import { PublishLearningTestCommand } from '../commands/publish-learning-test.command';
@@ -14,7 +15,7 @@ export class PublishLearningTestUseCase {
 
   async execute(command: PublishLearningTestCommand): Promise<PublishedLearningTest> {
     const operation = {
-      operationName: 'PUBLISH_TEST',
+      operationName: LEARNING_OPERATION_NAME.PUBLISH_TEST,
       testId: command.testId,
       revision: command.expectedRevision,
     } as const;

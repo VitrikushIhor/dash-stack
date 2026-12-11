@@ -101,6 +101,36 @@ describe('LearningOperationTicketService', () => {
     ).toBe('user-1');
     expect(() => service.verifyOpeningTicket(issued.ticket, 'test-1', 'user-2', now + 1)).toThrow();
   });
+
+  it('should_issue_guest_topic_opening_tickets_bound_to_one_topic', () => {
+    const service = createTestTicketService();
+    const issued = service.issueTopicOpeningTicket('topic-1', undefined, now);
+
+    expect(issued.admissionDeadline).toBe(now + 12 * 60 * 60 * 1_000);
+    expect(
+      service.verifyTopicOpeningTicket(issued.ticket, 'topic-1', undefined, now + 1),
+    ).toMatchObject({
+      principalKind: 'GUEST',
+      operationName: 'OPEN_TOPIC',
+      resourceId: 'topic-1',
+      issuedAt: now,
+    });
+    expect(() =>
+      service.verifyTopicOpeningTicket(issued.ticket, 'topic-2', undefined, now + 1),
+    ).toThrow(UnauthorizedException);
+  });
+
+  it('should_bind_topic_opening_tickets_to_the_current_user', () => {
+    const service = createTestTicketService();
+    const issued = service.issueTopicOpeningTicket('topic-1', 'user-1', now);
+
+    expect(
+      service.verifyTopicOpeningTicket(issued.ticket, 'topic-1', 'user-1', now + 1).principalId,
+    ).toBe('user-1');
+    expect(() =>
+      service.verifyTopicOpeningTicket(issued.ticket, 'topic-1', 'user-2', now + 1),
+    ).toThrow(UnauthorizedException);
+  });
   it('should_bind_publication_tickets_to_actor_resource_operation_and_revision', () => {
     const service = createTestTicketService();
     const operation = { operationName: 'PUBLISH_TEST', testId: 'test-1', revision: 3 } as const;
@@ -138,6 +168,32 @@ describe('LearningOperationTicketService', () => {
     ).toThrow(UnauthorizedException);
     expect(() =>
       service.verifyAuthoringTicket(ticket, { ...operation, revision: 4 }, 'owner-1'),
+    ).toThrow(ConflictException);
+  });
+
+  it('should_bind_topic_visibility_tickets_to_actor_topic_revision_and_visibility', () => {
+    const service = createTestTicketService();
+    const operation = {
+      operationName: 'CHANGE_TOPIC_VISIBILITY',
+      topicId: 'topic-1',
+      revision: 3,
+      visibility: 'PUBLIC',
+    } as const;
+    const { ticket } = service.issueAuthoringTicket(operation, 'owner-1');
+
+    expect(service.verifyAuthoringTicket(ticket, operation, 'owner-1')).toMatchObject({
+      operationName: 'CHANGE_TOPIC_VISIBILITY',
+      resourceId: 'topic-1',
+      principalId: 'owner-1',
+    });
+    expect(() => service.verifyAuthoringTicket(ticket, operation, 'owner-2')).toThrow(
+      UnauthorizedException,
+    );
+    expect(() =>
+      service.verifyAuthoringTicket(ticket, { ...operation, topicId: 'topic-2' }, 'owner-1'),
+    ).toThrow(UnauthorizedException);
+    expect(() =>
+      service.verifyAuthoringTicket(ticket, { ...operation, visibility: 'PRIVATE' }, 'owner-1'),
     ).toThrow(ConflictException);
   });
 
