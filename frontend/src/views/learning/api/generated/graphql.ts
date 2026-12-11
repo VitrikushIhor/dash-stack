@@ -301,6 +301,54 @@ export type LearningTestCopySourcesQuery = {
   }
 }
 
+export type IssueLearningTopicOpeningTicketMutationVariables = Exact<{
+  topicId: string
+}>
+
+export type IssueLearningTopicOpeningTicketMutation = {
+  issueLearningTopicOpeningTicket: { ticket: string; admissionDeadline: number }
+}
+
+export type OpenLearningTopicMutationVariables = Exact<{
+  topicId: string
+  ticket: string
+}>
+
+export type OpenLearningTopicMutation = {
+  openLearningTopic: {
+    topicId: string
+    versionNumber: number
+    content: unknown
+  }
+}
+
+export type IssueLearningTopicExerciseOpeningTicketMutationVariables = Exact<{
+  topicId: string
+  testId: string
+}>
+
+export type IssueLearningTopicExerciseOpeningTicketMutation = {
+  issueLearningTopicExerciseOpeningTicket: {
+    ticket: string
+    admissionDeadline: number
+  }
+}
+
+export type OpenLearningTopicExerciseMutationVariables = Exact<{
+  topicId: string
+  testId: string
+  ticket: string
+}>
+
+export type OpenLearningTopicExerciseMutation = {
+  openLearningTopicExercise: {
+    openingId: string
+    openingCapability: string | null
+    expiresAt: string
+    content: unknown
+  }
+}
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -651,4 +699,52 @@ export const LearningTestCopySourcesDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LearningTestCopySourcesQuery,
   LearningTestCopySourcesQueryVariables
+>
+export const IssueLearningTopicOpeningTicketDocument = new TypedDocumentString(`
+    mutation IssueLearningTopicOpeningTicket($topicId: ID!) {
+  issueLearningTopicOpeningTicket(topicId: $topicId) {
+    ticket
+    admissionDeadline
+  }
+}
+    `) as unknown as TypedDocumentString<
+  IssueLearningTopicOpeningTicketMutation,
+  IssueLearningTopicOpeningTicketMutationVariables
+>
+export const OpenLearningTopicDocument = new TypedDocumentString(`
+    mutation OpenLearningTopic($topicId: ID!, $ticket: String!) {
+  openLearningTopic(topicId: $topicId, ticket: $ticket) {
+    topicId
+    versionNumber
+    content
+  }
+}
+    `) as unknown as TypedDocumentString<
+  OpenLearningTopicMutation,
+  OpenLearningTopicMutationVariables
+>
+export const IssueLearningTopicExerciseOpeningTicketDocument =
+  new TypedDocumentString(`
+    mutation IssueLearningTopicExerciseOpeningTicket($topicId: ID!, $testId: ID!) {
+  issueLearningTopicExerciseOpeningTicket(topicId: $topicId, testId: $testId) {
+    ticket
+    admissionDeadline
+  }
+}
+    `) as unknown as TypedDocumentString<
+    IssueLearningTopicExerciseOpeningTicketMutation,
+    IssueLearningTopicExerciseOpeningTicketMutationVariables
+  >
+export const OpenLearningTopicExerciseDocument = new TypedDocumentString(`
+    mutation OpenLearningTopicExercise($topicId: ID!, $testId: ID!, $ticket: String!) {
+  openLearningTopicExercise(topicId: $topicId, testId: $testId, ticket: $ticket) {
+    openingId
+    openingCapability
+    expiresAt
+    content
+  }
+}
+    `) as unknown as TypedDocumentString<
+  OpenLearningTopicExerciseMutation,
+  OpenLearningTopicExerciseMutationVariables
 >

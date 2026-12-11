@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
 import type { LearningAnswerValue, LearningResult } from './learning-content'
+import { buildLearningTestResultHref } from './learning-result-route'
 import { useLatestLearningResult } from './use-latest-learning-result'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import { useLearningExpiry } from './use-learning-expiry'
@@ -14,6 +15,7 @@ import { useLearningSubmission } from './use-learning-submission'
 
 export function useLearningPlayer(
   testId: string,
+  topicId: string | undefined,
   { authState }: ReturnType<typeof useCurrentUserState>,
   requestConfirmation: RequestLearningConfirmation
 ) {
@@ -27,7 +29,8 @@ export function useLearningPlayer(
   const opening = useLearningOpening(
     testId,
     signedIn || authState.status === AUTH_STATE_STATUS.GUEST,
-    isActive
+    isActive,
+    topicId
   )
   const submission = useLearningSubmission({
     opened: opening.opened,
@@ -37,11 +40,11 @@ export function useLearningPlayer(
       setAnswers({})
       if (signedIn)
         router.push(
-          `/learning/results/${submitted.attemptId}?testId=${encodeURIComponent(testId)}`
+          buildLearningTestResultHref(submitted.attemptId, testId, topicId)
         )
     },
   })
-  const latest = useLatestLearningResult(testId, isActive)
+  const latest = useLatestLearningResult(testId, isActive, topicId)
   const deadlineReached = useLearningExpiry(
     result?.expiresAt ?? opening.opened?.expiresAt
   )
