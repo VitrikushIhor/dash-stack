@@ -17,12 +17,10 @@ import {
   applyGapPromptEdit,
   createEmptyOption,
   createEmptyOptions,
-  documentFromText,
   gapIdsFromDocument,
   insertGapPlaceholder,
   parseGapPrompt,
   renderGapPrompt,
-  textFromDocument,
 } from '../../model/learning-content'
 import {
   CHOICE_OPTION_LIMITS,
@@ -32,6 +30,7 @@ import {
 } from '../../model/learning-question-constants'
 import { MAX_TEXT_ANSWER_ALTERNATIVES } from '../../model/learning-text-answer'
 import { moveLearningItem } from '../../model/move-learning-item'
+import { LearningLabelEditor } from './learning-label-editor'
 
 type GapsQuestion = Extract<
   LearningQuestion,
@@ -367,18 +366,14 @@ function SelectGapSolutionFields({
               value={option.optionId}
               aria-label={`Correct option ${index + 1} for gap ${gapNumber}`}
             />
-            <Input
-              aria-label={`Option ${index + 1} for gap ${gapNumber}`}
-              className='min-w-32 flex-1'
-              value={textFromDocument(option.label)}
-              onChange={(event) =>
+            <LearningLabelEditor
+              ariaLabel={`Option ${index + 1} for gap ${gapNumber}`}
+              label={option.label}
+              onChange={(label) =>
                 update(
                   gap.options.map((candidate) =>
                     candidate.optionId === option.optionId
-                      ? {
-                          ...candidate,
-                          label: documentFromText(event.target.value),
-                        }
+                      ? { ...candidate, label }
                       : candidate
                   )
                 )

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import {
   type LearningDocument,
   type LearningResult,
@@ -11,6 +11,8 @@ import {
   QUESTION_KIND,
 } from '../model/learning-question-constants'
 import { LearningFormattedLabel } from './learning-formatted-label'
+
+const LABEL_SEPARATOR = ' · '
 
 export function LearningTestResult({ result }: { result: LearningResult }) {
   const percentage = result.score.percentage
@@ -100,7 +102,7 @@ function QuestionAnswerResult({
         answerLabel='Your answer'
         answerText={typedAnswerText(answer.text)}
         correctLabel='Correct answers'
-        correctText={answer.acceptedAnswers.join(' · ')}
+        correctText={answer.acceptedAnswers.join(LABEL_SEPARATOR)}
       />
     )
 
@@ -108,18 +110,24 @@ function QuestionAnswerResult({
     question.kind === QUESTION_KIND.SINGLE_CHOICE &&
     answer?.kind === QUESTION_KIND.SINGLE_CHOICE
   ) {
-    const labelOf = (optionId: string | null) =>
-      question.options.find((option) => option.optionId === optionId)?.label
     return (
       <AnswerLines
         isCorrect={answer.isCorrect}
         answerLabel='Your answer'
         answerText={
-          joinLabels([labelOf(answer.selectedOptionId)]) || 'No answer'
+          <OptionLabels
+            options={question.options}
+            optionIds={[answer.selectedOptionId]}
+            fallback='No answer'
+          />
         }
         correctLabel='Correct answer'
         correctText={
-          joinLabels([labelOf(answer.correctOptionId)]) || 'Unavailable'
+          <OptionLabels
+            options={question.options}
+            optionIds={[answer.correctOptionId]}
+            fallback='Unavailable'
+          />
         }
       />
     )
@@ -129,20 +137,24 @@ function QuestionAnswerResult({
     question.kind === QUESTION_KIND.MULTIPLE_CHOICE &&
     answer?.kind === QUESTION_KIND.MULTIPLE_CHOICE
   ) {
-    const labelsOf = (optionIds: readonly string[]) =>
-      question.options
-        .filter((option) => optionIds.includes(option.optionId))
-        .map((option) => option.label)
     return (
       <AnswerLines
         isCorrect={answer.isCorrect}
         answerLabel='Your answers'
         answerText={
-          joinLabels(labelsOf(answer.selectedOptionIds)) || 'No answer'
+          <OptionLabels
+            options={question.options}
+            optionIds={answer.selectedOptionIds}
+            fallback='No answer'
+          />
         }
         correctLabel='Correct answers'
         correctText={
-          joinLabels(labelsOf(answer.correctOptionIds)) || 'Unavailable'
+          <OptionLabels
+            options={question.options}
+            optionIds={answer.correctOptionIds}
+            fallback='Unavailable'
+          />
         }
       />
     )
@@ -239,25 +251,30 @@ function GapAnswerResults({
                 answerLabel={answerLabel}
                 answerText={typedAnswerText(result.text)}
                 correctLabel='Accepted answers'
-                correctText={result.acceptedAnswers.join(' · ')}
+                correctText={result.acceptedAnswers.join(LABEL_SEPARATOR)}
               />
             </div>
           )
-        const labelOf = (optionId: string | null) =>
-          gap.mode === GAP_MODE.SELECT
-            ? gap.options.find((option) => option.optionId === optionId)?.label
-            : undefined
+        const options = gap.mode === GAP_MODE.SELECT ? gap.options : []
         return (
           <div key={gap.gapId} className='border-l-2 pl-3'>
             <AnswerLines
               isCorrect={result.isCorrect}
               answerLabel={answerLabel}
               answerText={
-                joinLabels([labelOf(result.selectedOptionId)]) || 'No answer'
+                <OptionLabels
+                  options={options}
+                  optionIds={[result.selectedOptionId]}
+                  fallback='No answer'
+                />
               }
               correctLabel='Correct answer'
               correctText={
-                joinLabels([labelOf(result.correctOptionId)]) || 'Unavailable'
+                <OptionLabels
+                  options={options}
+                  optionIds={[result.correctOptionId]}
+                  fallback='Unavailable'
+                />
               }
             />
           </div>
@@ -305,8 +322,23 @@ function typedAnswerText(text: string | null): string {
   return text?.trim() ? text : 'No answer'
 }
 
-function joinLabels(labels: readonly (LearningDocument | undefined)[]): string {
-  return labels
-    .flatMap((label) => (label ? [textFromDocument(label)] : []))
-    .join(' · ')
+function OptionLabels({
+  options,
+  optionIds,
+  fallback,
+}: {
+  options: readonly { optionId: string; label: LearningDocument }[]
+  optionIds: readonly (string | null)[]
+  fallback: string
+}) {
+  const selected = options.filter((option) =>
+    optionIds.includes(option.optionId)
+  )
+  if (selected.length === 0) return fallback
+  return selected.map((option, index) => (
+    <Fragment key={option.optionId}>
+      {index > 0 && LABEL_SEPARATOR}
+      <LearningFormattedLabel label={option.label} />
+    </Fragment>
+  ))
 }

@@ -11,9 +11,35 @@ import {
   createSelectGapQuestion,
   createTextGapQuestion,
 } from '../../model/learning-gaps.test-fixtures'
+import {
+  GAP_MODE,
+  INLINE_MARK,
+  QUESTION_KIND,
+} from '../../model/learning-question-constants'
 import { GapsQuestionFields } from './gaps-question-fields'
+import { applyBoldToLeadingText } from './label-editor-test-utils'
 
 describe('GapsQuestionFields', () => {
+  it('should_apply_formatting_to_selected_select_gap_option_text', () => {
+    const question = createSelectGapQuestion()
+    const onChange =
+      vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
+    render(<GapsQuestionFields question={question} onChange={onChange} />)
+    applyBoldToLeadingText('Option 1 for gap 1', 'will')
+
+    const update = onChange.mock.calls[0]?.[0]
+    if (!update) throw new Error('Expected the formatted gap option update')
+    const changed = update(question)
+    if (changed.kind !== QUESTION_KIND.GAPS)
+      throw new Error('Expected a GAPS question')
+    const gap = changed.configuration.gaps[0]
+    if (gap?.mode !== GAP_MODE.SELECT)
+      throw new Error('Expected a selectable gap')
+    expect(gap.options[0]?.label.content[0]?.content).toEqual([
+      { type: 'text', text: 'will', marks: [{ type: INLINE_MARK.BOLD }] },
+    ])
+  })
+
   it('should_insert_a_gap_node_with_incomplete_answer_settings', () => {
     const question = createEmptyGapsQuestion()
     const updates: Array<(value: LearningQuestion) => LearningQuestion> = []

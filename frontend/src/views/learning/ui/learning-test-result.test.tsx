@@ -4,6 +4,11 @@ import {
   type LearningResult,
   documentFromText,
 } from '../model/learning-content'
+import {
+  GAP_MODE,
+  INLINE_MARK,
+  QUESTION_KIND,
+} from '../model/learning-question-constants'
 import { LearningTestResult } from './learning-test-result'
 
 const document = documentFromText('')
@@ -81,6 +86,139 @@ const result = {
 } satisfies LearningResult
 
 describe('LearningTestResult', () => {
+  it('should_render_inline_marks_in_choice_answer_feedback', () => {
+    const markedLabel = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [
+            {
+              type: 'text' as const,
+              text: 'Choice',
+              marks: [{ type: INLINE_MARK.BOLD }],
+            },
+          ],
+        },
+      ],
+    }
+    const choiceResult: LearningResult = {
+      ...result,
+      content: {
+        ...result.content,
+        title: 'Choice result',
+        groups: [
+          {
+            ...result.content.groups[0]!,
+            questions: [
+              {
+                questionId: 'choice-1',
+                kind: QUESTION_KIND.SINGLE_CHOICE,
+                prompt: documentFromText('Choose one'),
+                options: [{ optionId: 'option-1', label: markedLabel }],
+              },
+            ],
+          },
+        ],
+      },
+      questions: [
+        {
+          questionId: 'choice-1',
+          kind: QUESTION_KIND.SINGLE_CHOICE,
+          selectedOptionId: 'option-1',
+          correctOptionId: 'option-1',
+          isCorrect: true,
+          earnedPoints: 1,
+          maxPoints: 1,
+          explanation: null,
+        },
+      ],
+    }
+    const view = render(<LearningTestResult result={choiceResult} />)
+
+    expect(view.container.querySelector('strong')).toHaveTextContent('Choice')
+  })
+
+  it('should_render_formatted_select_gap_labels_in_result_feedback', () => {
+    const markedLabel = {
+      schemaVersion: 1 as const,
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [
+            {
+              type: 'text' as const,
+              text: 'Choice',
+              marks: [{ type: INLINE_MARK.ITALIC }],
+            },
+          ],
+        },
+      ],
+    }
+    const gapResult: LearningResult = {
+      ...result,
+      content: {
+        ...result.content,
+        title: 'Gap result',
+        groups: [
+          {
+            ...result.content.groups[0]!,
+            questions: [
+              {
+                questionId: 'gap-question',
+                kind: QUESTION_KIND.GAPS,
+                prompt: {
+                  schemaVersion: 1,
+                  type: 'doc',
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'gap', gapId: 'gap-1' }],
+                    },
+                  ],
+                },
+                configuration: {
+                  gaps: [
+                    {
+                      gapId: 'gap-1',
+                      mode: GAP_MODE.SELECT,
+                      options: [{ optionId: 'option-1', label: markedLabel }],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      questions: [
+        {
+          questionId: 'gap-question',
+          kind: QUESTION_KIND.GAPS,
+          gaps: [
+            {
+              gapId: 'gap-1',
+              mode: GAP_MODE.SELECT,
+              selectedOptionId: 'option-1',
+              correctOptionId: 'option-1',
+              isCorrect: true,
+              earnedPoints: 1,
+              maxPoints: 1,
+            },
+          ],
+          earnedPoints: 1,
+          maxPoints: 1,
+          explanation: null,
+        },
+      ],
+    }
+    const view = render(<LearningTestResult result={gapResult} />)
+
+    expect(view.container.querySelector('em')).toHaveTextContent('Choice')
+  })
+
   it('should_keep_gap_list_markers_visible_after_submission', () => {
     render(<LearningTestResult result={result} />)
 

@@ -255,7 +255,8 @@ function SingleChoiceAnswer({
             value={option.optionId}
           />
           <span className='whitespace-pre-wrap'>
-            {optionLetter(index)}. {textFromDocument(option.label)}
+            {optionLetter(index)}.{' '}
+            <LearningFormattedLabel label={option.label} />
           </span>
         </label>
       ))}
@@ -303,7 +304,8 @@ function MultipleChoiceAnswer({
               }}
             />
             <span className='whitespace-pre-wrap'>
-              {optionLetter(index)}. {textFromDocument(option.label)}
+              {optionLetter(index)}.{' '}
+              <LearningFormattedLabel label={option.label} />
             </span>
           </label>
         )
@@ -479,7 +481,7 @@ function GapAnswerField({
       <SelectContent>
         {gap.options.map((option) => (
           <SelectItem key={option.optionId} value={option.optionId}>
-            {textFromDocument(option.label)}
+            <LearningFormattedLabel label={option.label} />
           </SelectItem>
         ))}
       </SelectContent>
