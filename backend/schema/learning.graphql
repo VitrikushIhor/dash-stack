@@ -221,6 +221,7 @@ type Mutation {
   ): SavedLearningTestDraft!
   saveLearningTopicDraft(
     content: LearningJSON!
+    exerciseOrder: [ID!]
     expectedRevision: Int!
     topicId: ID!
   ): SavedLearningTopicDraft!

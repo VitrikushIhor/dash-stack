@@ -150,6 +150,8 @@ export class LearningTopicResolver {
     @Args('topicId', { type: () => ID }) topicId: string,
     @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
     @Args('content', { type: () => LearningJsonScalar }) content: unknown,
+    @Args('exerciseOrder', { type: () => [ID], nullable: true })
+    exerciseOrder: readonly string[] | null | undefined,
     @Context() context: AuthenticatedLearningGraphqlContext,
   ): Promise<SavedLearningTopicDraftGraphqlDto> {
     return this.saveLearningTopicDraftUseCase.execute({
@@ -157,6 +159,7 @@ export class LearningTopicResolver {
       actorUserId: context.req.user.id,
       expectedRevision,
       content,
+      exerciseOrder: exerciseOrder ?? undefined,
     });
   }
 

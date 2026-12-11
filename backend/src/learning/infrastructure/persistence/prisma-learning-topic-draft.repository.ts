@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -15,6 +16,8 @@ import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { extractLearningMaterialAssetIds } from '../../domain/documents/learning-material-document-assets';
 import { isActiveTopicOwnedBy } from './learning-topic-ownership';
 import { assertOwnedReadyAssets, lockAssets } from './learning-media-asset-locks';
+import { isExactLearningTopicExerciseOrder } from '../../domain/topics/learning-topic-exercise-order';
+import { LEARNING_TOPIC_LIMITS } from '../../domain/topics/learning-topic-limits';
 
 @Injectable()
 export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRepositoryPort {
@@ -56,6 +59,9 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
         throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
       }
 
+      if (input.exerciseOrder !== undefined) {
+        await reorderDraftExercises(tx, input.topicId, input.exerciseOrder);
+      }
       await syncDraftMediaUses(tx, input);
 
       const saved = await tx.learningTopicDraft.update({
@@ -81,6 +87,40 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
 }
 
 type TransactionClient = Prisma.TransactionClient;
+
+// The requested order must name exactly the current draft exercises. Positions are first
+// shifted past the exercise limit so the per-row updates never collide on the unique
+// (topic, position) index.
+async function reorderDraftExercises(
+  tx: TransactionClient,
+  topicId: string,
+  exerciseOrder: readonly string[],
+): Promise<void> {
+  const currentExercises = await tx.learningTopicDraftExercise.findMany({
+    where: { topicId },
+    orderBy: [{ position: 'asc' }, { testId: 'asc' }],
+    select: { testId: true },
+  });
+  const currentIds = currentExercises.map(({ testId }) => testId);
+  if (!isExactLearningTopicExerciseOrder(currentIds, exerciseOrder)) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_TOPIC_EXERCISE_ORDER);
+  }
+  const unchanged = exerciseOrder.every((testId, index) => testId === currentIds[index]);
+  if (unchanged) return;
+
+  await tx.learningTopicDraftExercise.updateMany({
+    where: { topicId },
+    data: { position: { increment: LEARNING_TOPIC_LIMITS.MAX_EXERCISES } },
+  });
+  await Promise.all(
+    exerciseOrder.map((testId, position) =>
+      tx.learningTopicDraftExercise.update({
+        where: { topicId_testId: { topicId, testId } },
+        data: { position },
+      }),
+    ),
+  );
+}
 
 async function syncDraftMediaUses(
   tx: TransactionClient,

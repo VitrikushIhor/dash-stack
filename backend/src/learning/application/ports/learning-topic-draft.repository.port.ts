@@ -5,6 +5,7 @@ export type SaveLearningTopicDraftInput = {
   readonly actorUserId: string;
   readonly expectedRevision: number;
   readonly content: LearningTopicDraftContent;
+  readonly exerciseOrder?: readonly string[];
 };
 
 export type SavedLearningTopicDraft = {
