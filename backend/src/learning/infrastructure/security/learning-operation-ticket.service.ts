@@ -11,13 +11,15 @@ import {
 } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LearningOperationTicketCodec } from './learning-operation-ticket.codec';
+import { learningAuthoringResourceId } from '../../application/validation/learning-authoring-operation';
 import { parseLearningOperationKeyRing } from './learning-operation-key-ring';
-import type {
-  LearningOperationTicketClaims,
-  LearningOperationTicketPort,
-  LearningOperationTicketScope,
-  LearningOperationTicketVerificationOptions,
-  NewLearningOperationTicket,
+import {
+  LEARNING_OPERATION_NAME,
+  type LearningOperationTicketClaims,
+  type LearningOperationTicketPort,
+  type LearningOperationTicketScope,
+  type LearningOperationTicketVerificationOptions,
+  type NewLearningOperationTicket,
 } from '../../application/ports/learning-operation-ticket.port';
 
 @Injectable()
@@ -98,7 +100,7 @@ export class LearningOperationTicketService
       principalKind: 'USER',
       principalId: actorUserId,
       operationName: operation.operationName,
-      resourceId: operation.testId,
+      resourceId: learningAuthoringResourceId(operation),
       payloadHash: this.authoringPayloadHash(operation),
       nonce: randomBytes(32).toString('base64url'),
       issuedAt,
@@ -118,7 +120,7 @@ export class LearningOperationTicketService
         principalKind: 'USER',
         principalId: actorUserId,
         operationName: operation.operationName,
-        resourceId: operation.testId,
+        resourceId: learningAuthoringResourceId(operation),
         payloadHash: this.authoringPayloadHash(operation),
       },
       Date.now(),
@@ -127,11 +129,15 @@ export class LearningOperationTicketService
   }
 
   private authoringPayloadHash(operation: LearningAuthoringOperation): string {
+    const resource =
+      operation.operationName === LEARNING_OPERATION_NAME.PUBLISH_TOPIC
+        ? { topicId: operation.topicId }
+        : { testId: operation.testId };
     return createHash('sha256')
       .update(
         JSON.stringify({
           operationName: operation.operationName,
-          testId: operation.testId,
+          ...resource,
           revision: operation.revision,
           ...(operation.operationName === 'CHANGE_TEST_VISIBILITY'
             ? { visibility: operation.visibility }

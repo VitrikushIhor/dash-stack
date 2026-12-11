@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
 import { ConflictException } from '@common/exceptions/domain.exception';
 import type {
@@ -11,6 +12,10 @@ import {
   isLearningMediaMimeType,
 } from '../../domain/topics/learning-media.types';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+
+const UNAVAILABLE_TOPIC = {
+  OR: [{ deletedAt: { not: null } }, { restrictions: { some: { liftedAt: null } } }],
+} satisfies Prisma.LearningTopicWhereInput;
 
 @Injectable()
 export class PrismaLearningMediaRepository implements LearningMediaRepositoryPort {
@@ -69,16 +74,10 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
     const restrictedUse = await this.prisma.learningMediaUse.findFirst({
       where: {
         assetId: input.assetId,
-        topicDraftId: { not: null },
-        topicDraft: {
-          is: {
-            topic: {
-              is: {
-                OR: [{ deletedAt: { not: null } }, { restrictions: { some: { liftedAt: null } } }],
-              },
-            },
-          },
-        },
+        OR: [
+          { topicDraft: { is: { topic: { is: UNAVAILABLE_TOPIC } } } },
+          { topicVersion: { is: { topic: { is: UNAVAILABLE_TOPIC } } } },
+        ],
       },
       select: { id: true },
     });

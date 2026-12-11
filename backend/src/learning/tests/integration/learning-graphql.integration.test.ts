@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { HttpAdapterHost } from '@nestjs/core';
 import { GraphqlAwarePrismaClientExceptionFilter } from '../../../common/filters/graphql-aware-prisma-client-exception.filter';
-import { IssueLearningTestAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-test-authoring-ticket.use-case';
+import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
 import { ConfigService } from '@nestjs/config';
 import { CsrfOriginGuard } from '../../../common/guards/csrf-origin.guard';
 import { DomainExceptionFilter } from '../../../common/filters/domain-exception.filter';
@@ -38,6 +38,7 @@ import { CreateLearningTopicUseCase } from '../../application/use-cases/create-l
 import { GetLearningTopicDraftUseCase } from '../../application/use-cases/get-learning-topic-draft.use-case';
 import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-learning-topic-draft.use-case';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
+import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -86,8 +87,10 @@ describe('Learning GraphQL operations', () => {
     jest.fn();
   const copyTestToTopicExecute: jest.MockedFunction<CopyLearningTestToTopicUseCase['execute']> =
     jest.fn();
+  const publishTopicExecute: jest.MockedFunction<PublishLearningTopicUseCase['execute']> =
+    jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
-    IssueLearningTestAuthoringTicketUseCase['execute']
+    IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
   let accessToken: string;
   let tracker = 0;
@@ -112,7 +115,7 @@ describe('Learning GraphQL operations', () => {
         LearningTestResolver,
         LearningTopicResolver,
         {
-          provide: IssueLearningTestAuthoringTicketUseCase,
+          provide: IssueLearningAuthoringTicketUseCase,
           useValue: { execute: authoringTicketExecute },
         },
         LearningJsonScalar,
@@ -149,6 +152,7 @@ describe('Learning GraphQL operations', () => {
           provide: CopyLearningTestToTopicUseCase,
           useValue: { execute: copyTestToTopicExecute },
         },
+        { provide: PublishLearningTopicUseCase, useValue: { execute: publishTopicExecute } },
       ],
     }).compile();
 
@@ -452,6 +456,47 @@ describe('Learning GraphQL operations', () => {
       expectedTopicRevision: 5,
       operationId,
     });
+  });
+
+  it('should_publish_a_topic_with_the_authenticated_user_and_expected_revision', async () => {
+    publishTopicExecute.mockResolvedValue({ topicId: 'topic-4', versionNumber: 1 });
+
+    const response = await execute(
+      'mutation PublishTopic($topicId: ID!, $expectedRevision: Int!) { publishLearningTopic(topicId: $topicId, expectedRevision: $expectedRevision, ticket: "signed-ticket") { topicId versionNumber } }',
+      { topicId: 'topic-4', expectedRevision: 2 },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: { publishLearningTopic: { topicId: 'topic-4', versionNumber: 1 } },
+    });
+    expect(publishTopicExecute).toHaveBeenCalledWith({
+      topicId: 'topic-4',
+      expectedRevision: 2,
+      ticket: 'signed-ticket',
+      actorUserId: authenticatedUser.id,
+    });
+  });
+
+  it('should_issue_a_publication_ticket_for_the_authenticated_topic_owner', async () => {
+    authoringTicketExecute.mockReturnValue({ ticket: 'topic-ticket', admissionDeadline: 123 });
+
+    const response = await execute(
+      'mutation { issueLearningTopicPublicationTicket(topicId: "topic-5", expectedRevision: 7) { ticket admissionDeadline } }',
+    );
+
+    expect(response.payload).toMatchObject({
+      data: {
+        issueLearningTopicPublicationTicket: {
+          ticket: 'topic-ticket',
+          admissionDeadline: 123,
+        },
+      },
+    });
+    expect(authoringTicketExecute).toHaveBeenCalledWith(
+      { operationName: 'PUBLISH_TOPIC', topicId: 'topic-5', revision: 7 },
+      authenticatedUser.id,
+    );
   });
 
   it('should_require_authentication_to_copy_a_test_into_a_topic', async () => {

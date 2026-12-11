@@ -13,16 +13,12 @@ import type {
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { publishLearningTestContent } from '../../domain/tests/publish-learning-test-content';
 import {
-  learningQuestionMaxPoints,
-  learningTestMaxPoints,
-} from '../../domain/scoring/learning-test-max-points';
-import {
   readLearningAuthoringReceipt,
   writeLearningAuthoringReceipt,
 } from './learning-authoring-receipt';
 import { parseLearningPublicationReceiptOutcome } from './mappers/learning-receipt.persistence-mapper';
 import { toLearningTestDraftContentFromPersistence } from './mappers/learning-test-content.persistence-mapper';
-import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { createLearningTestVersion, nextVersionNumber } from './create-learning-test-version';
 
 @Injectable()
 export class PrismaLearningTestPublicationRepository implements LearningTestPublicationRepositoryPort {
@@ -146,49 +142,11 @@ export class PrismaLearningTestPublicationRepository implements LearningTestPubl
         orderBy: { versionNumber: 'desc' },
         select: { versionNumber: true },
       });
-      const versionNumber = (previousVersion?.versionNumber ?? 0) + 1;
-      const maxPoints = learningTestMaxPoints(publishedContent);
-
-      const version = await tx.learningTestVersion.create({
-        data: {
-          testId: input.testId,
-          versionNumber,
-          title: publishedContent.title,
-          description: publishedContent.description,
-          schemaVersion: publishedContent.schemaVersion,
-          scoringVersion: 1,
-          maxPoints,
-          groups: {
-            create: publishedContent.groups.map((group, position) => ({
-              groupKey: group.groupId,
-              position,
-              title: group.title,
-              instruction: structuredClone(group.instruction),
-              material: structuredClone(group.material),
-              questions: {
-                create: group.questions.map((question, questionPosition) => ({
-                  questionKey: question.questionId,
-                  position: questionPosition,
-                  kind: question.kind,
-                  prompt: structuredClone(question.prompt),
-                  configuration:
-                    question.kind === QUESTION_TYPE.SINGLE_CHOICE
-                      ? {
-                          options: question.options.map((option) => ({
-                            optionId: option.optionId,
-                            label: structuredClone(option.label),
-                          })),
-                        }
-                      : question.configuration,
-                  solution: question.solution,
-                  explanation: structuredClone(question.explanation),
-                  maxPoints: learningQuestionMaxPoints(question),
-                })),
-              },
-            })),
-          },
-        },
-        select: { id: true, versionNumber: true },
+      const versionNumber = nextVersionNumber(previousVersion);
+      const version = await createLearningTestVersion(tx, {
+        testId: input.testId,
+        versionNumber,
+        content: publishedContent,
       });
 
       await tx.learningTest.update({

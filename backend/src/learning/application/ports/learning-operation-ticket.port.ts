@@ -6,12 +6,23 @@ export const LEARNING_OPERATION_PRINCIPAL_KIND = {
 export type LearningOperationPrincipalKind =
   (typeof LEARNING_OPERATION_PRINCIPAL_KIND)[keyof typeof LEARNING_OPERATION_PRINCIPAL_KIND];
 
+export const LEARNING_OPERATION_NAME = {
+  OPEN_TEST: 'OPEN_TEST',
+  PUBLISH_TEST: 'PUBLISH_TEST',
+  PUBLISH_TOPIC: 'PUBLISH_TOPIC',
+  CHANGE_TEST_VISIBILITY: 'CHANGE_TEST_VISIBILITY',
+  SUBMIT_TEST: 'SUBMIT_TEST',
+} as const;
+
+export type LearningOperationName =
+  (typeof LEARNING_OPERATION_NAME)[keyof typeof LEARNING_OPERATION_NAME];
+
 export type LearningOperationTicketClaims = {
   readonly ticketVersion: 1;
   readonly keyVersion: string;
   readonly principalKind: LearningOperationPrincipalKind;
   readonly principalId: string;
-  readonly operationName: 'OPEN_TEST' | 'PUBLISH_TEST' | 'CHANGE_TEST_VISIBILITY' | 'SUBMIT_TEST';
+  readonly operationName: LearningOperationName;
   readonly resourceId: string;
   readonly nonce: string;
   readonly payloadHash: string;

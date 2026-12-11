@@ -112,4 +112,32 @@ describe('Learning media PostgreSQL adapter', () => {
       repository.findReadableOwned({ assetId, actorUserId: ownerId }),
     ).resolves.toBeNull();
   });
+
+  it('should_deny_owner_reads_when_a_published_topic_version_reference_is_restricted', async () => {
+    const assetId = await createUploadingAsset();
+    await repository.markReady(assetId);
+    const { topicId } = await topicCreationRepository.createOwnedTopic({ actorUserId: ownerId });
+    const topicVersion = await prisma.learningTopicVersion.create({
+      data: {
+        topicId,
+        versionNumber: 1,
+        materials: { schemaVersion: 1, type: 'doc', content: [] },
+      },
+      select: { id: true },
+    });
+    await prisma.learningMediaUse.create({ data: { assetId, topicVersionId: topicVersion.id } });
+    await expect(
+      repository.findReadableOwned({ assetId, actorUserId: ownerId }),
+    ).resolves.not.toBeNull();
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: { scope: 'TOPIC', topicId, reason: 'Learning media version access fixture' },
+    });
+    await prisma.learningTopicRestriction.create({
+      data: { caseId: moderationCase.id, topicId },
+    });
+
+    await expect(
+      repository.findReadableOwned({ assetId, actorUserId: ownerId }),
+    ).resolves.toBeNull();
+  });
 });

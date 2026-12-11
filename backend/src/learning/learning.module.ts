@@ -1,5 +1,5 @@
 import { LEARNING_MEDIA_TOKENS } from './application/ports/learning-media-tokens';
-import { IssueLearningTestAuthoringTicketUseCase } from './application/use-cases/issue-learning-test-authoring-ticket.use-case';
+import { IssueLearningAuthoringTicketUseCase } from './application/use-cases/issue-learning-authoring-ticket.use-case';
 import { Module } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
 import { AuthModule } from '../auth/auth.module';
@@ -41,6 +41,8 @@ import { PrismaLearningMediaCleanupRepository } from './infrastructure/persisten
 import { LearningMediaCleanupService } from './infrastructure/maintenance/learning-media-cleanup.service';
 import { PrismaLearningTopicExerciseCopyRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
 import { CopyLearningTestToTopicUseCase } from './application/use-cases/copy-learning-test-to-topic.use-case';
+import { PrismaLearningTopicPublicationRepository } from './infrastructure/persistence/prisma-learning-topic-publication.repository';
+import { PublishLearningTopicUseCase } from './application/use-cases/publish-learning-topic.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -51,6 +53,7 @@ import { CopyLearningTestToTopicUseCase } from './application/use-cases/copy-lea
     PrismaLearningTopicDraftReader,
     PrismaLearningTopicDraftRepository,
     PrismaLearningTopicExerciseCopyRepository,
+    PrismaLearningTopicPublicationRepository,
     PrismaLearningMediaRepository,
     PrismaLearningMediaCleanupRepository,
     LearningMediaStorageAdapter,
@@ -89,9 +92,9 @@ import { CopyLearningTestToTopicUseCase } from './application/use-cases/copy-lea
     LearningOperationTicketService,
     LearningJsonScalar,
     {
-      provide: IssueLearningTestAuthoringTicketUseCase,
+      provide: IssueLearningAuthoringTicketUseCase,
       useFactory: (tickets: LearningOperationTicketService) =>
-        new IssueLearningTestAuthoringTicketUseCase(tickets),
+        new IssueLearningAuthoringTicketUseCase(tickets),
       inject: [LearningOperationTicketService],
     },
     LearningTestResolver,
@@ -140,6 +143,14 @@ import { CopyLearningTestToTopicUseCase } from './application/use-cases/copy-lea
       useFactory: (repository: PrismaLearningTopicExerciseCopyRepository) =>
         new CopyLearningTestToTopicUseCase(repository),
       inject: [PrismaLearningTopicExerciseCopyRepository],
+    },
+    {
+      provide: PublishLearningTopicUseCase,
+      useFactory: (
+        repository: PrismaLearningTopicPublicationRepository,
+        tickets: LearningOperationTicketService,
+      ) => new PublishLearningTopicUseCase(repository, tickets),
+      inject: [PrismaLearningTopicPublicationRepository, LearningOperationTicketService],
     },
     {
       provide: CreateLearningTestUseCase,
