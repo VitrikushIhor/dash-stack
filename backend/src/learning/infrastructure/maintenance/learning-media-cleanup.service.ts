@@ -1,10 +1,14 @@
+import { inspect } from 'node:util';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_MEDIA_LIMITS } from '../../domain/topics/learning-media.types';
 import { LEARNING_MEDIA_TOKENS } from '../../application/ports/learning-media-tokens';
 import type { LearningMediaStoragePort } from '../../application/ports/learning-media-storage.port';
-import type { LearningMediaCleanupRepositoryPort } from '../../application/ports/learning-media-cleanup.repository.port';
+import type {
+  ClaimedLearningMediaForDeletion,
+  LearningMediaCleanupRepositoryPort,
+} from '../../application/ports/learning-media-cleanup.repository.port';
 
 function isPastCutoff(before: Date): boolean {
   const cutoff = before.getTime();
@@ -48,22 +52,13 @@ export class LearningMediaCleanupService {
     this.validateBatch(before, limit);
     const claimedAt = new Date();
     const assets = await this.repository.claimExpiredUnreferenced(before, claimedAt, limit);
-    const failures: unknown[] = [];
-    let deleted = 0;
-
-    for (const asset of assets) {
-      try {
-        await this.storage.delete(asset.storageKey);
-        await this.repository.deleteClaimed(asset.id, claimedAt);
-        deleted += 1;
-      } catch (error: unknown) {
-        failures.push(error);
-        this.logger.error(
-          `Failed to remove expired Learning media asset ${asset.id}`,
-          error instanceof Error ? error.stack : String(error),
-        );
-      }
-    }
+    const outcomes = await Promise.allSettled(
+      assets.map((asset) => this.removeAsset(asset, claimedAt)),
+    );
+    const failures = outcomes
+      .filter((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')
+      .map((outcome) => outcome.reason as unknown);
+    const deleted = assets.length - failures.length;
 
     if (failures.length > 0) {
       throw new LearningMediaCleanupFailure(assets.length, deleted, failures.length, failures);
@@ -73,6 +68,22 @@ export class LearningMediaCleanupService {
       `Expired Learning media cleanup: attempted=${assets.length} deleted=${deleted}`,
     );
     return { attempted: assets.length, deleted };
+  }
+
+  private async removeAsset(
+    asset: ClaimedLearningMediaForDeletion,
+    claimedAt: Date,
+  ): Promise<void> {
+    try {
+      await this.storage.delete(asset.storageKey);
+      await this.repository.deleteClaimed(asset.id, claimedAt);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Failed to remove expired Learning media asset ${asset.id}`,
+        inspect(error),
+      );
+      throw error;
+    }
   }
 
   private validateBatch(before: Date, limit: number): void {
