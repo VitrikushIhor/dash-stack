@@ -26,4 +26,9 @@ export type LearningAnswer =
           }
       >
     }
+  | {
+      questionId: string
+      kind: typeof QUESTION_KIND.MATCHING
+      pairs: Array<{ leftId: string; rightId: string }>
+    }
   | { questionId: string; kind: typeof QUESTION_KIND.TEXT; text: string }

@@ -14,6 +14,7 @@ import {
   type LearningPlayerContent,
   type LearningResult,
   documentFromText,
+  textFromDocument,
 } from '../model/learning-content'
 import {
   isLearningOperationTerminal,
@@ -194,6 +195,50 @@ function createMultipleChoiceResult(
         earnedPoints: isCorrect ? 1 : 0,
         maxPoints: 1,
         explanation: null,
+      },
+    ],
+  }
+}
+
+function createMatchingContent(): LearningPlayerContent {
+  const group = playerContent.groups[0]
+  const sourceQuestion = group?.questions[0]
+  if (!group || sourceQuestion?.kind !== 'SINGLE_CHOICE')
+    throw new Error('Expected a single-choice fixture question')
+  return {
+    ...playerContent,
+    groups: [
+      {
+        ...group,
+        questions: [
+          {
+            questionId: 'question-matching',
+            kind: 'MATCHING',
+            prompt: sourceQuestion.prompt,
+            configuration: {
+              left: [
+                {
+                  elementId: 'left-cat',
+                  label: sourceQuestion.options[0]!.label,
+                },
+                {
+                  elementId: 'left-dog',
+                  label: sourceQuestion.options[1]!.label,
+                },
+              ],
+              right: [
+                {
+                  elementId: 'right-cat',
+                  label: sourceQuestion.options[0]!.label,
+                },
+                {
+                  elementId: 'right-dog',
+                  label: sourceQuestion.options[1]!.label,
+                },
+              ],
+            },
+          },
+        ],
       },
     ],
   }
@@ -485,6 +530,258 @@ describe('LearningPlayer', () => {
       screen.getByText(/Your answer: north\s+south · Correct/u)
     ).toBeInTheDocument()
     expect(textAnswer).toHaveValue('north\nsouth')
+  })
+
+  it('should_submit_matching_pairs_in_left_author_order_and_show_correct_matches', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    const content = createMatchingContent()
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content,
+    })
+    const matchingResult: LearningResult = {
+      ...submittedResult,
+      content,
+      score: { earnedPoints: 1, maxPoints: 2, percentage: 50 },
+      questions: [
+        {
+          questionId: 'question-matching',
+          kind: 'MATCHING',
+          pairs: [
+            {
+              leftId: 'left-cat',
+              selectedRightId: 'right-dog',
+              correctRightId: 'right-cat',
+              isCorrect: false,
+              earnedPoints: 0,
+              maxPoints: 1,
+            },
+            {
+              leftId: 'left-dog',
+              selectedRightId: 'right-cat',
+              correctRightId: 'right-dog',
+              isCorrect: true,
+              earnedPoints: 1,
+              maxPoints: 1,
+            },
+          ],
+          earnedPoints: 1,
+          maxPoints: 2,
+          explanation: null,
+        },
+      ],
+    }
+    mocks.submitTest
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValueOnce(matchingResult)
+    renderPlayer()
+    expect(await screen.findByText(/Choose one/u)).toBeInTheDocument()
+
+    const servedQuestion = content.groups[0]!.questions[0]!
+    const expectedChoiceOrder = (
+      servedQuestion.kind === 'MATCHING'
+        ? servedQuestion.configuration.right
+        : []
+    ).map((element) => textFromDocument(element.label))
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 1',
+      })
+    )
+    const initialChoiceOrder = screen
+      .getAllByRole('option')
+      .filter((option) => option.textContent !== 'Unanswered')
+      .map((option) => option.textContent)
+    expect(initialChoiceOrder).toEqual(expectedChoiceOrder)
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
+
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 1',
+      })
+    )
+    fireEvent.click(await screen.findByRole('option', { name: 'Second' }))
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 1',
+      })
+    )
+    expect(
+      screen
+        .getAllByRole('option')
+        .filter((option) => option.textContent !== 'Unanswered')
+        .map((option) => option.textContent)
+    ).toEqual(initialChoiceOrder)
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 2 in question 1',
+      })
+    )
+    expect(
+      await screen.findByRole('option', { name: 'Second' })
+    ).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(await screen.findByRole('option', { name: 'First' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    await screen.findByText('Connection lost')
+    const answers: LearningAnswer[] = [
+      {
+        questionId: 'question-matching',
+        kind: 'MATCHING',
+        pairs: [
+          { leftId: 'left-cat', rightId: 'right-dog' },
+          { leftId: 'left-dog', rightId: 'right-cat' },
+        ],
+      },
+    ]
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledWith(
+      'opening-1',
+      answers
+    )
+    expect(mocks.submitTest).toHaveBeenNthCalledWith(
+      1,
+      'opening-1',
+      'submission-ticket',
+      answers,
+      'guest-opening-capability'
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same submission' })
+    )
+    expect(await screen.findByText('1 / 2 points')).toBeInTheDocument()
+    expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
+    expect(mocks.submitTest.mock.calls[1]).toEqual(
+      mocks.submitTest.mock.calls[0]
+    )
+    expect(screen.getByText('First → Second · Incorrect')).toBeInTheDocument()
+    expect(screen.getByText('Second → First · Correct')).toBeInTheDocument()
+    expect(screen.getByText('Correct match: First')).toBeInTheDocument()
+    expect(screen.getByText('Correct match: Second')).toBeInTheDocument()
+  })
+
+  it('should_render_gaps_and_matching_questions_in_the_same_player', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    const matchingContent = createMatchingContent()
+    const group = matchingContent.groups[0]
+    const matchingQuestion = group?.questions[0]
+    if (!group || matchingQuestion?.kind !== 'MATCHING')
+      throw new Error('Expected a matching player question')
+    const content: LearningPlayerContent = {
+      ...matchingContent,
+      groups: [
+        {
+          ...group,
+          questions: [
+            {
+              questionId: 'question-gap',
+              kind: 'GAPS',
+              prompt: {
+                schemaVersion: 1,
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [
+                      { type: 'text', text: 'I ' },
+                      { type: 'gap', gapId: 'gap-1' },
+                      { type: 'text', text: ' can.' },
+                    ],
+                  },
+                ],
+              },
+              configuration: {
+                gaps: [{ gapId: 'gap-1', mode: 'TEXT' }],
+              },
+            },
+            matchingQuestion,
+          ],
+        },
+      ],
+    }
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content,
+    })
+
+    renderPlayer()
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Answer for gap 1 in question 1',
+      })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 2',
+      })
+    ).toBeInTheDocument()
+  })
+
+  it('should_allow_a_right_element_that_matches_the_preferred_placeholder', async () => {
+    const source = createMatchingContent()
+    const question = source.groups[0]?.questions[0]
+    if (question?.kind !== 'MATCHING')
+      throw new Error('Expected a matching player question')
+    const rightElement = question.configuration.right[0]
+    if (!rightElement) throw new Error('Expected a right matching element')
+    const content: LearningPlayerContent = {
+      ...source,
+      groups: [
+        {
+          ...source.groups[0]!,
+          questions: [
+            {
+              ...question,
+              configuration: {
+                ...question.configuration,
+                right: [
+                  { ...rightElement, elementId: '__unanswered__' },
+                  question.configuration.right[1]!,
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    }
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content,
+    })
+    renderPlayer()
+    expect(await screen.findByText(/Choose one/u)).toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 1',
+      })
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'First' }))
+
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Match for left item 1 in question 1',
+      })
+    ).toHaveTextContent('First')
   })
 
   it('should_submit_skipped_text_with_an_empty_string_and_keep_ticket_retry_identical', async () => {

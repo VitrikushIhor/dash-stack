@@ -3,6 +3,7 @@ import {
   CHOICE_OPTION_LIMITS,
   GAP_LIMITS,
   GAP_MODE,
+  MATCHING_LIMITS,
   QUESTION_KIND,
 } from './learning-question-constants'
 import {
@@ -225,6 +226,82 @@ const gapsQuestionSchema = z
   })
   .strict()
 
+const matchingElementSchema = z
+  .object({ elementId: z.string().min(1), label: documentSchema })
+  .strict()
+const matchingElementsSchema = z
+  .array(matchingElementSchema)
+  .max(MATCHING_LIMITS.MAX_PAIRS)
+const matchingPairSchema = z
+  .object({ leftId: z.string().min(1), rightId: z.string().min(1) })
+  .strict()
+const matchingQuestionSchema = z
+  .object({
+    questionId: z.string().min(1),
+    kind: z.literal(QUESTION_KIND.MATCHING),
+    prompt: documentSchema,
+    configuration: z
+      .object({ left: matchingElementsSchema, right: matchingElementsSchema })
+      .strict(),
+    solution: z
+      .object({
+        pairs: z.array(matchingPairSchema).max(MATCHING_LIMITS.MAX_PAIRS),
+      })
+      .strict(),
+    explanation: documentSchema,
+  })
+  .strict()
+  .superRefine((question, context) => addMatchingDraftIssues(question, context))
+
+type MatchingElement = z.infer<typeof matchingElementSchema>
+
+function elementIdsOf(elements: readonly MatchingElement[]): string[] {
+  return elements.map(({ elementId }) => elementId)
+}
+
+function sharesElementIds(
+  left: readonly MatchingElement[],
+  right: readonly MatchingElement[]
+): boolean {
+  const rightIds = new Set(elementIdsOf(right))
+  return left.some(({ elementId }) => rightIds.has(elementId))
+}
+
+function addMatchingDraftIssues(
+  question: z.infer<typeof matchingQuestionSchema>,
+  context: z.RefinementCtx
+): void {
+  const { left, right } = question.configuration
+  const leftIds = elementIdsOf(left)
+  const rightIds = elementIdsOf(right)
+  if (!hasUniqueValues(leftIds) || !hasUniqueValues(rightIds))
+    context.addIssue({
+      code: 'custom',
+      path: ['configuration'],
+      message: 'Matching element IDs must be unique within each side.',
+    })
+  if (sharesElementIds(left, right))
+    context.addIssue({
+      code: 'custom',
+      path: ['configuration'],
+      message: 'Matching element IDs must be unique across both sides.',
+    })
+  const { pairs } = question.solution
+  const referencesKnownElements = pairs.every(
+    (pair) => leftIds.includes(pair.leftId) && rightIds.includes(pair.rightId)
+  )
+  const isOneToOne =
+    hasUniqueValues(pairs.map(({ leftId }) => leftId)) &&
+    hasUniqueValues(pairs.map(({ rightId }) => rightId))
+  if (!referencesKnownElements || !isOneToOne)
+    context.addIssue({
+      code: 'custom',
+      path: ['solution', 'pairs'],
+      message:
+        'Matching assignments must reference existing, unassigned elements.',
+    })
+}
+
 const gapsPlayerDefinitionSchema = z.discriminatedUnion('mode', [
   textGapDefinitionSchema,
   z
@@ -260,11 +337,48 @@ const gapsPlayerQuestionSchema = z
     }
   })
 
+const matchingPlayerElementsSchema = z
+  .array(matchingElementSchema)
+  .min(MATCHING_LIMITS.MIN_PAIRS)
+  .max(MATCHING_LIMITS.MAX_PAIRS)
+  .refine((elements) => hasUniqueValues(elementIdsOf(elements)), {
+    message: 'Element IDs must be unique.',
+  })
+const matchingPlayerQuestionSchema = z
+  .object({
+    questionId: z.string(),
+    kind: z.literal(QUESTION_KIND.MATCHING),
+    prompt: documentSchema,
+    configuration: z
+      .object({
+        left: matchingPlayerElementsSchema,
+        right: matchingPlayerElementsSchema,
+      })
+      .strict(),
+  })
+  .strict()
+  .superRefine((question, context) => {
+    const { left, right } = question.configuration
+    if (sharesElementIds(left, right))
+      context.addIssue({
+        code: 'custom',
+        path: ['configuration'],
+        message: 'Matching element IDs must be unique across both sides.',
+      })
+    if (left.length !== right.length)
+      context.addIssue({
+        code: 'custom',
+        path: ['configuration', 'right'],
+        message: 'Matching sides must contain the same number of elements.',
+      })
+  })
+
 export const learningQuestionSchema = z.discriminatedUnion('kind', [
   singleChoiceQuestionSchema,
   multipleChoiceQuestionSchema,
   textQuestionSchema,
   gapsQuestionSchema,
+  matchingQuestionSchema,
 ])
 
 export const learningGroupSchema = z
@@ -369,44 +483,38 @@ export const learningDraftSchema = z
       })
     }
     for (const question of questions) {
-      if (question.kind === QUESTION_KIND.TEXT) continue
-      if (question.kind === QUESTION_KIND.GAPS) {
+      const issue = choiceDraftIssue(question)
+      if (issue) context.addIssue({ code: 'custom', message: issue })
+      if (question.kind === QUESTION_KIND.GAPS)
         addGapsDraftIssues(question, context)
-        continue
-      }
-      if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
-        const options = question.configuration.options
-        const optionIds = new Set(options.map((option) => option.optionId))
-        if (
-          optionIds.size !== options.length ||
-          new Set(question.solution.correctOptionIds).size !==
-            question.solution.correctOptionIds.length ||
-          question.solution.correctOptionIds.some((id) => !optionIds.has(id))
-        ) {
-          context.addIssue({
-            code: 'custom',
-            message:
-              'Options and correct option IDs must be unique and solutions must reference existing options.',
-          })
-        }
-        continue
-      }
-      const optionIds = new Set(
-        question.options.map((option) => option.optionId)
-      )
-      if (
-        optionIds.size !== question.options.length ||
-        (question.solution.correctOptionId !== null &&
-          !optionIds.has(question.solution.correctOptionId))
-      ) {
-        context.addIssue({
-          code: 'custom',
-          message:
-            'Options must have unique IDs and the solution must reference an existing option.',
-        })
-      }
     }
   })
+
+type DraftQuestion = z.infer<typeof learningQuestionSchema>
+
+function choiceDraftIssue(question: DraftQuestion): string | null {
+  if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
+    const { options } = question.configuration
+    const { correctOptionIds } = question.solution
+    const optionIds = new Set(options.map(({ optionId }) => optionId))
+    const isConsistent =
+      optionIds.size === options.length &&
+      hasUniqueValues(correctOptionIds) &&
+      correctOptionIds.every((id) => optionIds.has(id))
+    return isConsistent
+      ? null
+      : 'Options and correct option IDs must be unique and solutions must reference existing options.'
+  }
+  if (question.kind !== QUESTION_KIND.SINGLE_CHOICE) return null
+  const optionIds = new Set(question.options.map(({ optionId }) => optionId))
+  const { correctOptionId } = question.solution
+  const isConsistent =
+    optionIds.size === question.options.length &&
+    (correctOptionId === null || optionIds.has(correctOptionId))
+  return isConsistent
+    ? null
+    : 'Options must have unique IDs and the solution must reference an existing option.'
+}
 
 export type LearningDraft = z.infer<typeof learningDraftSchema>
 export type LearningGroup = z.infer<typeof learningGroupSchema>
@@ -450,6 +558,7 @@ export const playerContentSchema = z
                 })
                 .strict(),
               gapsPlayerQuestionSchema,
+              matchingPlayerQuestionSchema,
             ])
           ),
         })
@@ -470,7 +579,7 @@ export const playerContentSchema = z
     }
   })
 
-const gapResultPointsSchema = {
+const resultPointsSchema = {
   isCorrect: z.boolean(),
   earnedPoints: z.union([z.literal(0), z.literal(1)]),
   maxPoints: z.literal(1),
@@ -485,7 +594,7 @@ const gapResultSchema = z.discriminatedUnion('mode', [
         .array(textAlternativeSchema)
         .min(1)
         .max(MAX_TEXT_ANSWER_ALTERNATIVES),
-      ...gapResultPointsSchema,
+      ...resultPointsSchema,
     })
     .strict(),
   z
@@ -494,7 +603,7 @@ const gapResultSchema = z.discriminatedUnion('mode', [
       mode: z.literal(GAP_MODE.SELECT),
       selectedOptionId: z.string().nullable(),
       correctOptionId: z.string(),
-      ...gapResultPointsSchema,
+      ...resultPointsSchema,
     })
     .strict(),
 ])
@@ -542,10 +651,7 @@ function gapsResultMatchesQuestion(
   const definitions = new Map(
     question.configuration.gaps.map((gap) => [gap.gapId, gap] as const)
   )
-  const earnedPoints = answer.gaps.reduce(
-    (total, gap) => total + gap.earnedPoints,
-    0
-  )
+  const earnedPoints = sumEarnedPoints(answer.gaps)
   return (
     answer.gaps.length === definitions.size &&
     hasUniqueValues(answer.gaps.map(({ gapId }) => gapId)) &&
@@ -554,6 +660,80 @@ function gapsResultMatchesQuestion(
     answer.gaps.every((gap) =>
       gapResultMatches(gap, definitions.get(gap.gapId))
     )
+  )
+}
+
+const matchingResultSchema = z
+  .object({
+    questionId: z.string(),
+    kind: z.literal(QUESTION_KIND.MATCHING),
+    pairs: z.array(
+      z
+        .object({
+          leftId: z.string(),
+          selectedRightId: z.string().nullable(),
+          correctRightId: z.string(),
+          ...resultPointsSchema,
+        })
+        .strict()
+    ),
+    earnedPoints: z.number().int().nonnegative(),
+    maxPoints: z.number().int().positive(),
+    explanation: documentSchema.nullable(),
+  })
+  .strict()
+
+type MatchingPlayerQuestion = z.infer<typeof matchingPlayerQuestionSchema>
+type MatchingResult = z.infer<typeof matchingResultSchema>
+type MatchingPairResult = MatchingResult['pairs'][number]
+
+function sumEarnedPoints(items: readonly { earnedPoints: number }[]): number {
+  return items.reduce((total, item) => total + item.earnedPoints, 0)
+}
+
+function matchingPairResultMatches(
+  pair: MatchingPairResult,
+  leftIds: ReadonlySet<string>,
+  rightIds: ReadonlySet<string>
+): boolean {
+  const selectedIsKnown =
+    pair.selectedRightId === null || rightIds.has(pair.selectedRightId)
+  const isCorrect = pair.selectedRightId === pair.correctRightId
+  return (
+    leftIds.has(pair.leftId) &&
+    rightIds.has(pair.correctRightId) &&
+    selectedIsKnown &&
+    pair.isCorrect === isCorrect &&
+    pair.isCorrect === (pair.earnedPoints === 1)
+  )
+}
+
+function matchingResultMatchesQuestion(
+  answer: MatchingResult,
+  question: MatchingPlayerQuestion
+): boolean {
+  const leftIds = new Set(elementIdsOf(question.configuration.left))
+  const rightIds = new Set(elementIdsOf(question.configuration.right))
+  const { pairs } = answer
+  const selectedRightIds = pairs.flatMap(({ selectedRightId }) =>
+    selectedRightId === null ? [] : [selectedRightId]
+  )
+  const correctRightIds = pairs.map(({ correctRightId }) => correctRightId)
+  const hasOneResultPerLeftItem =
+    pairs.length === leftIds.size &&
+    hasUniqueValues(pairs.map(({ leftId }) => leftId))
+  const exposesEachTargetOnce =
+    correctRightIds.length === rightIds.size &&
+    hasUniqueValues(correctRightIds) &&
+    hasUniqueValues(selectedRightIds)
+  const pointsAddUp =
+    answer.earnedPoints === sumEarnedPoints(pairs) &&
+    answer.maxPoints === pairs.length
+  return (
+    hasOneResultPerLeftItem &&
+    exposesEachTargetOnce &&
+    pointsAddUp &&
+    pairs.every((pair) => matchingPairResultMatches(pair, leftIds, rightIds))
   )
 }
 
@@ -613,6 +793,7 @@ export const learningResultSchema = z
           })
           .strict(),
         gapsResultSchema,
+        matchingResultSchema,
       ])
     ),
   })
@@ -647,6 +828,19 @@ export const learningResultSchema = z
       }
       resultsByQuestionId.set(answer.questionId, answer)
 
+      if (
+        answer.kind === QUESTION_KIND.MATCHING &&
+        question?.kind === QUESTION_KIND.MATCHING
+      ) {
+        if (!matchingResultMatchesQuestion(answer, question))
+          context.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'pairs'],
+            message:
+              'Matching result IDs, assignments and points must match the player question.',
+          })
+        return
+      }
       if (
         answer.kind === QUESTION_KIND.GAPS &&
         question?.kind === QUESTION_KIND.GAPS

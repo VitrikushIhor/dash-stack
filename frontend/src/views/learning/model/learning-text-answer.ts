@@ -33,7 +33,7 @@ export function hasAnswerValue(
   return Object.hasOwn(answers, questionId)
 }
 
-export function readGapAnswerValues(
+export function readAnswerMap(
   answers: Readonly<Record<string, LearningAnswerValue>>,
   questionId: string
 ): Readonly<Record<string, string>> {

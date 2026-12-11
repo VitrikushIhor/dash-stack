@@ -21,8 +21,8 @@ import {
   countTextAnswerGraphemes,
   hasAnswerValue,
   isPersistableTextAnswer,
+  readAnswerMap,
   readAnswerValue,
-  readGapAnswerValues,
 } from './learning-text-answer'
 import type { OpenedLearningTest } from './use-learning-opening'
 
@@ -56,7 +56,7 @@ function typedAnswersOf(
       },
     ]
   if (question.kind !== QUESTION_KIND.GAPS) return []
-  const gapAnswers = readGapAnswerValues(answers, question.questionId)
+  const gapAnswers = readAnswerMap(answers, question.questionId)
   return question.configuration.gaps
     .filter((gap) => gap.mode === GAP_MODE.TEXT)
     .map((gap) => ({
@@ -77,7 +77,7 @@ function gapsAnswerOf(
   question: PlayerGapsQuestion,
   answers: AnswerValues
 ): LearningAnswer {
-  const gapAnswers = readGapAnswerValues(answers, question.questionId)
+  const gapAnswers = readAnswerMap(answers, question.questionId)
   return {
     questionId: question.questionId,
     kind: QUESTION_KIND.GAPS,
@@ -94,6 +94,21 @@ function gapsAnswerOf(
             selectedOptionId: gapAnswers[gap.gapId] ?? null,
           }
     ),
+  }
+}
+
+function matchingAnswerOf(
+  question: Extract<PlayerQuestion, { kind: typeof QUESTION_KIND.MATCHING }>,
+  answers: AnswerValues
+): LearningAnswer {
+  const selectedRightIds = readAnswerMap(answers, question.questionId)
+  return {
+    questionId: question.questionId,
+    kind: QUESTION_KIND.MATCHING,
+    pairs: question.configuration.left.flatMap(({ elementId }) => {
+      const rightId = selectedRightIds[elementId]
+      return rightId ? [{ leftId: elementId, rightId }] : []
+    }),
   }
 }
 
@@ -182,6 +197,8 @@ export function useLearningSubmission({
           }
         if (question.kind === QUESTION_KIND.GAPS)
           return gapsAnswerOf(question, answers)
+        if (question.kind === QUESTION_KIND.MATCHING)
+          return matchingAnswerOf(question, answers)
         return {
           questionId: question.questionId,
           kind: QUESTION_KIND.SINGLE_CHOICE,

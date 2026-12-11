@@ -398,6 +398,33 @@ export function createEmptyGapsQuestion(): Extract<
   }
 }
 
+type MatchingQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.MATCHING }
+>
+
+export function createEmptyMatchingElement() {
+  return { elementId: crypto.randomUUID(), label: emptyDocument() }
+}
+
+export function createEmptyMatchingConfiguration(): MatchingQuestion['configuration'] {
+  return {
+    left: [createEmptyMatchingElement(), createEmptyMatchingElement()],
+    right: [createEmptyMatchingElement(), createEmptyMatchingElement()],
+  }
+}
+
+export function createEmptyMatchingQuestion(): MatchingQuestion {
+  return {
+    questionId: crypto.randomUUID(),
+    kind: QUESTION_KIND.MATCHING,
+    prompt: emptyDocument(),
+    configuration: createEmptyMatchingConfiguration(),
+    solution: { pairs: [] },
+    explanation: emptyDocument(),
+  }
+}
+
 export function createEmptyGroup(): LearningGroup {
   return {
     groupId: crypto.randomUUID(),
@@ -448,6 +475,8 @@ export function duplicateQuestion(
   }
   if (question.kind === QUESTION_KIND.GAPS)
     return duplicateGapsQuestion(question)
+  if (question.kind === QUESTION_KIND.MATCHING)
+    return duplicateMatchingQuestion(question)
   const optionIds = new Map(
     question.options.map(
       (option) => [option.optionId, crypto.randomUUID()] as const
@@ -563,6 +592,36 @@ function duplicateGapSolution(
         ? null
         : (optionIds.get(gapOptionKey(solution.gapId, correctOptionId)) ??
           null),
+  }
+}
+
+function duplicateMatchingQuestion(
+  question: MatchingQuestion
+): MatchingQuestion {
+  const newIds = new Map(
+    [...question.configuration.left, ...question.configuration.right].map(
+      ({ elementId }) => [elementId, crypto.randomUUID()] as const
+    )
+  )
+  const remap = (elements: MatchingQuestion['configuration']['left']) =>
+    elements.map((element) => ({
+      ...structuredClone(element),
+      elementId: newIds.get(element.elementId) ?? crypto.randomUUID(),
+    }))
+  return {
+    ...structuredClone(question),
+    questionId: crypto.randomUUID(),
+    configuration: {
+      left: remap(question.configuration.left),
+      right: remap(question.configuration.right),
+    },
+    solution: {
+      pairs: question.solution.pairs.flatMap((pair) => {
+        const leftId = newIds.get(pair.leftId)
+        const rightId = newIds.get(pair.rightId)
+        return leftId && rightId ? [{ leftId, rightId }] : []
+      }),
+    },
   }
 }
 

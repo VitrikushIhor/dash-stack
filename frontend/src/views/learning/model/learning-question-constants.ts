@@ -3,6 +3,7 @@ export const QUESTION_KIND = {
   MULTIPLE_CHOICE: 'MULTIPLE_CHOICE',
   TEXT: 'TEXT',
   GAPS: 'GAPS',
+  MATCHING: 'MATCHING',
 } as const
 
 export const GAP_MODE = {
@@ -25,3 +26,15 @@ export const LEARNING_TEXT_LIMITS = {
   EXPLANATION_GRAPHEMES: 10_000,
   OPTION_GRAPHEMES: 1_000,
 } as const
+
+export const MATCHING_LIMITS = {
+  MIN_PAIRS: 2,
+  MAX_PAIRS: 20,
+} as const
+
+export const MATCHING_SIDE = {
+  LEFT: 'left',
+  RIGHT: 'right',
+} as const
+
+export const MATCHING_DEFAULT_PROMPT = 'Match the pairs'

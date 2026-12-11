@@ -4,7 +4,11 @@ import {
   renderGapPrompt,
   textFromDocument,
 } from '../model/learning-content'
-import { GAP_MODE, QUESTION_KIND } from '../model/learning-question-constants'
+import {
+  GAP_MODE,
+  MATCHING_DEFAULT_PROMPT,
+  QUESTION_KIND,
+} from '../model/learning-question-constants'
 
 export function LearningTestResult({ result }: { result: LearningResult }) {
   const percentage = result.score.percentage
@@ -55,9 +59,7 @@ export function LearningTestResult({ result }: { result: LearningResult }) {
               >
                 <h4 className='font-medium whitespace-pre-wrap'>
                   {questionNumbers.get(question.questionId)}.{' '}
-                  {question.kind === QUESTION_KIND.GAPS
-                    ? renderGapPrompt(question.prompt)
-                    : textFromDocument(question.prompt)}
+                  {resultPromptText(question)}
                 </h4>
                 <QuestionAnswerResult question={question} answer={answer} />
                 {answer?.explanation &&
@@ -150,7 +152,60 @@ function QuestionAnswerResult({
   )
     return <GapAnswerResults question={question} answer={answer} />
 
+  if (
+    question.kind === QUESTION_KIND.MATCHING &&
+    answer?.kind === QUESTION_KIND.MATCHING
+  )
+    return <MatchingAnswerResults question={question} answer={answer} />
+
   return <p className='text-destructive'>Answer result unavailable.</p>
+}
+
+function resultPromptText(question: ResultQuestion): string {
+  if (question.kind === QUESTION_KIND.GAPS)
+    return renderGapPrompt(question.prompt)
+  const text = textFromDocument(question.prompt)
+  return question.kind === QUESTION_KIND.MATCHING && !text
+    ? MATCHING_DEFAULT_PROMPT
+    : text
+}
+
+function MatchingAnswerResults({
+  question,
+  answer,
+}: {
+  question: Extract<ResultQuestion, { kind: typeof QUESTION_KIND.MATCHING }>
+  answer: Extract<QuestionResult, { kind: typeof QUESTION_KIND.MATCHING }>
+}) {
+  const pairsByLeftId = new Map(answer.pairs.map((pair) => [pair.leftId, pair]))
+  const rightLabelOf = (elementId: string | null) =>
+    question.configuration.right.find(
+      (element) => element.elementId === elementId
+    )?.label
+  return (
+    <div className='space-y-3'>
+      {question.configuration.left.map((leftElement) => {
+        const pair = pairsByLeftId.get(leftElement.elementId)
+        if (!pair) return null
+        return (
+          <div key={pair.leftId} className='border-l-2 pl-3'>
+            <AnswerLines
+              isCorrect={pair.isCorrect}
+              answerLabel={textFromDocument(leftElement.label)}
+              separator=' →'
+              answerText={
+                joinLabels([rightLabelOf(pair.selectedRightId)]) || 'No answer'
+              }
+              correctLabel='Correct match'
+              correctText={
+                joinLabels([rightLabelOf(pair.correctRightId)]) || 'Unavailable'
+              }
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 type GapsResultQuestion = Extract<
@@ -218,8 +273,10 @@ function AnswerLines({
   answerText,
   correctLabel,
   correctText,
+  separator = ':',
 }: {
   isCorrect: boolean
+  separator?: string
   answerLabel: string
   answerText: string
   correctLabel: string
@@ -234,7 +291,8 @@ function AnswerLines({
             : 'text-destructive whitespace-pre-wrap'
         }
       >
-        {answerLabel}: {answerText} · {isCorrect ? 'Correct' : 'Incorrect'}
+        {answerLabel}
+        {separator} {answerText} · {isCorrect ? 'Correct' : 'Incorrect'}
       </p>
       <p className='whitespace-pre-wrap'>
         {correctLabel}: {correctText}

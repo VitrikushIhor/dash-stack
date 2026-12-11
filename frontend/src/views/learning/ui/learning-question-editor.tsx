@@ -22,6 +22,7 @@ import {
 } from '../model/learning-question-editing'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { GapsQuestionFields } from './learning-question-editor-fields/gaps-question-fields'
+import { MatchingQuestionFields } from './learning-question-editor-fields/matching-question-fields'
 import { MultipleChoiceQuestionFields } from './learning-question-editor-fields/multiple-choice-question-fields'
 import { SingleChoiceQuestionFields } from './learning-question-editor-fields/single-choice-question-fields'
 import { TextQuestionFields } from './learning-question-editor-fields/text-question-fields'
@@ -139,6 +140,9 @@ export function LearningQuestionEditor({
               <SelectItem value={QUESTION_KIND.GAPS}>
                 Fill in the gaps
               </SelectItem>
+              <SelectItem value={QUESTION_KIND.MATCHING}>
+                Matching pairs
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -218,6 +222,8 @@ function QuestionFields({
       )
     case QUESTION_KIND.GAPS:
       return <GapsQuestionFields question={question} onChange={onChange} />
+    case QUESTION_KIND.MATCHING:
+      return <MatchingQuestionFields question={question} onChange={onChange} />
     case QUESTION_KIND.TEXT:
       return <TextQuestionFields question={question} onChange={onChange} />
   }

@@ -114,4 +114,59 @@ describe('LearningTestResult', () => {
 
     expect(screen.getByText(/Gap 1: No answer · Incorrect/u)).toBeTruthy()
   })
+
+  it('should_render_gaps_and_matching_results_together', () => {
+    const mixedResult: LearningResult = {
+      ...result,
+      score: { earnedPoints: 2, maxPoints: 2, percentage: 100 },
+      content: {
+        ...result.content,
+        groups: result.content.groups.map((group) => ({
+          ...group,
+          questions: [
+            ...group.questions,
+            {
+              questionId: 'question-matching',
+              kind: 'MATCHING',
+              prompt: document,
+              configuration: {
+                left: [
+                  { elementId: 'left-1', label: documentFromText('Left') },
+                ],
+                right: [
+                  { elementId: 'right-1', label: documentFromText('Right') },
+                ],
+              },
+            },
+          ],
+        })),
+      },
+      questions: [
+        ...result.questions,
+        {
+          questionId: 'question-matching',
+          kind: 'MATCHING',
+          pairs: [
+            {
+              leftId: 'left-1',
+              selectedRightId: 'right-1',
+              correctRightId: 'right-1',
+              isCorrect: true,
+              earnedPoints: 1,
+              maxPoints: 1,
+            },
+          ],
+          earnedPoints: 1,
+          maxPoints: 1,
+          explanation: null,
+        },
+      ],
+    }
+
+    render(<LearningTestResult result={mixedResult} />)
+
+    const questionHeadings = screen.getAllByRole('heading', { level: 4 })
+    expect(questionHeadings[0]?.textContent).toContain('- I [Gap 1] can.')
+    expect(questionHeadings[1]?.textContent).toContain('Match the pairs')
+  })
 })

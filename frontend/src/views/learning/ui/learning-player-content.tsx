@@ -16,14 +16,19 @@ import {
   type LearningPlayerContent as PlayerContentModel,
   textFromDocument,
 } from '../model/learning-content'
-import { GAP_MODE, QUESTION_KIND } from '../model/learning-question-constants'
+import {
+  GAP_MODE,
+  MATCHING_DEFAULT_PROMPT,
+  QUESTION_KIND,
+} from '../model/learning-question-constants'
 import {
   MAX_TEXT_ANSWER_GRAPHEMES,
   countTextAnswerGraphemes,
   isPersistableTextAnswer,
+  readAnswerMap,
   readAnswerValue,
-  readGapAnswerValues,
 } from '../model/learning-text-answer'
+import { createPlaceholderValue } from '../model/select-placeholder-value'
 
 export function LearningPlayerContent({
   content,
@@ -112,7 +117,7 @@ function PlayerQuestionFieldset({
         />
       ) : (
         <legend className='font-medium whitespace-pre-wrap'>
-          {props.number}. {textFromDocument(question.prompt)}
+          {props.number}. {promptTextOf(question)}
         </legend>
       )}
       <QuestionAnswerControl question={question} {...props} />
@@ -131,9 +136,90 @@ function QuestionAnswerControl({
       return <MultipleChoiceAnswer question={question} {...props} />
     case QUESTION_KIND.TEXT:
       return <TextAnswer question={question} {...props} />
+    case QUESTION_KIND.MATCHING:
+      return <MatchingAnswer question={question} {...props} />
     case QUESTION_KIND.GAPS:
       return null
   }
+}
+
+function promptTextOf(question: PlayerQuestion): string {
+  const text = textFromDocument(question.prompt)
+  return question.kind === QUESTION_KIND.MATCHING && !text
+    ? MATCHING_DEFAULT_PROMPT
+    : text
+}
+
+const UNANSWERED_MATCH_VALUE = '__unanswered__'
+
+function MatchingAnswer({
+  question,
+  number,
+  answers,
+  onAnswer,
+  disabled,
+}: AnswerProps & {
+  question: Extract<PlayerQuestion, { kind: typeof QUESTION_KIND.MATCHING }>
+}) {
+  const { left, right } = question.configuration
+  const selectedRightIds = readAnswerMap(answers, question.questionId)
+  const unansweredValue = createPlaceholderValue(
+    right.map(({ elementId }) => elementId),
+    UNANSWERED_MATCH_VALUE
+  )
+  const select = (leftId: string, rightId: string) => {
+    const { [leftId]: _previous, ...others } = selectedRightIds
+    onAnswer(
+      question.questionId,
+      rightId === unansweredValue ? others : { ...others, [leftId]: rightId }
+    )
+  }
+  return (
+    <div className='space-y-2'>
+      {left.map((leftElement, index) => {
+        const takenElsewhere = new Set(
+          Object.entries(selectedRightIds)
+            .filter(([leftId]) => leftId !== leftElement.elementId)
+            .map(([, rightId]) => rightId)
+        )
+        return (
+          <div
+            key={leftElement.elementId}
+            className='grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center'
+          >
+            <p className='font-normal'>
+              {index + 1}. {textFromDocument(leftElement.label)}
+            </p>
+            <Select
+              value={selectedRightIds[leftElement.elementId] ?? unansweredValue}
+              onValueChange={(rightId) =>
+                select(leftElement.elementId, rightId)
+              }
+            >
+              <SelectTrigger
+                aria-label={`Match for left item ${index + 1} in question ${number}`}
+                disabled={disabled}
+              >
+                <SelectValue placeholder='Choose a match' />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={unansweredValue}>Unanswered</SelectItem>
+                {right.map((rightElement) => (
+                  <SelectItem
+                    key={rightElement.elementId}
+                    value={rightElement.elementId}
+                    disabled={takenElsewhere.has(rightElement.elementId)}
+                  >
+                    {textFromDocument(rightElement.label)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 function SingleChoiceAnswer({
@@ -282,7 +368,7 @@ function GapsQuestionPrompt({
   answers: Readonly<Record<string, LearningAnswerValue>>
   onAnswer: (questionId: string, answer: LearningAnswerValue) => void
 }) {
-  const gapAnswers = readGapAnswerValues(answers, question.questionId)
+  const gapAnswers = readAnswerMap(answers, question.questionId)
   const renderParagraph = (paragraph: GapPromptParagraph, key: string) => (
     <p key={key}>
       {paragraph.content.map((node) => {

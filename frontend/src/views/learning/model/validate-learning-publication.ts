@@ -10,6 +10,8 @@ import {
   GAP_LIMITS,
   GAP_MODE,
   LEARNING_TEXT_LIMITS,
+  MATCHING_LIMITS,
+  MATCHING_SIDE,
   QUESTION_KIND,
 } from './learning-question-constants'
 import {
@@ -28,7 +30,15 @@ type GapsQuestion = Extract<
   LearningQuestion,
   { kind: typeof QUESTION_KIND.GAPS }
 >
-type ChoiceQuestion = Exclude<LearningQuestion, TextQuestion | GapsQuestion>
+type MatchingQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.MATCHING }
+>
+type MatchingElement = MatchingQuestion['configuration']['left'][number]
+type ChoiceQuestion = Exclude<
+  LearningQuestion,
+  TextQuestion | GapsQuestion | MatchingQuestion
+>
 type GapDefinition = GapsQuestion['configuration']['gaps'][number]
 type GapSolution = GapsQuestion['solution']['gaps'][number]
 type ChoiceOption = { optionId: string; label: LearningDocument }
@@ -62,7 +72,8 @@ function validateTestDetails(content: LearningDraft): string[] {
 
 function validateQuestion(question: LearningQuestion, label: string): string[] {
   const issues: string[] = []
-  if (!visibleTextFromDocument(question.prompt).trim())
+  const promptIsOptional = question.kind === QUESTION_KIND.MATCHING
+  if (!promptIsOptional && !visibleTextFromDocument(question.prompt).trim())
     issues.push(`${label}: enter a prompt.`)
   if (
     graphemes(visibleTextFromDocument(question.prompt)) >
@@ -92,6 +103,8 @@ function validateQuestionKind(
     )
   if (question.kind === QUESTION_KIND.GAPS)
     return validateGapsQuestion(question, label)
+  if (question.kind === QUESTION_KIND.MATCHING)
+    return withLabel(label, validateMatchingQuestion(question))
   return withLabel(label, validateChoiceQuestion(question))
 }
 
@@ -205,9 +218,7 @@ function validateChoiceOptions(options: readonly ChoiceOption[]): string[] {
     )
   if (labels.some((text) => !text.trim()))
     issues.push('every option needs text.')
-  const normalizedLabels = labels.map((text) =>
-    text.normalize('NFC').trim().replace(/ +/gu, ' ')
-  )
+  const normalizedLabels = labels.map(normalizeChoiceLabel)
   if (new Set(normalizedLabels).size !== labels.length)
     issues.push('option text must be unique.')
   return issues
@@ -218,4 +229,74 @@ function hasOption(
   optionId: string | null
 ): boolean {
   return options.some((option) => option.optionId === optionId)
+}
+
+function normalizeChoiceLabel(text: string): string {
+  return text.normalize('NFC').trim().replace(/ +/gu, ' ')
+}
+
+function validateMatchingQuestion(question: MatchingQuestion): string[] {
+  const { left, right } = question.configuration
+  const hasValidSize =
+    left.length >= MATCHING_LIMITS.MIN_PAIRS &&
+    left.length <= MATCHING_LIMITS.MAX_PAIRS &&
+    right.length === left.length
+  return [
+    ...(hasValidSize
+      ? []
+      : [
+          `add ${MATCHING_LIMITS.MIN_PAIRS}–${MATCHING_LIMITS.MAX_PAIRS} items to both matching sides.`,
+        ]),
+    ...validateMatchingSide(MATCHING_SIDE.LEFT, left),
+    ...validateMatchingSide(MATCHING_SIDE.RIGHT, right),
+    ...validateMatchingPairs(question),
+  ]
+}
+
+function validateMatchingSide(
+  side: string,
+  elements: readonly MatchingElement[]
+): string[] {
+  const labels = elements.map(({ label }) => textFromDocument(label))
+  const issues: string[] = []
+  if (labels.some((text) => !text.trim()))
+    issues.push(`every ${side} item needs text.`)
+  if (
+    labels.some(
+      (text) => graphemes(text) > LEARNING_TEXT_LIMITS.OPTION_GRAPHEMES
+    )
+  )
+    issues.push(
+      `each ${side} item must be ${LEARNING_TEXT_LIMITS.OPTION_GRAPHEMES} characters or fewer.`
+    )
+  const normalizedLabels = labels.map(normalizeChoiceLabel)
+  if (new Set(normalizedLabels).size !== normalizedLabels.length)
+    issues.push(`${side} item text must be unique.`)
+  return issues
+}
+
+function validateMatchingPairs(question: MatchingQuestion): string[] {
+  const { left, right } = question.configuration
+  const { pairs } = question.solution
+  const leftIds = new Set(left.map(({ elementId }) => elementId))
+  const rightIds = new Set(right.map(({ elementId }) => elementId))
+  const pairedLeftIds = new Set(pairs.map(({ leftId }) => leftId))
+  const pairedRightIds = new Set(pairs.map(({ rightId }) => rightId))
+  const issues: string[] = []
+  if (left.some(({ elementId }) => rightIds.has(elementId)))
+    issues.push('matching item IDs must be unique across both sides.')
+  const pairsAreValid =
+    pairs.every(
+      (pair) => leftIds.has(pair.leftId) && rightIds.has(pair.rightId)
+    ) &&
+    pairedLeftIds.size === pairs.length &&
+    pairedRightIds.size === pairs.length
+  if (!pairsAreValid)
+    issues.push('remove duplicate or invalid pair assignments.')
+  if (
+    pairedLeftIds.size !== left.length ||
+    pairedRightIds.size !== right.length
+  )
+    issues.push('assign each left item to one unique right item.')
+  return issues
 }
