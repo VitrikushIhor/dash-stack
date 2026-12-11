@@ -48,6 +48,8 @@ import { PrismaLearningTopicExerciseRemovalRepository } from './infrastructure/p
 import { RemoveLearningTopicExerciseUseCase } from './application/use-cases/remove-learning-topic-exercise.use-case';
 import { PrismaLearningTestCopySourceReader } from './infrastructure/persistence/prisma-learning-test-copy-source.reader';
 import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/search-learning-test-copy-sources.use-case';
+import { PrismaLearningTopicVisibilityRepository } from './infrastructure/persistence/prisma-learning-topic-visibility.repository';
+import { ChangeLearningTopicVisibilityUseCase } from './application/use-cases/change-learning-topic-visibility.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -60,6 +62,7 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
     PrismaLearningTopicExerciseCopyRepository,
     PrismaLearningTopicPublicationRepository,
     PrismaLearningTopicExerciseRemovalRepository,
+    PrismaLearningTopicVisibilityRepository,
     PrismaLearningTestCopySourceReader,
     PrismaLearningMediaRepository,
     PrismaLearningMediaCleanupRepository,
@@ -172,6 +175,14 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
       inject: [PrismaLearningTopicExerciseRemovalRepository],
     },
     {
+      provide: ChangeLearningTopicVisibilityUseCase,
+      useFactory: (
+        repository: PrismaLearningTopicVisibilityRepository,
+        tickets: LearningOperationTicketService,
+      ) => new ChangeLearningTopicVisibilityUseCase(repository, tickets),
+      inject: [PrismaLearningTopicVisibilityRepository, LearningOperationTicketService],
+    },
+    {
       provide: SearchLearningTestCopySourcesUseCase,
       useFactory: (reader: PrismaLearningTestCopySourceReader) =>
         new SearchLearningTestCopySourcesUseCase(reader),
@@ -260,6 +271,7 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
     CreateLearningTopicUseCase,
     GetLearningTopicDraftUseCase,
     SaveLearningTopicDraftUseCase,
+    ChangeLearningTopicVisibilityUseCase,
   ],
 })
 export class LearningModule {}

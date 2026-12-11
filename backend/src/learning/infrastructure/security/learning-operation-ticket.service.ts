@@ -11,15 +11,17 @@ import {
 } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LearningOperationTicketCodec } from './learning-operation-ticket.codec';
-import { learningAuthoringResourceId } from '../../application/validation/learning-authoring-operation';
-import { parseLearningOperationKeyRing } from './learning-operation-key-ring';
 import {
-  LEARNING_OPERATION_NAME,
-  type LearningOperationTicketClaims,
-  type LearningOperationTicketPort,
-  type LearningOperationTicketScope,
-  type LearningOperationTicketVerificationOptions,
-  type NewLearningOperationTicket,
+  isTopicAuthoringOperation,
+  learningAuthoringResourceId,
+} from '../../application/validation/learning-authoring-operation';
+import { parseLearningOperationKeyRing } from './learning-operation-key-ring';
+import type {
+  LearningOperationTicketClaims,
+  LearningOperationTicketPort,
+  LearningOperationTicketScope,
+  LearningOperationTicketVerificationOptions,
+  NewLearningOperationTicket,
 } from '../../application/ports/learning-operation-ticket.port';
 
 @Injectable()
@@ -129,19 +131,16 @@ export class LearningOperationTicketService
   }
 
   private authoringPayloadHash(operation: LearningAuthoringOperation): string {
-    const resource =
-      operation.operationName === LEARNING_OPERATION_NAME.PUBLISH_TOPIC
-        ? { topicId: operation.topicId }
-        : { testId: operation.testId };
+    const resource = isTopicAuthoringOperation(operation)
+      ? { topicId: operation.topicId }
+      : { testId: operation.testId };
     return createHash('sha256')
       .update(
         JSON.stringify({
           operationName: operation.operationName,
           ...resource,
           revision: operation.revision,
-          ...(operation.operationName === 'CHANGE_TEST_VISIBILITY'
-            ? { visibility: operation.visibility }
-            : {}),
+          ...('visibility' in operation ? { visibility: operation.visibility } : {}),
         }),
       )
       .digest('hex');

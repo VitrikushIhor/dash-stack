@@ -4,6 +4,12 @@ type ChangedLearningTestVisibility {
   visibility: LearningTestVisibility!
 }
 
+type ChangedLearningTopicVisibility {
+  accessRevision: Int!
+  topicId: ID!
+  visibility: LearningTestVisibility!
+}
+
 type CopiedLearningTestToTopic {
   revision: Int!
   testId: ID!
@@ -138,6 +144,12 @@ type Mutation {
     ticket: String!
     visibility: LearningTestVisibility!
   ): ChangedLearningTestVisibility!
+  changeLearningTopicVisibility(
+    expectedAccessRevision: Int!
+    ticket: String!
+    topicId: ID!
+    visibility: LearningTestVisibility!
+  ): ChangedLearningTopicVisibility!
   copyLearningTestToTopic(
     expectedSourceRevision: Int!
     expectedTopicRevision: Int!
@@ -173,6 +185,11 @@ type Mutation {
   issueLearningTopicPublicationTicket(
     expectedRevision: Int!
     topicId: ID!
+  ): LearningTopicAuthoringTicket!
+  issueLearningTopicVisibilityTicket(
+    expectedAccessRevision: Int!
+    topicId: ID!
+    visibility: LearningTestVisibility!
   ): LearningTopicAuthoringTicket!
   learningTestResult(attemptId: ID!, resultCapability: String): SubmittedLearningTest!
   openLearningTest(testId: ID!, ticket: String!): OpenedLearningTest!
