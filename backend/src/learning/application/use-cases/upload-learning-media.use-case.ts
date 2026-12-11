@@ -5,6 +5,7 @@ import type { LearningImageProcessorPort } from '../ports/learning-image-process
 import {
   LEARNING_MEDIA_LIMITS,
   type LearningMediaMimeType,
+  learningMediaStorageKey,
 } from '../../domain/topics/learning-media.types';
 
 export type UploadLearningMediaCommand = {
@@ -20,16 +21,7 @@ export type UploadedLearningMedia = {
   readonly height: number;
 };
 
-function extensionFor(mimeType: LearningMediaMimeType): string {
-  switch (mimeType) {
-    case 'image/jpeg':
-      return 'jpg';
-    case 'image/png':
-      return 'png';
-    case 'image/webp':
-      return 'webp';
-  }
-}
+const MS_PER_HOUR = 3_600_000;
 
 export class UploadLearningMediaUseCase {
   constructor(
@@ -43,10 +35,10 @@ export class UploadLearningMediaUseCase {
   async execute(command: UploadLearningMediaCommand): Promise<UploadedLearningMedia> {
     const image = await this.imageProcessor.process(command.bytes);
     const id = this.createId();
-    const storageKey = `files/learning/${id}.${extensionFor(image.mimeType)}`;
+    const storageKey = learningMediaStorageKey(id, image.mimeType);
     const createdAt = this.now();
     const leaseExpiresAt = new Date(
-      createdAt.getTime() + LEARNING_MEDIA_LIMITS.UPLOAD_LEASE_HOURS * 60 * 60 * 1000,
+      createdAt.getTime() + LEARNING_MEDIA_LIMITS.UPLOAD_LEASE_HOURS * MS_PER_HOUR,
     );
 
     await this.repository.createUploading({
@@ -60,8 +52,15 @@ export class UploadLearningMediaUseCase {
       createdAt,
       leaseExpiresAt,
     });
-    await this.storage.write({ key: storageKey, bytes: image.bytes, mimeType: image.mimeType });
-    await this.repository.markReady(id);
+    try {
+      await this.storage.write({ key: storageKey, bytes: image.bytes, mimeType: image.mimeType });
+      await this.repository.markReady(id);
+    } catch (error: unknown) {
+      // The UPLOADING row stays until its lease expires and media cleanup removes it;
+      // drop the bytes now so a failed upload never keeps an orphaned object.
+      await this.discardStoredBytes(storageKey);
+      throw error;
+    }
 
     return {
       id,
@@ -70,5 +69,13 @@ export class UploadLearningMediaUseCase {
       width: image.width,
       height: image.height,
     };
+  }
+
+  private async discardStoredBytes(storageKey: string): Promise<void> {
+    try {
+      await this.storage.delete(storageKey);
+    } catch {
+      // Best effort: the original failure is what the caller must see.
+    }
   }
 }

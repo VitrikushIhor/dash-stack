@@ -14,18 +14,25 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { UserEntity, type AuthUser } from '../../../common/decorators/user.decorator';
 import { JwtAuthGuard } from '../../../auth/presentation/guards/jwt-auth.guard';
 import { getAuthenticatedUserTracker } from '../../../common/throttling/authenticated-user-tracker';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { LEARNING_MEDIA_LIMITS } from '../../domain/topics/learning-media.types';
 import { GetLearningMediaUseCase } from '../../application/use-cases/get-learning-media.use-case';
 import { UploadLearningMediaUseCase } from '../../application/use-cases/upload-learning-media.use-case';
 import { LearningMediaUploadInterceptor } from './learning-media-upload.interceptor';
 
 const mediaIdSchema = z.string().uuid();
+
+const PRIVATE_MEDIA_HEADERS = {
+  CACHE_CONTROL: 'private, no-store, max-age=0',
+  CONTENT_TYPE_OPTIONS: 'nosniff',
+  RESOURCE_POLICY: 'same-origin',
+} as const;
 
 type LearningMediaUploadResponse = {
   readonly id: string;
@@ -49,7 +56,15 @@ export class LearningMediaController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: getAuthenticatedUserTracker } })
+  // Runs after the class-level JwtAuthGuard, so the tracker can key on req.user.
+  @UseGuards(ThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: LEARNING_MEDIA_LIMITS.UPLOADS_PER_WINDOW,
+      ttl: LEARNING_MEDIA_LIMITS.UPLOAD_RATE_WINDOW_MS,
+      getTracker: getAuthenticatedUserTracker,
+    },
+  })
   @UseInterceptors(LearningMediaUploadInterceptor)
   @ApiConsumes('multipart/form-data')
   async upload(
@@ -64,9 +79,9 @@ export class LearningMediaController {
   }
 
   @Get(':assetId')
-  @Header('Cache-Control', 'private, no-store, max-age=0')
-  @Header('X-Content-Type-Options', 'nosniff')
-  @Header('Cross-Origin-Resource-Policy', 'same-origin')
+  @Header('Cache-Control', PRIVATE_MEDIA_HEADERS.CACHE_CONTROL)
+  @Header('X-Content-Type-Options', PRIVATE_MEDIA_HEADERS.CONTENT_TYPE_OPTIONS)
+  @Header('Cross-Origin-Resource-Policy', PRIVATE_MEDIA_HEADERS.RESOURCE_POLICY)
   async read(
     @Param('assetId') assetId: string,
     @UserEntity() user: AuthUser,

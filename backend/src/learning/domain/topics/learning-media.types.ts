@@ -1,5 +1,14 @@
-export const LEARNING_MEDIA_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-export type LearningMediaMimeType = (typeof LEARNING_MEDIA_MIME_TYPES)[number];
+// Supported decoded image formats with the MIME type and file extension each is stored with.
+export const LEARNING_MEDIA_FORMATS = {
+  jpeg: { mimeType: 'image/jpeg', extension: 'jpg' },
+  png: { mimeType: 'image/png', extension: 'png' },
+  webp: { mimeType: 'image/webp', extension: 'webp' },
+} as const;
+export type LearningMediaFormat = keyof typeof LEARNING_MEDIA_FORMATS;
+export type LearningMediaMimeType =
+  (typeof LEARNING_MEDIA_FORMATS)[LearningMediaFormat]['mimeType'];
+
+export const LEARNING_MEDIA_STORAGE_FOLDER = 'files/learning';
 
 export const LEARNING_MEDIA_STATE = {
   UPLOADING: 'UPLOADING',
@@ -28,4 +37,23 @@ export const LEARNING_MEDIA_LIMITS = {
   MAX_PIXELS: 16_000_000,
   UPLOAD_LEASE_HOURS: 24,
   UPLOAD_TIMEOUT_MS: 30_000,
+  UPLOADS_PER_WINDOW: 10,
+  UPLOAD_RATE_WINDOW_MS: 60_000,
 } as const;
+
+export function isLearningMediaFormat(format: string | undefined): format is LearningMediaFormat {
+  return (
+    format !== undefined && Object.prototype.hasOwnProperty.call(LEARNING_MEDIA_FORMATS, format)
+  );
+}
+
+export function isLearningMediaMimeType(value: string): value is LearningMediaMimeType {
+  return Object.values(LEARNING_MEDIA_FORMATS).some((format) => format.mimeType === value);
+}
+
+export function learningMediaStorageKey(id: string, mimeType: LearningMediaMimeType): string {
+  const format = Object.values(LEARNING_MEDIA_FORMATS).find(
+    (candidate) => candidate.mimeType === mimeType,
+  );
+  return `${LEARNING_MEDIA_STORAGE_FOLDER}/${id}.${format?.extension}`;
+}

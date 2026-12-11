@@ -6,10 +6,9 @@ import type {
   LearningMediaRepositoryPort,
 } from '../../application/ports/learning-media.repository.port';
 import {
-  LEARNING_MEDIA_MIME_TYPES,
   LEARNING_MEDIA_STATE,
   type LearningMediaAsset,
-  type LearningMediaMimeType,
+  isLearningMediaMimeType,
 } from '../../domain/topics/learning-media.types';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 
@@ -96,8 +95,4 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
       height: asset.height,
     };
   }
-}
-
-function isLearningMediaMimeType(value: string): value is LearningMediaMimeType {
-  return LEARNING_MEDIA_MIME_TYPES.some((mimeType) => mimeType === value);
 }

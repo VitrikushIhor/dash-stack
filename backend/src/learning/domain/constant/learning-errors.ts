@@ -114,6 +114,9 @@ export const LEARNING_ERRORS = {
   TOPIC_MATERIAL_IMAGE_LIMIT_EXCEEDED: 'Learning topic materials exceed the image insertion limit',
   INVALID_LEARNING_MEDIA: 'Learning image is invalid or unavailable',
   LEARNING_MEDIA_NOT_FOUND: 'Learning image not found',
+  STORED_LEARNING_MEDIA_SIZE_MISMATCH: 'Stored Learning image size does not match its asset record',
+  STORED_LEARNING_MEDIA_METADATA_MISMATCH:
+    'Private storage returned inconsistent Learning image metadata',
   MEDIA_UPLOAD_STATE_CHANGED: 'Learning image upload state changed before completion',
   LEARNING_TEST_NOT_FOUND: 'Learning test not found',
   LEARNING_TEST_AUTHOR_MISMATCH: 'Learning test author mismatch',
