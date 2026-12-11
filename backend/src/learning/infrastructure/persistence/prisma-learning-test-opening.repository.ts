@@ -158,6 +158,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
               )
             : null;
 
+        const presentationSeed = createLearningPresentationSeed();
         const opening = await tx.learningOpening.create({
           data: {
             id: openingId,
@@ -169,7 +170,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
             ...(openingCapability === null
               ? {}
               : { guestSecretHash: this.ticketService.hashCapability(openingCapability) }),
-            presentationSeed: createLearningPresentationSeed(),
+            presentationSeed,
             createdAt: now,
             expiresAt: openingExpiresAt,
           },
@@ -207,6 +208,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
           openingId: opening.id,
           openingCapability,
           expiresAt: openingExpiresAt,
+          presentationSeed,
           publishedContent: versionData.content,
         };
       },
@@ -218,6 +220,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
     opening: {
       readonly id: string;
       readonly guestSecretHash: string | null;
+      readonly presentationSeed: string;
       readonly expiresAt: Date;
       readonly testVersion: unknown;
     },
@@ -246,6 +249,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
       openingId: opening.id,
       openingCapability: capability,
       expiresAt: opening.expiresAt,
+      presentationSeed: opening.presentationSeed,
       publishedContent: version.content,
     };
   }

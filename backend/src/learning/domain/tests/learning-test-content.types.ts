@@ -7,10 +7,25 @@ import type {
   PublishedTextQuestionContent,
   TextQuestionDraftContent,
 } from '../questions/text-answer.types';
+import type {
+  MultipleChoiceDraftContent,
+  PublishedMultipleChoiceContent,
+} from '../questions/multiple-choice.types';
+import type { GapsDraftContent, PublishedGapsContent } from '../questions/gaps.types';
+import type { MatchingDraftContent } from '../questions/matching.types';
 
-export type LearningTestDraftQuestion = SingleChoiceDraftContent | TextQuestionDraftContent;
+export type LearningTestDraftQuestion =
+  | SingleChoiceDraftContent
+  | MultipleChoiceDraftContent
+  | TextQuestionDraftContent
+  | GapsDraftContent
+  | MatchingDraftContent;
 export type PublishedLearningTestQuestion =
-  PublishedSingleChoiceContent | PublishedTextQuestionContent;
+  | PublishedSingleChoiceContent
+  | PublishedMultipleChoiceContent
+  | PublishedTextQuestionContent
+  | PublishedGapsContent
+  | MatchingDraftContent;
 
 export type LearningTestDraftContent = {
   readonly schemaVersion: 1;

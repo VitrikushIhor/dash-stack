@@ -9,6 +9,7 @@ import {
   type SingleChoiceResult,
 } from './single-choice.types';
 import { LEARNING_ERRORS } from '../constant/learning-errors';
+import { CHOICE_LIMITS } from './choice-limits';
 
 export class SingleChoiceEvaluator {
   evaluate(
@@ -51,7 +52,7 @@ function assertPublishedQuestionIsConsistent(question: PublishedSingleChoiceQues
     question.kind !== QUESTION_TYPE.SINGLE_CHOICE ||
     question.questionId.length === 0 ||
     optionIds.length < 2 ||
-    optionIds.length > 10 ||
+    optionIds.length > CHOICE_LIMITS.MAX_OPTIONS ||
     uniqueOptionIds.size !== optionIds.length ||
     optionIds.some((optionId) => optionId.length === 0) ||
     !uniqueOptionIds.has(question.correctOptionId)

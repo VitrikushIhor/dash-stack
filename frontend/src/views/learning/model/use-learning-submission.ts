@@ -15,16 +15,102 @@ import {
   isLearningReceiptExpired,
   learningErrorMessage,
 } from './learning-errors'
+import { GAP_MODE, QUESTION_KIND } from './learning-question-constants'
 import {
   MAX_TEXT_ANSWER_GRAPHEMES,
   countTextAnswerGraphemes,
   hasAnswerValue,
   isPersistableTextAnswer,
+  readAnswerMap,
   readAnswerValue,
-  readGapAnswerValues,
-  readMatchingAnswerValues,
 } from './learning-text-answer'
 import type { OpenedLearningTest } from './use-learning-opening'
+
+type PlayerQuestion =
+  OpenedLearningTest['content']['groups'][number]['questions'][number]
+type PlayerGapsQuestion = Extract<
+  PlayerQuestion,
+  { kind: typeof QUESTION_KIND.GAPS }
+>
+type AnswerValues = Readonly<Record<string, LearningAnswerValue>>
+
+const TYPED_ANSWER_SOURCE = {
+  TEXT_QUESTION: { one: 'A text answer', all: 'Text answers' },
+  GAP: { one: 'A typed gap answer', all: 'Typed gap answers' },
+} as const
+
+type TypedAnswer = {
+  source: (typeof TYPED_ANSWER_SOURCE)[keyof typeof TYPED_ANSWER_SOURCE]
+  text: string
+}
+
+function typedAnswersOf(
+  question: PlayerQuestion,
+  answers: AnswerValues
+): TypedAnswer[] {
+  if (question.kind === QUESTION_KIND.TEXT)
+    return [
+      {
+        source: TYPED_ANSWER_SOURCE.TEXT_QUESTION,
+        text: readAnswerValue(answers, question.questionId),
+      },
+    ]
+  if (question.kind !== QUESTION_KIND.GAPS) return []
+  const gapAnswers = readAnswerMap(answers, question.questionId)
+  return question.configuration.gaps
+    .filter((gap) => gap.mode === GAP_MODE.TEXT)
+    .map((gap) => ({
+      source: TYPED_ANSWER_SOURCE.GAP,
+      text: gapAnswers[gap.gapId] ?? '',
+    }))
+}
+
+function typedAnswerErrorOf({ source, text }: TypedAnswer): string | null {
+  if (!isPersistableTextAnswer(text))
+    return `${source.one} contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.`
+  if (countTextAnswerGraphemes(text) > MAX_TEXT_ANSWER_GRAPHEMES)
+    return `${source.all} must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+  return null
+}
+
+function gapsAnswerOf(
+  question: PlayerGapsQuestion,
+  answers: AnswerValues
+): LearningAnswer {
+  const gapAnswers = readAnswerMap(answers, question.questionId)
+  return {
+    questionId: question.questionId,
+    kind: QUESTION_KIND.GAPS,
+    gaps: question.configuration.gaps.map((gap) =>
+      gap.mode === GAP_MODE.TEXT
+        ? {
+            gapId: gap.gapId,
+            mode: gap.mode,
+            text: gapAnswers[gap.gapId] ?? '',
+          }
+        : {
+            gapId: gap.gapId,
+            mode: gap.mode,
+            selectedOptionId: gapAnswers[gap.gapId] ?? null,
+          }
+    ),
+  }
+}
+
+function matchingAnswerOf(
+  question: Extract<PlayerQuestion, { kind: typeof QUESTION_KIND.MATCHING }>,
+  answers: AnswerValues
+): LearningAnswer {
+  const selectedRightIds = readAnswerMap(answers, question.questionId)
+  return {
+    questionId: question.questionId,
+    kind: QUESTION_KIND.MATCHING,
+    pairs: question.configuration.left.flatMap(({ elementId }) => {
+      const rightId = selectedRightIds[elementId]
+      return rightId ? [{ leftId: elementId, rightId }] : []
+    }),
+  }
+}
 
 export function useLearningSubmission({
   opened,
@@ -76,50 +162,13 @@ export function useLearningSubmission({
       (Date.now() >= Date.parse(opened.expiresAt) && operation === null)
     )
       return
-    const textAnswers = opened.content.groups
+    const typedAnswerError = opened.content.groups
       .flatMap((group) => group.questions)
-      .flatMap((question) => {
-        if (question.kind === 'TEXT') {
-          return [
-            {
-              label: 'Text answer',
-              text: readAnswerValue(answers, question.questionId),
-            },
-          ]
-        }
-        if (question.kind === 'GAPS') {
-          const gapAnswers = readGapAnswerValues(answers, question.questionId)
-          return question.configuration.gaps.flatMap((gap, index) =>
-            gap.mode === 'TEXT'
-              ? [
-                  {
-                    label: `Answer for gap ${index + 1}`,
-                    text: gapAnswers[gap.gapId] ?? '',
-                  },
-                ]
-              : []
-          )
-        }
-        if (question.kind === 'MATCHING') return []
-        return []
-      })
-    const invalidTextAnswer = textAnswers.find(
-      ({ text }) =>
-        !isPersistableTextAnswer(text) ||
-        countTextAnswerGraphemes(text) > MAX_TEXT_ANSWER_GRAPHEMES
-    )
-    if (invalidTextAnswer) {
-      const label =
-        invalidTextAnswer.label === 'Text answer'
-          ? 'Text answers'
-          : 'Typed gap answers'
-      const message =
-        invalidTextAnswer.label === 'Text answer' &&
-        !isPersistableTextAnswer(invalidTextAnswer.text)
-          ? 'Text answer contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.'
-          : !isPersistableTextAnswer(invalidTextAnswer.text)
-            ? `${label} contain unsupported characters. Remove NUL or invalid Unicode characters before submitting.`
-            : `${label} must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+      .flatMap((question) => typedAnswersOf(question, answers))
+      .map(typedAnswerErrorOf)
+      .find((error) => error !== null)
+    if (typedAnswerError) {
+      const message = typedAnswerError
       setTicketError(message)
       toast.error(message)
       return
@@ -134,55 +183,25 @@ export function useLearningSubmission({
     const snapshot: LearningAnswer[] = opened.content.groups.flatMap((group) =>
       group.questions.map((question): LearningAnswer => {
         const answer = answers[question.questionId]
-        if (question.kind === 'TEXT')
+        if (question.kind === QUESTION_KIND.TEXT)
           return {
             questionId: question.questionId,
-            kind: 'TEXT',
+            kind: QUESTION_KIND.TEXT,
             text: readAnswerValue(answers, question.questionId),
           }
-        if (question.kind === 'MULTIPLE_CHOICE')
+        if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE)
           return {
             questionId: question.questionId,
-            kind: 'MULTIPLE_CHOICE',
+            kind: QUESTION_KIND.MULTIPLE_CHOICE,
             selectedOptionIds: Array.isArray(answer) ? [...answer] : [],
           }
-        if (question.kind === 'GAPS') {
-          const gapAnswers = readGapAnswerValues(answers, question.questionId)
-          return {
-            questionId: question.questionId,
-            kind: 'GAPS',
-            gaps: question.configuration.gaps.map((gap) =>
-              gap.mode === 'TEXT'
-                ? {
-                    gapId: gap.gapId,
-                    mode: gap.mode,
-                    text: gapAnswers[gap.gapId] ?? '',
-                  }
-                : {
-                    gapId: gap.gapId,
-                    mode: gap.mode,
-                    selectedOptionId: gapAnswers[gap.gapId] ?? null,
-                  }
-            ),
-          }
-        }
-        if (question.kind === 'MATCHING') {
-          const matchingAnswers = readMatchingAnswerValues(
-            answers,
-            question.questionId
-          )
-          return {
-            questionId: question.questionId,
-            kind: 'MATCHING',
-            pairs: question.configuration.left.flatMap(({ elementId }) => {
-              const rightId = matchingAnswers[elementId]
-              return rightId ? [{ leftId: elementId, rightId }] : []
-            }),
-          }
-        }
+        if (question.kind === QUESTION_KIND.GAPS)
+          return gapsAnswerOf(question, answers)
+        if (question.kind === QUESTION_KIND.MATCHING)
+          return matchingAnswerOf(question, answers)
         return {
           questionId: question.questionId,
-          kind: 'SINGLE_CHOICE',
+          kind: QUESTION_KIND.SINGLE_CHOICE,
           selectedOptionId:
             hasAnswerValue(answers, question.questionId) &&
             typeof answer === 'string'

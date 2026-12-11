@@ -70,7 +70,7 @@ describe('MatchingQuestionFields', () => {
       vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
     render(<MatchingQuestionFields question={question} onChange={onChange} />)
     const editor = screen.getByRole('textbox', { name: 'Left item 1' })
-    const textNode = editor.querySelector('span span')?.firstChild
+    const textNode = editor.firstChild
     if (!textNode) throw new Error('Expected an editable matching label')
 
     const range = document.createRange()

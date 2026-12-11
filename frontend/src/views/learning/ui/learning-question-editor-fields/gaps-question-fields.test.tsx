@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   type LearningQuestion,
   createEmptyGapsQuestion,
+  gapIdsFromDocument,
+  parseGapPrompt,
+  renderGapPrompt,
 } from '../../model/learning-content'
 import {
   createSelectGapQuestion,
@@ -106,5 +109,53 @@ describe('GapsQuestionFields', () => {
     expect(reordered.solution.gaps[0]).toMatchObject({
       correctOptionId: 'option-2',
     })
+  })
+
+  it('should_drop_only_the_gap_whose_marker_was_partially_deleted', () => {
+    const base = createTextGapQuestion()
+    const question = {
+      ...base,
+      prompt: parseGapPrompt('I [Gap 1] call [Gap 2].', base.prompt, 'gap-2'),
+      configuration: {
+        gaps: [
+          ...base.configuration.gaps,
+          { gapId: 'gap-2', mode: 'TEXT' as const },
+        ],
+      },
+      solution: {
+        gaps: [
+          ...base.solution.gaps,
+          { gapId: 'gap-2', mode: 'TEXT' as const, acceptedAnswers: ['you'] },
+        ],
+      },
+    }
+    const updates: Array<(value: LearningQuestion) => LearningQuestion> = []
+    render(
+      <GapsQuestionFields
+        question={question}
+        onChange={(update) => updates.push(update)}
+      />
+    )
+    const prompt = screen.getByRole('textbox', {
+      name: 'Question prompt with gaps',
+    })
+    const cursor = 'I [Gap 1'.length
+
+    fireEvent.change(prompt, {
+      target: {
+        value: 'I [Gap 1 call [Gap 2].',
+        selectionStart: cursor,
+        selectionEnd: cursor,
+      },
+    })
+
+    const updated = updates.at(-1)?.(question)
+    if (!updated || updated.kind !== 'GAPS')
+      throw new Error('Expected updated GAPS question')
+    expect(renderGapPrompt(updated.prompt)).toBe('I  call [Gap 1].')
+    expect(gapIdsFromDocument(updated.prompt)).toEqual(['gap-2'])
+    expect(updated.solution.gaps).toEqual([
+      { gapId: 'gap-2', mode: 'TEXT', acceptedAnswers: ['you'] },
+    ])
   })
 })

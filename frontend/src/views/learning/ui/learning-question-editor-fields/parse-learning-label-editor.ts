@@ -1,18 +1,21 @@
 import type {
-  LearningLabelDocument,
-  LearningLabelMark,
+  LearningDocument,
+  LearningInlineMark,
+  LearningTextNode,
 } from '../../model/learning-content'
+import {
+  INLINE_MARK_ORDER,
+  type InlineMarkType,
+  inlineMarkForTagName,
+} from '../inline-mark-tags'
 
-type InlineMarkType = LearningLabelMark['type']
-type LearningLabelTextNode =
-  LearningLabelDocument['content'][number]['content'][number]
-
-const markOrder: readonly InlineMarkType[] = ['bold', 'italic', 'underline']
+const LINE_BREAK_TAG_NAME = 'BR'
+const LINE_BREAK = '\n'
 
 export function parseLearningLabelEditor(
   element: HTMLElement
-): LearningLabelDocument {
-  const nodes: LearningLabelTextNode[] = []
+): LearningDocument {
+  const nodes: LearningTextNode[] = []
   appendEditableNodes(element.childNodes, [], nodes)
 
   return {
@@ -25,34 +28,38 @@ export function parseLearningLabelEditor(
 function appendEditableNodes(
   children: Iterable<Node>,
   inheritedMarks: readonly InlineMarkType[],
-  output: LearningLabelTextNode[]
+  output: LearningTextNode[]
 ): void {
   for (const node of children) {
-    if (node.nodeType === 3) {
+    if (node.nodeType === Node.TEXT_NODE) {
       appendTextNode(node.textContent ?? '', inheritedMarks, output)
-      continue
+    } else if (node instanceof Element) {
+      appendElementNode(node, inheritedMarks, output)
     }
-    if (node.nodeType !== 1) continue
-
-    const elementNode = node as Element
-    if (elementNode.tagName === 'BR') {
-      appendTextNode('\n', inheritedMarks, output)
-      continue
-    }
-
-    const mark = markForTag(elementNode.tagName)
-    const marks = mark ? sortMarks([...inheritedMarks, mark]) : inheritedMarks
-    appendEditableNodes(elementNode.childNodes, marks, output)
   }
+}
+
+function appendElementNode(
+  element: Element,
+  inheritedMarks: readonly InlineMarkType[],
+  output: LearningTextNode[]
+): void {
+  if (element.tagName === LINE_BREAK_TAG_NAME) {
+    appendTextNode(LINE_BREAK, inheritedMarks, output)
+    return
+  }
+  const mark = inlineMarkForTagName(element.tagName)
+  const marks = mark ? sortMarks([...inheritedMarks, mark]) : inheritedMarks
+  appendEditableNodes(element.childNodes, marks, output)
 }
 
 function appendTextNode(
   text: string,
   marks: readonly InlineMarkType[],
-  output: LearningLabelTextNode[]
+  output: LearningTextNode[]
 ): void {
   if (text.length === 0) return
-  const previous = output[output.length - 1]
+  const previous = output.at(-1)
   if (previous && sameMarks(previous.marks, marks)) {
     output[output.length - 1] = { ...previous, text: previous.text + text }
     return
@@ -64,20 +71,13 @@ function appendTextNode(
   })
 }
 
-function markForTag(tagName: string): InlineMarkType | null {
-  if (tagName === 'B' || tagName === 'STRONG') return 'bold'
-  if (tagName === 'I' || tagName === 'EM') return 'italic'
-  if (tagName === 'U') return 'underline'
-  return null
-}
-
 function sortMarks(marks: readonly InlineMarkType[]): InlineMarkType[] {
   const uniqueMarks = new Set(marks)
-  return markOrder.filter((mark) => uniqueMarks.has(mark))
+  return INLINE_MARK_ORDER.filter((mark) => uniqueMarks.has(mark))
 }
 
 function sameMarks(
-  previous: readonly LearningLabelMark[] | undefined,
+  previous: readonly LearningInlineMark[] | undefined,
   next: readonly InlineMarkType[]
 ): boolean {
   const previousTypes = previous?.map(({ type }) => type) ?? []
