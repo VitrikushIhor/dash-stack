@@ -11,6 +11,7 @@ import type {
   SavedLearningTopicDraft,
 } from '../../application/ports/learning-topic-draft.repository.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { isActiveTopicOwnedBy } from './learning-topic-ownership';
 
 @Injectable()
 export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRepositoryPort {
@@ -29,7 +30,7 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
         where: { id: input.topicId },
         select: { ownerUserId: true, deletedAt: true },
       });
-      if (topic === null || topic.deletedAt !== null || topic.ownerUserId !== input.actorUserId) {
+      if (!isActiveTopicOwnedBy(topic, input.actorUserId)) {
         throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
       }
 
