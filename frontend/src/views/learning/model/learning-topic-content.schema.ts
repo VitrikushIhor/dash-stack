@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LEARNING_ENGLISH_LEVELS } from './learning-english-level'
 import { TOPIC_EXERCISE_STATUSES } from './learning-topic-exercise'
 
 export const MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS = 50
@@ -122,7 +123,7 @@ export const learningTopicDraftContentSchema = z
     schemaVersion: z.literal(1),
     title: z.string(),
     description: z.string(),
-    englishLevel: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).nullable(),
+    englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
     materials: learningMaterialDocumentSchema,
   })
   .strict()

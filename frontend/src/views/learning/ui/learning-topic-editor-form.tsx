@@ -39,6 +39,18 @@ function isFormLocked(editor: TopicEditor): boolean {
   ].some(Boolean)
 }
 
+function isReorderLocked(editor: TopicEditor): boolean {
+  return [
+    isFormLocked(editor),
+    editor.isCopying,
+    editor.isRemovingExercise,
+    editor.accessDenied,
+    editor.conflicted,
+    editor.pendingCopy !== null,
+    editor.pendingRemoval !== null,
+  ].some(Boolean)
+}
+
 function isCopyLocked(editor: TopicEditor): boolean {
   return [
     isFormLocked(editor),
@@ -183,6 +195,9 @@ export function LearningTopicEditorForm({
           pendingRemovalTestId={editor.pendingRemoval?.testId ?? null}
           isRemovingExercise={editor.isRemovingExercise}
           onRemove={editor.removeExercise}
+          exerciseOrder={editor.exerciseOrder}
+          reorderDisabled={isReorderLocked(editor)}
+          onMove={editor.moveExercise}
         />
       </section>
 

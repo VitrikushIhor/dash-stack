@@ -23,6 +23,7 @@ import {
   RemovedLearningTopicExerciseGraphqlDto,
   ChangedLearningTopicVisibilityGraphqlDto,
   LearningTopicOpeningTicketGraphqlDto,
+  LearningTopicExerciseOpeningTicketGraphqlDto,
   OpenedLearningTopicGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
@@ -44,8 +45,13 @@ import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-sour
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
 import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learning-topic.use-case';
+import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
+import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
-import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
+import {
+  LearningTestVisibilityGraphqlEnum,
+  OpenedLearningTestGraphqlDto,
+} from './learning-test.graphql.dto';
 import { shouldExcludeFromLearningViewCount } from './learning-view-count-exclusion';
 import {
   LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
@@ -78,6 +84,8 @@ export class LearningTopicResolver {
     private readonly changeLearningTopicVisibilityUseCase: ChangeLearningTopicVisibilityUseCase,
     private readonly issueLearningTopicOpeningTicketUseCase: IssueLearningTopicOpeningTicketUseCase,
     private readonly openLearningTopicUseCase: OpenLearningTopicUseCase,
+    private readonly issueLearningTopicExerciseOpeningTicketUseCase: IssueLearningTopicExerciseOpeningTicketUseCase,
+    private readonly openLearningTestUseCase: OpenLearningTestUseCase,
   ) {}
 
   @Query(() => LearningTestCopySourcesPageGraphqlDto)
@@ -355,6 +363,51 @@ export class LearningTopicResolver {
   ): Promise<OpenedLearningTopicGraphqlDto> {
     return this.openLearningTopicUseCase.execute({
       topicId,
+      ticket,
+      actorUserId: context.req.user?.id,
+      excludeFromViewCount: shouldExcludeFromLearningViewCount(context),
+    });
+  }
+
+  @Mutation(() => LearningTopicExerciseOpeningTicketGraphqlDto)
+  @UseGuards(GqlOptionalJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TOPIC_OPENING_TICKETS_PER_WINDOW,
+      ttl: TOPIC_OPENING_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  issueLearningTopicExerciseOpeningTicket(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('testId', { type: () => ID }) testId: string,
+    @Context() context: LearningGraphqlContext,
+  ): LearningTopicExerciseOpeningTicketGraphqlDto {
+    return this.issueLearningTopicExerciseOpeningTicketUseCase.execute({
+      topicId,
+      testId,
+      actorUserId: context.req.user?.id,
+    });
+  }
+
+  @Mutation(() => OpenedLearningTestGraphqlDto)
+  @UseGuards(GqlOptionalJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TOPIC_OPENINGS_PER_WINDOW,
+      ttl: TOPIC_OPENING_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  openLearningTopicExercise(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('testId', { type: () => ID }) testId: string,
+    @Args('ticket') ticket: string,
+    @Context() context: LearningGraphqlContext,
+  ): ReturnType<OpenLearningTestUseCase['execute']> {
+    return this.openLearningTestUseCase.execute({
+      topicId,
+      testId,
       ticket,
       actorUserId: context.req.user?.id,
       excludeFromViewCount: shouldExcludeFromLearningViewCount(context),

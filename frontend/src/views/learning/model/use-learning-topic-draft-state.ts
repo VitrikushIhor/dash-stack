@@ -7,6 +7,10 @@ import {
   TOPIC_EXERCISE_REMOVAL_RESULT,
   type TopicExerciseRemovalResult,
 } from './learning-topic-exercise'
+import {
+  getLearningTopicExerciseOrder,
+  moveLearningTopicExercise,
+} from './learning-topic-exercise-order'
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
 
@@ -16,10 +20,17 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
   const [saved, setSaved] = useState({
     revision: initialDraft.revision,
     content: initialDraft.content,
+    exerciseOrder: getLearningTopicExerciseOrder(initialDraft.exercises),
   })
+  const exerciseOrder = useMemo(
+    () => getLearningTopicExerciseOrder(exercises),
+    [exercises]
+  )
   const dirty = useMemo(
-    () => JSON.stringify(content) !== JSON.stringify(saved.content),
-    [content, saved.content]
+    () =>
+      JSON.stringify(content) !== JSON.stringify(saved.content) ||
+      JSON.stringify(exerciseOrder) !== JSON.stringify(saved.exerciseOrder),
+    [content, exerciseOrder, saved.content, saved.exerciseOrder]
   )
 
   const update = useCallback(
@@ -50,11 +61,24 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     [update]
   )
   const markSaved = useCallback(
-    (revision: number, snapshot: LearningTopicDraft['content']) => {
-      setSaved({ revision, content: snapshot })
+    (
+      revision: number,
+      snapshot: LearningTopicDraft['content'],
+      savedExerciseOrder: readonly string[]
+    ) => {
+      setSaved({
+        revision,
+        content: snapshot,
+        exerciseOrder: [...savedExerciseOrder],
+      })
     },
     []
   )
+  const moveExercise = useCallback((testId: string, direction: -1 | 1) => {
+    setExercises((current) =>
+      moveLearningTopicExercise(current, testId, direction)
+    )
+  }, [])
   const markPublished = useCallback(() => {
     setExercises((current) =>
       current
@@ -81,7 +105,11 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
           ) + 1
         return [...current, { ...exercise, draftPosition: position }]
       })
-      setSaved((current) => ({ ...current, revision }))
+      setSaved((current) => ({
+        ...current,
+        revision,
+        exerciseOrder: [...current.exerciseOrder, exercise.testId],
+      }))
     },
     []
   )
@@ -107,25 +135,40 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
         })
         return remaining
       })
-      setSaved((current) => ({ ...current, revision }))
+      setSaved((current) => ({
+        ...current,
+        revision,
+        exerciseOrder: current.exerciseOrder.filter(
+          (currentTestId) => currentTestId !== testId
+        ),
+      }))
     },
     []
   )
   const refreshExercises = useCallback(
     (latestExercises: TopicDraftView['exercises'], revision: number) => {
       setExercises(latestExercises)
-      setSaved((current) => ({ ...current, revision }))
+      setSaved((current) => ({
+        ...current,
+        revision,
+        exerciseOrder: getLearningTopicExerciseOrder(latestExercises),
+      }))
     },
     []
   )
   const applyLatest = useCallback((draft: TopicDraftView) => {
     setContent(draft.content)
     setExercises(draft.exercises)
-    setSaved({ revision: draft.revision, content: draft.content })
+    setSaved({
+      revision: draft.revision,
+      content: draft.content,
+      exerciseOrder: getLearningTopicExerciseOrder(draft.exercises),
+    })
   }, [])
   return {
     content,
     exercises,
+    exerciseOrder,
     revision: saved.revision,
     dirty,
     setTitle,
@@ -133,6 +176,7 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     setEnglishLevel,
     setMaterials,
     markSaved,
+    moveExercise,
     markPublished,
     addCopiedExercise,
     markExerciseRemoved,

@@ -9,6 +9,7 @@ export type LearningOperationPrincipalKind =
 export const LEARNING_OPERATION_NAME = {
   OPEN_TEST: 'OPEN_TEST',
   OPEN_TOPIC: 'OPEN_TOPIC',
+  OPEN_TOPIC_EXERCISE: 'OPEN_TOPIC_EXERCISE',
   PUBLISH_TEST: 'PUBLISH_TEST',
   PUBLISH_TOPIC: 'PUBLISH_TOPIC',
   CHANGE_TEST_VISIBILITY: 'CHANGE_TEST_VISIBILITY',
@@ -75,6 +76,20 @@ export interface LearningOperationTicketPort {
   ): IssuedLearningOperationTicket;
   verifyOpeningTicket(
     ticket: string,
+    testId: string,
+    actorUserId?: string,
+    now?: number,
+    options?: LearningOperationTicketVerificationOptions,
+  ): LearningOperationTicketClaims;
+  issueTopicExerciseOpeningTicket(
+    topicId: string,
+    testId: string,
+    actorUserId?: string,
+    now?: number,
+  ): IssuedLearningOperationTicket;
+  verifyTopicExerciseOpeningTicket(
+    ticket: string,
+    topicId: string,
     testId: string,
     actorUserId?: string,
     now?: number,

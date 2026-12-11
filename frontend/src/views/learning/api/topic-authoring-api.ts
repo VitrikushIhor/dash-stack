@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
 import {
   type LearningTopicDraftContent,
   learningTopicDraftContentSchema,
@@ -58,7 +59,7 @@ const copySourcesPageSchema = z.object({
       revision: z.number().int().nonnegative(),
       title: z.string(),
       description: z.string(),
-      englishLevel: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).nullable(),
+      englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
       isOwnedByActor: z.boolean(),
     })
   ),
@@ -115,11 +116,12 @@ export const topicAuthoringApi = {
   saveDraft: (
     topicId: string,
     expectedRevision: number,
-    content: LearningTopicDraftContent
+    content: LearningTopicDraftContent,
+    exerciseOrder: string[]
   ) =>
     executeLearningOperation(
       SaveLearningTopicDraftDocument,
-      { topicId, expectedRevision, content },
+      { topicId, expectedRevision, content, exerciseOrder },
       z.object({ saveLearningTopicDraft: savedTopicSchema })
     ).then(({ saveLearningTopicDraft }) => saveLearningTopicDraft),
 

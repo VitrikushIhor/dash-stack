@@ -217,6 +217,7 @@ export type SaveLearningTopicDraftMutationVariables = Exact<{
   topicId: string
   expectedRevision: number
   content: unknown
+  exerciseOrder: Array<string> | string
 }>
 
 export type SaveLearningTopicDraftMutation = {
@@ -297,6 +298,54 @@ export type LearningTestCopySourcesQuery = {
       englishLevel: string | null
       isOwnedByActor: boolean
     }>
+  }
+}
+
+export type IssueLearningTopicOpeningTicketMutationVariables = Exact<{
+  topicId: string
+}>
+
+export type IssueLearningTopicOpeningTicketMutation = {
+  issueLearningTopicOpeningTicket: { ticket: string; admissionDeadline: number }
+}
+
+export type OpenLearningTopicMutationVariables = Exact<{
+  topicId: string
+  ticket: string
+}>
+
+export type OpenLearningTopicMutation = {
+  openLearningTopic: {
+    topicId: string
+    versionNumber: number
+    content: unknown
+  }
+}
+
+export type IssueLearningTopicExerciseOpeningTicketMutationVariables = Exact<{
+  topicId: string
+  testId: string
+}>
+
+export type IssueLearningTopicExerciseOpeningTicketMutation = {
+  issueLearningTopicExerciseOpeningTicket: {
+    ticket: string
+    admissionDeadline: number
+  }
+}
+
+export type OpenLearningTopicExerciseMutationVariables = Exact<{
+  topicId: string
+  testId: string
+  ticket: string
+}>
+
+export type OpenLearningTopicExerciseMutation = {
+  openLearningTopicExercise: {
+    openingId: string
+    openingCapability: string | null
+    expiresAt: string
+    content: unknown
   }
 }
 
@@ -541,11 +590,12 @@ export const LearningTopicDraftDocument = new TypedDocumentString(`
   LearningTopicDraftQueryVariables
 >
 export const SaveLearningTopicDraftDocument = new TypedDocumentString(`
-    mutation SaveLearningTopicDraft($topicId: ID!, $expectedRevision: Int!, $content: LearningJSON!) {
+    mutation SaveLearningTopicDraft($topicId: ID!, $expectedRevision: Int!, $content: LearningJSON!, $exerciseOrder: [ID!]!) {
   saveLearningTopicDraft(
     topicId: $topicId
     expectedRevision: $expectedRevision
     content: $content
+    exerciseOrder: $exerciseOrder
   ) {
     topicId
     revision
@@ -649,4 +699,52 @@ export const LearningTestCopySourcesDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LearningTestCopySourcesQuery,
   LearningTestCopySourcesQueryVariables
+>
+export const IssueLearningTopicOpeningTicketDocument = new TypedDocumentString(`
+    mutation IssueLearningTopicOpeningTicket($topicId: ID!) {
+  issueLearningTopicOpeningTicket(topicId: $topicId) {
+    ticket
+    admissionDeadline
+  }
+}
+    `) as unknown as TypedDocumentString<
+  IssueLearningTopicOpeningTicketMutation,
+  IssueLearningTopicOpeningTicketMutationVariables
+>
+export const OpenLearningTopicDocument = new TypedDocumentString(`
+    mutation OpenLearningTopic($topicId: ID!, $ticket: String!) {
+  openLearningTopic(topicId: $topicId, ticket: $ticket) {
+    topicId
+    versionNumber
+    content
+  }
+}
+    `) as unknown as TypedDocumentString<
+  OpenLearningTopicMutation,
+  OpenLearningTopicMutationVariables
+>
+export const IssueLearningTopicExerciseOpeningTicketDocument =
+  new TypedDocumentString(`
+    mutation IssueLearningTopicExerciseOpeningTicket($topicId: ID!, $testId: ID!) {
+  issueLearningTopicExerciseOpeningTicket(topicId: $topicId, testId: $testId) {
+    ticket
+    admissionDeadline
+  }
+}
+    `) as unknown as TypedDocumentString<
+    IssueLearningTopicExerciseOpeningTicketMutation,
+    IssueLearningTopicExerciseOpeningTicketMutationVariables
+  >
+export const OpenLearningTopicExerciseDocument = new TypedDocumentString(`
+    mutation OpenLearningTopicExercise($topicId: ID!, $testId: ID!, $ticket: String!) {
+  openLearningTopicExercise(topicId: $topicId, testId: $testId, ticket: $ticket) {
+    openingId
+    openingCapability
+    expiresAt
+    content
+  }
+}
+    `) as unknown as TypedDocumentString<
+  OpenLearningTopicExerciseMutation,
+  OpenLearningTopicExerciseMutationVariables
 >
