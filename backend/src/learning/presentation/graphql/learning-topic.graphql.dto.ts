@@ -7,8 +7,7 @@ import { LearningJsonScalar } from './learning-json.scalar';
 import type { CopiedLearningTestToTopic } from '../../application/ports/learning-topic-exercise-copy.repository.port';
 import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
 
-export const LearningTestCopySnapshotGraphqlEnum = LEARNING_TEST_COPY_SNAPSHOT;
-registerEnumType(LearningTestCopySnapshotGraphqlEnum, { name: 'LearningTestCopySnapshot' });
+registerEnumType(LEARNING_TEST_COPY_SNAPSHOT, { name: 'LearningTestCopySnapshot' });
 
 @ObjectType('CreatedLearningTopic')
 export class CreatedLearningTopicGraphqlDto implements CreatedLearningTopic {

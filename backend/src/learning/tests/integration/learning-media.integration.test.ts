@@ -1,3 +1,4 @@
+import { LEARNING_MEDIA_STATE } from '../../domain/topics/learning-media.types';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from 'nestjs-prisma';
 import {
@@ -84,7 +85,7 @@ describe('Learning media PostgreSQL adapter', () => {
     await repository.markReady(assetId);
     await prisma.learningAsset.update({
       where: { id: assetId },
-      data: { state: 'DELETING', deletionClaimedAt: new Date() },
+      data: { state: LEARNING_MEDIA_STATE.DELETING, deletionClaimedAt: new Date() },
     });
 
     await expect(

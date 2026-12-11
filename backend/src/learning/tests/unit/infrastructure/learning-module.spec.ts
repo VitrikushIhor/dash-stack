@@ -1,3 +1,4 @@
+import { LEARNING_MEDIA_TOKENS } from '../../../application/ports/learning-media-tokens';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -55,10 +56,10 @@ describe('LearningModule', () => {
       expect(module.get(PrismaLearningTopicExerciseCopyRepository)).toBeInstanceOf(
         PrismaLearningTopicExerciseCopyRepository,
       );
-      expect(module.get('LearningMediaCleanupRepositoryPort')).toBeInstanceOf(
+      expect(module.get(LEARNING_MEDIA_TOKENS.CLEANUP_REPOSITORY)).toBeInstanceOf(
         PrismaLearningMediaCleanupRepository,
       );
-      expect(module.get('LearningMediaStoragePort')).toBeInstanceOf(LearningMediaStorageAdapter);
+      expect(module.get(LEARNING_MEDIA_TOKENS.STORAGE)).toBeInstanceOf(LearningMediaStorageAdapter);
     } finally {
       await module.close();
     }

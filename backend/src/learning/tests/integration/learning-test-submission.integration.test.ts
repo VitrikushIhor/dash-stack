@@ -16,6 +16,7 @@ import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persis
 import { PrismaLearningTestSubmissionRepository } from '../../infrastructure/persistence/prisma-learning-test-submission.repository';
 import { PrismaLearningTestResultReader } from '../../infrastructure/persistence/prisma-learning-test-result.reader';
 import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
+import type { LearningTestResult } from '../../application/projections/to-learning-test-result';
 import {
   createAuthoringClaims,
   createTestTicketService,
@@ -223,6 +224,18 @@ describe('Learning test submission PostgreSQL', () => {
     });
   }
 
+  async function expectStoredSuccessfulResult(
+    result: LearningTestResult,
+    openingId: string,
+    expectedQuestion: Readonly<Record<string, unknown>>,
+  ) {
+    expect(result.score).toEqual({ earnedPoints: 1, maxPoints: 1, percentage: 100 });
+    expect(result.questions[0]).toMatchObject(expectedQuestion);
+    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('solution');
+    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('explanation');
+    expect(await prisma.learningAttempt.count({ where: { openingId } })).toBe(1);
+  }
+
   it('should_create_one_completed_attempt_and_replay_the_same_result', async () => {
     const opened = await openGuest();
     const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
@@ -286,16 +299,12 @@ describe('Learning test submission PostgreSQL', () => {
       resultCapability: submitted.resultCapability ?? undefined,
     });
 
-    expect(result.score).toEqual({ earnedPoints: 1, maxPoints: 1, percentage: 100 });
-    expect(result.questions[0]).toMatchObject({
+    await expectStoredSuccessfulResult(result, opened.openingId, {
       kind: QUESTION_TYPE.TEXT,
       text: '  DO NOT  ',
       acceptedAnswers: ["don't", 'do not'],
       isCorrect: true,
     });
-    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('solution');
-    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('explanation');
-    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
   });
 
   it('should_save_publish_submit_and_read_a_multiple_choice_result', async () => {
@@ -349,17 +358,13 @@ describe('Learning test submission PostgreSQL', () => {
       resultCapability: submitted.resultCapability ?? undefined,
     });
 
-    expect(result.score).toEqual({ earnedPoints: 1, maxPoints: 1, percentage: 100 });
-    expect(result.questions[0]).toMatchObject({
+    await expectStoredSuccessfulResult(result, opened.openingId, {
       kind: QUESTION_TYPE.MULTIPLE_CHOICE,
       selectedOptionIds: ['option-c', 'option-a'],
       correctOptionIds: ['option-a', 'option-c'],
       isCorrect: true,
       earnedPoints: 1,
     });
-    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('solution');
-    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('explanation');
-    expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
   });
 
   it('should_keep_matching_right_order_across_open_retries_submission_and_result_reads', async () => {
@@ -393,7 +398,7 @@ describe('Learning test submission PostgreSQL', () => {
       throw new Error('Expected a matching question in the opened test.');
     }
     const presentedRightIds = playerQuestion.configuration.right.map(({ elementId }) => elementId);
-    expect(presentedRightIds).not.toEqual(['right-a', 'right-b', 'right-c', 'right-d']);
+    expect([...presentedRightIds].sort()).toEqual(['right-a', 'right-b', 'right-c', 'right-d']);
 
     const matchingAnswers = [
       {

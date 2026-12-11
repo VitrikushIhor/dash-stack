@@ -11,10 +11,12 @@ import {
   LearningTopicDraftGraphqlDto,
   SavedLearningTopicDraftGraphqlDto,
   CopiedLearningTestToTopicGraphqlDto,
-  LearningTestCopySnapshotGraphqlEnum,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
-import type { LearningTestCopySnapshot } from '../../domain/enums/learning-test-copy-snapshot';
+import {
+  LEARNING_TEST_COPY_SNAPSHOT,
+  type LearningTestCopySnapshot,
+} from '../../domain/enums/learning-test-copy-snapshot';
 
 @Resolver()
 export class LearningTopicResolver {
@@ -66,7 +68,7 @@ export class LearningTopicResolver {
   copyLearningTestToTopic(
     @Args('topicId', { type: () => ID }) topicId: string,
     @Args('sourceTestId', { type: () => ID }) sourceTestId: string,
-    @Args('sourceSnapshot', { type: () => LearningTestCopySnapshotGraphqlEnum })
+    @Args('sourceSnapshot', { type: () => LEARNING_TEST_COPY_SNAPSHOT })
     sourceSnapshot: LearningTestCopySnapshot,
     @Args('expectedSourceRevision', { type: () => Int })
     expectedSourceRevision: number,
