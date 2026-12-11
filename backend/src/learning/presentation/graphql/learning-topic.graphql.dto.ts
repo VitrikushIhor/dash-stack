@@ -89,7 +89,7 @@ export class LearningTopicDraftExerciseGraphqlDto implements LearningTopicDraftE
   @Field(() => ID)
   testId!: string;
 
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   title!: string | null;
 
   @Field(() => Int, { nullable: true })
