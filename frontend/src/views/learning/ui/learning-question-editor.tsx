@@ -12,9 +12,14 @@ import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningQuestion,
   documentFromText,
-  stripGapNodes,
   textFromDocument,
 } from '../model/learning-content'
+import { QUESTION_KIND } from '../model/learning-question-constants'
+import {
+  convertQuestionKind,
+  hasTypeSpecificContent,
+  isQuestionKind,
+} from '../model/learning-question-editing'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { GapsQuestionFields } from './learning-question-editor-fields/gaps-question-fields'
 import { MatchingQuestionFields } from './learning-question-editor-fields/matching-question-fields'
@@ -43,34 +48,13 @@ export function LearningQuestionEditor({
   onRemove: () => void
   requestConfirmation: RequestLearningConfirmation
 }) {
-  const hasTypeSpecificContent = () =>
-    question.kind === 'TEXT'
-      ? question.solution.acceptedAnswers.some((answer) => answer.length > 0)
-      : question.kind === 'GAPS'
-        ? question.configuration.gaps.length > 0
-        : question.kind === 'MATCHING'
-          ? question.solution.pairs.length > 0 ||
-            question.configuration.left.some((element) =>
-              textFromDocument(element.label)
-            ) ||
-            question.configuration.right.some((element) =>
-              textFromDocument(element.label)
-            )
-          : question.kind === 'MULTIPLE_CHOICE'
-            ? question.solution.correctOptionIds.length > 0 ||
-              question.configuration.options.some((option) =>
-                textFromDocument(option.label)
-              )
-            : question.solution.correctOptionId !== null ||
-              question.options.some((option) => textFromDocument(option.label))
-
   const hasRemovableContent = () => {
     if (
       textFromDocument(question.prompt) ||
       textFromDocument(question.explanation)
     )
       return true
-    return hasTypeSpecificContent()
+    return hasTypeSpecificContent(question)
   }
   const remove = () => {
     if (!hasRemovableContent()) {
@@ -86,104 +70,10 @@ export function LearningQuestionEditor({
     })
   }
   const changeType = (kind: string) => {
-    if (
-      kind !== 'SINGLE_CHOICE' &&
-      kind !== 'MULTIPLE_CHOICE' &&
-      kind !== 'TEXT' &&
-      kind !== 'GAPS' &&
-      kind !== 'MATCHING'
-    )
-      return
-    if (kind === question.kind) return
+    if (!isQuestionKind(kind) || kind === question.kind) return
     const replace = () =>
-      onChange((current): LearningQuestion => {
-        const plainPrompt =
-          current.kind === 'GAPS'
-            ? stripGapNodes(current.prompt)
-            : current.prompt
-        const gapPrompt =
-          current.kind === 'GAPS'
-            ? current.prompt
-            : {
-                schemaVersion: 1 as const,
-                type: 'doc' as const,
-                content: current.prompt.content.map((paragraph) => ({
-                  type: 'paragraph' as const,
-                  content: paragraph.content.map((node) => ({
-                    type: 'text' as const,
-                    text: node.text,
-                  })),
-                })),
-              }
-        if (kind === 'GAPS')
-          return {
-            questionId: current.questionId,
-            kind: 'GAPS',
-            prompt: gapPrompt,
-            configuration: { gaps: [] },
-            solution: { gaps: [] },
-            explanation: current.explanation,
-          }
-        if (kind === 'MATCHING')
-          return {
-            questionId: current.questionId,
-            kind: 'MATCHING',
-            prompt: plainPrompt,
-            configuration: {
-              left: [
-                { elementId: crypto.randomUUID(), label: documentFromText('') },
-                { elementId: crypto.randomUUID(), label: documentFromText('') },
-              ],
-              right: [
-                { elementId: crypto.randomUUID(), label: documentFromText('') },
-                { elementId: crypto.randomUUID(), label: documentFromText('') },
-              ],
-            },
-            solution: { pairs: [] },
-            explanation: current.explanation,
-          }
-        if (kind === 'TEXT')
-          return {
-            questionId: current.questionId,
-            kind: 'TEXT',
-            prompt: plainPrompt,
-            configuration: {},
-            solution: { acceptedAnswers: [''] },
-            explanation: current.explanation,
-          }
-        if (kind === 'MULTIPLE_CHOICE')
-          return {
-            questionId: current.questionId,
-            kind: 'MULTIPLE_CHOICE',
-            prompt: plainPrompt,
-            configuration: {
-              options: [
-                {
-                  optionId: crypto.randomUUID(),
-                  label: documentFromText(''),
-                },
-                {
-                  optionId: crypto.randomUUID(),
-                  label: documentFromText(''),
-                },
-              ],
-            },
-            solution: { correctOptionIds: [] },
-            explanation: current.explanation,
-          }
-        return {
-          questionId: current.questionId,
-          kind: 'SINGLE_CHOICE',
-          prompt: plainPrompt,
-          options: [
-            { optionId: crypto.randomUUID(), label: documentFromText('') },
-            { optionId: crypto.randomUUID(), label: documentFromText('') },
-          ],
-          solution: { correctOptionId: null },
-          explanation: current.explanation,
-        }
-      })
-    if (!hasTypeSpecificContent()) {
+      onChange((current) => convertQuestionKind(current, kind))
+    if (!hasTypeSpecificContent(question)) {
       replace()
       return
     }
@@ -191,7 +81,7 @@ export function LearningQuestionEditor({
       action: 'change-question-type',
       title: 'Change question type',
       description:
-        question.kind === 'GAPS'
+        question.kind === QUESTION_KIND.GAPS
           ? 'Changing the type removes gap markers and gap answer settings. The surrounding prompt text and explanation will be kept.'
           : 'Changing the type clears this question’s answer options, correct answers or accepted answers. The prompt and explanation will be kept.',
       onConfirm: replace,
@@ -199,7 +89,7 @@ export function LearningQuestionEditor({
   }
   const common = (
     <>
-      {question.kind !== 'GAPS' && (
+      {question.kind !== QUESTION_KIND.GAPS && (
         <label className='block space-y-1.5 text-sm font-medium'>
           Question prompt
           <Textarea
@@ -240,11 +130,19 @@ export function LearningQuestionEditor({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value='SINGLE_CHOICE'>Single choice</SelectItem>
-              <SelectItem value='MULTIPLE_CHOICE'>Multiple choice</SelectItem>
-              <SelectItem value='TEXT'>Text answer</SelectItem>
-              <SelectItem value='GAPS'>Fill in the gaps</SelectItem>
-              <SelectItem value='MATCHING'>Matching pairs</SelectItem>
+              <SelectItem value={QUESTION_KIND.SINGLE_CHOICE}>
+                Single choice
+              </SelectItem>
+              <SelectItem value={QUESTION_KIND.MULTIPLE_CHOICE}>
+                Multiple choice
+              </SelectItem>
+              <SelectItem value={QUESTION_KIND.TEXT}>Text answer</SelectItem>
+              <SelectItem value={QUESTION_KIND.GAPS}>
+                Fill in the gaps
+              </SelectItem>
+              <SelectItem value={QUESTION_KIND.MATCHING}>
+                Matching pairs
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -287,25 +185,46 @@ export function LearningQuestionEditor({
         </div>
       </div>
       {common}
-      {question.kind === 'SINGLE_CHOICE' ? (
-        <SingleChoiceQuestionFields
-          question={question}
-          questionNumber={index + 1}
-          onChange={onChange}
-        />
-      ) : question.kind === 'MULTIPLE_CHOICE' ? (
-        <MultipleChoiceQuestionFields
-          question={question}
-          questionNumber={index + 1}
-          onChange={onChange}
-        />
-      ) : question.kind === 'GAPS' ? (
-        <GapsQuestionFields question={question} onChange={onChange} />
-      ) : question.kind === 'MATCHING' ? (
-        <MatchingQuestionFields question={question} onChange={onChange} />
-      ) : (
-        <TextQuestionFields question={question} onChange={onChange} />
-      )}
+      <QuestionFields
+        question={question}
+        questionNumber={index + 1}
+        onChange={onChange}
+      />
     </article>
   )
+}
+
+function QuestionFields({
+  question,
+  questionNumber,
+  onChange,
+}: {
+  question: LearningQuestion
+  questionNumber: number
+  onChange: (update: (question: LearningQuestion) => LearningQuestion) => void
+}) {
+  switch (question.kind) {
+    case QUESTION_KIND.SINGLE_CHOICE:
+      return (
+        <SingleChoiceQuestionFields
+          question={question}
+          questionNumber={questionNumber}
+          onChange={onChange}
+        />
+      )
+    case QUESTION_KIND.MULTIPLE_CHOICE:
+      return (
+        <MultipleChoiceQuestionFields
+          question={question}
+          questionNumber={questionNumber}
+          onChange={onChange}
+        />
+      )
+    case QUESTION_KIND.GAPS:
+      return <GapsQuestionFields question={question} onChange={onChange} />
+    case QUESTION_KIND.MATCHING:
+      return <MatchingQuestionFields question={question} onChange={onChange} />
+    case QUESTION_KIND.TEXT:
+      return <TextQuestionFields question={question} onChange={onChange} />
+  }
 }

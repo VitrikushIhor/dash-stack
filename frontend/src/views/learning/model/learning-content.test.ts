@@ -5,6 +5,7 @@ import {
   createEmptyTextQuestion,
   documentFromText,
   duplicateQuestion,
+  textFromDocument,
 } from './learning-content'
 import {
   learningDraftSchema,
@@ -25,6 +26,131 @@ describe('Learning test content', () => {
         { type: 'paragraph', content: [{ type: 'text', text: 'Second line' }] },
       ],
     })
+  })
+
+  it('should_preserve_supported_inline_marks_in_drafts_and_player_content', () => {
+    const markedDocument = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Important', marks: [{ type: 'bold' }] },
+          ],
+        },
+      ],
+    } as const
+    const draft = createEmptyDraft()
+    const group = draft.groups[0]
+    const question = group?.questions[0]
+    if (!group || !question) throw new Error('Expected an initial question')
+    if (question.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a single-choice question')
+
+    const parsedDraft = learningDraftSchema.parse({
+      ...draft,
+      groups: [
+        {
+          ...group,
+          questions: [
+            {
+              ...question,
+              options: question.options.map((option, index) =>
+                index === 0 ? { ...option, label: markedDocument } : option
+              ),
+            },
+          ],
+        },
+      ],
+    })
+    const parsedQuestion = parsedDraft.groups[0]?.questions[0]
+    if (!parsedQuestion || parsedQuestion.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a parsed single-choice question')
+    expect(parsedQuestion.options[0]?.label).toEqual(markedDocument)
+    expect(textFromDocument(parsedQuestion.options[0]!.label)).toBe('Important')
+
+    const parsedPlayer = playerContentSchema.parse({
+      schemaVersion: 1,
+      title: 'Test',
+      description: '',
+      groups: [
+        {
+          groupId: 'group',
+          title: '',
+          instruction: documentFromText(''),
+          material: documentFromText(''),
+          questions: [
+            {
+              questionId: 'question',
+              kind: 'SINGLE_CHOICE',
+              prompt: documentFromText('Prompt'),
+              options: [{ optionId: 'option', label: markedDocument }],
+            },
+          ],
+        },
+      ],
+    })
+    const playerQuestion = parsedPlayer.groups[0]?.questions[0]
+    if (!playerQuestion || playerQuestion.kind !== 'SINGLE_CHOICE')
+      throw new Error('Expected a parsed single-choice player question')
+    expect(playerQuestion.options[0]?.label).toEqual(markedDocument)
+  })
+
+  it.each([
+    { marks: [{ type: 'strike' }] },
+    { marks: [{ type: 'bold', level: 2 }] },
+    { marks: [{ type: 'bold' }, { type: 'bold' }] },
+  ])('should_reject_unsupported_or_duplicate_inline_marks', ({ marks }) => {
+    const draft = createEmptyDraft()
+    const group = draft.groups[0]
+    const question = group?.questions[0]
+    if (!group || !question) throw new Error('Expected an initial question')
+
+    const markedDocument = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Label', marks }],
+        },
+      ],
+    }
+    const parsed = learningDraftSchema.safeParse({
+      ...draft,
+      groups: [
+        {
+          ...group,
+          questions: [{ ...question, prompt: markedDocument }],
+        },
+      ],
+    })
+
+    expect(parsed.success).toBe(false)
+    expect(
+      playerContentSchema.safeParse({
+        schemaVersion: 1,
+        title: 'Test',
+        description: '',
+        groups: [
+          {
+            groupId: 'group',
+            title: '',
+            instruction: documentFromText(''),
+            material: documentFromText(''),
+            questions: [
+              {
+                questionId: 'question',
+                kind: 'SINGLE_CHOICE',
+                prompt: documentFromText('Prompt'),
+                options: [{ optionId: 'option', label: markedDocument }],
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false)
   })
 
   it('should_report_publish_requirements_for_incomplete_content', () => {
@@ -320,6 +446,24 @@ describe('Learning test content', () => {
       playerContentSchema.safeParse({
         ...player,
         groups: [
+          ...player.groups,
+          {
+            ...player.groups[0]!,
+            groupId: 'group-2',
+            questions: [
+              {
+                ...player.groups[0]!.questions[0]!,
+                questionId: question.questionId,
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      playerContentSchema.safeParse({
+        ...player,
+        groups: [
           {
             ...player.groups[0]!,
             questions: [
@@ -436,6 +580,28 @@ describe('Learning test content', () => {
           {
             ...result.questions[0]!,
             selectedOptionIds: [option.optionId, option.optionId],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            ...result.questions[0]!,
+            earnedPoints: 0,
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      learningResultSchema.safeParse({
+        ...result,
+        questions: [
+          {
+            ...result.questions[0]!,
+            selectedOptionIds: [],
           },
         ],
       }).success

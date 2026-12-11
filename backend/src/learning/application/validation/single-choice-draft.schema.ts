@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import type { SingleChoiceDraftContent } from '../../domain/questions/single-choice.types';
+import { CHOICE_LIMITS } from '../../domain/questions/choice-limits';
 import { parseLearningDocument } from './learning-document.schema';
+import { isPersistableText } from './is-persistable-text';
 
 const identifierSchema = z.string().refine((value) => value.trim().length > 0);
 
@@ -12,7 +14,9 @@ const singleChoiceDraftSchema = z
     questionId: identifierSchema,
     kind: z.literal(QUESTION_TYPE.SINGLE_CHOICE),
     prompt: z.unknown(),
-    options: z.array(z.object({ optionId: identifierSchema, label: z.unknown() }).strict()).max(10),
+    options: z
+      .array(z.object({ optionId: identifierSchema, label: z.unknown() }).strict())
+      .max(CHOICE_LIMITS.MAX_OPTIONS),
     solution: z.object({ correctOptionId: identifierSchema.nullable() }).strict(),
     explanation: z.unknown(),
   })
@@ -25,6 +29,12 @@ export function parseSingleChoiceDraft(input: unknown): SingleChoiceDraftContent
   }
 
   const draft = parsed.data;
+  if (
+    !isPersistableText(draft.questionId) ||
+    draft.options.some((option) => !isPersistableText(option.optionId))
+  ) {
+    throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
+  }
   const optionIds = new Set<string>();
   for (const option of draft.options) {
     if (optionIds.has(option.optionId)) {

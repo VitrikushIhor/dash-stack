@@ -20,7 +20,6 @@ import {
   isLearningOperationTerminal,
   isLearningReceiptExpired,
 } from '../model/learning-errors'
-import { shuffleMatchingElementsForOpening } from '../model/learning-matching-options'
 import { LearningPlayer } from './learning-player'
 
 type MultipleChoicePlayerQuestion = Extract<
@@ -705,12 +704,11 @@ describe('LearningPlayer', () => {
     renderPlayer()
     expect(await screen.findByText(/Choose one/u)).toBeInTheDocument()
 
-    const expectedChoiceOrder = shuffleMatchingElementsForOpening(
-      content.groups[0]!.questions[0]!.kind === 'MATCHING'
-        ? content.groups[0]!.questions[0]!.configuration.right
-        : [],
-      'opening-1',
-      'question-matching'
+    const servedQuestion = content.groups[0]!.questions[0]!
+    const expectedChoiceOrder = (
+      servedQuestion.kind === 'MATCHING'
+        ? servedQuestion.configuration.right
+        : []
     ).map((element) => textFromDocument(element.label))
     fireEvent.click(
       screen.getByRole('combobox', {
