@@ -11,6 +11,7 @@ import {
   MATERIAL_HEADING_LEVELS,
   MATERIAL_LINK_MARK,
   MATERIAL_LIST_TYPE,
+  MATERIAL_NODE_TYPE,
 } from '../../domain/documents/learning-material-document.types';
 import { countTextGraphemes } from '../../domain/documents/count-text-graphemes';
 import { countLearningMaterialImages } from '../../domain/documents/learning-material-document-assets';
@@ -52,20 +53,20 @@ const marksSchema = z
 
 const textNodeSchema = z
   .object({
-    type: z.literal('text'),
+    type: z.literal(MATERIAL_NODE_TYPE.TEXT),
     text: z.string().refine((text) => !LINE_TERMINATOR_PATTERN.test(text)),
     marks: marksSchema.optional(),
   })
   .strict();
-const hardBreakSchema = z.object({ type: z.literal('hardBreak') }).strict();
+const hardBreakSchema = z.object({ type: z.literal(MATERIAL_NODE_TYPE.HARD_BREAK) }).strict();
 const inlineNodeSchema = z.discriminatedUnion('type', [textNodeSchema, hardBreakSchema]);
 
 const paragraphSchema = z
-  .object({ type: z.literal('paragraph'), content: z.array(inlineNodeSchema) })
+  .object({ type: z.literal(MATERIAL_NODE_TYPE.PARAGRAPH), content: z.array(inlineNodeSchema) })
   .strict();
 const headingSchema = z
   .object({
-    type: z.literal('heading'),
+    type: z.literal(MATERIAL_NODE_TYPE.HEADING),
     level: z.literal(MATERIAL_HEADING_LEVELS),
     content: z.array(inlineNodeSchema),
   })
@@ -73,7 +74,7 @@ const headingSchema = z
 const listSchema: z.ZodType<LearningMaterialList> = z.lazy(() => {
   const listItemSchema: z.ZodType<LearningMaterialListItem> = z
     .object({
-      type: z.literal('listItem'),
+      type: z.literal(MATERIAL_NODE_TYPE.LIST_ITEM),
       // Like the editor, a list item starts with a paragraph.
       content: z.tuple([paragraphSchema]).rest(z.union([paragraphSchema, listSchema])),
     })
@@ -83,11 +84,11 @@ const listSchema: z.ZodType<LearningMaterialList> = z.lazy(() => {
     .strict();
 });
 const blockquoteSchema = z
-  .object({ type: z.literal('blockquote'), content: z.array(paragraphSchema) })
+  .object({ type: z.literal(MATERIAL_NODE_TYPE.BLOCKQUOTE), content: z.array(paragraphSchema) })
   .strict();
 const figureSchema = z
   .object({
-    type: z.literal('figure'),
+    type: z.literal(MATERIAL_NODE_TYPE.FIGURE),
     assetId: z.string().min(1).max(DOCUMENT_LIMITS.MAX_ASSET_ID_LENGTH),
     caption: z
       .string()
@@ -108,7 +109,7 @@ const blockSchema: z.ZodType<LearningMaterialBlock> = z.union([
 const materialDocumentSchema: z.ZodType<LearningMaterialDocument> = z
   .object({
     schemaVersion: z.literal(1),
-    type: z.literal('doc'),
+    type: z.literal(MATERIAL_NODE_TYPE.DOC),
     content: z.array(blockSchema),
   })
   .strict();
@@ -159,19 +160,23 @@ function assertDocumentBudgets(input: unknown): void {
 
 // Recursion is bounded: assertDocumentBudgets already enforced MAX_DEPTH.
 function inlineNodesOf(block: LearningMaterialBlock): readonly LearningMaterialInlineNode[] {
-  if (block.type === 'paragraph' || block.type === 'heading') return block.content;
-  if (block.type === 'blockquote') return block.content.flatMap((paragraph) => paragraph.content);
-  if (block.type === 'figure') return [];
+  if (block.type === MATERIAL_NODE_TYPE.PARAGRAPH || block.type === MATERIAL_NODE_TYPE.HEADING)
+    return block.content;
+  if (block.type === MATERIAL_NODE_TYPE.BLOCKQUOTE)
+    return block.content.flatMap((paragraph) => paragraph.content);
+  if (block.type === MATERIAL_NODE_TYPE.FIGURE) return [];
   return block.content.flatMap((item) =>
     item.content.flatMap((child) =>
-      child.type === 'paragraph' ? child.content : inlineNodesOf(child),
+      child.type === MATERIAL_NODE_TYPE.PARAGRAPH ? child.content : inlineNodesOf(child),
     ),
   );
 }
 
 function textValuesOf(block: LearningMaterialBlock): readonly string[] {
-  if (block.type === 'figure') return [block.caption];
-  return inlineNodesOf(block).flatMap((node) => (node.type === 'text' ? [node.text] : []));
+  if (block.type === MATERIAL_NODE_TYPE.FIGURE) return [block.caption];
+  return inlineNodesOf(block).flatMap((node) =>
+    node.type === MATERIAL_NODE_TYPE.TEXT ? [node.text] : [],
+  );
 }
 
 function assertPersistableDocumentText(document: LearningMaterialDocument): void {
@@ -184,23 +189,27 @@ function assertPersistableDocumentText(document: LearningMaterialDocument): void
 }
 
 function renderInlineText(nodes: readonly LearningMaterialInlineNode[]): string {
-  return nodes.map((node) => (node.type === 'text' ? node.text : HARD_BREAK_TEXT)).join('');
+  return nodes
+    .map((node) => (node.type === MATERIAL_NODE_TYPE.TEXT ? node.text : HARD_BREAK_TEXT))
+    .join('');
 }
 
 function renderListItem(item: LearningMaterialListItem): string {
   return item.content
     .map((child) =>
-      child.type === 'paragraph' ? renderInlineText(child.content) : renderBlocks([child]),
+      child.type === MATERIAL_NODE_TYPE.PARAGRAPH
+        ? renderInlineText(child.content)
+        : renderBlocks([child]),
     )
     .join(BLOCK_SEPARATOR);
 }
 
 function renderBlock(block: LearningMaterialBlock): string {
-  if (block.type === 'paragraph' || block.type === 'heading') {
+  if (block.type === MATERIAL_NODE_TYPE.PARAGRAPH || block.type === MATERIAL_NODE_TYPE.HEADING) {
     return renderInlineText(block.content);
   }
-  if (block.type === 'blockquote') return renderBlocks(block.content);
-  if (block.type === 'figure') return block.caption;
+  if (block.type === MATERIAL_NODE_TYPE.BLOCKQUOTE) return renderBlocks(block.content);
+  if (block.type === MATERIAL_NODE_TYPE.FIGURE) return block.caption;
   return block.content.map(renderListItem).join(BLOCK_SEPARATOR);
 }
 

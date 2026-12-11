@@ -3,11 +3,12 @@ import {
   type LearningMaterialDocument,
   type LearningMaterialFigure,
   MATERIAL_LIST_TYPE,
+  MATERIAL_NODE_TYPE,
 } from './learning-material-document.types';
 
 // Recursion is bounded by the document depth budget checked during parsing.
 function figuresOf(block: LearningMaterialBlock): readonly LearningMaterialFigure[] {
-  if (block.type === 'figure') return [block];
+  if (block.type === MATERIAL_NODE_TYPE.FIGURE) return [block];
   if (block.type === MATERIAL_LIST_TYPE.BULLET || block.type === MATERIAL_LIST_TYPE.ORDERED) {
     return block.content.flatMap((item) => item.content.flatMap(figuresOf));
   }
