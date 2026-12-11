@@ -14,6 +14,7 @@ import type { PublishedLearningTopic } from '../../application/ports/learning-to
 import type { IssuedLearningOperationTicket } from '../../application/ports/learning-operation-ticket.port';
 import type { ChangedLearningTopicVisibility } from '../../application/ports/learning-topic-visibility.repository.port';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
+import type { OpenedLearningTopic } from '../../application/dto/opened-learning-topic';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
 import {
@@ -49,6 +50,27 @@ export class ChangedLearningTopicVisibilityGraphqlDto implements ChangedLearning
 
   @Field(() => Int)
   accessRevision!: number;
+}
+
+@ObjectType('LearningTopicOpeningTicket')
+export class LearningTopicOpeningTicketGraphqlDto implements IssuedLearningOperationTicket {
+  @Field()
+  ticket!: string;
+
+  @Field(() => Float)
+  admissionDeadline!: number;
+}
+
+@ObjectType('OpenedLearningTopic')
+export class OpenedLearningTopicGraphqlDto implements OpenedLearningTopic {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field(() => Int)
+  versionNumber!: number;
+
+  @Field(() => LearningJsonScalar)
+  content!: OpenedLearningTopic['content'];
 }
 
 registerEnumType(LEARNING_TEST_COPY_SNAPSHOT, { name: 'LearningTestCopySnapshot' });

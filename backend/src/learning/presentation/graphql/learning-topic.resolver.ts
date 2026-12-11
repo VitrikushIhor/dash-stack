@@ -1,7 +1,11 @@
 import { Args, Context, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
-import type { AuthenticatedLearningGraphqlContext } from './learning-graphql-context';
+import type {
+  AuthenticatedLearningGraphqlContext,
+  LearningGraphqlContext,
+} from './learning-graphql-context';
 import { GqlJwtAuthGuard } from '../../../auth/presentation/guards/gql-jwt-auth.guard';
+import { GqlOptionalJwtAuthGuard } from '../../../auth/presentation/guards/gql-optional-jwt-auth.guard';
 import { GqlThrottlerGuard } from '../../../auth/presentation/guards/gql-throttler.guard';
 import { getLearningRequestTracker } from '../../../common/throttling/learning-request-tracker';
 import { Throttle } from '@nestjs/throttler';
@@ -18,6 +22,8 @@ import {
   PublishedLearningTopicGraphqlDto,
   RemovedLearningTopicExerciseGraphqlDto,
   ChangedLearningTopicVisibilityGraphqlDto,
+  LearningTopicOpeningTicketGraphqlDto,
+  OpenedLearningTopicGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-cases/copy-published-topic-exercise-to-topic.use-case';
@@ -36,8 +42,11 @@ import {
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-source.graphql.dto';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
+import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
+import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learning-topic.use-case';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
+import { shouldExcludeFromLearningViewCount } from './learning-view-count-exclusion';
 import {
   LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
   LEARNING_TEST_COPY_SOURCE_LIMITS,
@@ -48,6 +57,9 @@ const PUBLICATION_TICKETS_PER_WINDOW = 10;
 const PUBLICATION_TICKET_WINDOW_MS = 60_000;
 const COPY_SOURCE_SEARCHES_PER_WINDOW = 30;
 const COPY_SOURCE_SEARCH_WINDOW_MS = 60_000;
+const TOPIC_OPENING_TICKETS_PER_WINDOW = 10;
+const TOPIC_OPENINGS_PER_WINDOW = 30;
+const TOPIC_OPENING_WINDOW_MS = 60_000;
 const TOPIC_EXERCISE_COPIES_PER_WINDOW = 20;
 const TOPIC_EXERCISE_COPY_WINDOW_MS = 60_000;
 
@@ -64,6 +76,8 @@ export class LearningTopicResolver {
     private readonly removeLearningTopicExerciseUseCase: RemoveLearningTopicExerciseUseCase,
     private readonly searchLearningTestCopySourcesUseCase: SearchLearningTestCopySourcesUseCase,
     private readonly changeLearningTopicVisibilityUseCase: ChangeLearningTopicVisibilityUseCase,
+    private readonly issueLearningTopicOpeningTicketUseCase: IssueLearningTopicOpeningTicketUseCase,
+    private readonly openLearningTopicUseCase: OpenLearningTopicUseCase,
   ) {}
 
   @Query(() => LearningTestCopySourcesPageGraphqlDto)
@@ -300,6 +314,47 @@ export class LearningTopicResolver {
       visibility,
       ticket,
       actorUserId: context.req.user.id,
+    });
+  }
+
+  @Mutation(() => LearningTopicOpeningTicketGraphqlDto)
+  @UseGuards(GqlOptionalJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TOPIC_OPENING_TICKETS_PER_WINDOW,
+      ttl: TOPIC_OPENING_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  issueLearningTopicOpeningTicket(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Context() context: LearningGraphqlContext,
+  ): LearningTopicOpeningTicketGraphqlDto {
+    return this.issueLearningTopicOpeningTicketUseCase.execute({
+      topicId,
+      actorUserId: context.req.user?.id,
+    });
+  }
+
+  @Mutation(() => OpenedLearningTopicGraphqlDto)
+  @UseGuards(GqlOptionalJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TOPIC_OPENINGS_PER_WINDOW,
+      ttl: TOPIC_OPENING_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  openLearningTopic(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('ticket') ticket: string,
+    @Context() context: LearningGraphqlContext,
+  ): Promise<OpenedLearningTopicGraphqlDto> {
+    return this.openLearningTopicUseCase.execute({
+      topicId,
+      ticket,
+      actorUserId: context.req.user?.id,
+      excludeFromViewCount: shouldExcludeFromLearningViewCount(context),
     });
   }
 }
