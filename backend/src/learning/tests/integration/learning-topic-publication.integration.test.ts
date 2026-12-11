@@ -223,7 +223,7 @@ describe('Learning topic publication PostgreSQL', () => {
       expectedRevision: sourceExercise.topicRevision,
       claims: createAuthoringClaims(
         {
-          operationName: 'PUBLISH_TOPIC',
+          operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
           topicId: sourceTopic.topicId,
           revision: sourceExercise.topicRevision,
         },
@@ -313,7 +313,7 @@ describe('Learning topic publication PostgreSQL', () => {
       expectedRevision: sourceExercise.topicRevision,
       claims: createAuthoringClaims(
         {
-          operationName: 'PUBLISH_TOPIC',
+          operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
           topicId: sourceTopic.topicId,
           revision: sourceExercise.topicRevision,
         },
@@ -336,7 +336,7 @@ describe('Learning topic publication PostgreSQL', () => {
       expectedRevision: updatedSource.revision,
       claims: createAuthoringClaims(
         {
-          operationName: 'PUBLISH_TOPIC',
+          operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
           topicId: sourceTopic.topicId,
           revision: updatedSource.revision,
         },
@@ -687,18 +687,23 @@ describe('Learning topic publication PostgreSQL', () => {
   it('should_only_remove_a_published_exercise_from_the_draft_until_topic_republication', async () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
+    const secondIncluded = await createIncludedExercise(
+      topic.topicId,
+      validTestContent(),
+      included.topicRevision,
+    );
     const publishClaims = createAuthoringClaims(
       {
         operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
         topicId: topic.topicId,
-        revision: included.topicRevision,
+        revision: secondIncluded.topicRevision,
       },
       ownerUserId,
     );
     await publication.publishOwnedTopic({
       topicId: topic.topicId,
       actorUserId: ownerUserId,
-      expectedRevision: included.topicRevision,
+      expectedRevision: secondIncluded.topicRevision,
       claims: publishClaims,
     });
 
@@ -707,7 +712,7 @@ describe('Learning topic publication PostgreSQL', () => {
         actorUserId: ownerUserId,
         topicId: topic.topicId,
         testId: included.testId,
-        expectedRevision: included.topicRevision,
+        expectedRevision: secondIncluded.topicRevision,
         choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
         operationId: randomUUID(),
       }),
@@ -717,7 +722,7 @@ describe('Learning topic publication PostgreSQL', () => {
       actorUserId: ownerUserId,
       topicId: topic.topicId,
       testId: included.testId,
-      expectedRevision: included.topicRevision,
+      expectedRevision: secondIncluded.topicRevision,
       choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
       operationId: randomUUID(),
     });
@@ -733,6 +738,64 @@ describe('Learning topic publication PostgreSQL', () => {
         where: { topicVersion: { topicId: topic.topicId }, testId: included.testId },
       }),
     ).resolves.toBe(1);
+  });
+
+  it('should_restore_a_pending_published_exercise_to_the_draft_without_changing_the_publication', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const secondIncluded = await createIncludedExercise(
+      topic.topicId,
+      validTestContent(),
+      included.topicRevision,
+    );
+    const publishClaims = createAuthoringClaims(
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: secondIncluded.topicRevision,
+      },
+      ownerUserId,
+    );
+    await publication.publishOwnedTopic({
+      topicId: topic.topicId,
+      actorUserId: ownerUserId,
+      expectedRevision: secondIncluded.topicRevision,
+      claims: publishClaims,
+    });
+    const removed = await exerciseRemoval.removeFromOwnedTopic({
+      actorUserId: ownerUserId,
+      topicId: topic.topicId,
+      testId: included.testId,
+      expectedRevision: secondIncluded.topicRevision,
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+      operationId: randomUUID(),
+    });
+    const restoreInput = {
+      actorUserId: ownerUserId,
+      topicId: topic.topicId,
+      testId: included.testId,
+      expectedRevision: removed.revision,
+      operationId: randomUUID(),
+    };
+
+    const restored = await exerciseRemoval.restoreToOwnedTopic(restoreInput);
+
+    expect(restored).toMatchObject({
+      topicId: topic.topicId,
+      testId: included.testId,
+      revision: removed.revision + 1,
+    });
+    await expect(
+      prisma.learningTopicDraftExercise.findUniqueOrThrow({
+        where: { topicId_testId: { topicId: topic.topicId, testId: included.testId } },
+      }),
+    ).resolves.toMatchObject({ position: 1 });
+    await expect(
+      prisma.learningTopicVersionExercise.count({
+        where: { topicVersion: { topicId: topic.topicId }, testId: included.testId },
+      }),
+    ).resolves.toBe(1);
+    await expect(exerciseRemoval.restoreToOwnedTopic(restoreInput)).resolves.toEqual(restored);
   });
 
   it('should_replay_a_concurrent_duplicate_removal_after_the_first_request_commits', async () => {

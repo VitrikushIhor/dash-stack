@@ -54,6 +54,21 @@ export function isPublishedTopicExercise(
   return exercise.publishedPosition !== null
 }
 
+export function isPendingTopicExerciseRemoval(
+  exercise: TopicExerciseState
+): boolean {
+  return exercise.draftPosition === null && isPublishedTopicExercise(exercise)
+}
+
+// Only an available exercise that left the draft but is still in the live
+// publication can go back into the draft.
+export function canRestoreTopicExercise(exercise: TopicExerciseState): boolean {
+  return (
+    isPendingTopicExerciseRemoval(exercise) &&
+    exercise.status === TOPIC_EXERCISE_STATUS.AVAILABLE
+  )
+}
+
 export function topicExerciseRemovalKind(
   exercise: TopicExerciseState
 ): TopicExerciseRemovalKind {
@@ -121,9 +136,8 @@ const STATUS_LABEL = {
 } as const satisfies Record<TopicExerciseStatus, string>
 
 export function topicExerciseStatusLabel(exercise: TopicExerciseState): string {
-  const pendingRemoval =
-    exercise.draftPosition === null && isPublishedTopicExercise(exercise)
-  if (!pendingRemoval) return STATUS_LABEL[exercise.status]
+  if (!isPendingTopicExerciseRemoval(exercise))
+    return STATUS_LABEL[exercise.status]
   return exercise.status === TOPIC_EXERCISE_STATUS.RESTRICTED
     ? 'Pending removal · Restricted'
     : 'Pending removal'

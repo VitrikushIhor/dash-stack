@@ -25,6 +25,7 @@ import {
   LearningTopicOpeningTicketGraphqlDto,
   LearningTopicExerciseOpeningTicketGraphqlDto,
   OpenedLearningTopicGraphqlDto,
+  RestoredLearningTopicExerciseGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-cases/copy-published-topic-exercise-to-topic.use-case';
@@ -40,6 +41,7 @@ import {
   LEARNING_TOPIC_EXERCISE_REMOVAL,
   type LearningTopicExerciseRemovalChoice,
 } from '../../application/commands/remove-learning-topic-exercise.command';
+import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/restore-learning-topic-exercise.use-case';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-source.graphql.dto';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
@@ -86,6 +88,7 @@ export class LearningTopicResolver {
     private readonly openLearningTopicUseCase: OpenLearningTopicUseCase,
     private readonly issueLearningTopicExerciseOpeningTicketUseCase: IssueLearningTopicExerciseOpeningTicketUseCase,
     private readonly openLearningTestUseCase: OpenLearningTestUseCase,
+    private readonly restoreLearningTopicExerciseUseCase: RestoreLearningTopicExerciseUseCase,
   ) {}
 
   @Query(() => LearningTestCopySourcesPageGraphqlDto)
@@ -242,6 +245,24 @@ export class LearningTopicResolver {
       testId,
       expectedRevision,
       choice: LEARNING_TOPIC_EXERCISE_REMOVAL[choice],
+      operationId,
+    });
+  }
+
+  @Mutation(() => RestoredLearningTopicExerciseGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard)
+  restoreLearningTopicExercise(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('testId', { type: () => ID }) testId: string,
+    @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
+    @Args('operationId', { type: () => String }) operationId: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<RestoredLearningTopicExerciseGraphqlDto> {
+    return this.restoreLearningTopicExerciseUseCase.execute({
+      actorUserId: context.req.user.id,
+      topicId,
+      testId,
+      expectedRevision,
       operationId,
     });
   }

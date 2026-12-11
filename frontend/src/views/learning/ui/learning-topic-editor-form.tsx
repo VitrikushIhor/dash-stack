@@ -36,6 +36,7 @@ function isFormLocked(editor: TopicEditor): boolean {
     editor.isPublishing,
     editor.isReloadingLatest,
     editor.hasPendingPublication,
+    editor.pendingRestoration !== null,
   ].some(Boolean)
 }
 
@@ -48,6 +49,27 @@ function isReorderLocked(editor: TopicEditor): boolean {
     editor.conflicted,
     editor.pendingCopy !== null,
     editor.pendingRemoval !== null,
+  ].some(Boolean)
+}
+
+// A pending restore can only be retried for its own exercise; a new restore needs a
+// saved draft.
+function isRestoreLocked(editor: TopicEditor, testId: string): boolean {
+  const pending = editor.pendingRestoration
+  const blockedByRestoration =
+    pending === null ? editor.dirty : pending.testId !== testId
+  return [
+    editor.isSaving,
+    editor.isPublishing,
+    editor.isReloadingLatest,
+    editor.hasPendingPublication,
+    editor.isCopying,
+    editor.isRemovingExercise,
+    editor.isRestoringExercise,
+    editor.conflicted,
+    editor.pendingCopy !== null,
+    editor.pendingRemoval !== null,
+    blockedByRestoration,
   ].some(Boolean)
 }
 
@@ -198,6 +220,9 @@ export function LearningTopicEditorForm({
           exerciseOrder={editor.exerciseOrder}
           reorderDisabled={isReorderLocked(editor)}
           onMove={editor.moveExercise}
+          pendingRestorationTestId={editor.pendingRestoration?.testId ?? null}
+          isRestoreLocked={(testId) => isRestoreLocked(editor, testId)}
+          onRestore={editor.restoreExercise}
         />
       </section>
 

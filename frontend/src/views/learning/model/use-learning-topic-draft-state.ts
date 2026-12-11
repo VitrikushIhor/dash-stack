@@ -14,6 +14,21 @@ import {
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
 
+const NO_DRAFT_POSITION = -1
+
+function nextDraftPosition(
+  exercises: readonly { readonly draftPosition: number | null }[]
+): number {
+  const lastPosition = exercises.reduce(
+    (maximum, exercise) =>
+      exercise.draftPosition === null
+        ? maximum
+        : Math.max(maximum, exercise.draftPosition),
+    NO_DRAFT_POSITION
+  )
+  return lastPosition + 1
+}
+
 export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
   const [content, setContent] = useState(initialDraft.content)
   const [exercises, setExercises] = useState(initialDraft.exercises)
@@ -95,15 +110,10 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
       revision: number
     ) => {
       setExercises((current) => {
-        const position =
-          current.reduce(
-            (maximum, item) =>
-              item.draftPosition === null
-                ? maximum
-                : Math.max(maximum, item.draftPosition),
-            -1
-          ) + 1
-        return [...current, { ...exercise, draftPosition: position }]
+        return [
+          ...current,
+          { ...exercise, draftPosition: nextDraftPosition(current) },
+        ]
       })
       setSaved((current) => ({
         ...current,
@@ -145,6 +155,24 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     },
     []
   )
+  const markExerciseRestored = useCallback(
+    (testId: string, revision: number) => {
+      setExercises((current) => {
+        const position = nextDraftPosition(current)
+        return current.map((exercise) =>
+          exercise.testId === testId
+            ? { ...exercise, draftPosition: position }
+            : exercise
+        )
+      })
+      setSaved((current) => ({
+        ...current,
+        revision,
+        exerciseOrder: [...current.exerciseOrder, testId],
+      }))
+    },
+    []
+  )
   const refreshExercises = useCallback(
     (latestExercises: TopicDraftView['exercises'], revision: number) => {
       setExercises(latestExercises)
@@ -180,6 +208,7 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     markPublished,
     addCopiedExercise,
     markExerciseRemoved,
+    markExerciseRestored,
     refreshExercises,
     applyLatest,
   }

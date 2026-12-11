@@ -46,6 +46,7 @@ import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy
 import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-cases/copy-published-topic-exercise-to-topic.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
+import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/restore-learning-topic-exercise.use-case';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
@@ -106,6 +107,9 @@ describe('Learning GraphQL operations', () => {
     jest.fn();
   const removeTopicExerciseExecute: jest.MockedFunction<
     RemoveLearningTopicExerciseUseCase['execute']
+  > = jest.fn();
+  const restoreTopicExerciseExecute: jest.MockedFunction<
+    RestoreLearningTopicExerciseUseCase['execute']
   > = jest.fn();
   const searchCopySourcesExecute: jest.MockedFunction<
     SearchLearningTestCopySourcesUseCase['execute']
@@ -191,6 +195,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: RemoveLearningTopicExerciseUseCase,
           useValue: { execute: removeTopicExerciseExecute },
+        },
+        {
+          provide: RestoreLearningTopicExerciseUseCase,
+          useValue: { execute: restoreTopicExerciseExecute },
         },
         {
           provide: SearchLearningTestCopySourcesUseCase,
@@ -707,6 +715,42 @@ describe('Learning GraphQL operations', () => {
       testId: 'test-6',
       expectedRevision: 7,
       choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+      operationId,
+    });
+  });
+
+  it('should_restore_a_topic_exercise_with_the_authenticated_owner_and_revision', async () => {
+    restoreTopicExerciseExecute.mockResolvedValue({
+      topicId: 'topic-6',
+      testId: 'test-6',
+      revision: 9,
+    });
+    const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
+    const response = await execute(
+      'mutation RestoreExercise($topicId: ID!, $testId: ID!, $expectedRevision: Int!, $operationId: String!) { restoreLearningTopicExercise(topicId: $topicId, testId: $testId, expectedRevision: $expectedRevision, operationId: $operationId) { topicId testId revision } }',
+      {
+        topicId: 'topic-6',
+        testId: 'test-6',
+        expectedRevision: 8,
+        operationId,
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        restoreLearningTopicExercise: {
+          topicId: 'topic-6',
+          testId: 'test-6',
+          revision: 9,
+        },
+      },
+    });
+    expect(restoreTopicExerciseExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      topicId: 'topic-6',
+      testId: 'test-6',
+      expectedRevision: 8,
       operationId,
     });
   });

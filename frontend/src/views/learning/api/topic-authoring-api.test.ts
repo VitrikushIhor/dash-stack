@@ -136,6 +136,47 @@ describe('topicAuthoringApi.saveDraft', () => {
   })
 })
 
+describe('topicAuthoringApi.restoreExercise', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sends the expected revision and operation ID to restore an exercise', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            restoreLearningTopicExercise: {
+              topicId: 'topic-1',
+              testId: 'exercise-2',
+              revision: 5,
+            },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7'
+
+    await expect(
+      topicAuthoringApi.restoreExercise('topic-1', 'exercise-2', 4, operationId)
+    ).resolves.toEqual({
+      topicId: 'topic-1',
+      testId: 'exercise-2',
+      revision: 5,
+    })
+    expect(
+      JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))
+    ).toMatchObject({
+      variables: {
+        topicId: 'topic-1',
+        testId: 'exercise-2',
+        expectedRevision: 4,
+        operationId,
+      },
+    })
+  })
+})
+
 describe('topicAuthoringApi.searchCopySources', () => {
   afterEach(() => vi.unstubAllGlobals())
 

@@ -461,6 +461,48 @@ describe('LearningTopicEditorForm', () => {
     ])
   })
 
+  it('should_restore_a_pending_published_exercise_to_the_topic_draft', async () => {
+    const draft: LearningTopicDraft = {
+      ...initialDraft,
+      exercises: [
+        {
+          testId: 'exercise-1',
+          title: 'Current exercise',
+          draftPosition: 0,
+          publishedPosition: 0,
+          status: 'AVAILABLE',
+        },
+        {
+          testId: 'exercise-2',
+          title: 'Pending removal',
+          draftPosition: null,
+          publishedPosition: 1,
+          status: 'AVAILABLE',
+        },
+      ],
+    }
+    const restore = vi
+      .spyOn(topicAuthoringApi, 'restoreExercise')
+      .mockResolvedValue({
+        topicId: 'topic-1',
+        testId: 'exercise-2',
+        revision: 5,
+      })
+    renderEditor({ draft })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore to draft' }))
+
+    await waitFor(() => expect(restore).toHaveBeenCalledOnce())
+    expect(restore).toHaveBeenCalledWith(
+      'topic-1',
+      'exercise-2',
+      4,
+      expect.any(String)
+    )
+    expect(await screen.findByText(/Draft position 2/)).toBeInTheDocument()
+    expect(screen.getAllByText('Pending removal')).toHaveLength(1)
+  })
+
   it('should_offer_to_keep_a_never_published_exercise_as_private', async () => {
     const draft: LearningTopicDraft = {
       ...initialDraft,
