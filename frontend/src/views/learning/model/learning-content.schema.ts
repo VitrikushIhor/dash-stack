@@ -124,11 +124,15 @@ function addDocumentLimitIssues(
   document: GapPromptDocument,
   context: z.RefinementCtx
 ): void {
-  if (documentNodeCount(document) > LEARNING_DOCUMENT_LIMITS.MAX_NODES)
+  // Like the backend, report the node limit first and skip serializing
+  // a document that is already rejected.
+  if (documentNodeCount(document) > LEARNING_DOCUMENT_LIMITS.MAX_NODES) {
     context.addIssue({
       code: 'custom',
       message: `Learning documents may contain at most ${LEARNING_DOCUMENT_LIMITS.MAX_NODES} nodes.`,
     })
+    return
+  }
   if (
     serializedByteLength(document) >
     LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES

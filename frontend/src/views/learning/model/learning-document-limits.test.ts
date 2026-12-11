@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   type LearningDocument,
   createEmptyDraft,
@@ -161,5 +161,16 @@ describe('Learning document limits', () => {
 
     expect(isValidDraft(draftWithPrompt(paddingTextNodes))).toBe(true)
     expect(isValidDraft(draftWithPrompt(paddingTextNodes + 1))).toBe(false)
+  })
+
+  it('should_skip_the_byte_check_once_the_node_limit_is_exceeded', () => {
+    const stringify = vi.spyOn(JSON, 'stringify')
+    onTestFinished(() => stringify.mockRestore())
+    const label = labelWithNodeCount(LEARNING_DOCUMENT_LIMITS.MAX_NODES + 1)
+
+    const result = learningDraftSchema.safeParse(draftWithOptionLabel(label))
+
+    expect(result.success).toBe(false)
+    expect(stringify).not.toHaveBeenCalledWith(label)
   })
 })
