@@ -81,8 +81,6 @@ export const LEARNING_ERRORS = {
   LEARNING_TOPIC_NOT_FOUND: 'Learning topic not found',
   LEARNING_TOPIC_AUTHOR_NOT_FOUND: 'Learning topic author not found',
   LEARNING_TOPIC_DRAFT_REVISION_CONFLICT: 'Topic draft revision changed; reload before saving',
-  LEARNING_TOPIC_ACCESS_REVISION_CONFLICT:
-    'Topic access revision changed; reload before changing visibility',
   LEARNING_TEST_BINDING_CHANGED: 'Test topic or lineage changed; reload before saving',
   LEARNING_TEST_DRAFT_REVISION_CONFLICT: 'Draft revision changed; reload before saving',
   TEST_IS_RESTRICTED: 'Learning test is restricted',
@@ -107,6 +105,8 @@ export const LEARNING_ERRORS = {
   UNSUPPORTED_PRESENTATION_VERSION: 'Learning presentation version is not supported',
   INVALID_STORED_LEARNING_RECEIPT: 'Invalid stored learning operation receipt',
   INVALID_TOPIC_DRAFT: 'Invalid learning topic draft',
+  INVALID_STORED_TOPIC_DRAFT: 'Invalid stored learning topic draft',
+  LEARNING_TOPIC_DRAFT_NOT_CREATED: 'Created learning topic is missing its initial draft',
   INVALID_TOPIC_LEVEL: 'Invalid learning topic English level',
   TOPIC_TITLE_LIMIT_EXCEEDED: 'Topic title exceeds the visible text limit',
   TOPIC_DESCRIPTION_LIMIT_EXCEEDED: 'Topic description exceeds the visible text limit',

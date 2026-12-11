@@ -7,6 +7,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { NotFoundException } from '@common/exceptions/domain.exception';
 import { randomUUID } from 'node:crypto';
+import { EMPTY_LEARNING_DOCUMENT } from '../../domain/documents/empty-learning-document';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 
@@ -43,12 +44,6 @@ export class PrismaLearningTestCreationRepository implements LearningTestCreatio
         select: { id: true },
       });
 
-      const emptyDocument = {
-        schemaVersion: 1,
-        type: 'doc',
-        content: [],
-      };
-
       const draft = await tx.learningTestDraft.create({
         data: {
           testId: test.id,
@@ -56,8 +51,8 @@ export class PrismaLearningTestCreationRepository implements LearningTestCreatio
             create: {
               groupKey: randomUUID(),
               position: 0,
-              instruction: emptyDocument,
-              material: emptyDocument,
+              instruction: EMPTY_LEARNING_DOCUMENT,
+              material: EMPTY_LEARNING_DOCUMENT,
             },
           },
         },

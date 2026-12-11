@@ -5,9 +5,11 @@ import type {
   CreateUploadingLearningMediaInput,
   LearningMediaRepositoryPort,
 } from '../../application/ports/learning-media.repository.port';
-import type {
-  LearningMediaAsset,
-  LearningMediaMimeType,
+import {
+  LEARNING_MEDIA_MIME_TYPES,
+  LEARNING_MEDIA_STATE,
+  type LearningMediaAsset,
+  type LearningMediaMimeType,
 } from '../../domain/topics/learning-media.types';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 
@@ -25,7 +27,7 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
         byteSize: BigInt(input.byteSize),
         width: input.width,
         height: input.height,
-        state: 'UPLOADING',
+        state: LEARNING_MEDIA_STATE.UPLOADING,
         createdAt: input.createdAt,
         leaseExpiresAt: input.leaseExpiresAt,
       },
@@ -35,8 +37,8 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
 
   async markReady(assetId: string): Promise<void> {
     const updated = await this.prisma.learningAsset.updateMany({
-      where: { id: assetId, state: 'UPLOADING', deletionClaimedAt: null },
-      data: { state: 'READY' },
+      where: { id: assetId, state: LEARNING_MEDIA_STATE.UPLOADING, deletionClaimedAt: null },
+      data: { state: LEARNING_MEDIA_STATE.READY },
     });
     if (updated.count !== 1) {
       throw new ConflictException(LEARNING_ERRORS.MEDIA_UPLOAD_STATE_CHANGED);
@@ -51,7 +53,7 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
       where: {
         id: input.assetId,
         uploaderUserId: input.actorUserId,
-        state: 'READY',
+        state: LEARNING_MEDIA_STATE.READY,
         deletionClaimedAt: null,
       },
       select: {
@@ -97,5 +99,5 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
 }
 
 function isLearningMediaMimeType(value: string): value is LearningMediaMimeType {
-  return value === 'image/jpeg' || value === 'image/png' || value === 'image/webp';
+  return LEARNING_MEDIA_MIME_TYPES.some((mimeType) => mimeType === value);
 }

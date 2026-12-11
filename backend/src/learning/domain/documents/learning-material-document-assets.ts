@@ -1,52 +1,27 @@
-import type {
-  LearningMaterialBlock,
-  LearningMaterialDocument,
+import {
+  type LearningMaterialBlock,
+  type LearningMaterialDocument,
+  type LearningMaterialFigure,
+  MATERIAL_LIST_TYPE,
 } from './learning-material-document.types';
 
-function countBlockImages(block: LearningMaterialBlock): number {
-  switch (block.type) {
-    case 'figure':
-      return 1;
-    case 'paragraph':
-    case 'heading':
-      return 0;
-    case 'blockquote':
-      return block.content.reduce((count, paragraph) => count + countBlockImages(paragraph), 0);
-    case 'bulletList':
-    case 'orderedList':
-      return block.content.reduce(
-        (count, item) =>
-          count + item.content.reduce((itemCount, child) => itemCount + countBlockImages(child), 0),
-        0,
-      );
+// Recursion is bounded by the document depth budget checked during parsing.
+function figuresOf(block: LearningMaterialBlock): readonly LearningMaterialFigure[] {
+  if (block.type === 'figure') return [block];
+  if (block.type === MATERIAL_LIST_TYPE.BULLET || block.type === MATERIAL_LIST_TYPE.ORDERED) {
+    return block.content.flatMap((item) => item.content.flatMap(figuresOf));
   }
+  return [];
+}
+
+function documentFigures(document: LearningMaterialDocument): readonly LearningMaterialFigure[] {
+  return document.content.flatMap(figuresOf);
 }
 
 export function countLearningMaterialImages(document: LearningMaterialDocument): number {
-  return document.content.reduce((count, block) => count + countBlockImages(block), 0);
-}
-
-function collectBlockAssetIds(block: LearningMaterialBlock, assetIds: Set<string>): void {
-  switch (block.type) {
-    case 'figure':
-      assetIds.add(block.assetId);
-      return;
-    case 'paragraph':
-    case 'heading':
-      return;
-    case 'blockquote':
-      block.content.forEach((paragraph) => collectBlockAssetIds(paragraph, assetIds));
-      return;
-    case 'bulletList':
-    case 'orderedList':
-      block.content.forEach((item) =>
-        item.content.forEach((child) => collectBlockAssetIds(child, assetIds)),
-      );
-  }
+  return documentFigures(document).length;
 }
 
 export function extractLearningMaterialAssetIds(document: LearningMaterialDocument): string[] {
-  const assetIds = new Set<string>();
-  document.content.forEach((block) => collectBlockAssetIds(block, assetIds));
-  return [...assetIds].sort();
+  return [...new Set(documentFigures(document).map((figure) => figure.assetId))].sort();
 }
