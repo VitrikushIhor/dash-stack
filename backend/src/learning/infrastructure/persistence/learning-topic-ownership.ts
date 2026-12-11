@@ -7,6 +7,6 @@ export function isActiveTopicOwnedBy(
   topic: OwnedTopicRow | null,
   actorUserId: string,
 ): topic is OwnedTopicRow {
-  if (topic === null || topic.deletedAt !== null) return false;
+  if (topic?.deletedAt !== null) return false;
   return topic.ownerUserId === actorUserId;
 }
