@@ -28,6 +28,7 @@ import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remo
 import {
   LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
   type RemovedLearningTopicExercise,
+  type RestoredLearningTopicExercise,
 } from '../../application/ports/learning-topic-exercise-removal.repository.port';
 import type {
   LearningTopicCatalogItem,
@@ -229,4 +230,16 @@ export class RemovedLearningTopicExerciseGraphqlDto implements RemovedLearningTo
 
   @Field(() => LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT)
   result!: RemovedLearningTopicExercise['result'];
+}
+
+@ObjectType('RestoredLearningTopicExercise')
+export class RestoredLearningTopicExerciseGraphqlDto implements RestoredLearningTopicExercise {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field(() => ID)
+  testId!: string;
+
+  @Field(() => Int)
+  revision!: number;
 }

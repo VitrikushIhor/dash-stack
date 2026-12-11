@@ -8,6 +8,7 @@ import {
   TOPIC_EXERCISE_STATUS,
   type TopicExerciseRemovalChoice,
   type TopicExerciseState,
+  canRestoreTopicExercise,
   topicExerciseRemovalKind,
   topicExerciseStatusLabel,
 } from '../model/learning-topic-exercise'
@@ -61,6 +62,33 @@ function ReorderButtons({
         Move down
       </Button>
     </>
+  )
+}
+
+function RestoreButton({
+  exercise,
+  pendingRestorationTestId,
+  isRestoreLocked,
+  onRestore,
+}: {
+  readonly exercise: TopicExercise
+  readonly pendingRestorationTestId: string | null
+  readonly isRestoreLocked: (testId: string) => boolean
+  readonly onRestore: (testId: string) => void
+}) {
+  if (!canRestoreTopicExercise(exercise)) return null
+  return (
+    <Button
+      type='button'
+      variant='outline'
+      size='sm'
+      disabled={isRestoreLocked(exercise.testId)}
+      onClick={() => onRestore(exercise.testId)}
+    >
+      {pendingRestorationTestId === exercise.testId
+        ? 'Retry restore'
+        : 'Restore to draft'}
+    </Button>
   )
 }
 
@@ -165,6 +193,9 @@ export function LearningTopicExerciseList({
   exerciseOrder,
   reorderDisabled,
   onMove,
+  pendingRestorationTestId,
+  isRestoreLocked,
+  onRestore,
 }: {
   readonly exercises: readonly TopicExercise[]
   readonly pendingRemovalTestId: string | null
@@ -173,6 +204,9 @@ export function LearningTopicExerciseList({
   readonly exerciseOrder: readonly string[]
   readonly reorderDisabled: boolean
   readonly onMove: MoveExercise
+  readonly pendingRestorationTestId: string | null
+  readonly isRestoreLocked: (testId: string) => boolean
+  readonly onRestore: (testId: string) => void
 }) {
   if (exercises.length === 0) {
     return (
@@ -181,7 +215,11 @@ export function LearningTopicExerciseList({
       </p>
     )
   }
-  const removalDisabled = isRemovingExercise || pendingRemovalTestId !== null
+  const removalDisabled = [
+    isRemovingExercise,
+    pendingRemovalTestId !== null,
+    pendingRestorationTestId !== null,
+  ].some(Boolean)
   return (
     <ol className='space-y-2'>
       {exercises.map((exercise) => (
@@ -201,6 +239,12 @@ export function LearningTopicExerciseList({
             <span className='text-muted-foreground text-xs'>
               {topicExerciseStatusLabel(exercise)}
             </span>
+            <RestoreButton
+              exercise={exercise}
+              pendingRestorationTestId={pendingRestorationTestId}
+              isRestoreLocked={isRestoreLocked}
+              onRestore={onRestore}
+            />
             <ReorderButtons
               exercise={exercise}
               exerciseOrder={exerciseOrder}
