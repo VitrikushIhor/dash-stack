@@ -13,8 +13,8 @@ import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-co
 import type { PublishedLearningTopic } from '../../application/ports/learning-topic-publication.repository.port';
 import type { IssuedLearningOperationTicket } from '../../application/ports/learning-operation-ticket.port';
 import type { ChangedLearningTopicVisibility } from '../../application/ports/learning-topic-visibility.repository.port';
+import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import type { OpenedLearningTopic } from '../../application/dto/opened-learning-topic';
-import { type LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
 import {
@@ -82,8 +82,7 @@ export class OpenedLearningTopicGraphqlDto implements OpenedLearningTopic {
   content!: OpenedLearningTopic['content'];
 }
 
-export const LearningTestCopySnapshotGraphqlEnum = LEARNING_TEST_COPY_SNAPSHOT;
-registerEnumType(LearningTestCopySnapshotGraphqlEnum, { name: 'LearningTestCopySnapshot' });
+registerEnumType(LEARNING_TEST_COPY_SNAPSHOT, { name: 'LearningTestCopySnapshot' });
 registerEnumType(LEARNING_TOPIC_DRAFT_EXERCISE_STATUS, {
   name: 'LearningTopicDraftExerciseStatus',
 });
@@ -147,7 +146,7 @@ export class LearningTopicDraftExerciseGraphqlDto implements LearningTopicDraftE
   @Field(() => ID)
   testId!: string;
 
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   title!: string | null;
 
   @Field(() => Int, { nullable: true })

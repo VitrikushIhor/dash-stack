@@ -125,6 +125,9 @@ export class LearningTestDraftGraphqlDto {
   @Field(() => Int)
   accessRevision!: number;
 
+  @Field(() => ID, { nullable: true })
+  topicId!: string | null;
+
   @Field(() => LearningJsonScalar)
   content!: LearningTestDraftContent;
 }

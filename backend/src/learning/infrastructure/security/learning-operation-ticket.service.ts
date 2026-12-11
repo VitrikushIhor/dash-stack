@@ -11,15 +11,47 @@ import {
 } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LearningOperationTicketCodec } from './learning-operation-ticket.codec';
+import {
+  isTopicAuthoringOperation,
+  learningAuthoringResourceId,
+} from '../../application/validation/learning-authoring-operation';
 import { parseLearningOperationKeyRing } from './learning-operation-key-ring';
-import type {
-  LearningOperationTicketClaims,
-  LearningOperationTicketPort,
-  LearningOperationTicketScope,
-  LearningOperationTicketVerificationOptions,
-  NewLearningOperationTicket,
+import {
+  LEARNING_OPERATION_NAME,
+  LEARNING_OPERATION_PRINCIPAL_KIND,
+  type IssuedLearningOperationTicket,
+  type LearningOperationName,
+  type LearningOperationTicketClaims,
+  type LearningOperationTicketPort,
+  type LearningOperationTicketScope,
+  type LearningOperationTicketVerificationOptions,
+  type NewLearningOperationTicket,
 } from '../../application/ports/learning-operation-ticket.port';
 import type { LearningTopicOpeningTicketPort } from '../../application/ports/learning-topic-opening-ticket.port';
+
+const TICKET_NONCE_BYTES = 32;
+const TICKET_ADMISSION_WINDOW_MS = 12 * 60 * 60 * 1_000;
+
+type ResourceOpening = {
+  readonly operationName: LearningOperationName;
+  readonly resourceId: string;
+  readonly payload: Record<string, string>;
+};
+
+// An exercise opening is bound to the test and to the topic it is opened from.
+function topicExerciseOpening(topicId: string, testId: string): ResourceOpening {
+  return {
+    operationName: LEARNING_OPERATION_NAME.OPEN_TOPIC_EXERCISE,
+    resourceId: testId,
+    payload: { topicId, testId },
+  };
+}
+
+function openingPayloadHash(opening: ResourceOpening): string {
+  return createHash('sha256')
+    .update(JSON.stringify({ operationName: opening.operationName, ...opening.payload }))
+    .digest('hex');
+}
 
 @Injectable()
 export class LearningOperationTicketService
@@ -49,50 +81,44 @@ export class LearningOperationTicketService
     testId: string,
     actorUserId?: string,
     now = Date.now(),
-  ): { readonly ticket: string; readonly admissionDeadline: number } {
-    const principalKind = actorUserId === undefined ? 'GUEST' : 'USER';
-    const principalId = actorUserId ?? randomUUID();
-    const operationName = 'OPEN_TEST';
-    const payloadHash = createHash('sha256')
-      .update(JSON.stringify({ operationName, testId }))
-      .digest('hex');
-    const admissionDeadline = now + 12 * 60 * 60 * 1_000;
-    const ticket = this.issue({
-      principalKind,
-      principalId,
-      operationName,
-      resourceId: testId,
-      nonce: randomBytes(32).toString('base64url'),
-      payloadHash,
-      issuedAt: now,
-      admissionDeadline,
-    });
-    return { ticket, admissionDeadline };
+  ): IssuedLearningOperationTicket {
+    return this.issueResourceOpeningTicket(
+      { operationName: LEARNING_OPERATION_NAME.OPEN_TEST, resourceId: testId, payload: { testId } },
+      actorUserId,
+      now,
+    );
   }
 
   issueTopicOpeningTicket(
     topicId: string,
     actorUserId?: string,
     now = Date.now(),
-  ): { readonly ticket: string; readonly admissionDeadline: number } {
-    const principalKind = actorUserId === undefined ? 'GUEST' : 'USER';
-    const principalId = actorUserId ?? randomUUID();
-    const operationName = 'OPEN_TOPIC';
-    const payloadHash = createHash('sha256')
-      .update(JSON.stringify({ operationName, topicId }))
-      .digest('hex');
-    const admissionDeadline = now + 12 * 60 * 60 * 1_000;
-    const ticket = this.issue({
-      principalKind,
-      principalId,
-      operationName,
-      resourceId: topicId,
-      nonce: randomBytes(32).toString('base64url'),
-      payloadHash,
-      issuedAt: now,
-      admissionDeadline,
-    });
-    return { ticket, admissionDeadline };
+  ): IssuedLearningOperationTicket {
+    return this.issueResourceOpeningTicket(
+      {
+        operationName: LEARNING_OPERATION_NAME.OPEN_TOPIC,
+        resourceId: topicId,
+        payload: { topicId },
+      },
+      actorUserId,
+      now,
+    );
+  }
+
+  verifyOpeningTicket(
+    ticket: string,
+    testId: string,
+    actorUserId?: string,
+    now = Date.now(),
+    options: LearningOperationTicketVerificationOptions = {},
+  ): LearningOperationTicketClaims {
+    return this.verifyResourceOpeningTicket(
+      ticket,
+      { operationName: LEARNING_OPERATION_NAME.OPEN_TEST, resourceId: testId, payload: { testId } },
+      actorUserId,
+      now,
+      options,
+    );
   }
 
   verifyTopicOpeningTicket(
@@ -102,22 +128,17 @@ export class LearningOperationTicketService
     now = Date.now(),
     options: LearningOperationTicketVerificationOptions = {},
   ): LearningOperationTicketClaims {
-    const operationName = 'OPEN_TOPIC';
-    const expected: LearningOperationTicketScope = {
-      ...(actorUserId === undefined
-        ? {}
-        : { principalKind: 'USER' as const, principalId: actorUserId }),
-      operationName,
-      resourceId: topicId,
-      payloadHash: createHash('sha256')
-        .update(JSON.stringify({ operationName, topicId }))
-        .digest('hex'),
-    };
-    const claims = this.verify(ticket, expected, now, options);
-    if ((actorUserId === undefined) !== (claims.principalKind === 'GUEST')) {
-      throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
-    }
-    return claims;
+    return this.verifyResourceOpeningTicket(
+      ticket,
+      {
+        operationName: LEARNING_OPERATION_NAME.OPEN_TOPIC,
+        resourceId: topicId,
+        payload: { topicId },
+      },
+      actorUserId,
+      now,
+      options,
+    );
   }
 
   issueTopicExerciseOpeningTicket(
@@ -125,25 +146,8 @@ export class LearningOperationTicketService
     testId: string,
     actorUserId?: string,
     now = Date.now(),
-  ): { readonly ticket: string; readonly admissionDeadline: number } {
-    const principalKind = actorUserId === undefined ? 'GUEST' : 'USER';
-    const principalId = actorUserId ?? randomUUID();
-    const operationName = 'OPEN_TOPIC_EXERCISE';
-    const payloadHash = createHash('sha256')
-      .update(JSON.stringify({ operationName, topicId, testId }))
-      .digest('hex');
-    const admissionDeadline = now + 12 * 60 * 60 * 1_000;
-    const ticket = this.issue({
-      principalKind,
-      principalId,
-      operationName,
-      resourceId: testId,
-      nonce: randomBytes(32).toString('base64url'),
-      payloadHash,
-      issuedAt: now,
-      admissionDeadline,
-    });
-    return { ticket, admissionDeadline };
+  ): IssuedLearningOperationTicket {
+    return this.issueResourceOpeningTicket(topicExerciseOpening(topicId, testId), actorUserId, now);
   }
 
   verifyTopicExerciseOpeningTicket(
@@ -154,44 +158,55 @@ export class LearningOperationTicketService
     now = Date.now(),
     options: LearningOperationTicketVerificationOptions = {},
   ): LearningOperationTicketClaims {
-    const operationName = 'OPEN_TOPIC_EXERCISE';
-    const expected: LearningOperationTicketScope = {
-      ...(actorUserId === undefined
-        ? {}
-        : { principalKind: 'USER' as const, principalId: actorUserId }),
-      operationName,
-      resourceId: testId,
-      payloadHash: createHash('sha256')
-        .update(JSON.stringify({ operationName, topicId, testId }))
-        .digest('hex'),
-    };
-    const claims = this.verify(ticket, expected, now, options);
-    if ((actorUserId === undefined) !== (claims.principalKind === 'GUEST')) {
-      throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
-    }
-    return claims;
+    return this.verifyResourceOpeningTicket(
+      ticket,
+      topicExerciseOpening(topicId, testId),
+      actorUserId,
+      now,
+      options,
+    );
   }
 
-  verifyOpeningTicket(
+  private issueResourceOpeningTicket(
+    opening: ResourceOpening,
+    actorUserId: string | undefined,
+    now: number,
+  ): IssuedLearningOperationTicket {
+    const admissionDeadline = now + TICKET_ADMISSION_WINDOW_MS;
+    const ticket = this.issue({
+      principalKind:
+        actorUserId === undefined
+          ? LEARNING_OPERATION_PRINCIPAL_KIND.GUEST
+          : LEARNING_OPERATION_PRINCIPAL_KIND.USER,
+      principalId: actorUserId ?? randomUUID(),
+      operationName: opening.operationName,
+      resourceId: opening.resourceId,
+      nonce: randomBytes(TICKET_NONCE_BYTES).toString('base64url'),
+      payloadHash: openingPayloadHash(opening),
+      issuedAt: now,
+      admissionDeadline,
+    });
+    return { ticket, admissionDeadline };
+  }
+
+  private verifyResourceOpeningTicket(
     ticket: string,
-    testId: string,
-    actorUserId?: string,
-    now = Date.now(),
-    options: LearningOperationTicketVerificationOptions = {},
+    opening: ResourceOpening,
+    actorUserId: string | undefined,
+    now: number,
+    options: LearningOperationTicketVerificationOptions,
   ): LearningOperationTicketClaims {
-    const operationName = 'OPEN_TEST';
+    const isGuest = actorUserId === undefined;
     const expected: LearningOperationTicketScope = {
-      ...(actorUserId === undefined
+      ...(isGuest
         ? {}
-        : { principalKind: 'USER' as const, principalId: actorUserId }),
-      operationName,
-      resourceId: testId,
-      payloadHash: createHash('sha256')
-        .update(JSON.stringify({ operationName, testId }))
-        .digest('hex'),
+        : { principalKind: LEARNING_OPERATION_PRINCIPAL_KIND.USER, principalId: actorUserId }),
+      operationName: opening.operationName,
+      resourceId: opening.resourceId,
+      payloadHash: openingPayloadHash(opening),
     };
     const claims = this.verify(ticket, expected, now, options);
-    if ((actorUserId === undefined) !== (claims.principalKind === 'GUEST')) {
+    if (isGuest !== (claims.principalKind === LEARNING_OPERATION_PRINCIPAL_KIND.GUEST)) {
       throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
     }
     return claims;
@@ -199,14 +214,14 @@ export class LearningOperationTicketService
 
   issueAuthoringTicket(operation: LearningAuthoringOperation, actorUserId: string) {
     const issuedAt = Date.now();
-    const admissionDeadline = issuedAt + 12 * 60 * 60 * 1_000;
+    const admissionDeadline = issuedAt + TICKET_ADMISSION_WINDOW_MS;
     const ticket = this.issue({
-      principalKind: 'USER',
+      principalKind: LEARNING_OPERATION_PRINCIPAL_KIND.USER,
       principalId: actorUserId,
       operationName: operation.operationName,
-      resourceId: this.authoringResourceId(operation),
+      resourceId: learningAuthoringResourceId(operation),
       payloadHash: this.authoringPayloadHash(operation),
-      nonce: randomBytes(32).toString('base64url'),
+      nonce: randomBytes(TICKET_NONCE_BYTES).toString('base64url'),
       issuedAt,
       admissionDeadline,
     });
@@ -221,10 +236,10 @@ export class LearningOperationTicketService
     return this.verify(
       ticket,
       {
-        principalKind: 'USER',
+        principalKind: LEARNING_OPERATION_PRINCIPAL_KIND.USER,
         principalId: actorUserId,
         operationName: operation.operationName,
-        resourceId: this.authoringResourceId(operation),
+        resourceId: learningAuthoringResourceId(operation),
         payloadHash: this.authoringPayloadHash(operation),
       },
       Date.now(),
@@ -233,31 +248,19 @@ export class LearningOperationTicketService
   }
 
   private authoringPayloadHash(operation: LearningAuthoringOperation): string {
-    const resource =
-      operation.operationName === 'PUBLISH_TOPIC' ||
-      operation.operationName === 'CHANGE_TOPIC_VISIBILITY'
-        ? { topicId: operation.topicId }
-        : { testId: operation.testId };
+    const resource = isTopicAuthoringOperation(operation)
+      ? { topicId: operation.topicId }
+      : { testId: operation.testId };
     return createHash('sha256')
       .update(
         JSON.stringify({
           operationName: operation.operationName,
           ...resource,
           revision: operation.revision,
-          ...(operation.operationName === 'CHANGE_TEST_VISIBILITY' ||
-          operation.operationName === 'CHANGE_TOPIC_VISIBILITY'
-            ? { visibility: operation.visibility }
-            : {}),
+          ...('visibility' in operation ? { visibility: operation.visibility } : {}),
         }),
       )
       .digest('hex');
-  }
-
-  private authoringResourceId(operation: LearningAuthoringOperation): string {
-    return operation.operationName === 'PUBLISH_TOPIC' ||
-      operation.operationName === 'CHANGE_TOPIC_VISIBILITY'
-      ? operation.topicId
-      : operation.testId;
   }
 
   deriveCapability(

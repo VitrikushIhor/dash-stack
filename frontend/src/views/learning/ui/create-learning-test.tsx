@@ -37,8 +37,9 @@ export function CreateLearningTest() {
       <p className='text-muted-foreground text-sm'>Learning · authoring</p>
       <h1 className='text-3xl font-semibold'>Create a test</h1>
       <p className='text-muted-foreground max-w-2xl'>
-        Start a standalone test with single-choice questions. You can save
-        incomplete drafts and publish a valid saved version when you are ready.
+        Start a standalone test with single-choice or text-answer questions. You
+        can save incomplete drafts and publish a valid saved version when you
+        are ready.
       </p>
       {error && (
         <p role='alert' className='border-destructive/40 rounded-md border p-3'>
