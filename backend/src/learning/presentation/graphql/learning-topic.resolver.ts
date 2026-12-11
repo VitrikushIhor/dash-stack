@@ -17,6 +17,7 @@ import {
   LearningTopicAuthoringTicketGraphqlDto,
   PublishedLearningTopicGraphqlDto,
   RemovedLearningTopicExerciseGraphqlDto,
+  ChangedLearningTopicVisibilityGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import {
@@ -33,6 +34,9 @@ import {
 } from '../../application/commands/remove-learning-topic-exercise.command';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-source.graphql.dto';
+import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
+import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
+import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 import {
   LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
   LEARNING_TEST_COPY_SOURCE_LIMITS,
@@ -55,6 +59,7 @@ export class LearningTopicResolver {
     private readonly publishLearningTopicUseCase: PublishLearningTopicUseCase,
     private readonly removeLearningTopicExerciseUseCase: RemoveLearningTopicExerciseUseCase,
     private readonly searchLearningTestCopySourcesUseCase: SearchLearningTestCopySourcesUseCase,
+    private readonly changeLearningTopicVisibilityUseCase: ChangeLearningTopicVisibilityUseCase,
   ) {}
 
   @Query(() => LearningTestCopySourcesPageGraphqlDto)
@@ -213,6 +218,52 @@ export class LearningTopicResolver {
     return this.publishLearningTopicUseCase.execute({
       topicId,
       expectedRevision,
+      ticket,
+      actorUserId: context.req.user.id,
+    });
+  }
+
+  @Mutation(() => LearningTopicAuthoringTicketGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: PUBLICATION_TICKETS_PER_WINDOW,
+      ttl: PUBLICATION_TICKET_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  issueLearningTopicVisibilityTicket(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('expectedAccessRevision', { type: () => Int }) expectedAccessRevision: number,
+    @Args('visibility', { type: () => LearningTestVisibilityGraphqlEnum })
+    visibility: LearningTestVisibility,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): LearningTopicAuthoringTicketGraphqlDto {
+    return this.authoringTickets.execute(
+      {
+        operationName: LEARNING_OPERATION_NAME.CHANGE_TOPIC_VISIBILITY,
+        topicId,
+        revision: expectedAccessRevision,
+        visibility,
+      },
+      context.req.user.id,
+    );
+  }
+
+  @Mutation(() => ChangedLearningTopicVisibilityGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard)
+  changeLearningTopicVisibility(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('expectedAccessRevision', { type: () => Int }) expectedAccessRevision: number,
+    @Args('visibility', { type: () => LearningTestVisibilityGraphqlEnum })
+    visibility: LearningTestVisibility,
+    @Args('ticket') ticket: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<ChangedLearningTopicVisibilityGraphqlDto> {
+    return this.changeLearningTopicVisibilityUseCase.execute({
+      topicId,
+      expectedAccessRevision,
+      visibility,
       ticket,
       actorUserId: context.req.user.id,
     });

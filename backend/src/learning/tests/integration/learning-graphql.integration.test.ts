@@ -46,6 +46,7 @@ import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
+import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -101,6 +102,9 @@ describe('Learning GraphQL operations', () => {
   > = jest.fn();
   const searchCopySourcesExecute: jest.MockedFunction<
     SearchLearningTestCopySourcesUseCase['execute']
+  > = jest.fn();
+  const changeTopicVisibilityExecute: jest.MockedFunction<
+    ChangeLearningTopicVisibilityUseCase['execute']
   > = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
@@ -173,6 +177,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: SearchLearningTestCopySourcesUseCase,
           useValue: { execute: searchCopySourcesExecute },
+        },
+        {
+          provide: ChangeLearningTopicVisibilityUseCase,
+          useValue: { execute: changeTopicVisibilityExecute },
         },
       ],
     }).compile();
@@ -644,6 +652,72 @@ describe('Learning GraphQL operations', () => {
       { operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC, topicId: 'topic-5', revision: 7 },
       authenticatedUser.id,
     );
+  });
+
+  it('should_issue_a_topic_visibility_ticket_for_the_authenticated_owner', async () => {
+    authoringTicketExecute.mockReturnValue({
+      ticket: 'topic-visibility-ticket',
+      admissionDeadline: 123,
+    });
+
+    const response = await execute(
+      'mutation { issueLearningTopicVisibilityTicket(topicId: "topic-9", expectedAccessRevision: 3, visibility: PUBLIC) { ticket } }',
+    );
+
+    expect(response.payload).toMatchObject({
+      data: {
+        issueLearningTopicVisibilityTicket: { ticket: 'topic-visibility-ticket' },
+      },
+    });
+    expect(authoringTicketExecute).toHaveBeenCalledWith(
+      {
+        operationName: 'CHANGE_TOPIC_VISIBILITY',
+        topicId: 'topic-9',
+        revision: 3,
+        visibility: 'PUBLIC',
+      },
+      authenticatedUser.id,
+    );
+  });
+
+  it('should_change_topic_visibility_for_the_authenticated_owner', async () => {
+    changeTopicVisibilityExecute.mockResolvedValue({
+      topicId: 'topic-9',
+      visibility: 'UNLISTED',
+      accessRevision: 4,
+    });
+
+    const response = await execute(
+      'mutation { changeLearningTopicVisibility(topicId: "topic-9", expectedAccessRevision: 3, visibility: UNLISTED, ticket: "signed-ticket") { topicId visibility accessRevision } }',
+    );
+
+    expect(response.payload).toMatchObject({
+      data: {
+        changeLearningTopicVisibility: {
+          topicId: 'topic-9',
+          visibility: 'UNLISTED',
+          accessRevision: 4,
+        },
+      },
+    });
+    expect(changeTopicVisibilityExecute).toHaveBeenCalledWith({
+      topicId: 'topic-9',
+      expectedAccessRevision: 3,
+      visibility: 'UNLISTED',
+      ticket: 'signed-ticket',
+      actorUserId: authenticatedUser.id,
+    });
+  });
+
+  it('should_require_authentication_to_change_topic_visibility', async () => {
+    const response = await execute(
+      'mutation { changeLearningTopicVisibility(topicId: "topic-9", expectedAccessRevision: 3, visibility: PUBLIC, ticket: "signed-ticket") { topicId } }',
+      undefined,
+      false,
+    );
+
+    expect(response.payload).toMatchObject({ errors: [{ extensions: { code: 'UNAUTHORIZED' } }] });
+    expect(changeTopicVisibilityExecute).not.toHaveBeenCalled();
   });
 
   it('should_require_authentication_to_copy_a_test_into_a_topic', async () => {

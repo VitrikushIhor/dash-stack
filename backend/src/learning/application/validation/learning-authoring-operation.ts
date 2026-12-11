@@ -17,21 +17,35 @@ const TEST_RESOURCE_ERRORS = {
 
 const TEST_VISIBILITIES: readonly string[] = Object.values(LEARNING_TEST_VISIBILITY);
 
+type LearningTopicAuthoringOperation = Extract<LearningAuthoringOperation, { topicId: string }>;
+
+export function isTopicAuthoringOperation(
+  operation: LearningAuthoringOperation,
+): operation is LearningTopicAuthoringOperation {
+  return 'topicId' in operation;
+}
+
 export function learningAuthoringResourceId(operation: LearningAuthoringOperation): string {
-  return operation.operationName === LEARNING_OPERATION_NAME.PUBLISH_TOPIC
-    ? operation.topicId
-    : operation.testId;
+  return isTopicAuthoringOperation(operation) ? operation.topicId : operation.testId;
 }
 
 function resourceErrorsOf(operation: LearningAuthoringOperation) {
-  return operation.operationName === LEARNING_OPERATION_NAME.PUBLISH_TOPIC
-    ? TOPIC_RESOURCE_ERRORS
-    : TEST_RESOURCE_ERRORS;
+  return isTopicAuthoringOperation(operation) ? TOPIC_RESOURCE_ERRORS : TEST_RESOURCE_ERRORS;
 }
 
-function hasInvalidVisibility(operation: LearningAuthoringOperation): boolean {
-  if (operation.operationName !== LEARNING_OPERATION_NAME.CHANGE_TEST_VISIBILITY) return false;
-  return !TEST_VISIBILITIES.includes(operation.visibility);
+function visibilityErrorOf(operation: LearningAuthoringOperation): string | null {
+  switch (operation.operationName) {
+    case LEARNING_OPERATION_NAME.CHANGE_TEST_VISIBILITY:
+      return TEST_VISIBILITIES.includes(operation.visibility)
+        ? null
+        : LEARNING_ERRORS.INVALID_TEST_VISIBILITY;
+    case LEARNING_OPERATION_NAME.CHANGE_TOPIC_VISIBILITY:
+      return TEST_VISIBILITIES.includes(operation.visibility)
+        ? null
+        : LEARNING_ERRORS.INVALID_TOPIC_VISIBILITY;
+    default:
+      return null;
+  }
 }
 
 export function validateLearningAuthoringOperation(
@@ -47,7 +61,6 @@ export function validateLearningAuthoringOperation(
   }
   if (!Number.isSafeInteger(operation.revision) || operation.revision < 0)
     throw new BadRequestException(LEARNING_ERRORS.EXPECTED_REVISION_MUST_BE_NON_NEGATIVE);
-  if (hasInvalidVisibility(operation)) {
-    throw new BadRequestException(LEARNING_ERRORS.INVALID_TEST_VISIBILITY);
-  }
+  const visibilityError = visibilityErrorOf(operation);
+  if (visibilityError) throw new BadRequestException(visibilityError);
 }
