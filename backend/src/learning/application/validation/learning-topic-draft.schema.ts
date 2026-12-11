@@ -1,6 +1,5 @@
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { z } from 'zod';
-import { countDocumentGraphemes } from '../../domain/documents/count-document-graphemes';
 import { countTextGraphemes } from '../../domain/documents/count-text-graphemes';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
@@ -8,7 +7,10 @@ import { LEARNING_TOPIC_CONTENT_LIMITS } from '../../domain/topics/learning-topi
 import { LEARNING_TOPIC_DRAFT_SCHEMA_VERSION } from '../../domain/topics/learning-topic-schema-version';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 import { isPersistableText } from './is-persistable-text';
-import { parseLearningDocument } from './learning-document.schema';
+import {
+  countLearningMaterialGraphemes,
+  parseLearningMaterialDocument,
+} from './learning-material-document.schema';
 
 const topicDraftSchema = z
   .object({
@@ -48,8 +50,10 @@ export function parseLearningTopicDraft(input: unknown): LearningTopicDraftConte
     throw new BadRequestException(LEARNING_ERRORS.TOPIC_DESCRIPTION_LIMIT_EXCEEDED);
   }
 
-  const materials = parseLearningDocument(parsed.data.materials);
-  if (countDocumentGraphemes(materials) > LEARNING_TOPIC_CONTENT_LIMITS.MATERIALS_GRAPHEMES) {
+  const materials = parseLearningMaterialDocument(parsed.data.materials);
+  if (
+    countLearningMaterialGraphemes(materials) > LEARNING_TOPIC_CONTENT_LIMITS.MATERIALS_GRAPHEMES
+  ) {
     throw new BadRequestException(LEARNING_ERRORS.TOPIC_MATERIALS_LIMIT_EXCEEDED);
   }
 

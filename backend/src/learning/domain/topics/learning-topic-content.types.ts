@@ -1,5 +1,5 @@
 import type { LearningEnglishLevel } from '../enums/learning-english-level';
-import type { LearningDocument } from '../documents/learning-document.types';
+import type { LearningMaterialDocument } from '../documents/learning-material-document.types';
 import type { LEARNING_TOPIC_DRAFT_SCHEMA_VERSION } from './learning-topic-schema-version';
 
 export type LearningTopicDraftContent = {
@@ -7,5 +7,5 @@ export type LearningTopicDraftContent = {
   readonly title: string;
   readonly description: string;
   readonly englishLevel: LearningEnglishLevel | null;
-  readonly materials: LearningDocument;
+  readonly materials: LearningMaterialDocument;
 };
