@@ -83,6 +83,7 @@ type LearningTestDraft {
   content: LearningJSON!
   revision: Int!
   testId: ID!
+  topicId: ID
 }
 
 type LearningTestOpeningTicket {
