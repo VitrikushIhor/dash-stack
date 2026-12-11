@@ -4,6 +4,11 @@ import {
   type LearningResult,
   documentFromText,
 } from '../model/learning-content'
+import {
+  GAP_MODE,
+  INLINE_MARK,
+  QUESTION_KIND,
+} from '../model/learning-question-constants'
 import { LearningTestResult } from './learning-test-result'
 
 const document = documentFromText('')
@@ -92,7 +97,7 @@ describe('LearningTestResult', () => {
             {
               type: 'text' as const,
               text: 'Choice',
-              marks: [{ type: 'bold' as const }],
+              marks: [{ type: INLINE_MARK.BOLD }],
             },
           ],
         },
@@ -109,7 +114,7 @@ describe('LearningTestResult', () => {
             questions: [
               {
                 questionId: 'choice-1',
-                kind: 'SINGLE_CHOICE',
+                kind: QUESTION_KIND.SINGLE_CHOICE,
                 prompt: documentFromText('Choose one'),
                 options: [{ optionId: 'option-1', label: markedLabel }],
               },
@@ -120,7 +125,7 @@ describe('LearningTestResult', () => {
       questions: [
         {
           questionId: 'choice-1',
-          kind: 'SINGLE_CHOICE',
+          kind: QUESTION_KIND.SINGLE_CHOICE,
           selectedOptionId: 'option-1',
           correctOptionId: 'option-1',
           isCorrect: true,
@@ -146,7 +151,7 @@ describe('LearningTestResult', () => {
             {
               type: 'text' as const,
               text: 'Choice',
-              marks: [{ type: 'italic' as const }],
+              marks: [{ type: INLINE_MARK.ITALIC }],
             },
           ],
         },
@@ -163,7 +168,7 @@ describe('LearningTestResult', () => {
             questions: [
               {
                 questionId: 'gap-question',
-                kind: 'GAPS',
+                kind: QUESTION_KIND.GAPS,
                 prompt: {
                   schemaVersion: 1,
                   type: 'doc',
@@ -178,7 +183,7 @@ describe('LearningTestResult', () => {
                   gaps: [
                     {
                       gapId: 'gap-1',
-                      mode: 'SELECT',
+                      mode: GAP_MODE.SELECT,
                       options: [{ optionId: 'option-1', label: markedLabel }],
                     },
                   ],
@@ -191,11 +196,11 @@ describe('LearningTestResult', () => {
       questions: [
         {
           questionId: 'gap-question',
-          kind: 'GAPS',
+          kind: QUESTION_KIND.GAPS,
           gaps: [
             {
               gapId: 'gap-1',
-              mode: 'SELECT',
+              mode: GAP_MODE.SELECT,
               selectedOptionId: 'option-1',
               correctOptionId: 'option-1',
               isCorrect: true,
@@ -220,6 +225,32 @@ describe('LearningTestResult', () => {
     expect(screen.getByRole('heading', { level: 4 }).textContent).toContain(
       '- I [Gap 1] can.'
     )
+  })
+
+  it('should_show_no_answer_when_a_typed_gap_was_left_blank', () => {
+    const [answer] = result.questions
+    const blankResult = {
+      ...result,
+      score: { earnedPoints: 0, maxPoints: 1, percentage: 0 },
+      questions: [
+        {
+          ...answer,
+          gaps: [
+            {
+              ...answer.gaps[0],
+              text: '',
+              isCorrect: false,
+              earnedPoints: 0,
+            },
+          ],
+          earnedPoints: 0,
+        },
+      ],
+    } satisfies LearningResult
+
+    render(<LearningTestResult result={blankResult} />)
+
+    expect(screen.getByText(/Gap 1: No answer · Incorrect/u)).toBeTruthy()
   })
 
   it('should_render_gaps_and_matching_results_together', () => {
@@ -274,6 +305,6 @@ describe('LearningTestResult', () => {
 
     const questionHeadings = screen.getAllByRole('heading', { level: 4 })
     expect(questionHeadings[0]?.textContent).toContain('- I [Gap 1] can.')
-    expect(questionHeadings[1]?.textContent).toContain('Matching pairs')
+    expect(questionHeadings[1]?.textContent).toContain('Match the pairs')
   })
 })

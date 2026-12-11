@@ -5,6 +5,8 @@ import {
   createEmptyMatchingQuestion,
   documentFromText,
 } from '../../model/learning-content'
+import { INLINE_MARK } from '../../model/learning-question-constants'
+import { applyBoldToLeadingText } from './label-editor-test-utils'
 import { MatchingQuestionFields } from './matching-question-fields'
 import { parseLearningLabelEditor } from './parse-learning-label-editor'
 
@@ -59,7 +61,7 @@ describe('MatchingQuestionFields', () => {
                         {
                           type: 'text' as const,
                           text: 'cat',
-                          marks: [{ type: 'bold' as const }],
+                          marks: [{ type: INLINE_MARK.BOLD }],
                         },
                       ],
                     },
@@ -103,28 +105,24 @@ describe('MatchingQuestionFields', () => {
     })
   })
 
+  it('should_ignore_browser_line_break_placeholders_in_label_editor', () => {
+    const typed = document.createElement('div')
+    typed.innerHTML = 'Lyon<br>'
+    const emptied = document.createElement('div')
+    emptied.innerHTML = '<br>'
+
+    expect(parseLearningLabelEditor(typed).content).toEqual([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Lyon' }] },
+    ])
+    expect(parseLearningLabelEditor(emptied).content).toEqual([])
+  })
+
   it('should_apply_an_inline_mark_only_to_the_selected_label_text', () => {
     const question = populatedMatchingQuestion()
     const onChange =
       vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
     render(<MatchingQuestionFields question={question} onChange={onChange} />)
-    const editor = screen.getByRole('textbox', { name: 'Left item 1' })
-    const textNode = editor.firstChild
-    if (!textNode) throw new Error('Expected an editable matching label')
-
-    const range = document.createRange()
-    range.setStart(textNode, 0)
-    range.setEnd(textNode, 3)
-    const selection = window.getSelection()
-    if (!selection) throw new Error('Expected a browser text selection')
-    selection.removeAllRanges()
-    selection.addRange(range)
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Bold selected text in left item 1',
-      })
-    )
+    applyBoldToLeadingText('Left item 1', 'cat')
 
     const update = onChange.mock.calls[0]?.[0]
     if (!update) throw new Error('Expected the formatted label update')

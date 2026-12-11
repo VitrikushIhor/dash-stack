@@ -6,11 +6,18 @@ import {
   type LearningQuestion,
   documentFromText,
 } from '../../model/learning-content'
+import {
+  CHOICE_OPTION_LIMITS,
+  QUESTION_KIND,
+} from '../../model/learning-question-constants'
 import { removeLearningOption } from '../../model/learning-question-editing'
 import { moveLearningItem } from '../../model/move-learning-item'
 import { LearningLabelEditor } from './learning-label-editor'
 
-type SingleChoiceQuestion = Extract<LearningQuestion, { kind: 'SINGLE_CHOICE' }>
+type SingleChoiceQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.SINGLE_CHOICE }
+>
 
 export function SingleChoiceQuestionFields({
   question,
@@ -31,7 +38,7 @@ export function SingleChoiceQuestionFields({
           value={question.solution.correctOptionId ?? ''}
           onValueChange={(optionId) =>
             onChange((current) =>
-              current.kind === 'SINGLE_CHOICE'
+              current.kind === QUESTION_KIND.SINGLE_CHOICE
                 ? { ...current, solution: { correctOptionId: optionId } }
                 : current
             )
@@ -52,7 +59,7 @@ export function SingleChoiceQuestionFields({
                 label={option.label}
                 onChange={(label) =>
                   onChange((current) =>
-                    current.kind === 'SINGLE_CHOICE'
+                    current.kind === QUESTION_KIND.SINGLE_CHOICE
                       ? {
                           ...current,
                           options: current.options.map((candidate) =>
@@ -76,7 +83,7 @@ export function SingleChoiceQuestionFields({
                 disabled={optionIndex === 0}
                 onClick={() =>
                   onChange((current) =>
-                    current.kind === 'SINGLE_CHOICE'
+                    current.kind === QUESTION_KIND.SINGLE_CHOICE
                       ? {
                           ...current,
                           options: moveLearningItem(
@@ -99,7 +106,7 @@ export function SingleChoiceQuestionFields({
                 disabled={optionIndex === question.options.length - 1}
                 onClick={() =>
                   onChange((current) =>
-                    current.kind === 'SINGLE_CHOICE'
+                    current.kind === QUESTION_KIND.SINGLE_CHOICE
                       ? {
                           ...current,
                           options: moveLearningItem(
@@ -121,7 +128,7 @@ export function SingleChoiceQuestionFields({
                 aria-label={`Remove option ${optionIndex + 1}`}
                 onClick={() =>
                   onChange((current) =>
-                    current.kind === 'SINGLE_CHOICE'
+                    current.kind === QUESTION_KIND.SINGLE_CHOICE
                       ? removeLearningOption(current, option.optionId)
                       : current
                   )
@@ -137,10 +144,10 @@ export function SingleChoiceQuestionFields({
         type='button'
         size='sm'
         variant='outline'
-        disabled={question.options.length >= 10}
+        disabled={question.options.length >= CHOICE_OPTION_LIMITS.MAX}
         onClick={() =>
           onChange((current) =>
-            current.kind === 'SINGLE_CHOICE'
+            current.kind === QUESTION_KIND.SINGLE_CHOICE
               ? {
                   ...current,
                   options: [

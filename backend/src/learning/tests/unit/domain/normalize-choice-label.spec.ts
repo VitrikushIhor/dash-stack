@@ -30,7 +30,9 @@ describe('normalizeChoiceLabel', () => {
     const result = normalizeChoiceLabel(label);
 
     expect(result).toBe(expected);
-    expect(label.content[0].content[0].text).toBe(text);
+    const node = label.content[0]?.content[0];
+    if (node?.type !== 'text') throw new Error('Expected a text node');
+    expect(node.text).toBe(text);
   });
 
   it('should_normalize_combined_text_when_an_accent_is_split_across_nodes', () => {

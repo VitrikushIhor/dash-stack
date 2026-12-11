@@ -11,10 +11,7 @@ import {
   learningResultSchema,
   playerContentSchema,
 } from './learning-content.schema'
-import {
-  createMatchingPlaceholderValue,
-  shuffleMatchingElementsForOpening,
-} from './learning-matching-options'
+import { createPlaceholderValue } from './select-placeholder-value'
 import { validatePublishableContent } from './validate-learning-publication'
 
 const emptyDocument = documentFromText('')
@@ -68,33 +65,11 @@ function playerContent() {
 describe('Learning MATCHING content', () => {
   it('should_create_a_placeholder_value_that_cannot_match_an_element_id', () => {
     expect(
-      createMatchingPlaceholderValue(
+      createPlaceholderValue(
         ['__unanswered__', '___unanswered__'],
         '__unanswered__'
       )
     ).toBe('____unanswered__')
-  })
-
-  it('should_shuffle_only_the_right_side_stably_for_an_opening', () => {
-    const right = ['right-one', 'right-two', 'right-three', 'right-four'].map(
-      (elementId) => ({ elementId })
-    )
-    const shuffled = shuffleMatchingElementsForOpening(
-      right,
-      'opening-1',
-      'question-matching'
-    )
-
-    expect(shuffled).not.toEqual(right)
-    expect(shuffled.map(({ elementId }) => elementId).sort()).toEqual(
-      right.map(({ elementId }) => elementId).sort()
-    )
-    expect(
-      shuffleMatchingElementsForOpening(right, 'opening-1', 'question-matching')
-    ).toEqual(shuffled)
-    expect(
-      shuffleMatchingElementsForOpening(right, 'opening-2', 'question-matching')
-    ).not.toEqual(shuffled)
   })
 
   it('should_allow_incomplete_one_to_one_pair_assignments_in_a_draft', () => {

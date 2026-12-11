@@ -1,7 +1,7 @@
 import { extractDocumentText } from './extract-document-text';
-import type { LearningDocument } from './learning-document.types';
+import type { GapLearningDocument, LearningDocument } from './learning-document.types';
 import { countTextGraphemes } from './count-text-graphemes';
 
-export function countDocumentGraphemes(document: LearningDocument): number {
+export function countDocumentGraphemes(document: LearningDocument | GapLearningDocument): number {
   return countTextGraphemes(extractDocumentText(document));
 }

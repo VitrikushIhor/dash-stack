@@ -100,9 +100,9 @@ describe('parseLearningDocument', () => {
         character.repeat(Math.floor(DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES / 2)),
       );
 
-      expect(input.content[0].content[0].text.length).toBeLessThanOrEqual(
-        DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES,
-      );
+      const node = input.content[0].content[0];
+      if (node?.type !== 'text') throw new Error('Expected a text node');
+      expect(node.text.length).toBeLessThanOrEqual(DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES);
       expect(Buffer.byteLength(JSON.stringify(input), 'utf8')).toBeGreaterThan(
         DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES,
       );
@@ -131,6 +131,47 @@ describe('parseLearningDocument', () => {
     const result = parseLearningDocument(document);
 
     expect(result).toEqual(document);
+  });
+
+  it('should_preserve_supported_inline_marks_when_parsing_a_label_document', () => {
+    const input = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'Important',
+              marks: [{ type: 'bold' }, { type: 'italic' }, { type: 'underline' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(parseLearningDocument(input)).toEqual(input);
+  });
+
+  it.each([
+    { marks: [{ type: 'strike' }] },
+    { marks: [{ type: 'bold', level: 2 }] },
+    { marks: [{ type: 'bold' }, { type: 'bold' }] },
+  ])('should_reject_unsupported_or_duplicate_inline_marks', ({ marks }) => {
+    const input = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Label', marks }],
+        },
+      ],
+    };
+
+    expect(() => parseLearningDocument(input)).toThrow(BadRequestException);
+    expect(() => parseLearningDocument(input)).toThrow(LEARNING_ERRORS.INVALID_PARSE_DOCUMENT);
   });
 
   it('should_accept_the_draft_when_the_document_is_empty', () => {

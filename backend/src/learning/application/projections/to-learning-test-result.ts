@@ -1,5 +1,4 @@
 import type { SubmittedLearningTestSnapshot } from '../ports/learning-test-submission.repository.port';
-import { toLearningTestPlayer } from './to-learning-test-player';
 
 export function toLearningTestResult(snapshot: SubmittedLearningTestSnapshot) {
   const explanations = new Map(
@@ -12,7 +11,7 @@ export function toLearningTestResult(snapshot: SubmittedLearningTestSnapshot) {
     resultCapability: snapshot.resultCapability,
     submittedAt: snapshot.submittedAt,
     expiresAt: snapshot.expiresAt,
-    content: toLearningTestPlayer(snapshot.publishedContent),
+    content: snapshot.playerContent,
     score: snapshot.evaluation.score,
     questions: snapshot.evaluation.questions.map((question) => ({
       ...question,
