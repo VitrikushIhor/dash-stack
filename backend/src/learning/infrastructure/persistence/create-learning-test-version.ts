@@ -1,9 +1,16 @@
 import type { Prisma } from '@prisma/client';
+import { toPersistedQuestionConfiguration } from './mappers/learning-question-configuration.persistence-mapper';
 import type { PublishedLearningTestContent } from '../../domain/tests/learning-test-content.types';
 import {
   learningQuestionMaxPoints,
   learningTestMaxPoints,
 } from '../../domain/scoring/learning-test-max-points';
+
+const FIRST_VERSION_NUMBER = 1;
+
+export function nextVersionNumber(previous: { readonly versionNumber: number } | null): number {
+  return previous === null ? FIRST_VERSION_NUMBER : previous.versionNumber + 1;
+}
 
 export function createLearningTestVersion(
   tx: Prisma.TransactionClient,
@@ -36,15 +43,7 @@ export function createLearningTestVersion(
               position: questionPosition,
               kind: question.kind,
               prompt: structuredClone(question.prompt),
-              configuration:
-                question.kind === 'SINGLE_CHOICE'
-                  ? {
-                      options: question.options.map((option) => ({
-                        optionId: option.optionId,
-                        label: structuredClone(option.label),
-                      })),
-                    }
-                  : question.configuration,
+              configuration: toPersistedQuestionConfiguration(question),
               solution: question.solution,
               explanation: structuredClone(question.explanation),
               maxPoints: learningQuestionMaxPoints(question),

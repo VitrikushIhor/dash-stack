@@ -10,6 +10,7 @@ const actions = [
   'reload-draft',
   'remove-group',
   'remove-question',
+  'change-question-type',
   'restart',
   'clear-answers',
   'latest-result',

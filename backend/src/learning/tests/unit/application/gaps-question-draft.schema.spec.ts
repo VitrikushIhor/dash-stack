@@ -1,5 +1,7 @@
 import { BadRequestException } from '../../../../common/exceptions/domain.exception';
 import { parseGapsQuestionDraft } from '../../../application/validation/gaps-question-draft.schema';
+import { parseLearningDocument } from '../../../application/validation/learning-document.schema';
+import { DOCUMENT_LIMITS } from '../../../application/validation/learning-document-limits';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 
@@ -74,6 +76,98 @@ describe('parseGapsQuestionDraft', () => {
         ],
       },
     });
+  });
+
+  it('should_accept_gap_nodes_inside_paragraphs_in_list_items', () => {
+    const input = draft({
+      prompt: {
+        schemaVersion: 1,
+        type: 'doc',
+        content: [
+          {
+            type: 'bulletList',
+            content: [
+              {
+                type: 'listItem',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [
+                      { type: 'text', text: 'I ' },
+                      { type: 'gap', gapId: 'text-gap' },
+                      { type: 'text', text: ' call.' },
+                      { type: 'gap', gapId: 'select-gap' },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(parseGapsQuestionDraft(input).prompt).toMatchObject({
+      content: [
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [
+                    { type: 'text', text: 'I ' },
+                    { type: 'gap', gapId: 'text-gap' },
+                    { type: 'text', text: ' call.' },
+                    { type: 'gap', gapId: 'select-gap' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it.each([
+    {
+      reason: 'a_list_without_items',
+      block: { type: 'bulletList', content: [] },
+    },
+    {
+      reason: 'a_list_item_without_paragraphs',
+      block: { type: 'orderedList', content: [{ type: 'listItem', content: [] }] },
+    },
+  ])('should_reject_$reason', ({ block }) => {
+    expect(() =>
+      parseLearningDocument(
+        { schemaVersion: 1, type: 'doc', content: [block] },
+        { allowGapNodes: true },
+      ),
+    ).toThrow(LEARNING_ERRORS.INVALID_PARSE_DOCUMENT);
+  });
+
+  it('should_reject_a_gap_prompt_list_that_exceeds_the_document_node_limit', () => {
+    const input = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'bulletList',
+          content: Array.from({ length: DOCUMENT_LIMITS.MAX_NODES / 2 }, () => ({
+            type: 'listItem',
+            content: [{ type: 'paragraph', content: [] }],
+          })),
+        },
+      ],
+    };
+
+    expect(() => parseLearningDocument(input, { allowGapNodes: true })).toThrow(
+      LEARNING_ERRORS.DOCUMENT_NODE_LIMIT_EXCEEDED,
+    );
   });
 
   it.each([

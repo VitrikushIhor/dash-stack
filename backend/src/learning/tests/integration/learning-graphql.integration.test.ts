@@ -1,4 +1,9 @@
 import { Prisma } from '@prisma/client';
+import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT } from '../../application/ports/learning-topic-exercise-removal.repository.port';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
+import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
 import { HttpAdapterHost } from '@nestjs/core';
 import { GraphqlAwarePrismaClientExceptionFilter } from '../../../common/filters/graphql-aware-prisma-client-exception.filter';
 import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
@@ -488,7 +493,7 @@ describe('Learning GraphQL operations', () => {
           title: 'Future forms practice',
           draftPosition: 0,
           publishedPosition: null,
-          status: 'AVAILABLE',
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
         },
       ],
     } as const;
@@ -573,7 +578,7 @@ describe('Learning GraphQL operations', () => {
       topicId: 'topic-6',
       testId: 'test-6',
       revision: 8,
-      result: 'KEPT_PRIVATE',
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
     });
     const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
     const response = await execute(
@@ -582,7 +587,7 @@ describe('Learning GraphQL operations', () => {
         topicId: 'topic-6',
         testId: 'test-6',
         expectedRevision: 7,
-        choice: 'KEEP_PRIVATE',
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
         operationId,
       },
     );
@@ -594,7 +599,7 @@ describe('Learning GraphQL operations', () => {
           topicId: 'topic-6',
           testId: 'test-6',
           revision: 8,
-          result: 'KEPT_PRIVATE',
+          result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
         },
       },
     });
@@ -603,7 +608,7 @@ describe('Learning GraphQL operations', () => {
       topicId: 'topic-6',
       testId: 'test-6',
       expectedRevision: 7,
-      choice: 'KEEP_PRIVATE',
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
       operationId,
     });
   });
@@ -644,7 +649,7 @@ describe('Learning GraphQL operations', () => {
       },
     });
     expect(authoringTicketExecute).toHaveBeenCalledWith(
-      { operationName: 'PUBLISH_TOPIC', topicId: 'topic-5', revision: 7 },
+      { operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC, topicId: 'topic-5', revision: 7 },
       authenticatedUser.id,
     );
   });
@@ -1103,7 +1108,7 @@ describe('Learning GraphQL operations', () => {
         operationName: 'CHANGE_TEST_VISIBILITY',
         testId: 'test-1',
         revision: 2,
-        visibility: 'PRIVATE',
+        visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       },
       authenticatedUser.id,
     );

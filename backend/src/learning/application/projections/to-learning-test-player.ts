@@ -9,7 +9,7 @@ import { toMatchingPlayer } from './to-matching-player';
 
 export function toLearningTestPlayer(
   test: PublishedLearningTestContent,
-  presentationSeed = 'learning-test-default-presentation',
+  presentationSeed: string,
 ): LearningTestPlayerContent {
   return {
     schemaVersion: test.schemaVersion,

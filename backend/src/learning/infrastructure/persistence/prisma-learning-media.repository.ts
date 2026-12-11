@@ -1,15 +1,21 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
 import { ConflictException } from '@common/exceptions/domain.exception';
 import type {
   CreateUploadingLearningMediaInput,
   LearningMediaRepositoryPort,
 } from '../../application/ports/learning-media.repository.port';
-import type {
-  LearningMediaAsset,
-  LearningMediaMimeType,
+import {
+  LEARNING_MEDIA_STATE,
+  type LearningMediaAsset,
+  isLearningMediaMimeType,
 } from '../../domain/topics/learning-media.types';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+
+const UNAVAILABLE_TOPIC = {
+  OR: [{ deletedAt: { not: null } }, { restrictions: { some: { liftedAt: null } } }],
+} satisfies Prisma.LearningTopicWhereInput;
 
 @Injectable()
 export class PrismaLearningMediaRepository implements LearningMediaRepositoryPort {
@@ -25,7 +31,7 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
         byteSize: BigInt(input.byteSize),
         width: input.width,
         height: input.height,
-        state: 'UPLOADING',
+        state: LEARNING_MEDIA_STATE.UPLOADING,
         createdAt: input.createdAt,
         leaseExpiresAt: input.leaseExpiresAt,
       },
@@ -35,8 +41,8 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
 
   async markReady(assetId: string): Promise<void> {
     const updated = await this.prisma.learningAsset.updateMany({
-      where: { id: assetId, state: 'UPLOADING', deletionClaimedAt: null },
-      data: { state: 'READY' },
+      where: { id: assetId, state: LEARNING_MEDIA_STATE.UPLOADING, deletionClaimedAt: null },
+      data: { state: LEARNING_MEDIA_STATE.READY },
     });
     if (updated.count !== 1) {
       throw new ConflictException(LEARNING_ERRORS.MEDIA_UPLOAD_STATE_CHANGED);
@@ -51,7 +57,7 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
       where: {
         id: input.assetId,
         uploaderUserId: input.actorUserId,
-        state: 'READY',
+        state: LEARNING_MEDIA_STATE.READY,
         deletionClaimedAt: null,
       },
       select: {
@@ -68,16 +74,10 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
     const restrictedUse = await this.prisma.learningMediaUse.findFirst({
       where: {
         assetId: input.assetId,
-        topicDraftId: { not: null },
-        topicDraft: {
-          is: {
-            topic: {
-              is: {
-                OR: [{ deletedAt: { not: null } }, { restrictions: { some: { liftedAt: null } } }],
-              },
-            },
-          },
-        },
+        OR: [
+          { topicDraft: { is: { topic: { is: UNAVAILABLE_TOPIC } } } },
+          { topicVersion: { is: { topic: { is: UNAVAILABLE_TOPIC } } } },
+        ],
       },
       select: { id: true },
     });
@@ -94,8 +94,4 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
       height: asset.height,
     };
   }
-}
-
-function isLearningMediaMimeType(value: string): value is LearningMediaMimeType {
-  return value === 'image/jpeg' || value === 'image/png' || value === 'image/webp';
 }

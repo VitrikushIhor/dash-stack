@@ -14,27 +14,39 @@ import {
   LearningTopicDraftGraphqlDto,
   SavedLearningTopicDraftGraphqlDto,
   CopiedLearningTestToTopicGraphqlDto,
-  LearningTestCopySnapshotGraphqlEnum,
   LearningTopicAuthoringTicketGraphqlDto,
   PublishedLearningTopicGraphqlDto,
   RemovedLearningTopicExerciseGraphqlDto,
   ChangedLearningTopicVisibilityGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
-import type { LearningTestCopySnapshot } from '../../domain/enums/learning-test-copy-snapshot';
+import {
+  LEARNING_TEST_COPY_SNAPSHOT,
+  type LearningTestCopySnapshot,
+} from '../../domain/enums/learning-test-copy-snapshot';
 import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
+import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
+import {
+  LEARNING_TOPIC_EXERCISE_REMOVAL,
+  type LearningTopicExerciseRemovalChoice,
+} from '../../application/commands/remove-learning-topic-exercise.command';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
+import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-source.graphql.dto';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
-import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 import {
-  LearningTestCopySourceEnglishLevelFilterGraphqlEnum,
-  LearningTestCopySourceSortGraphqlEnum,
-  LearningTestCopySourcesPageGraphqlDto,
-} from './learning-test-copy-source.graphql.dto';
+  LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
+  LEARNING_TEST_COPY_SOURCE_LIMITS,
+  LEARNING_TEST_COPY_SOURCE_SORT,
+} from '../../domain/tests/learning-test-copy-source-search';
+
+const PUBLICATION_TICKETS_PER_WINDOW = 10;
+const PUBLICATION_TICKET_WINDOW_MS = 60_000;
+const COPY_SOURCE_SEARCHES_PER_WINDOW = 30;
+const COPY_SOURCE_SEARCH_WINDOW_MS = 60_000;
 
 @Resolver()
 export class LearningTopicResolver {
@@ -52,21 +64,32 @@ export class LearningTopicResolver {
 
   @Query(() => LearningTestCopySourcesPageGraphqlDto)
   @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
-  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  @Throttle({
+    default: {
+      limit: COPY_SOURCE_SEARCHES_PER_WINDOW,
+      ttl: COPY_SOURCE_SEARCH_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
   learningTestCopySources(
     @Args('search', { type: () => String, defaultValue: '' }) search: string,
     @Args('englishLevel', {
-      type: () => LearningTestCopySourceEnglishLevelFilterGraphqlEnum,
+      type: () => LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
       nullable: true,
     })
     englishLevel: string | undefined,
     @Args('sort', {
-      type: () => LearningTestCopySourceSortGraphqlEnum,
-      defaultValue: 'NEWEST',
+      type: () => LEARNING_TEST_COPY_SOURCE_SORT,
+      defaultValue: LEARNING_TEST_COPY_SOURCE_SORT.NEWEST,
     })
     sort: string,
-    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
-    @Args('pageSize', { type: () => Int, defaultValue: 20 }) pageSize: number,
+    @Args('page', { type: () => Int, defaultValue: LEARNING_TEST_COPY_SOURCE_LIMITS.FIRST_PAGE })
+    page: number,
+    @Args('pageSize', {
+      type: () => Int,
+      defaultValue: LEARNING_TEST_COPY_SOURCE_LIMITS.DEFAULT_PAGE_SIZE,
+    })
+    pageSize: number,
     @Context() context: AuthenticatedLearningGraphqlContext,
   ): ReturnType<SearchLearningTestCopySourcesUseCase['execute']> {
     return this.searchLearningTestCopySourcesUseCase.execute({
@@ -124,7 +147,7 @@ export class LearningTopicResolver {
   copyLearningTestToTopic(
     @Args('topicId', { type: () => ID }) topicId: string,
     @Args('sourceTestId', { type: () => ID }) sourceTestId: string,
-    @Args('sourceSnapshot', { type: () => LearningTestCopySnapshotGraphqlEnum })
+    @Args('sourceSnapshot', { type: () => LEARNING_TEST_COPY_SNAPSHOT })
     sourceSnapshot: LearningTestCopySnapshot,
     @Args('expectedSourceRevision', { type: () => Int })
     expectedSourceRevision: number,
@@ -150,7 +173,7 @@ export class LearningTopicResolver {
     @Args('testId', { type: () => ID }) testId: string,
     @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
     @Args('choice', { type: () => LEARNING_TOPIC_EXERCISE_REMOVAL })
-    choice: keyof typeof LEARNING_TOPIC_EXERCISE_REMOVAL,
+    choice: LearningTopicExerciseRemovalChoice,
     @Args('operationId', { type: () => String }) operationId: string,
     @Context() context: AuthenticatedLearningGraphqlContext,
   ): Promise<RemovedLearningTopicExerciseGraphqlDto> {
@@ -166,14 +189,20 @@ export class LearningTopicResolver {
 
   @Mutation(() => LearningTopicAuthoringTicketGraphqlDto)
   @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
-  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  @Throttle({
+    default: {
+      limit: PUBLICATION_TICKETS_PER_WINDOW,
+      ttl: PUBLICATION_TICKET_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
   issueLearningTopicPublicationTicket(
     @Args('topicId', { type: () => ID }) topicId: string,
     @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
     @Context() context: AuthenticatedLearningGraphqlContext,
   ): LearningTopicAuthoringTicketGraphqlDto {
     return this.authoringTickets.execute(
-      { operationName: 'PUBLISH_TOPIC', topicId, revision: expectedRevision },
+      { operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC, topicId, revision: expectedRevision },
       context.req.user.id,
     );
   }
@@ -196,7 +225,13 @@ export class LearningTopicResolver {
 
   @Mutation(() => LearningTopicAuthoringTicketGraphqlDto)
   @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
-  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  @Throttle({
+    default: {
+      limit: PUBLICATION_TICKETS_PER_WINDOW,
+      ttl: PUBLICATION_TICKET_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
   issueLearningTopicVisibilityTicket(
     @Args('topicId', { type: () => ID }) topicId: string,
     @Args('expectedAccessRevision', { type: () => Int }) expectedAccessRevision: number,
@@ -206,7 +241,7 @@ export class LearningTopicResolver {
   ): LearningTopicAuthoringTicketGraphqlDto {
     return this.authoringTickets.execute(
       {
-        operationName: 'CHANGE_TOPIC_VISIBILITY',
+        operationName: LEARNING_OPERATION_NAME.CHANGE_TOPIC_VISIBILITY,
         topicId,
         revision: expectedAccessRevision,
         visibility,
