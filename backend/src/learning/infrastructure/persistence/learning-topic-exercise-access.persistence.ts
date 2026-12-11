@@ -1,4 +1,10 @@
 import type { Prisma } from '@prisma/client';
+import { NotFoundException } from '@common/exceptions/domain.exception';
+import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import {
+  type LearningTestOpeningAccess,
+  canOpenLearningTest,
+} from '../../domain/policies/learning-test-opening.policy';
 import { canOpenLearningTopicExercise } from '../../domain/policies/learning-topic-exercise-opening.policy';
 
 export type LearningTopicExerciseTestAccess = {
@@ -58,4 +64,32 @@ export async function getCurrentTopicExerciseAccess(
     actorUserId,
   );
   return { allowed, testVersionId: membership?.testVersionId ?? null };
+}
+
+// A standalone test follows its own visibility; an embedded test follows its topic's
+// current publication.
+export async function canAccessOpenedTest(
+  tx: Prisma.TransactionClient,
+  test: LearningTopicExerciseTestAccess & LearningTestOpeningAccess,
+  actorUserId?: string,
+): Promise<boolean> {
+  if (test.topicId === null) return canOpenLearningTest(test, actorUserId);
+  const access = await getCurrentTopicExerciseAccess(tx, test, actorUserId);
+  return access.allowed;
+}
+
+export async function openableTopicExerciseVersionId(
+  tx: Prisma.TransactionClient,
+  test: LearningTopicExerciseTestAccess,
+  topicId: string,
+  actorUserId?: string,
+): Promise<string> {
+  if (test.topicId !== topicId) {
+    throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+  }
+  const access = await getCurrentTopicExerciseAccess(tx, test, actorUserId);
+  if (!access.allowed || access.testVersionId === null) {
+    throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+  }
+  return access.testVersionId;
 }

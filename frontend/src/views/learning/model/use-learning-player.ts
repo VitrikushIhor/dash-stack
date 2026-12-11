@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
-import type { LearningResult } from './learning-content'
+import type { LearningAnswerValue, LearningResult } from './learning-content'
 import { buildLearningTestResultHref } from './learning-result-route'
 import { useLatestLearningResult } from './use-latest-learning-result'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
@@ -20,7 +20,9 @@ export function useLearningPlayer(
   requestConfirmation: RequestLearningConfirmation
 ) {
   const router = useRouter()
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [answers, setAnswers] = useState<Record<string, LearningAnswerValue>>(
+    {}
+  )
   const [result, setResult] = useState<LearningResult | null>(null)
   const { isActive, deactivate } = useLearningPageLifetime()
   const signedIn = authState.status === AUTH_STATE_STATUS.AUTHENTICATED
@@ -137,9 +139,16 @@ export function useLearningPlayer(
     submit: () => {
       if (!result) void submission.submit(answers)
     },
-    chooseAnswer: (questionId: string, optionId: string) => {
+    chooseAnswer: (questionId: string, answer: LearningAnswerValue) => {
       if (submission.canEdit() && !result && !deadlineReached)
-        setAnswers((current) => ({ ...current, [questionId]: optionId }))
+        setAnswers((current) => {
+          if (answer === '' || (Array.isArray(answer) && answer.length === 0)) {
+            const remaining = { ...current }
+            delete remaining[questionId]
+            return remaining
+          }
+          return { ...current, [questionId]: answer }
+        })
     },
     startAgain,
     clearAnswers,

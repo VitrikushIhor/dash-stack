@@ -1,16 +1,44 @@
 import type { LearningTestDraftContent } from '../../../domain/tests/learning-test-content.types';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import { cloneLearningTestDraftContent } from '../../../domain/tests/clone-learning-test-draft-content';
+import { extractDocumentGapIds } from '../../../domain/documents/extract-document-text';
+import { GAP_MODE } from '../../../domain/enums/gap-mode';
 import type {
-  DocumentInlineNode,
+  GapLearningDocument,
   LearningDocument,
+  TextNode,
 } from '../../../domain/documents/learning-document.types';
 
-function document(...nodes: DocumentInlineNode[]): LearningDocument {
+function document(...nodes: TextNode[]): LearningDocument {
   return {
     schemaVersion: 1,
     type: 'doc',
     content: [{ type: 'paragraph', content: nodes }],
+  };
+}
+
+function gapPromptWithListedGap(inlineGapId: string, listedGapId: string): GapLearningDocument {
+  return {
+    schemaVersion: 1,
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Gap ' },
+          { type: 'gap', gapId: inlineGapId },
+        ],
+      },
+      {
+        type: 'bulletList',
+        content: [
+          {
+            type: 'listItem',
+            content: [{ type: 'paragraph', content: [{ type: 'gap', gapId: listedGapId }] }],
+          },
+        ],
+      },
+    ],
   };
 }
 
@@ -65,18 +93,13 @@ describe('cloneLearningTestDraftContent', () => {
             {
               questionId: 'gaps-source',
               kind: QUESTION_TYPE.GAPS,
-              prompt: document(
-                { type: 'text', text: 'Gap ' },
-                { type: 'gap', gapId: 'gap-text' },
-                { type: 'text', text: ' and ' },
-                { type: 'gap', gapId: 'gap-select' },
-              ),
+              prompt: gapPromptWithListedGap('gap-text', 'gap-select'),
               configuration: {
                 gaps: [
-                  { gapId: 'gap-text', mode: 'TEXT' },
+                  { gapId: 'gap-text', mode: GAP_MODE.TEXT },
                   {
                     gapId: 'gap-select',
-                    mode: 'SELECT',
+                    mode: GAP_MODE.SELECT,
                     options: [
                       { optionId: 'gap-option-a', label: document({ type: 'text', text: 'A' }) },
                       { optionId: 'gap-option-b', label: document({ type: 'text', text: 'B' }) },
@@ -86,8 +109,8 @@ describe('cloneLearningTestDraftContent', () => {
               },
               solution: {
                 gaps: [
-                  { gapId: 'gap-text', mode: 'TEXT', acceptedAnswers: ['answer'] },
-                  { gapId: 'gap-select', mode: 'SELECT', correctOptionId: 'gap-option-a' },
+                  { gapId: 'gap-text', mode: GAP_MODE.TEXT, acceptedAnswers: ['answer'] },
+                  { gapId: 'gap-select', mode: GAP_MODE.SELECT, correctOptionId: 'gap-option-a' },
                 ],
               },
               explanation: document({ type: 'text', text: 'Explanation' }),
@@ -153,14 +176,12 @@ describe('cloneLearningTestDraftContent', () => {
       ['gap-text', 'gap-select'],
       gaps.configuration.gaps.map((gap) => gap.gapId),
     );
-    const promptNodes = gaps.prompt.content[0]?.content ?? [];
     const configuredGapIds = gaps.configuration.gaps.map((gap) => gap.gapId);
-    const renderedGapIds = promptNodes.flatMap((node) => (node.type === 'gap' ? [node.gapId] : []));
-    expect(renderedGapIds).toEqual(configuredGapIds);
+    expect(extractDocumentGapIds(gaps.prompt)).toEqual(configuredGapIds);
     expect(gaps.solution.gaps.map((gap) => gap.gapId)).toEqual(configuredGapIds);
     const selectGap = gaps.configuration.gaps[1];
     const selectSolution = gaps.solution.gaps[1];
-    if (selectGap?.mode !== 'SELECT' || selectSolution?.mode !== 'SELECT') {
+    if (selectGap?.mode !== GAP_MODE.SELECT || selectSolution?.mode !== GAP_MODE.SELECT) {
       throw new Error('Expected matching select gap and solution');
     }
     expectFreshIds(

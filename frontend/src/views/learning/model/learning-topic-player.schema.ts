@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LEARNING_ENGLISH_LEVELS } from './learning-english-level'
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -102,12 +103,36 @@ const learningMaterialDocumentSchema = z
   })
   .strict()
 
+export const TOPIC_PLAYER_EXERCISE_STATUS = {
+  AVAILABLE: 'AVAILABLE',
+  RESTRICTED: 'RESTRICTED',
+} as const
+
+const TOPIC_PLAYER_EXERCISE_STATUSES = Object.values(
+  TOPIC_PLAYER_EXERCISE_STATUS
+)
+
+function exposesExerciseMetadata(exercise: {
+  readonly title: string | null
+  readonly description: string | null
+  readonly englishLevel: string | null
+  readonly versionNumber: number | null
+}): boolean {
+  const metadata = [
+    exercise.title,
+    exercise.description,
+    exercise.englishLevel,
+    exercise.versionNumber,
+  ]
+  return metadata.some((value) => value !== null)
+}
+
 export const learningTopicPlayerContentSchema = z
   .object({
     schemaVersion: z.literal(1),
     title: z.string(),
     description: z.string(),
-    englishLevel: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).nullable(),
+    englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
     materials: learningMaterialDocumentSchema,
     exercises: z.array(
       z
@@ -116,9 +141,9 @@ export const learningTopicPlayerContentSchema = z
           position: z.number().int().nonnegative(),
           title: z.string().nullable(),
           description: z.string().nullable(),
-          englishLevel: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).nullable(),
+          englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
           versionNumber: z.number().int().positive().nullable(),
-          status: z.enum(['AVAILABLE', 'RESTRICTED']),
+          status: z.enum(TOPIC_PLAYER_EXERCISE_STATUSES),
         })
         .strict()
     ),
@@ -127,11 +152,8 @@ export const learningTopicPlayerContentSchema = z
   .superRefine((content, context) => {
     content.exercises.forEach((exercise, index) => {
       if (
-        exercise.status === 'RESTRICTED' &&
-        (exercise.title !== null ||
-          exercise.description !== null ||
-          exercise.englishLevel !== null ||
-          exercise.versionNumber !== null)
+        exercise.status === TOPIC_PLAYER_EXERCISE_STATUS.RESTRICTED &&
+        exposesExerciseMetadata(exercise)
       ) {
         context.addIssue({
           code: 'custom',

@@ -9,9 +9,14 @@ export function LearningTestsPage() {
       <p className='text-muted-foreground max-w-2xl'>
         Create a standalone test, or open a test shared with you using its link.
       </p>
-      <Button asChild>
-        <Link href='/learning/tests/new'>Create a test</Link>
-      </Button>
+      <div className='flex flex-wrap gap-3'>
+        <Button asChild>
+          <Link href='/learning/tests/new'>Create a test</Link>
+        </Button>
+        <Button asChild variant='outline'>
+          <Link href='/learning/topics/new'>Create a topic</Link>
+        </Button>
+      </div>
     </main>
   )
 }
