@@ -12,6 +12,7 @@ import {
   learningResultSchema,
   playerContentSchema,
 } from './learning-content.schema'
+import { INLINE_MARK, QUESTION_KIND } from './learning-question-constants'
 import { MAX_TEXT_ANSWER_GRAPHEMES } from './learning-text-answer'
 import { validatePublishableContent } from './validate-learning-publication'
 
@@ -246,7 +247,7 @@ describe('Learning test content', () => {
   it('should_accept_supported_inline_marks_in_choice_option_labels', () => {
     const draft = createEmptyDraft()
     const question = draft.groups[0]?.questions[0]
-    if (!question || question.kind !== 'SINGLE_CHOICE')
+    if (!question || question.kind !== QUESTION_KIND.SINGLE_CHOICE)
       throw new Error('Expected a single-choice question')
     const markedLabel = {
       ...documentFromText('Answer'),
@@ -257,7 +258,7 @@ describe('Learning test content', () => {
             {
               type: 'text' as const,
               text: 'Answer',
-              marks: [{ type: 'bold' as const }],
+              marks: [{ type: INLINE_MARK.BOLD }],
             },
           ],
         },
@@ -293,7 +294,7 @@ describe('Learning test content', () => {
             questions: [
               {
                 questionId: question.questionId,
-                kind: 'SINGLE_CHOICE',
+                kind: QUESTION_KIND.SINGLE_CHOICE,
                 prompt: question.prompt,
                 options: [
                   {

@@ -11,6 +11,11 @@ import {
   createSelectGapQuestion,
   createTextGapQuestion,
 } from '../../model/learning-gaps.test-fixtures'
+import {
+  GAP_MODE,
+  INLINE_MARK,
+  QUESTION_KIND,
+} from '../../model/learning-question-constants'
 import { GapsQuestionFields } from './gaps-question-fields'
 
 describe('GapsQuestionFields', () => {
@@ -41,11 +46,13 @@ describe('GapsQuestionFields', () => {
     const update = onChange.mock.calls[0]?.[0]
     if (!update) throw new Error('Expected the formatted gap option update')
     const changed = update(question)
-    if (changed.kind !== 'GAPS') throw new Error('Expected a GAPS question')
+    if (changed.kind !== QUESTION_KIND.GAPS)
+      throw new Error('Expected a GAPS question')
     const gap = changed.configuration.gaps[0]
-    if (gap?.mode !== 'SELECT') throw new Error('Expected a selectable gap')
+    if (gap?.mode !== GAP_MODE.SELECT)
+      throw new Error('Expected a selectable gap')
     expect(gap.options[0]?.label.content[0]?.content).toEqual([
-      { type: 'text', text: 'will', marks: [{ type: 'bold' }] },
+      { type: 'text', text: 'will', marks: [{ type: INLINE_MARK.BOLD }] },
     ])
   })
 

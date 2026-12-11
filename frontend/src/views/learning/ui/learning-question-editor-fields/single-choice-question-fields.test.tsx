@@ -5,12 +5,16 @@ import {
   createEmptyDraft,
   documentFromText,
 } from '../../model/learning-content'
+import {
+  INLINE_MARK,
+  QUESTION_KIND,
+} from '../../model/learning-question-constants'
 import { SingleChoiceQuestionFields } from './single-choice-question-fields'
 
 describe('SingleChoiceQuestionFields', () => {
   it('should_apply_formatting_to_selected_single_choice_option_text', () => {
     const source = createEmptyDraft().groups[0]?.questions[0]
-    if (!source || source.kind !== 'SINGLE_CHOICE')
+    if (!source || source.kind !== QUESTION_KIND.SINGLE_CHOICE)
       throw new Error('Expected a single-choice question')
     const question = {
       ...source,
@@ -46,10 +50,10 @@ describe('SingleChoiceQuestionFields', () => {
     const update = onChange.mock.calls[0]?.[0]
     if (!update) throw new Error('Expected the formatted option update')
     const changed = update(question)
-    if (changed.kind !== 'SINGLE_CHOICE')
+    if (changed.kind !== QUESTION_KIND.SINGLE_CHOICE)
       throw new Error('Expected a single-choice question')
     expect(changed.options[0]?.label.content[0]?.content).toEqual([
-      { type: 'text', text: 'cat', marks: [{ type: 'bold' }] },
+      { type: 'text', text: 'cat', marks: [{ type: INLINE_MARK.BOLD }] },
     ])
   })
 })

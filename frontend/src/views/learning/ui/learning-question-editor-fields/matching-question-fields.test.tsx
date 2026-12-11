@@ -5,6 +5,7 @@ import {
   createEmptyMatchingQuestion,
   documentFromText,
 } from '../../model/learning-content'
+import { INLINE_MARK } from '../../model/learning-question-constants'
 import { MatchingQuestionFields } from './matching-question-fields'
 import { parseLearningLabelEditor } from './parse-learning-label-editor'
 
@@ -59,7 +60,7 @@ describe('MatchingQuestionFields', () => {
                         {
                           type: 'text' as const,
                           text: 'cat',
-                          marks: [{ type: 'bold' as const }],
+                          marks: [{ type: INLINE_MARK.BOLD }],
                         },
                       ],
                     },

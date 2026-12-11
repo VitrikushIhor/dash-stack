@@ -20,6 +20,11 @@ import {
   isLearningOperationTerminal,
   isLearningReceiptExpired,
 } from '../model/learning-errors'
+import {
+  GAP_MODE,
+  INLINE_MARK,
+  QUESTION_KIND,
+} from '../model/learning-question-constants'
 import { LearningPlayer } from './learning-player'
 
 type MultipleChoicePlayerQuestion = Extract<
@@ -289,7 +294,7 @@ describe('LearningPlayer', () => {
       groups: playerContent.groups.map((group) => ({
         ...group,
         questions: group.questions.map((question) =>
-          question.kind === 'SINGLE_CHOICE'
+          question.kind === QUESTION_KIND.SINGLE_CHOICE
             ? {
                 ...question,
                 options: question.options.map((option, index) =>
@@ -305,7 +310,7 @@ describe('LearningPlayer', () => {
                                 {
                                   type: 'text',
                                   text: 'First',
-                                  marks: [{ type: 'bold' }],
+                                  marks: [{ type: INLINE_MARK.BOLD }],
                                 },
                               ],
                             },
@@ -348,7 +353,7 @@ describe('LearningPlayer', () => {
             {
               type: 'text' as const,
               text: 'Choice',
-              marks: [{ type: 'italic' as const }],
+              marks: [{ type: INLINE_MARK.ITALIC }],
             },
           ],
         },
@@ -362,7 +367,7 @@ describe('LearningPlayer', () => {
           questions: [
             {
               questionId: 'gap-question',
-              kind: 'GAPS',
+              kind: QUESTION_KIND.GAPS,
               prompt: {
                 schemaVersion: 1,
                 type: 'doc',
@@ -377,7 +382,7 @@ describe('LearningPlayer', () => {
                 gaps: [
                   {
                     gapId: 'gap-1',
-                    mode: 'SELECT',
+                    mode: GAP_MODE.SELECT,
                     options: [{ optionId: 'option-1', label: markedLabel }],
                   },
                 ],
