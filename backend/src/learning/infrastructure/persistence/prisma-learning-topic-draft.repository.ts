@@ -126,7 +126,12 @@ async function syncDraftMediaUses(
     select: { assetId: true },
   });
   const previousAssetIds = existingUses.map((use) => use.assetId);
-  await lockAssets(tx, [...new Set([...assetIds, ...previousAssetIds])].sort());
+  await lockAssets(
+    tx,
+    [...new Set([...assetIds, ...previousAssetIds])].sort((left, right) =>
+      left.localeCompare(right),
+    ),
+  );
   await assertOwnedReadyAssets(tx, assetIds, input.actorUserId);
 
   await tx.learningMediaUse.deleteMany({ where: { topicDraftId: input.topicId } });

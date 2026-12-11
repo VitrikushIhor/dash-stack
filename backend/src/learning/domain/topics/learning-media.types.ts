@@ -42,9 +42,7 @@ export const LEARNING_MEDIA_LIMITS = {
 } as const;
 
 export function isLearningMediaFormat(format: string | undefined): format is LearningMediaFormat {
-  return (
-    format !== undefined && Object.prototype.hasOwnProperty.call(LEARNING_MEDIA_FORMATS, format)
-  );
+  return format !== undefined && Object.keys(LEARNING_MEDIA_FORMATS).includes(format);
 }
 
 export function isLearningMediaMimeType(value: string): value is LearningMediaMimeType {

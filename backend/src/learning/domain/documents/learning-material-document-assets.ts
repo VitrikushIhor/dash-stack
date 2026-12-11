@@ -23,5 +23,7 @@ export function countLearningMaterialImages(document: LearningMaterialDocument):
 }
 
 export function extractLearningMaterialAssetIds(document: LearningMaterialDocument): string[] {
-  return [...new Set(documentFigures(document).map((figure) => figure.assetId))].sort();
+  return [...new Set(documentFigures(document).map((figure) => figure.assetId))].sort(
+    (left, right) => left.localeCompare(right),
+  );
 }

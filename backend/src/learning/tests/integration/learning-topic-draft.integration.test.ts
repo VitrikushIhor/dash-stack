@@ -179,6 +179,7 @@ describe('Learning topic draft PostgreSQL', () => {
     const otherUserId = randomUUID();
     await prisma.user.create({ data: { id: otherUserId, email: `${otherUserId}@example.test` } });
     const assetId = await createReadyImageAsset(otherUserId);
+    const before = await reader.getOwnedDraft({ topicId, actorUserId: ownerId });
     const withImage: LearningTopicDraftContent = {
       ...content(),
       materials: {
@@ -189,10 +190,7 @@ describe('Learning topic draft PostgreSQL', () => {
     };
 
     await expect(save(topicId, 0, withImage)).rejects.toBeInstanceOf(BadRequestException);
-    await expect(reader.getOwnedDraft({ topicId, actorUserId: ownerId })).resolves.toMatchObject({
-      revision: 0,
-      content: content(),
-    });
+    await expect(reader.getOwnedDraft({ topicId, actorUserId: ownerId })).resolves.toEqual(before);
     await expect(
       prisma.learningMediaUse.findMany({ where: { topicDraftId: topicId } }),
     ).resolves.toEqual([]);
