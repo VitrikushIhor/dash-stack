@@ -381,13 +381,19 @@ describe('Learning GraphQL operations', () => {
   it('should_create_a_topic_using_the_authenticated_user_from_context', async () => {
     createTopicExecute.mockResolvedValue({ topicId: 'topic-1', revision: 0 });
 
-    const response = await execute('mutation { createLearningTopic { topicId revision } }');
+    const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
+    const response = await execute(
+      `mutation { createLearningTopic(operationId: "${operationId}") { topicId revision } }`,
+    );
 
     expect(response.status).toBe(200);
     expect(response.payload).toEqual({
       data: { createLearningTopic: { topicId: 'topic-1', revision: 0 } },
     });
-    expect(createTopicExecute).toHaveBeenCalledWith({ actorUserId: authenticatedUser.id });
+    expect(createTopicExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      operationId,
+    });
   });
 
   it('should_search_copyable_tests_with_authenticated_identity_and_filters', async () => {

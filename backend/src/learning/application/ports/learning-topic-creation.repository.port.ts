@@ -1,5 +1,6 @@
 export type CreateLearningTopicInput = {
   readonly actorUserId: string;
+  readonly operationId?: string;
 };
 
 export type CreatedLearningTopic = {

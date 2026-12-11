@@ -123,6 +123,22 @@ describe('Learning topic draft PostgreSQL', () => {
     });
   });
 
+  it('should_return_the_original_topic_when_the_create_operation_is_replayed', async () => {
+    const operationId = randomUUID();
+    const first = await creationRepository.createOwnedTopic({ actorUserId: ownerId, operationId });
+    const replay = await creationRepository.createOwnedTopic({ actorUserId: ownerId, operationId });
+
+    expect(replay).toEqual(first);
+    expect(
+      await prisma.learningTopic.count({ where: { ownerUserId: ownerId, deletedAt: null } }),
+    ).toBe(1);
+    expect(
+      await prisma.learningReceipt.count({
+        where: { operationName: 'CREATE_TOPIC', operationId },
+      }),
+    ).toBe(1);
+  });
+
   it('should_save_content_and_increment_the_draft_revision', async () => {
     const topicId = await createTopic();
 
