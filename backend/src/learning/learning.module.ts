@@ -1,3 +1,4 @@
+import { LEARNING_MEDIA_TOKENS } from './application/ports/learning-media-tokens';
 import { IssueLearningAuthoringTicketUseCase } from './application/use-cases/issue-learning-authoring-ticket.use-case';
 import { Module } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
@@ -40,12 +41,15 @@ import { PrismaLearningMediaCleanupRepository } from './infrastructure/persisten
 import { LearningMediaCleanupService } from './infrastructure/maintenance/learning-media-cleanup.service';
 import { PrismaLearningTopicExerciseCopyRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
 import { CopyLearningTestToTopicUseCase } from './application/use-cases/copy-learning-test-to-topic.use-case';
+import { CopyPublishedTopicExerciseToTopicUseCase } from './application/use-cases/copy-published-topic-exercise-to-topic.use-case';
 import { PrismaLearningTopicPublicationRepository } from './infrastructure/persistence/prisma-learning-topic-publication.repository';
 import { PublishLearningTopicUseCase } from './application/use-cases/publish-learning-topic.use-case';
 import { PrismaLearningTopicExerciseRemovalRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
 import { RemoveLearningTopicExerciseUseCase } from './application/use-cases/remove-learning-topic-exercise.use-case';
 import { PrismaLearningTestCopySourceReader } from './infrastructure/persistence/prisma-learning-test-copy-source.reader';
 import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/search-learning-test-copy-sources.use-case';
+import { PrismaLearningTopicVisibilityRepository } from './infrastructure/persistence/prisma-learning-topic-visibility.repository';
+import { ChangeLearningTopicVisibilityUseCase } from './application/use-cases/change-learning-topic-visibility.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -58,6 +62,7 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
     PrismaLearningTopicExerciseCopyRepository,
     PrismaLearningTopicPublicationRepository,
     PrismaLearningTopicExerciseRemovalRepository,
+    PrismaLearningTopicVisibilityRepository,
     PrismaLearningTestCopySourceReader,
     PrismaLearningMediaRepository,
     PrismaLearningMediaCleanupRepository,
@@ -65,11 +70,11 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
     LearningMediaCleanupService,
     SharpLearningImageProcessor,
     {
-      provide: 'LearningMediaCleanupRepositoryPort',
+      provide: LEARNING_MEDIA_TOKENS.CLEANUP_REPOSITORY,
       useExisting: PrismaLearningMediaCleanupRepository,
     },
     {
-      provide: 'LearningMediaStoragePort',
+      provide: LEARNING_MEDIA_TOKENS.STORAGE,
       useExisting: LearningMediaStorageAdapter,
     },
     PrismaLearningTestDraftReader,
@@ -150,6 +155,12 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
       inject: [PrismaLearningTopicExerciseCopyRepository],
     },
     {
+      provide: CopyPublishedTopicExerciseToTopicUseCase,
+      useFactory: (repository: PrismaLearningTopicExerciseCopyRepository) =>
+        new CopyPublishedTopicExerciseToTopicUseCase(repository),
+      inject: [PrismaLearningTopicExerciseCopyRepository],
+    },
+    {
       provide: PublishLearningTopicUseCase,
       useFactory: (
         repository: PrismaLearningTopicPublicationRepository,
@@ -162,6 +173,14 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
       useFactory: (repository: PrismaLearningTopicExerciseRemovalRepository) =>
         new RemoveLearningTopicExerciseUseCase(repository),
       inject: [PrismaLearningTopicExerciseRemovalRepository],
+    },
+    {
+      provide: ChangeLearningTopicVisibilityUseCase,
+      useFactory: (
+        repository: PrismaLearningTopicVisibilityRepository,
+        tickets: LearningOperationTicketService,
+      ) => new ChangeLearningTopicVisibilityUseCase(repository, tickets),
+      inject: [PrismaLearningTopicVisibilityRepository, LearningOperationTicketService],
     },
     {
       provide: SearchLearningTestCopySourcesUseCase,
@@ -252,6 +271,7 @@ import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/se
     CreateLearningTopicUseCase,
     GetLearningTopicDraftUseCase,
     SaveLearningTopicDraftUseCase,
+    ChangeLearningTopicVisibilityUseCase,
   ],
 })
 export class LearningModule {}

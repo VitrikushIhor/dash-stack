@@ -141,6 +141,32 @@ describe('LearningOperationTicketService', () => {
     ).toThrow(ConflictException);
   });
 
+  it('should_bind_topic_visibility_tickets_to_actor_topic_revision_and_visibility', () => {
+    const service = createTestTicketService();
+    const operation = {
+      operationName: 'CHANGE_TOPIC_VISIBILITY',
+      topicId: 'topic-1',
+      revision: 3,
+      visibility: 'PUBLIC',
+    } as const;
+    const { ticket } = service.issueAuthoringTicket(operation, 'owner-1');
+
+    expect(service.verifyAuthoringTicket(ticket, operation, 'owner-1')).toMatchObject({
+      operationName: 'CHANGE_TOPIC_VISIBILITY',
+      resourceId: 'topic-1',
+      principalId: 'owner-1',
+    });
+    expect(() => service.verifyAuthoringTicket(ticket, operation, 'owner-2')).toThrow(
+      UnauthorizedException,
+    );
+    expect(() =>
+      service.verifyAuthoringTicket(ticket, { ...operation, topicId: 'topic-2' }, 'owner-1'),
+    ).toThrow(UnauthorizedException);
+    expect(() =>
+      service.verifyAuthoringTicket(ticket, { ...operation, visibility: 'PRIVATE' }, 'owner-1'),
+    ).toThrow(ConflictException);
+  });
+
   it('should_reject_a_changed_visibility_payload_for_the_same_ticket', () => {
     const service = createTestTicketService();
     const operation = {
