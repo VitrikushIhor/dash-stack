@@ -1,4 +1,4 @@
-import { BadRequestException } from './../../../common/exceptions/domain.exception';
+import { BadRequestException } from '@common/exceptions/domain.exception';
 import type {
   LearningQuestionAnswer,
   LearningQuestionResult,
@@ -9,25 +9,53 @@ import type {
   PublishedLearningTestQuestion,
 } from '../../domain/tests/learning-test-content.types';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { SingleChoiceEvaluator } from '../../domain/questions/single-choice-evaluator';
-import { toSingleChoiceScoring } from '../projections/to-single-choice-scoring';
-import { TextAnswerEvaluator } from '../../domain/questions/text-answer-evaluator';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { SingleChoiceEvaluator } from '../../domain/questions/single-choice-evaluator';
 import { MultipleChoiceEvaluator } from '../../domain/questions/multiple-choice-evaluator';
-import { toMultipleChoiceScoring } from '../projections/to-multiple-choice-scoring';
+import { TextAnswerEvaluator } from '../../domain/questions/text-answer-evaluator';
 import { GapsEvaluator } from '../../domain/questions/gaps-evaluator';
-import { toGapsScoring } from '../projections/to-gaps-scoring';
 import { MatchingEvaluator } from '../../domain/questions/matching-evaluator';
+import { toSingleChoiceScoring } from '../projections/to-single-choice-scoring';
+import { toMultipleChoiceScoring } from '../projections/to-multiple-choice-scoring';
+import { toGapsScoring } from '../projections/to-gaps-scoring';
 import { toMatchingScoring } from '../projections/to-matching-scoring';
+
+export type LearningTestEvaluation = {
+  readonly questions: readonly LearningQuestionResult[];
+  readonly score: TestScore;
+};
+
+type AnswerKind = LearningQuestionAnswer['kind'];
+type AnswerOfKind<K extends AnswerKind> = Extract<LearningQuestionAnswer, { kind: K }>;
+
+const singleChoiceEvaluator = new SingleChoiceEvaluator();
+const multipleChoiceEvaluator = new MultipleChoiceEvaluator();
+const textAnswerEvaluator = new TextAnswerEvaluator();
+const gapsEvaluator = new GapsEvaluator();
+const matchingEvaluator = new MatchingEvaluator();
 
 export function evaluateLearningTest(
   test: PublishedLearningTestContent,
   answers: readonly LearningQuestionAnswer[],
 ): LearningTestEvaluation {
-  const questions = test.groups.flatMap((g) => g.questions);
+  const questions = test.groups.flatMap((group) => group.questions);
+  const answersByQuestionId = indexAnswersByQuestion(questions, answers);
+  const questionResults = questions.map((question) =>
+    evaluateQuestion(question, answersByQuestionId.get(question.questionId)),
+  );
+
+  return {
+    questions: questionResults,
+    score: calculateTestScore(questionResults),
+  };
+}
+
+function indexAnswersByQuestion(
+  questions: readonly PublishedLearningTestQuestion[],
+  answers: readonly LearningQuestionAnswer[],
+): ReadonlyMap<string, LearningQuestionAnswer> {
   const questionIds = new Set(questions.map((question) => question.questionId));
   const answersByQuestionId = new Map<string, LearningQuestionAnswer>();
-
   for (const answer of answers) {
     if (answersByQuestionId.has(answer.questionId)) {
       throw new BadRequestException(LEARNING_ERRORS.DUPLICATE_QUESTION_ANSWER(answer.questionId));
@@ -37,80 +65,52 @@ export function evaluateLearningTest(
     }
     answersByQuestionId.set(answer.questionId, answer);
   }
-
-  const singleChoiceEvaluator = new SingleChoiceEvaluator();
-  const textAnswerEvaluator = new TextAnswerEvaluator();
-  const multipleChoiceEvaluator = new MultipleChoiceEvaluator();
-  const gapsEvaluator = new GapsEvaluator();
-  const matchingEvaluator = new MatchingEvaluator();
-
-  const questionResults: LearningQuestionResult[] = questions.map((question) => {
-    const answer = answersByQuestionId.get(question.questionId);
-    return evaluateQuestion(
-      question,
-      answer,
-      singleChoiceEvaluator,
-      multipleChoiceEvaluator,
-      textAnswerEvaluator,
-      gapsEvaluator,
-      matchingEvaluator,
-    );
-  });
-
-  return {
-    questions: questionResults,
-    score: calculateTestScore(questionResults),
-  };
+  return answersByQuestionId;
 }
-
-export type LearningTestEvaluation = {
-  readonly questions: readonly LearningQuestionResult[];
-  readonly score: TestScore;
-};
 
 function evaluateQuestion(
   question: PublishedLearningTestQuestion,
   answer: LearningQuestionAnswer | undefined,
-  singleChoiceEvaluator: SingleChoiceEvaluator,
-  multipleChoiceEvaluator: MultipleChoiceEvaluator,
-  textAnswerEvaluator: TextAnswerEvaluator,
-  gapsEvaluator: GapsEvaluator,
-  matchingEvaluator: MatchingEvaluator,
 ): LearningQuestionResult {
   switch (question.kind) {
     case QUESTION_TYPE.SINGLE_CHOICE:
-      if (answer !== undefined && answer.kind !== QUESTION_TYPE.SINGLE_CHOICE) {
-        throw new BadRequestException(LEARNING_ERRORS.INVALID_ANSWER);
-      }
       return singleChoiceEvaluator.evaluate(
         toSingleChoiceScoring(question),
-        answer?.kind === QUESTION_TYPE.SINGLE_CHOICE ? answer : undefined,
+        answerOfKind(answer, QUESTION_TYPE.SINGLE_CHOICE),
       );
     case QUESTION_TYPE.MULTIPLE_CHOICE:
-      if (answer !== undefined && answer.kind !== QUESTION_TYPE.MULTIPLE_CHOICE) {
-        throw new BadRequestException(LEARNING_ERRORS.INVALID_ANSWER);
-      }
       return multipleChoiceEvaluator.evaluate(
         toMultipleChoiceScoring(question),
-        answer?.kind === QUESTION_TYPE.MULTIPLE_CHOICE ? answer : undefined,
+        answerOfKind(answer, QUESTION_TYPE.MULTIPLE_CHOICE),
       );
     case QUESTION_TYPE.TEXT:
-      return textAnswerEvaluator.evaluate(question, answer);
+      return textAnswerEvaluator.evaluate(question, answerOfKind(answer, QUESTION_TYPE.TEXT));
     case QUESTION_TYPE.GAPS:
-      if (answer !== undefined && answer.kind !== QUESTION_TYPE.GAPS) {
-        throw new BadRequestException(LEARNING_ERRORS.INVALID_ANSWER);
-      }
       return gapsEvaluator.evaluate(
         toGapsScoring(question),
-        answer?.kind === QUESTION_TYPE.GAPS ? answer : undefined,
+        answerOfKind(answer, QUESTION_TYPE.GAPS),
       );
     case QUESTION_TYPE.MATCHING:
-      if (answer !== undefined && answer.kind !== QUESTION_TYPE.MATCHING) {
-        throw new BadRequestException(LEARNING_ERRORS.INVALID_ANSWER);
-      }
       return matchingEvaluator.evaluate(
         toMatchingScoring(question),
-        answer?.kind === QUESTION_TYPE.MATCHING ? answer : undefined,
+        answerOfKind(answer, QUESTION_TYPE.MATCHING),
       );
   }
+}
+
+// A skipped question has no answer; an answer of another kind is a malformed submission.
+function answerOfKind<K extends AnswerKind>(
+  answer: LearningQuestionAnswer | undefined,
+  kind: K,
+): AnswerOfKind<K> | undefined {
+  if (answer === undefined) return undefined;
+  if (!isAnswerOfKind(answer, kind)) throw new BadRequestException(LEARNING_ERRORS.INVALID_ANSWER);
+  return answer;
+}
+
+function isAnswerOfKind<K extends AnswerKind>(
+  answer: LearningQuestionAnswer,
+  kind: K,
+): answer is AnswerOfKind<K> {
+  return answer.kind === kind;
 }
