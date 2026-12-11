@@ -25,11 +25,13 @@ mutation SaveLearningTopicDraft(
   $topicId: ID!
   $expectedRevision: Int!
   $content: LearningJSON!
+  $exerciseOrder: [ID!]!
 ) {
   saveLearningTopicDraft(
     topicId: $topicId
     expectedRevision: $expectedRevision
     content: $content
+    exerciseOrder: $exerciseOrder
   ) {
     topicId
     revision
