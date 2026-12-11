@@ -27,6 +27,12 @@ export const LEARNING_TEXT_LIMITS = {
   OPTION_GRAPHEMES: 1_000,
 } as const
 
+// Mirrors backend DOCUMENT_LIMITS for every rich-text document.
+export const LEARNING_DOCUMENT_LIMITS = {
+  MAX_SERIALIZED_SIZE_BYTES: 1_048_576, // 1 MiB (UTF-8)
+  MAX_NODES: 10_000,
+} as const
+
 export const MATCHING_LIMITS = {
   MIN_PAIRS: 2,
   MAX_PAIRS: 20,

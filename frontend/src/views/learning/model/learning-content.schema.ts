@@ -4,6 +4,7 @@ import {
   GAP_LIMITS,
   GAP_MODE,
   INLINE_MARK,
+  LEARNING_DOCUMENT_LIMITS,
   MATCHING_LIMITS,
   MAX_INLINE_MARKS,
   QUESTION_KIND,
@@ -43,6 +44,7 @@ const documentSchema = z
     content: z.array(paragraphSchema),
   })
   .strict()
+  .superRefine(addDocumentLimitIssues)
 
 const gapNodeSchema = z
   .object({ type: z.literal('gap'), gapId: z.string().min(1) })
@@ -80,6 +82,62 @@ const gapPromptSchema = z
     content: z.array(gapPromptBlockSchema),
   })
   .strict()
+  .superRefine(addDocumentLimitIssues)
+
+type GapPromptDocument = z.infer<typeof gapPromptSchema>
+type GapPromptBlock = GapPromptDocument['content'][number]
+
+// Every document, block, list item, paragraph and inline node counts as one node.
+const OWN_NODE_COUNT = 1
+
+function paragraphNodeCount(paragraph: { content: readonly unknown[] }) {
+  return OWN_NODE_COUNT + paragraph.content.length
+}
+
+function blockNodeCount(block: GapPromptBlock): number {
+  if (block.type === 'paragraph') return paragraphNodeCount(block)
+  return block.content.reduce(
+    (count, item) =>
+      count +
+      OWN_NODE_COUNT +
+      item.content.reduce(
+        (paragraphs, paragraph) => paragraphs + paragraphNodeCount(paragraph),
+        0
+      ),
+    OWN_NODE_COUNT
+  )
+}
+
+function documentNodeCount(document: GapPromptDocument): number {
+  return document.content.reduce(
+    (count, block) => count + blockNodeCount(block),
+    OWN_NODE_COUNT
+  )
+}
+
+function serializedByteLength(document: GapPromptDocument): number {
+  return new TextEncoder().encode(JSON.stringify(document)).byteLength
+}
+
+// A plain LearningDocument is structurally a gap prompt without gaps or lists.
+function addDocumentLimitIssues(
+  document: GapPromptDocument,
+  context: z.RefinementCtx
+): void {
+  if (documentNodeCount(document) > LEARNING_DOCUMENT_LIMITS.MAX_NODES)
+    context.addIssue({
+      code: 'custom',
+      message: `Learning documents may contain at most ${LEARNING_DOCUMENT_LIMITS.MAX_NODES} nodes.`,
+    })
+  if (
+    serializedByteLength(document) >
+    LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES
+  )
+    context.addIssue({
+      code: 'custom',
+      message: `Learning documents may not exceed ${LEARNING_DOCUMENT_LIMITS.MAX_SERIALIZED_SIZE_BYTES} serialized bytes.`,
+    })
+}
 
 export function gapPromptParagraphs(
   prompt: z.infer<typeof gapPromptSchema>
