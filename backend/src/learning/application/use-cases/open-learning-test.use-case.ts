@@ -48,7 +48,7 @@ export class OpenLearningTestUseCase {
       openingId: opening.openingId,
       openingCapability: opening.openingCapability,
       expiresAt: opening.expiresAt,
-      content: toLearningTestPlayer(opening.publishedContent),
+      content: toLearningTestPlayer(opening.publishedContent, opening.presentationSeed),
     };
   }
 }

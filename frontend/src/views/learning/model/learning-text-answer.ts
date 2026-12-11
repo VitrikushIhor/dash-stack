@@ -33,7 +33,7 @@ export function hasAnswerValue(
   return Object.hasOwn(answers, questionId)
 }
 
-export function readGapAnswerValues(
+export function readAnswerMap(
   answers: Readonly<Record<string, LearningAnswerValue>>,
   questionId: string
 ): Readonly<Record<string, string>> {
@@ -47,13 +47,6 @@ export function readGapAnswerValues(
       (entry): entry is [string, string] => typeof entry[1] === 'string'
     )
   )
-}
-
-export function readMatchingAnswerValues(
-  answers: Readonly<Record<string, LearningAnswerValue>>,
-  questionId: string
-): Readonly<Record<string, string>> {
-  return readGapAnswerValues(answers, questionId)
 }
 
 export function isPersistableTextAnswer(value: string): boolean {

@@ -10,27 +10,56 @@ import {
 } from '@/shared/ui/core/select'
 import {
   type LearningQuestion,
-  documentFromText,
-  textFromDocument,
+  createEmptyMatchingElement,
+  visibleTextFromDocument,
 } from '../../model/learning-content'
-import { createMatchingPlaceholderValue } from '../../model/learning-matching-options'
-import { removeMatchingElement } from '../../model/learning-question-editing'
+import {
+  MATCHING_LIMITS,
+  MATCHING_SIDE,
+  QUESTION_KIND,
+} from '../../model/learning-question-constants'
+import {
+  assignMatchingPair,
+  removeMatchingElement,
+  updateMatchingSide,
+} from '../../model/learning-question-editing'
 import { moveLearningItem } from '../../model/move-learning-item'
-import { LearningFormattedLabel } from '../learning-label'
+import { createPlaceholderValue } from '../../model/select-placeholder-value'
+import { LearningFormattedLabel } from '../learning-formatted-label'
 import { LearningLabelEditor } from './learning-label-editor'
 
-type MatchingQuestion = Extract<LearningQuestion, { kind: 'MATCHING' }>
-type MatchingSide = 'left' | 'right'
+type MatchingQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.MATCHING }
+>
+type MatchingSide = (typeof MATCHING_SIDE)[keyof typeof MATCHING_SIDE]
 type MatchingElement = MatchingQuestion['configuration']['left'][number]
+type QuestionChange = (
+  update: (question: LearningQuestion) => LearningQuestion
+) => void
 
-const UNASSIGNED_MATCHING_PAIR = '__unassigned__'
+const UNASSIGNED_MATCH_VALUE = '__unassigned__'
+
+const SIDE_LABELS = {
+  [MATCHING_SIDE.LEFT]: { title: 'Left items', item: 'Left' },
+  [MATCHING_SIDE.RIGHT]: { title: 'Right items', item: 'Right' },
+} as const satisfies Record<MatchingSide, { title: string; item: string }>
+
+function changeMatching(
+  onChange: QuestionChange,
+  update: (question: MatchingQuestion) => MatchingQuestion
+) {
+  onChange((current) =>
+    current.kind === QUESTION_KIND.MATCHING ? update(current) : current
+  )
+}
 
 export function MatchingQuestionFields({
   question,
   onChange,
 }: {
   question: MatchingQuestion
-  onChange: (update: (question: LearningQuestion) => LearningQuestion) => void
+  onChange: QuestionChange
 }) {
   return (
     <fieldset className='space-y-5'>
@@ -39,12 +68,12 @@ export function MatchingQuestionFields({
         right item. The learner sees the right side shuffled.
       </legend>
       <MatchingSideFields
-        side='left'
+        side={MATCHING_SIDE.LEFT}
         elements={question.configuration.left}
         onChange={onChange}
       />
       <MatchingSideFields
-        side='right'
+        side={MATCHING_SIDE.RIGHT}
         elements={question.configuration.right}
         onChange={onChange}
       />
@@ -60,38 +89,34 @@ function MatchingSideFields({
 }: {
   side: MatchingSide
   elements: MatchingElement[]
-  onChange: (update: (question: LearningQuestion) => LearningQuestion) => void
+  onChange: QuestionChange
 }) {
-  const title = side === 'left' ? 'Left items' : 'Right items'
+  const updateSide = (
+    update: (elements: MatchingElement[]) => MatchingElement[]
+  ) =>
+    changeMatching(onChange, (current) =>
+      updateMatchingSide(current, side, update)
+    )
+  const move = (from: number, to: number) =>
+    updateSide((current) => moveLearningItem(current, from, to))
   return (
     <section className='space-y-2'>
-      <h4 className='font-medium'>{title}</h4>
+      <h4 className='font-medium'>{SIDE_LABELS[side].title}</h4>
       {elements.map((element, index) => (
         <div
           key={element.elementId}
           className='flex flex-wrap items-center gap-2'
         >
           <LearningLabelEditor
-            ariaLabel={`${side === 'left' ? 'Left' : 'Right'} item ${index + 1}`}
+            ariaLabel={`${SIDE_LABELS[side].item} item ${index + 1}`}
             label={element.label}
             onChange={(label) =>
-              onChange((current) =>
-                current.kind === 'MATCHING'
-                  ? {
-                      ...current,
-                      configuration: {
-                        ...current.configuration,
-                        [side]: current.configuration[side].map((candidate) =>
-                          candidate.elementId === element.elementId
-                            ? {
-                                ...candidate,
-                                label,
-                              }
-                            : candidate
-                        ),
-                      },
-                    }
-                  : current
+              updateSide((current) =>
+                current.map((candidate) =>
+                  candidate.elementId === element.elementId
+                    ? { ...candidate, label }
+                    : candidate
+                )
               )
             }
           />
@@ -101,23 +126,7 @@ function MatchingSideFields({
             variant='outline'
             aria-label={`Move ${side} item ${index + 1} up`}
             disabled={index === 0}
-            onClick={() =>
-              onChange((current) =>
-                current.kind === 'MATCHING'
-                  ? {
-                      ...current,
-                      configuration: {
-                        ...current.configuration,
-                        [side]: moveLearningItem(
-                          current.configuration[side],
-                          index,
-                          index - 1
-                        ),
-                      },
-                    }
-                  : current
-              )
-            }
+            onClick={() => move(index, index - 1)}
           >
             Move up
           </Button>
@@ -127,23 +136,7 @@ function MatchingSideFields({
             variant='outline'
             aria-label={`Move ${side} item ${index + 1} down`}
             disabled={index === elements.length - 1}
-            onClick={() =>
-              onChange((current) =>
-                current.kind === 'MATCHING'
-                  ? {
-                      ...current,
-                      configuration: {
-                        ...current.configuration,
-                        [side]: moveLearningItem(
-                          current.configuration[side],
-                          index,
-                          index + 1
-                        ),
-                      },
-                    }
-                  : current
-              )
-            }
+            onClick={() => move(index, index + 1)}
           >
             Move down
           </Button>
@@ -153,10 +146,8 @@ function MatchingSideFields({
             variant='ghost'
             aria-label={`Remove ${side} item ${index + 1}`}
             onClick={() =>
-              onChange((current) =>
-                current.kind === 'MATCHING'
-                  ? removeMatchingElement(current, side, element.elementId)
-                  : current
+              changeMatching(onChange, (current) =>
+                removeMatchingElement(current, side, element.elementId)
               )
             }
           >
@@ -168,25 +159,9 @@ function MatchingSideFields({
         type='button'
         size='sm'
         variant='outline'
-        disabled={elements.length >= 20}
+        disabled={elements.length >= MATCHING_LIMITS.MAX_PAIRS}
         onClick={() =>
-          onChange((current) =>
-            current.kind === 'MATCHING'
-              ? {
-                  ...current,
-                  configuration: {
-                    ...current.configuration,
-                    [side]: [
-                      ...current.configuration[side],
-                      {
-                        elementId: crypto.randomUUID(),
-                        label: documentFromText(''),
-                      },
-                    ],
-                  },
-                }
-              : current
-          )
+          updateSide((current) => [...current, createEmptyMatchingElement()])
         }
       >
         Add {side} item
@@ -200,20 +175,22 @@ function MatchingPairFields({
   onChange,
 }: {
   question: MatchingQuestion
-  onChange: (update: (question: LearningQuestion) => LearningQuestion) => void
+  onChange: QuestionChange
 }) {
-  const unassignedValue = createMatchingPlaceholderValue(
-    question.configuration.right.map(({ elementId }) => elementId),
-    UNASSIGNED_MATCHING_PAIR
+  const { left, right } = question.configuration
+  const unassignedValue = createPlaceholderValue(
+    right.map(({ elementId }) => elementId),
+    UNASSIGNED_MATCH_VALUE
+  )
+  const rightIdsByLeftId = new Map(
+    question.solution.pairs.map((pair) => [pair.leftId, pair.rightId])
   )
   return (
     <section className='space-y-3'>
       <h4 className='font-medium'>Correct pairs</h4>
-      {question.configuration.left.map((leftElement, index) => {
-        const currentPair = question.solution.pairs.find(
-          (pair) => pair.leftId === leftElement.elementId
-        )
-        const assignedElsewhere = new Set(
+      {left.map((leftElement, index) => {
+        const currentRightId = rightIdsByLeftId.get(leftElement.elementId)
+        const takenElsewhere = new Set(
           question.solution.pairs
             .filter((pair) => pair.leftId !== leftElement.elementId)
             .map((pair) => pair.rightId)
@@ -225,33 +202,21 @@ function MatchingPairFields({
           >
             <p className='text-sm'>
               {index + 1}.{' '}
-              {textFromDocument(leftElement.label) ? (
-                <LearningFormattedLabel label={leftElement.label} />
-              ) : (
-                'Empty left item'
-              )}
+              <LabelOrFallback
+                label={leftElement.label}
+                fallback='Empty left item'
+              />
             </p>
             <Select
-              value={currentPair?.rightId ?? unassignedValue}
+              value={currentRightId ?? unassignedValue}
               onValueChange={(rightId) =>
-                onChange((current) => {
-                  if (current.kind !== 'MATCHING') return current
-                  if (
-                    rightId !== unassignedValue &&
-                    current.solution.pairs.some(
-                      (pair) =>
-                        pair.leftId !== leftElement.elementId &&
-                        pair.rightId === rightId
-                    )
+                changeMatching(onChange, (current) =>
+                  assignMatchingPair(
+                    current,
+                    leftElement.elementId,
+                    rightId === unassignedValue ? null : rightId
                   )
-                    return current
-                  const pairs = current.solution.pairs.filter(
-                    (pair) => pair.leftId !== leftElement.elementId
-                  )
-                  if (rightId !== unassignedValue)
-                    pairs.push({ leftId: leftElement.elementId, rightId })
-                  return { ...current, solution: { pairs } }
-                })
+                )
               }
             >
               <SelectTrigger
@@ -261,18 +226,16 @@ function MatchingPairFields({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={unassignedValue}>Unassigned</SelectItem>
-                {question.configuration.right.map((rightElement) => (
+                {right.map((rightElement) => (
                   <SelectItem
                     key={rightElement.elementId}
                     value={rightElement.elementId}
-                    disabled={
-                      assignedElsewhere.has(rightElement.elementId) &&
-                      currentPair?.rightId !== rightElement.elementId
-                    }
+                    disabled={takenElsewhere.has(rightElement.elementId)}
                   >
-                    <LearningFormattedLabel label={rightElement.label} />
-                    {!textFromDocument(rightElement.label) &&
-                      'Empty right item'}
+                    <LabelOrFallback
+                      label={rightElement.label}
+                      fallback='Empty right item'
+                    />
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -281,5 +244,19 @@ function MatchingPairFields({
         )
       })}
     </section>
+  )
+}
+
+function LabelOrFallback({
+  label,
+  fallback,
+}: {
+  label: MatchingElement['label']
+  fallback: string
+}) {
+  return visibleTextFromDocument(label).trim() ? (
+    <LearningFormattedLabel label={label} />
+  ) : (
+    fallback
   )
 }

@@ -3,12 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   type LearningQuestion,
   createEmptyGapsQuestion,
+  gapIdsFromDocument,
+  parseGapPrompt,
+  renderGapPrompt,
 } from '../../model/learning-content'
 import {
   createSelectGapQuestion,
   createTextGapQuestion,
 } from '../../model/learning-gaps.test-fixtures'
+import {
+  GAP_MODE,
+  INLINE_MARK,
+  QUESTION_KIND,
+} from '../../model/learning-question-constants'
 import { GapsQuestionFields } from './gaps-question-fields'
+import { applyBoldToLeadingText } from './label-editor-test-utils'
 
 describe('GapsQuestionFields', () => {
   it('should_apply_formatting_to_selected_select_gap_option_text', () => {
@@ -16,33 +25,18 @@ describe('GapsQuestionFields', () => {
     const onChange =
       vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
     render(<GapsQuestionFields question={question} onChange={onChange} />)
-    const editor = screen.getByRole('textbox', {
-      name: 'Option 1 for gap 1',
-    })
-    const textNode = editor.firstChild
-    if (!textNode) throw new Error('Expected an editable gap option')
-
-    const range = document.createRange()
-    range.setStart(textNode, 0)
-    range.setEnd(textNode, 4)
-    const selection = window.getSelection()
-    if (!selection) throw new Error('Expected a browser text selection')
-    selection.removeAllRanges()
-    selection.addRange(range)
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Bold selected text in option 1 for gap 1',
-      })
-    )
+    applyBoldToLeadingText('Option 1 for gap 1', 'will')
 
     const update = onChange.mock.calls[0]?.[0]
     if (!update) throw new Error('Expected the formatted gap option update')
     const changed = update(question)
-    if (changed.kind !== 'GAPS') throw new Error('Expected a GAPS question')
+    if (changed.kind !== QUESTION_KIND.GAPS)
+      throw new Error('Expected a GAPS question')
     const gap = changed.configuration.gaps[0]
-    if (gap?.mode !== 'SELECT') throw new Error('Expected a selectable gap')
+    if (gap?.mode !== GAP_MODE.SELECT)
+      throw new Error('Expected a selectable gap')
     expect(gap.options[0]?.label.content[0]?.content).toEqual([
-      { type: 'text', text: 'will', marks: [{ type: 'bold' }] },
+      { type: 'text', text: 'will', marks: [{ type: INLINE_MARK.BOLD }] },
     ])
   })
 
@@ -141,5 +135,53 @@ describe('GapsQuestionFields', () => {
     expect(reordered.solution.gaps[0]).toMatchObject({
       correctOptionId: 'option-2',
     })
+  })
+
+  it('should_drop_only_the_gap_whose_marker_was_partially_deleted', () => {
+    const base = createTextGapQuestion()
+    const question = {
+      ...base,
+      prompt: parseGapPrompt('I [Gap 1] call [Gap 2].', base.prompt, 'gap-2'),
+      configuration: {
+        gaps: [
+          ...base.configuration.gaps,
+          { gapId: 'gap-2', mode: 'TEXT' as const },
+        ],
+      },
+      solution: {
+        gaps: [
+          ...base.solution.gaps,
+          { gapId: 'gap-2', mode: 'TEXT' as const, acceptedAnswers: ['you'] },
+        ],
+      },
+    }
+    const updates: Array<(value: LearningQuestion) => LearningQuestion> = []
+    render(
+      <GapsQuestionFields
+        question={question}
+        onChange={(update) => updates.push(update)}
+      />
+    )
+    const prompt = screen.getByRole('textbox', {
+      name: 'Question prompt with gaps',
+    })
+    const cursor = 'I [Gap 1'.length
+
+    fireEvent.change(prompt, {
+      target: {
+        value: 'I [Gap 1 call [Gap 2].',
+        selectionStart: cursor,
+        selectionEnd: cursor,
+      },
+    })
+
+    const updated = updates.at(-1)?.(question)
+    if (!updated || updated.kind !== 'GAPS')
+      throw new Error('Expected updated GAPS question')
+    expect(renderGapPrompt(updated.prompt)).toBe('I  call [Gap 1].')
+    expect(gapIdsFromDocument(updated.prompt)).toEqual(['gap-2'])
+    expect(updated.solution.gaps).toEqual([
+      { gapId: 'gap-2', mode: 'TEXT', acceptedAnswers: ['you'] },
+    ])
   })
 })

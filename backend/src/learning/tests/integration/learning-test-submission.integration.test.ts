@@ -15,6 +15,7 @@ import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persis
 import { PrismaLearningTestSubmissionRepository } from '../../infrastructure/persistence/prisma-learning-test-submission.repository';
 import { PrismaLearningTestResultReader } from '../../infrastructure/persistence/prisma-learning-test-result.reader';
 import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
+import type { LearningTestResult } from '../../application/projections/to-learning-test-result';
 import {
   createAuthoringClaims,
   createTestTicketService,
@@ -92,6 +93,78 @@ const textContent = {
     },
   ],
 } satisfies LearningTestDraftContent;
+const multipleChoiceContent = {
+  schemaVersion: 1,
+  title: 'Multiple choice submission test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: 'First group',
+      instruction: doc('Select all that apply'),
+      material: doc('Read'),
+      questions: [
+        {
+          questionId: 'question-multiple',
+          kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+          prompt: doc('Select the future forms.'),
+          configuration: {
+            options: [
+              { optionId: 'option-a', label: doc('will go') },
+              { optionId: 'option-b', label: doc('went') },
+              { optionId: 'option-c', label: doc('is going to go') },
+            ],
+          },
+          solution: { correctOptionIds: ['option-a', 'option-c'] },
+          explanation: doc('Both forms refer to the future.'),
+        },
+      ],
+    },
+  ],
+} satisfies LearningTestDraftContent;
+const matchingContent = {
+  schemaVersion: 1,
+  title: 'Matching submission test',
+  description: '',
+  groups: [
+    {
+      groupId: 'group-1',
+      title: 'First group',
+      instruction: doc('Match the pairs'),
+      material: doc(''),
+      questions: [
+        {
+          questionId: 'question-matching',
+          kind: QUESTION_TYPE.MATCHING,
+          prompt: doc(''),
+          configuration: {
+            left: [
+              { elementId: 'left-a', label: doc('cat') },
+              { elementId: 'left-b', label: doc('dog') },
+              { elementId: 'left-c', label: doc('bird') },
+              { elementId: 'left-d', label: doc('fish') },
+            ],
+            right: [
+              { elementId: 'right-a', label: doc('кіт') },
+              { elementId: 'right-b', label: doc('собака') },
+              { elementId: 'right-c', label: doc('птах') },
+              { elementId: 'right-d', label: doc('риба') },
+            ],
+          },
+          solution: {
+            pairs: [
+              { leftId: 'left-a', rightId: 'right-a' },
+              { leftId: 'left-b', rightId: 'right-b' },
+              { leftId: 'left-c', rightId: 'right-c' },
+              { leftId: 'left-d', rightId: 'right-d' },
+            ],
+          },
+          explanation: doc('Each animal is matched to its translation.'),
+        },
+      ],
+    },
+  ],
+} satisfies LearningTestDraftContent;
 const answers = [
   { questionId: 'question-1', kind: QUESTION_TYPE.SINGLE_CHOICE, selectedOptionId: 'a' },
 ] as const;
@@ -160,6 +233,18 @@ describe('Learning test submission PostgreSQL', () => {
     });
   }
 
+  async function expectStoredSuccessfulResult(
+    result: LearningTestResult,
+    openingId: string,
+    expectedQuestion: Readonly<Record<string, unknown>>,
+  ) {
+    expect(result.score).toEqual({ earnedPoints: 1, maxPoints: 1, percentage: 100 });
+    expect(result.questions[0]).toMatchObject(expectedQuestion);
+    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('solution');
+    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('explanation');
+    expect(await prisma.learningAttempt.count({ where: { openingId } })).toBe(1);
+  }
+
   it('should_create_one_completed_attempt_and_replay_the_same_result', async () => {
     const opened = await openGuest();
     const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
@@ -223,15 +308,157 @@ describe('Learning test submission PostgreSQL', () => {
       resultCapability: submitted.resultCapability ?? undefined,
     });
 
-    expect(result.score).toEqual({ earnedPoints: 1, maxPoints: 1, percentage: 100 });
-    expect(result.questions[0]).toMatchObject({
+    await expectStoredSuccessfulResult(result, opened.openingId, {
       kind: QUESTION_TYPE.TEXT,
       text: '  DO NOT  ',
       acceptedAnswers: ["don't", 'do not'],
       isCorrect: true,
     });
-    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('solution');
-    expect(result.content.groups[0]?.questions[0]).not.toHaveProperty('explanation');
+  });
+
+  it('should_save_publish_submit_and_read_a_multiple_choice_result', async () => {
+    const draft = await new PrismaLearningTestDraftRepository(prisma).saveOwnedDraft({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: 1,
+      content: multipleChoiceContent,
+    });
+    await new PrismaLearningTestPublicationRepository(prisma).publishOwnedTest({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: draft.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TEST', testId, revision: draft.revision },
+        ownerId,
+      ),
+    });
+
+    const opened = await openGuest();
+    expect(opened.content.groups[0]?.questions[0]).toEqual({
+      questionId: 'question-multiple',
+      kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+      prompt: doc('Select the future forms.'),
+      options: [
+        { optionId: 'option-a', label: doc('will go') },
+        { optionId: 'option-b', label: doc('went') },
+        { optionId: 'option-c', label: doc('is going to go') },
+      ],
+    });
+
+    const multipleChoiceAnswers = [
+      {
+        questionId: 'question-multiple',
+        kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+        selectedOptionIds: ['option-c', 'option-a'],
+      },
+    ] as const;
+    const ticket = issuer.execute({
+      openingId: opened.openingId,
+      answers: multipleChoiceAnswers,
+    }).ticket;
+    const submitted = await submitter.execute({
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers: multipleChoiceAnswers,
+      ticket,
+    });
+    const result = await resultReader.execute({
+      attemptId: submitted.attemptId,
+      resultCapability: submitted.resultCapability ?? undefined,
+    });
+
+    await expectStoredSuccessfulResult(result, opened.openingId, {
+      kind: QUESTION_TYPE.MULTIPLE_CHOICE,
+      selectedOptionIds: ['option-c', 'option-a'],
+      correctOptionIds: ['option-a', 'option-c'],
+      isCorrect: true,
+      earnedPoints: 1,
+    });
+  });
+
+  it('should_keep_matching_right_order_across_open_retries_submission_and_result_reads', async () => {
+    const draft = await new PrismaLearningTestDraftRepository(prisma).saveOwnedDraft({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: 1,
+      content: matchingContent,
+    });
+    await new PrismaLearningTestPublicationRepository(prisma).publishOwnedTest({
+      testId,
+      actorUserId: ownerId,
+      expectedRevision: draft.revision,
+      claims: createAuthoringClaims(
+        { operationName: 'PUBLISH_TEST', testId, revision: draft.revision },
+        ownerId,
+      ),
+    });
+
+    const openingInput = {
+      testId,
+      ticket: tickets.issueOpeningTicket(testId).ticket,
+      excludeFromViewCount: false,
+    };
+    const opened = await opener.execute(openingInput);
+    const retried = await opener.execute(openingInput);
+    expect(retried).toEqual(opened);
+
+    const playerQuestion = opened.content.groups[0]?.questions[0];
+    if (playerQuestion?.kind !== QUESTION_TYPE.MATCHING) {
+      throw new Error('Expected a matching question in the opened test.');
+    }
+    const presentedRightIds = playerQuestion.configuration.right.map(({ elementId }) => elementId);
+    expect([...presentedRightIds].sort()).toEqual(['right-a', 'right-b', 'right-c', 'right-d']);
+
+    const matchingAnswers = [
+      {
+        questionId: 'question-matching',
+        kind: QUESTION_TYPE.MATCHING,
+        pairs: [
+          { leftId: 'left-a', rightId: 'right-a' },
+          { leftId: 'left-b', rightId: 'right-d' },
+        ],
+      },
+    ] as const;
+    const ticket = issuer.execute({ openingId: opened.openingId, answers: matchingAnswers }).ticket;
+    const submitted = await submitter.execute({
+      openingId: opened.openingId,
+      openingCapability: opened.openingCapability ?? undefined,
+      answers: matchingAnswers,
+      ticket,
+    });
+    const result = await resultReader.execute({
+      attemptId: submitted.attemptId,
+      resultCapability: submitted.resultCapability ?? undefined,
+    });
+
+    const resultQuestion = result.content.groups[0]?.questions[0];
+    if (resultQuestion?.kind !== QUESTION_TYPE.MATCHING) {
+      throw new Error('Expected a matching question in the result.');
+    }
+    expect(resultQuestion.configuration.right.map(({ elementId }) => elementId)).toEqual(
+      presentedRightIds,
+    );
+    expect(result.score).toEqual({ earnedPoints: 1, maxPoints: 4, percentage: 25 });
+    expect(result.questions[0]).toMatchObject({
+      kind: QUESTION_TYPE.MATCHING,
+      pairs: [
+        {
+          leftId: 'left-a',
+          selectedRightId: 'right-a',
+          correctRightId: 'right-a',
+          isCorrect: true,
+        },
+        {
+          leftId: 'left-b',
+          selectedRightId: 'right-d',
+          correctRightId: 'right-b',
+          isCorrect: false,
+        },
+        { leftId: 'left-c', selectedRightId: null, correctRightId: 'right-c', isCorrect: false },
+        { leftId: 'left-d', selectedRightId: null, correctRightId: 'right-d', isCorrect: false },
+      ],
+      explanation: doc('Each animal is matched to its translation.'),
+    });
     expect(await prisma.learningAttempt.count({ where: { openingId: opened.openingId } })).toBe(1);
   });
 

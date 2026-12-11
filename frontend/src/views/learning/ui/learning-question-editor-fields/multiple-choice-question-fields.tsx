@@ -6,14 +6,20 @@ import {
   type LearningQuestion,
   documentFromText,
 } from '../../model/learning-content'
+import {
+  CHOICE_OPTION_LIMITS,
+  QUESTION_KIND,
+} from '../../model/learning-question-constants'
 import { removeLearningOption } from '../../model/learning-question-editing'
 import { moveLearningItem } from '../../model/move-learning-item'
 import { LearningLabelEditor } from './learning-label-editor'
 
 type MultipleChoiceQuestion = Extract<
   LearningQuestion,
-  { kind: 'MULTIPLE_CHOICE' }
+  { kind: typeof QUESTION_KIND.MULTIPLE_CHOICE }
 >
+type MultipleChoiceOption =
+  MultipleChoiceQuestion['configuration']['options'][number]
 
 export function MultipleChoiceQuestionFields({
   question,
@@ -24,6 +30,22 @@ export function MultipleChoiceQuestionFields({
   questionNumber: number
   onChange: (update: (question: LearningQuestion) => LearningQuestion) => void
 }) {
+  // Updates run against the latest editor state, which may already hold another question kind.
+  const updateQuestion = (
+    update: (current: MultipleChoiceQuestion) => LearningQuestion
+  ) =>
+    onChange((current) =>
+      current.kind === QUESTION_KIND.MULTIPLE_CHOICE ? update(current) : current
+    )
+
+  const updateOptions = (
+    update: (options: readonly MultipleChoiceOption[]) => MultipleChoiceOption[]
+  ) =>
+    updateQuestion((current) => ({
+      ...current,
+      configuration: { options: update(current.configuration.options) },
+    }))
+
   return (
     <fieldset className='space-y-3'>
       <legend className='text-sm font-medium'>
@@ -40,8 +62,7 @@ export function MultipleChoiceQuestionFields({
             )}
             aria-label={`Correct answer option ${optionIndex + 1} for question ${questionNumber}`}
             onCheckedChange={(checked) =>
-              onChange((current) => {
-                if (current.kind !== 'MULTIPLE_CHOICE') return current
+              updateQuestion((current) => {
                 const selected = new Set(current.solution.correctOptionIds)
                 if (checked === true) selected.add(option.optionId)
                 else selected.delete(option.optionId)
@@ -56,23 +77,12 @@ export function MultipleChoiceQuestionFields({
             ariaLabel={`Option ${optionIndex + 1}`}
             label={option.label}
             onChange={(label) =>
-              onChange((current) =>
-                current.kind === 'MULTIPLE_CHOICE'
-                  ? {
-                      ...current,
-                      configuration: {
-                        options: current.configuration.options.map(
-                          (candidate) =>
-                            candidate.optionId === option.optionId
-                              ? {
-                                  ...candidate,
-                                  label,
-                                }
-                              : candidate
-                        ),
-                      },
-                    }
-                  : current
+              updateOptions((options) =>
+                options.map((candidate) =>
+                  candidate.optionId === option.optionId
+                    ? { ...candidate, label }
+                    : candidate
+                )
               )
             }
           />
@@ -83,19 +93,8 @@ export function MultipleChoiceQuestionFields({
             aria-label={`Move option ${optionIndex + 1} up`}
             disabled={optionIndex === 0}
             onClick={() =>
-              onChange((current) =>
-                current.kind === 'MULTIPLE_CHOICE'
-                  ? {
-                      ...current,
-                      configuration: {
-                        options: moveLearningItem(
-                          current.configuration.options,
-                          optionIndex,
-                          optionIndex - 1
-                        ),
-                      },
-                    }
-                  : current
+              updateOptions((options) =>
+                moveLearningItem(options, optionIndex, optionIndex - 1)
               )
             }
           >
@@ -108,19 +107,8 @@ export function MultipleChoiceQuestionFields({
             aria-label={`Move option ${optionIndex + 1} down`}
             disabled={optionIndex === question.configuration.options.length - 1}
             onClick={() =>
-              onChange((current) =>
-                current.kind === 'MULTIPLE_CHOICE'
-                  ? {
-                      ...current,
-                      configuration: {
-                        options: moveLearningItem(
-                          current.configuration.options,
-                          optionIndex,
-                          optionIndex + 1
-                        ),
-                      },
-                    }
-                  : current
+              updateOptions((options) =>
+                moveLearningItem(options, optionIndex, optionIndex + 1)
               )
             }
           >
@@ -132,10 +120,8 @@ export function MultipleChoiceQuestionFields({
             variant='ghost'
             aria-label={`Remove option ${optionIndex + 1}`}
             onClick={() =>
-              onChange((current) =>
-                current.kind === 'MULTIPLE_CHOICE'
-                  ? removeLearningOption(current, option.optionId)
-                  : current
+              updateQuestion((current) =>
+                removeLearningOption(current, option.optionId)
               )
             }
           >
@@ -147,24 +133,14 @@ export function MultipleChoiceQuestionFields({
         type='button'
         size='sm'
         variant='outline'
-        disabled={question.configuration.options.length >= 10}
+        disabled={
+          question.configuration.options.length >= CHOICE_OPTION_LIMITS.MAX
+        }
         onClick={() =>
-          onChange((current) =>
-            current.kind === 'MULTIPLE_CHOICE'
-              ? {
-                  ...current,
-                  configuration: {
-                    options: [
-                      ...current.configuration.options,
-                      {
-                        optionId: crypto.randomUUID(),
-                        label: documentFromText(''),
-                      },
-                    ],
-                  },
-                }
-              : current
-          )
+          updateOptions((options) => [
+            ...options,
+            { optionId: crypto.randomUUID(), label: documentFromText('') },
+          ])
         }
       >
         Add option
