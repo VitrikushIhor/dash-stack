@@ -5,13 +5,14 @@ import { countTextGraphemes } from '../../domain/documents/count-text-graphemes'
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
 import { LEARNING_TOPIC_CONTENT_LIMITS } from '../../domain/topics/learning-topic-content-limits';
+import { LEARNING_TOPIC_DRAFT_SCHEMA_VERSION } from '../../domain/topics/learning-topic-schema-version';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 import { isPersistableText } from './is-persistable-text';
 import { parseLearningDocument } from './learning-document.schema';
 
 const topicDraftSchema = z
   .object({
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal(LEARNING_TOPIC_DRAFT_SCHEMA_VERSION),
     title: z.string(),
     description: z.string(),
     englishLevel: z.string().nullable(),
