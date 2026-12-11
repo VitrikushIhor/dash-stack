@@ -58,7 +58,10 @@ export class LearningMediaCleanupService {
         deleted += 1;
       } catch (error: unknown) {
         failures.push(error);
-        this.logger.error(`Failed to remove expired Learning media asset ${asset.id}`);
+        this.logger.error(
+          `Failed to remove expired Learning media asset ${asset.id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
       }
     }
 
