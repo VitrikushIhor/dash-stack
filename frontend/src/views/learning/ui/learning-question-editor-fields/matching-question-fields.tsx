@@ -1,7 +1,6 @@
 'use client'
 
 import { Button } from '@/shared/ui/core/button'
-import { Input } from '@/shared/ui/core/input'
 import {
   Select,
   SelectContent,
@@ -12,8 +11,7 @@ import {
 import {
   type LearningQuestion,
   createEmptyMatchingElement,
-  documentFromText,
-  textFromDocument,
+  visibleTextFromDocument,
 } from '../../model/learning-content'
 import {
   MATCHING_LIMITS,
@@ -27,6 +25,8 @@ import {
 } from '../../model/learning-question-editing'
 import { moveLearningItem } from '../../model/move-learning-item'
 import { createPlaceholderValue } from '../../model/select-placeholder-value'
+import { LearningFormattedLabel } from '../learning-formatted-label'
+import { LearningLabelEditor } from './learning-label-editor'
 
 type MatchingQuestion = Extract<
   LearningQuestion,
@@ -107,18 +107,14 @@ function MatchingSideFields({
           key={element.elementId}
           className='flex flex-wrap items-center gap-2'
         >
-          <Input
-            className='min-w-40 flex-1'
-            aria-label={`${SIDE_LABELS[side].item} item ${index + 1}`}
-            value={textFromDocument(element.label)}
-            onChange={(event) =>
+          <LearningLabelEditor
+            ariaLabel={`${SIDE_LABELS[side].item} item ${index + 1}`}
+            label={element.label}
+            onChange={(label) =>
               updateSide((current) =>
                 current.map((candidate) =>
                   candidate.elementId === element.elementId
-                    ? {
-                        ...candidate,
-                        label: documentFromText(event.target.value),
-                      }
+                    ? { ...candidate, label }
                     : candidate
                 )
               )
@@ -206,7 +202,10 @@ function MatchingPairFields({
           >
             <p className='text-sm'>
               {index + 1}.{' '}
-              {textFromDocument(leftElement.label) || 'Empty left item'}
+              <LabelOrFallback
+                label={leftElement.label}
+                fallback='Empty left item'
+              />
             </p>
             <Select
               value={currentRightId ?? unassignedValue}
@@ -233,7 +232,10 @@ function MatchingPairFields({
                     value={rightElement.elementId}
                     disabled={takenElsewhere.has(rightElement.elementId)}
                   >
-                    {textFromDocument(rightElement.label) || 'Empty right item'}
+                    <LabelOrFallback
+                      label={rightElement.label}
+                      fallback='Empty right item'
+                    />
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -242,5 +244,19 @@ function MatchingPairFields({
         )
       })}
     </section>
+  )
+}
+
+function LabelOrFallback({
+  label,
+  fallback,
+}: {
+  label: MatchingElement['label']
+  fallback: string
+}) {
+  return visibleTextFromDocument(label).trim() ? (
+    <LearningFormattedLabel label={label} />
+  ) : (
+    fallback
   )
 }

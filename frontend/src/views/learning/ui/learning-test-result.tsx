@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   type LearningDocument,
   type LearningResult,
@@ -9,6 +10,7 @@ import {
   MATCHING_DEFAULT_PROMPT,
   QUESTION_KIND,
 } from '../model/learning-question-constants'
+import { LearningFormattedLabel } from './learning-formatted-label'
 
 export function LearningTestResult({ result }: { result: LearningResult }) {
   const percentage = result.score.percentage
@@ -178,10 +180,12 @@ function MatchingAnswerResults({
   answer: Extract<QuestionResult, { kind: typeof QUESTION_KIND.MATCHING }>
 }) {
   const pairsByLeftId = new Map(answer.pairs.map((pair) => [pair.leftId, pair]))
-  const rightLabelOf = (elementId: string | null) =>
-    question.configuration.right.find(
+  const rightLabelOf = (elementId: string | null, fallback: string) => {
+    const label = question.configuration.right.find(
       (element) => element.elementId === elementId
     )?.label
+    return label ? <LearningFormattedLabel label={label} /> : fallback
+  }
   return (
     <div className='space-y-3'>
       {question.configuration.left.map((leftElement) => {
@@ -191,15 +195,11 @@ function MatchingAnswerResults({
           <div key={pair.leftId} className='border-l-2 pl-3'>
             <AnswerLines
               isCorrect={pair.isCorrect}
-              answerLabel={textFromDocument(leftElement.label)}
+              answerLabel={<LearningFormattedLabel label={leftElement.label} />}
               separator=' →'
-              answerText={
-                joinLabels([rightLabelOf(pair.selectedRightId)]) || 'No answer'
-              }
+              answerText={rightLabelOf(pair.selectedRightId, 'No answer')}
               correctLabel='Correct match'
-              correctText={
-                joinLabels([rightLabelOf(pair.correctRightId)]) || 'Unavailable'
-              }
+              correctText={rightLabelOf(pair.correctRightId, 'Unavailable')}
             />
           </div>
         )
@@ -277,10 +277,10 @@ function AnswerLines({
 }: {
   isCorrect: boolean
   separator?: string
-  answerLabel: string
-  answerText: string
+  answerLabel: ReactNode
+  answerText: ReactNode
   correctLabel: string
-  correctText: string
+  correctText: ReactNode
 }) {
   return (
     <>

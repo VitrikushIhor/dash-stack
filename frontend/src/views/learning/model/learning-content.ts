@@ -19,6 +19,8 @@ export type {
   LearningPlayerContent,
   LearningResult,
   LearningDocument,
+  LearningInlineMark,
+  LearningTextNode,
   GapPromptParagraph,
 } from './learning-content.schema'
 export { gapIdsFromDocument } from './learning-content.schema'

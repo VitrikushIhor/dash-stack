@@ -29,6 +29,7 @@ import {
   readAnswerValue,
 } from '../model/learning-text-answer'
 import { createPlaceholderValue } from '../model/select-placeholder-value'
+import { LearningFormattedLabel } from './learning-formatted-label'
 
 export function LearningPlayerContent({
   content,
@@ -188,7 +189,7 @@ function MatchingAnswer({
             className='grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center'
           >
             <p className='font-normal'>
-              {index + 1}. {textFromDocument(leftElement.label)}
+              {index + 1}. <LearningFormattedLabel label={leftElement.label} />
             </p>
             <Select
               value={selectedRightIds[leftElement.elementId] ?? unansweredValue}
@@ -210,7 +211,7 @@ function MatchingAnswer({
                     value={rightElement.elementId}
                     disabled={takenElsewhere.has(rightElement.elementId)}
                   >
-                    {textFromDocument(rightElement.label)}
+                    <LearningFormattedLabel label={rightElement.label} />
                   </SelectItem>
                 ))}
               </SelectContent>

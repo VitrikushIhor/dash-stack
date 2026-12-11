@@ -929,5 +929,7 @@ export type LearningPlayerContent = z.infer<typeof playerContentSchema>
 export type LearningResult = z.infer<typeof learningResultSchema>
 
 export type LearningDocument = z.infer<typeof documentSchema>
+export type LearningTextNode = z.infer<typeof textNodeSchema>
+export type LearningInlineMark = z.infer<typeof inlineMarkSchema>
 export type GapLearningDocument = z.infer<typeof gapPromptSchema>
 export type GapPromptParagraph = z.infer<typeof gapPromptParagraphSchema>
