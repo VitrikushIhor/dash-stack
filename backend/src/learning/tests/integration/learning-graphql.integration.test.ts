@@ -1,4 +1,8 @@
 import { Prisma } from '@prisma/client';
+import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT } from '../../application/ports/learning-topic-exercise-removal.repository.port';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
 import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
 import { HttpAdapterHost } from '@nestjs/core';
 import { GraphqlAwarePrismaClientExceptionFilter } from '../../../common/filters/graphql-aware-prisma-client-exception.filter';
@@ -40,6 +44,7 @@ import { GetLearningTopicDraftUseCase } from '../../application/use-cases/get-le
 import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-learning-topic-draft.use-case';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
+import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -90,6 +95,9 @@ describe('Learning GraphQL operations', () => {
     jest.fn();
   const publishTopicExecute: jest.MockedFunction<PublishLearningTopicUseCase['execute']> =
     jest.fn();
+  const removeTopicExerciseExecute: jest.MockedFunction<
+    RemoveLearningTopicExerciseUseCase['execute']
+  > = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -154,6 +162,10 @@ describe('Learning GraphQL operations', () => {
           useValue: { execute: copyTestToTopicExecute },
         },
         { provide: PublishLearningTopicUseCase, useValue: { execute: publishTopicExecute } },
+        {
+          provide: RemoveLearningTopicExerciseUseCase,
+          useValue: { execute: removeTopicExerciseExecute },
+        },
       ],
     }).compile();
 
@@ -468,6 +480,46 @@ describe('Learning GraphQL operations', () => {
     });
   });
 
+  it('should_remove_a_topic_exercise_with_the_authenticated_owner_and_revision', async () => {
+    removeTopicExerciseExecute.mockResolvedValue({
+      topicId: 'topic-6',
+      testId: 'test-6',
+      revision: 8,
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
+    });
+    const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
+    const response = await execute(
+      'mutation RemoveExercise($topicId: ID!, $testId: ID!, $expectedRevision: Int!, $choice: LearningTopicExerciseRemovalChoice!, $operationId: String!) { removeLearningTopicExercise(topicId: $topicId, testId: $testId, expectedRevision: $expectedRevision, choice: $choice, operationId: $operationId) { topicId testId revision result } }',
+      {
+        topicId: 'topic-6',
+        testId: 'test-6',
+        expectedRevision: 7,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+        operationId,
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        removeLearningTopicExercise: {
+          topicId: 'topic-6',
+          testId: 'test-6',
+          revision: 8,
+          result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
+        },
+      },
+    });
+    expect(removeTopicExerciseExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      topicId: 'topic-6',
+      testId: 'test-6',
+      expectedRevision: 7,
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+      operationId,
+    });
+  });
+
   it('should_publish_a_topic_with_the_authenticated_user_and_expected_revision', async () => {
     publishTopicExecute.mockResolvedValue({ topicId: 'topic-4', versionNumber: 1 });
 
@@ -504,7 +556,7 @@ describe('Learning GraphQL operations', () => {
       },
     });
     expect(authoringTicketExecute).toHaveBeenCalledWith(
-      { operationName: 'PUBLISH_TOPIC', topicId: 'topic-5', revision: 7 },
+      { operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC, topicId: 'topic-5', revision: 7 },
       authenticatedUser.id,
     );
   });
@@ -897,7 +949,7 @@ describe('Learning GraphQL operations', () => {
         operationName: 'CHANGE_TEST_VISIBILITY',
         testId: 'test-1',
         revision: 2,
-        visibility: 'PRIVATE',
+        visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       },
       authenticatedUser.id,
     );

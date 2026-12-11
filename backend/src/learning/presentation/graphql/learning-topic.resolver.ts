@@ -16,6 +16,7 @@ import {
   CopiedLearningTestToTopicGraphqlDto,
   LearningTopicAuthoringTicketGraphqlDto,
   PublishedLearningTopicGraphqlDto,
+  RemovedLearningTopicExerciseGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import {
@@ -25,6 +26,11 @@ import {
 import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
+import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
+import {
+  LEARNING_TOPIC_EXERCISE_REMOVAL,
+  type LearningTopicExerciseRemovalChoice,
+} from '../../application/commands/remove-learning-topic-exercise.command';
 
 const PUBLICATION_TICKETS_PER_WINDOW = 10;
 const PUBLICATION_TICKET_WINDOW_MS = 60_000;
@@ -38,6 +44,7 @@ export class LearningTopicResolver {
     private readonly copyLearningTestToTopicUseCase: CopyLearningTestToTopicUseCase,
     private readonly authoringTickets: IssueLearningAuthoringTicketUseCase,
     private readonly publishLearningTopicUseCase: PublishLearningTopicUseCase,
+    private readonly removeLearningTopicExerciseUseCase: RemoveLearningTopicExerciseUseCase,
   ) {}
 
   @Mutation(() => CreatedLearningTopicGraphqlDto)
@@ -96,6 +103,27 @@ export class LearningTopicResolver {
       sourceSnapshot,
       expectedSourceRevision,
       expectedTopicRevision,
+      operationId,
+    });
+  }
+
+  @Mutation(() => RemovedLearningTopicExerciseGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard)
+  removeLearningTopicExercise(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('testId', { type: () => ID }) testId: string,
+    @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
+    @Args('choice', { type: () => LEARNING_TOPIC_EXERCISE_REMOVAL })
+    choice: LearningTopicExerciseRemovalChoice,
+    @Args('operationId', { type: () => String }) operationId: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<RemovedLearningTopicExerciseGraphqlDto> {
+    return this.removeLearningTopicExerciseUseCase.execute({
+      actorUserId: context.req.user.id,
+      topicId,
+      testId,
+      expectedRevision,
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL[choice],
       operationId,
     });
   }

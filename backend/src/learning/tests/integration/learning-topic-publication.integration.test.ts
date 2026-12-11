@@ -1,10 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT } from '../../application/ports/learning-topic-exercise-removal.repository.port';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
 import { PrismaService } from 'nestjs-prisma';
 import {
   createIsolatedPostgres,
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
-import { BadRequestException } from '../../../common/exceptions/domain.exception';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '../../../common/exceptions/domain.exception';
 import { PrismaLearningTestCreationRepository } from '../../infrastructure/persistence/prisma-learning-test-creation.repository';
 import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
 import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/prisma-learning-topic-creation.repository';
@@ -20,6 +27,7 @@ import { parseLearningTopicDraft } from '../../application/validation/learning-t
 import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
 import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
 import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/prisma-learning-topic-draft.reader';
+import { PrismaLearningTopicExerciseRemovalRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
 if (!databaseUrl)
@@ -108,6 +116,7 @@ describe('Learning topic publication PostgreSQL', () => {
   let copy: PrismaLearningTopicExerciseCopyRepository;
   let publication: PrismaLearningTopicPublicationRepository;
   let topicDraftReader: PrismaLearningTopicDraftReader;
+  let exerciseRemoval: PrismaLearningTopicExerciseRemovalRepository;
   let ownerUserId: string;
 
   beforeAll(async () => {
@@ -120,6 +129,7 @@ describe('Learning topic publication PostgreSQL', () => {
     copy = new PrismaLearningTopicExerciseCopyRepository(prisma);
     publication = new PrismaLearningTopicPublicationRepository(prisma);
     topicDraftReader = new PrismaLearningTopicDraftReader(prisma);
+    exerciseRemoval = new PrismaLearningTopicExerciseRemovalRepository(prisma);
   }, 60_000);
 
   afterAll(async () => {
@@ -416,12 +426,376 @@ describe('Learning topic publication PostgreSQL', () => {
       prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
     ).resolves.toMatchObject({
       topicId: null,
-      visibility: 'PRIVATE',
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       accessRevision: 1,
     });
     await expect(
       prisma.learningTopicVersion.count({ where: { topicId: topic.topicId } }),
     ).resolves.toBe(2);
+  });
+
+  it('should_keep_a_never_published_removed_exercise_as_a_private_standalone_test', async () => {
+    const topic = await createDraftTopic();
+    const first = await createIncludedExercise(topic.topicId);
+    const second = await createIncludedExercise(
+      topic.topicId,
+      validTestContent('Second'),
+      first.topicRevision,
+    );
+    const operationId = randomUUID();
+
+    const result = await exerciseRemoval.removeFromOwnedTopic({
+      actorUserId: ownerUserId,
+      topicId: topic.topicId,
+      testId: first.testId,
+      expectedRevision: second.topicRevision,
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+      operationId,
+    });
+
+    expect(result).toEqual({
+      topicId: topic.topicId,
+      testId: first.testId,
+      revision: second.topicRevision + 1,
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
+    });
+    await expect(
+      prisma.learningTest.findUniqueOrThrow({ where: { id: first.testId } }),
+    ).resolves.toMatchObject({
+      topicId: null,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
+      deletedAt: null,
+      accessRevision: 1,
+    });
+    await expect(
+      prisma.learningTopicDraftExercise.findMany({
+        where: { topicId: topic.topicId },
+        orderBy: { position: 'asc' },
+        select: { testId: true, position: true },
+      }),
+    ).resolves.toEqual([{ testId: second.testId, position: 0 }]);
+    await expect(
+      exerciseRemoval.removeFromOwnedTopic({
+        actorUserId: ownerUserId,
+        topicId: topic.topicId,
+        testId: first.testId,
+        expectedRevision: second.topicRevision,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+        operationId,
+      }),
+    ).resolves.toEqual(result);
+  });
+
+  it('should_soft_delete_a_never_published_removed_exercise', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+
+    await expect(
+      exerciseRemoval.removeFromOwnedTopic({
+        actorUserId: ownerUserId,
+        topicId: topic.topicId,
+        testId: included.testId,
+        expectedRevision: included.topicRevision,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
+        operationId: randomUUID(),
+      }),
+    ).resolves.toMatchObject({
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.DELETED,
+      revision: included.topicRevision + 1,
+    });
+    await expect(
+      prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
+    ).resolves.toMatchObject({
+      topicId: null,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
+      deletedAt: expect.any(Date),
+    });
+    await expect(
+      prisma.learningTopicDraftExercise.count({
+        where: { topicId: topic.topicId, testId: included.testId },
+      }),
+    ).resolves.toBe(0);
+  });
+
+  it('should_only_remove_a_published_exercise_from_the_draft_until_topic_republication', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const publishClaims = createAuthoringClaims(
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
+      ownerUserId,
+    );
+    await publication.publishOwnedTopic({
+      topicId: topic.topicId,
+      actorUserId: ownerUserId,
+      expectedRevision: included.topicRevision,
+      claims: publishClaims,
+    });
+
+    await expect(
+      exerciseRemoval.removeFromOwnedTopic({
+        actorUserId: ownerUserId,
+        topicId: topic.topicId,
+        testId: included.testId,
+        expectedRevision: included.topicRevision,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
+        operationId: randomUUID(),
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    const result = await exerciseRemoval.removeFromOwnedTopic({
+      actorUserId: ownerUserId,
+      topicId: topic.topicId,
+      testId: included.testId,
+      expectedRevision: included.topicRevision,
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+      operationId: randomUUID(),
+    });
+
+    expect(result).toMatchObject({
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT,
+    });
+    await expect(
+      prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
+    ).resolves.toMatchObject({ topicId: topic.topicId, visibility: null, deletedAt: null });
+    await expect(
+      prisma.learningTopicVersionExercise.count({
+        where: { topicVersion: { topicId: topic.topicId }, testId: included.testId },
+      }),
+    ).resolves.toBe(1);
+  });
+
+  it('should_replay_a_concurrent_duplicate_removal_after_the_first_request_commits', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const input = {
+      actorUserId: ownerUserId,
+      topicId: topic.topicId,
+      testId: included.testId,
+      expectedRevision: included.topicRevision,
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+      operationId: randomUUID(),
+    };
+
+    const [first, second] = await Promise.all([
+      exerciseRemoval.removeFromOwnedTopic(input),
+      exerciseRemoval.removeFromOwnedTopic(input),
+    ]);
+
+    expect(first).toEqual(second);
+    await expect(
+      prisma.learningTopicDraft.findUniqueOrThrow({ where: { topicId: topic.topicId } }),
+    ).resolves.toMatchObject({ revision: included.topicRevision + 1 });
+    await expect(
+      prisma.learningReceipt.count({
+        where: { operationName: 'REMOVE_TOPIC_EXERCISE', operationId: input.operationId },
+      }),
+    ).resolves.toBe(1);
+  });
+
+  it('should_serialize_publication_and_delete_removal_without_partial_state', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const claims = createAuthoringClaims(
+      {
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
+        topicId: topic.topicId,
+        revision: included.topicRevision,
+      },
+      ownerUserId,
+    );
+
+    const outcomes = await Promise.allSettled([
+      publication.publishOwnedTopic({
+        topicId: topic.topicId,
+        actorUserId: ownerUserId,
+        expectedRevision: included.topicRevision,
+        claims,
+      }),
+      exerciseRemoval.removeFromOwnedTopic({
+        actorUserId: ownerUserId,
+        topicId: topic.topicId,
+        testId: included.testId,
+        expectedRevision: included.topicRevision,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
+        operationId: randomUUID(),
+      }),
+    ]);
+    const publicationOutcome = outcomes[0];
+    const removalOutcome = outcomes[1];
+    expect(publicationOutcome).toBeDefined();
+    expect(removalOutcome).toBeDefined();
+    if (publicationOutcome?.status === 'fulfilled') {
+      expect(removalOutcome?.status).toBe('rejected');
+      if (removalOutcome?.status === 'rejected') {
+        expect(removalOutcome.reason).toBeInstanceOf(ConflictException);
+      }
+      await expect(
+        prisma.learningTopicVersionExercise.count({
+          where: { topicVersion: { topicId: topic.topicId }, testId: included.testId },
+        }),
+      ).resolves.toBe(1);
+      await expect(
+        prisma.learningTopicDraftExercise.count({
+          where: { topicId: topic.topicId, testId: included.testId },
+        }),
+      ).resolves.toBe(1);
+      await expect(
+        prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
+      ).resolves.toMatchObject({ topicId: topic.topicId, deletedAt: null });
+      return;
+    }
+
+    expect(publicationOutcome?.status).toBe('rejected');
+    if (publicationOutcome?.status === 'rejected') {
+      expect(publicationOutcome.reason).toBeInstanceOf(ConflictException);
+    }
+    expect(removalOutcome?.status).toBe('fulfilled');
+    await expect(
+      prisma.learningTopicVersion.count({ where: { topicId: topic.topicId } }),
+    ).resolves.toBe(0);
+    await expect(
+      prisma.learningTopicDraftExercise.count({
+        where: { topicId: topic.topicId, testId: included.testId },
+      }),
+    ).resolves.toBe(0);
+    await expect(
+      prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
+    ).resolves.toMatchObject({ topicId: null, deletedAt: expect.any(Date) });
+  });
+
+  it('should_deny_removal_when_the_topic_is_restricted', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: { scope: 'TOPIC', topicId: topic.topicId, reason: 'Test restriction' },
+    });
+    await prisma.learningTopicRestriction.create({
+      data: { caseId: moderationCase.id, topicId: topic.topicId },
+    });
+
+    await expect(
+      exerciseRemoval.removeFromOwnedTopic({
+        actorUserId: ownerUserId,
+        topicId: topic.topicId,
+        testId: included.testId,
+        expectedRevision: included.topicRevision,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+        operationId: randomUUID(),
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      prisma.learningTopicDraftExercise.count({
+        where: { topicId: topic.topicId, testId: included.testId },
+      }),
+    ).resolves.toBe(1);
+  });
+
+  it('should_allow_metadata_only_removal_of_a_restricted_exercise_without_lifting_its_block', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const test = await prisma.learningTest.findUniqueOrThrow({
+      where: { id: included.testId },
+      select: { lineageId: true },
+    });
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: { scope: 'TEST', rootLineageId: test.lineageId, reason: 'Test restriction' },
+    });
+    await prisma.learningTestRestriction.create({
+      data: { caseId: moderationCase.id, lineageId: test.lineageId },
+    });
+
+    await expect(
+      exerciseRemoval.removeFromOwnedTopic({
+        actorUserId: ownerUserId,
+        topicId: topic.topicId,
+        testId: included.testId,
+        expectedRevision: included.topicRevision,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+        operationId: randomUUID(),
+      }),
+    ).resolves.toMatchObject({ result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE });
+    await expect(
+      prisma.learningTopicDraftExercise.count({
+        where: { topicId: topic.topicId, testId: included.testId },
+      }),
+    ).resolves.toBe(0);
+    await expect(
+      prisma.learningTestRestriction.count({ where: { caseId: moderationCase.id } }),
+    ).resolves.toBe(1);
+    await expect(
+      prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
+    ).resolves.toMatchObject({
+      topicId: null,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
+      deletedAt: null,
+    });
+  });
+
+  it('should_soft_delete_a_restricted_exercise_without_removing_moderation_evidence', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const test = await prisma.learningTest.findUniqueOrThrow({
+      where: { id: included.testId },
+      select: { lineageId: true },
+    });
+    const moderationCase = await prisma.learningModerationCase.create({
+      data: { scope: 'TEST', rootLineageId: test.lineageId, reason: 'Test restriction' },
+    });
+    await prisma.learningTestRestriction.create({
+      data: { caseId: moderationCase.id, lineageId: test.lineageId },
+    });
+
+    await expect(
+      exerciseRemoval.removeFromOwnedTopic({
+        actorUserId: ownerUserId,
+        topicId: topic.topicId,
+        testId: included.testId,
+        expectedRevision: included.topicRevision,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
+        operationId: randomUUID(),
+      }),
+    ).resolves.toMatchObject({ result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.DELETED });
+    await expect(
+      prisma.learningTest.findUniqueOrThrow({ where: { id: included.testId } }),
+    ).resolves.toMatchObject({ topicId: null, deletedAt: expect.any(Date) });
+    await expect(
+      prisma.learningTestRestriction.findMany({
+        where: { caseId: moderationCase.id },
+        select: { lineageId: true, liftedAt: true },
+      }),
+    ).resolves.toEqual([{ lineageId: test.lineageId, liftedAt: null }]);
+    await expect(
+      prisma.learningModerationCase.findUnique({ where: { id: moderationCase.id } }),
+    ).resolves.not.toBeNull();
+  });
+
+  it('should_reject_reusing_a_removal_operation_id_with_a_different_payload', async () => {
+    const topic = await createDraftTopic();
+    const included = await createIncludedExercise(topic.topicId);
+    const operationId = randomUUID();
+    const input = {
+      actorUserId: ownerUserId,
+      topicId: topic.topicId,
+      testId: included.testId,
+      expectedRevision: included.topicRevision,
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
+      operationId,
+    };
+    const result = await exerciseRemoval.removeFromOwnedTopic(input);
+
+    await expect(
+      exerciseRemoval.removeFromOwnedTopic({
+        ...input,
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.DELETE,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      prisma.learningTopicDraft.findUniqueOrThrow({ where: { topicId: topic.topicId } }),
+    ).resolves.toMatchObject({ revision: result.revision });
   });
 
   it('should_roll_back_prior_exercise_versions_when_a_later_test_draft_is_invalid', async () => {
@@ -542,7 +916,7 @@ describe('Learning topic publication PostgreSQL', () => {
     });
     const claims = createAuthoringClaims(
       {
-        operationName: 'PUBLISH_TOPIC',
+        operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
         topicId: topic.topicId,
         revision: exercise.topicRevision,
       },

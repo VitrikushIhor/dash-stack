@@ -43,6 +43,8 @@ import { PrismaLearningTopicExerciseCopyRepository } from './infrastructure/pers
 import { CopyLearningTestToTopicUseCase } from './application/use-cases/copy-learning-test-to-topic.use-case';
 import { PrismaLearningTopicPublicationRepository } from './infrastructure/persistence/prisma-learning-topic-publication.repository';
 import { PublishLearningTopicUseCase } from './application/use-cases/publish-learning-topic.use-case';
+import { PrismaLearningTopicExerciseRemovalRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
+import { RemoveLearningTopicExerciseUseCase } from './application/use-cases/remove-learning-topic-exercise.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -54,6 +56,7 @@ import { PublishLearningTopicUseCase } from './application/use-cases/publish-lea
     PrismaLearningTopicDraftRepository,
     PrismaLearningTopicExerciseCopyRepository,
     PrismaLearningTopicPublicationRepository,
+    PrismaLearningTopicExerciseRemovalRepository,
     PrismaLearningMediaRepository,
     PrismaLearningMediaCleanupRepository,
     LearningMediaStorageAdapter,
@@ -151,6 +154,12 @@ import { PublishLearningTopicUseCase } from './application/use-cases/publish-lea
         tickets: LearningOperationTicketService,
       ) => new PublishLearningTopicUseCase(repository, tickets),
       inject: [PrismaLearningTopicPublicationRepository, LearningOperationTicketService],
+    },
+    {
+      provide: RemoveLearningTopicExerciseUseCase,
+      useFactory: (repository: PrismaLearningTopicExerciseRemovalRepository) =>
+        new RemoveLearningTopicExerciseUseCase(repository),
+      inject: [PrismaLearningTopicExerciseRemovalRepository],
     },
     {
       provide: CreateLearningTestUseCase,

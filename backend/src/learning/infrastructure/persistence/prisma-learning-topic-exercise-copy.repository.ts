@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
@@ -7,9 +7,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  InternalErrorException,
   NotFoundException,
-  UnauthorizedException,
 } from '@common/exceptions/domain.exception';
 import type {
   CopiedLearningTestToTopic,
@@ -19,30 +17,21 @@ import type { CopyLearningTestToTopicCommand } from '../../application/commands/
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
-import { LEARNING_OPERATION_RECEIPT_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
 import { toLearningTestDraftContentFromPersistence } from './mappers/learning-test-content.persistence-mapper';
-import { createLearningPrincipalKey } from '../security/learning-opening-identity';
 import { cloneLearningTestDraftContent } from '../../domain/tests/clone-learning-test-draft-content';
 import { canAppendLearningTopicExercise } from '../../domain/topics/learning-topic-exercise-capacity';
-import { LEARNING_OPERATION_PRINCIPAL_KIND } from '../../application/ports/learning-operation-ticket.port';
 import { isActiveTopicOwnedBy } from './learning-topic-ownership';
-import { isPrismaUniqueConstraintViolation } from './prisma-unique-violation';
+import {
+  recordUserOperation,
+  replayUserOperation,
+  runIdempotentUserOperation,
+  userOperation,
+  type UserOperation,
+} from './learning-user-operation-receipt';
 import { toPersistedQuestionConfiguration } from './mappers/learning-question-configuration.persistence-mapper';
 
 const OPERATION_NAME = 'COPY_TEST_TO_TOPIC';
 const FIRST_EXERCISE_POSITION = 0;
-
-type CopyReceiptKey = {
-  readonly principalKey: string;
-  readonly operationName: string;
-  readonly operationId: string;
-};
-
-type StoredCopyReceipt = {
-  readonly payloadHash: string;
-  readonly expiresAt: Date;
-  readonly outcome: Prisma.JsonValue;
-};
 
 type CopySourceAccess = {
   readonly visibility: string | null;
@@ -104,43 +93,28 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
   async copyIntoOwnedTopic(
     input: CopyLearningTestToTopicCommand,
   ): Promise<CopiedLearningTestToTopic> {
-    const receiptKey = {
-      principalKey: createLearningPrincipalKey(
-        LEARNING_OPERATION_PRINCIPAL_KIND.USER,
-        input.actorUserId,
-      ),
+    const operation = userOperation({
+      actorUserId: input.actorUserId,
       operationName: OPERATION_NAME,
       operationId: input.operationId,
-    };
-    const payloadHash = createHash('sha256')
-      .update(
-        JSON.stringify({
-          topicId: input.topicId,
-          sourceTestId: input.sourceTestId,
-          sourceSnapshot: input.sourceSnapshot,
-          expectedSourceRevision: input.expectedSourceRevision,
-          expectedTopicRevision: input.expectedTopicRevision,
-        }),
-      )
-      .digest('hex');
-
-    try {
-      return await this.prisma.$transaction((tx) =>
-        this.copyWithinTransaction(tx, input, receiptKey, payloadHash),
-      );
-    } catch (error: unknown) {
-      if (!isPrismaUniqueConstraintViolation(error)) throw error;
-      const receipt = await this.findReceipt(this.prisma, receiptKey);
-      if (receipt === null) throw error;
-      return this.replayReceipt(receipt, payloadHash);
-    }
+      payload: {
+        topicId: input.topicId,
+        sourceTestId: input.sourceTestId,
+        sourceSnapshot: input.sourceSnapshot,
+        expectedSourceRevision: input.expectedSourceRevision,
+        expectedTopicRevision: input.expectedTopicRevision,
+      },
+      outcomeSchema: copyReceiptOutcomeSchema,
+    });
+    return runIdempotentUserOperation(this.prisma, operation, (tx) =>
+      this.copyWithinTransaction(tx, input, operation),
+    );
   }
 
   private async copyWithinTransaction(
     tx: Prisma.TransactionClient,
     input: CopyLearningTestToTopicCommand,
-    receiptKey: CopyReceiptKey,
-    payloadHash: string,
+    operation: UserOperation<CopiedLearningTestToTopic>,
   ): Promise<CopiedLearningTestToTopic> {
     const sourceReference = await tx.learningTest.findUnique({
       where: { id: input.sourceTestId },
@@ -162,8 +136,8 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
       sourceReference.lineage.rootId,
     );
 
-    const receipt = await this.findReceipt(tx, receiptKey);
-    if (receipt !== null) return this.replayReceipt(receipt, payloadHash);
+    const replayed = await replayUserOperation(tx, operation);
+    if (replayed !== null) return replayed;
 
     if (topic.draft.revision !== input.expectedTopicRevision) {
       throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
@@ -179,22 +153,11 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
     const copyContent = cloneLearningTestDraftContent(sourceDraftContent, randomUUID);
     const savedTopic = await this.appendCopiedExercise(tx, input, source, copyContent);
 
-    const result = {
+    return recordUserOperation(tx, operation, {
       topicId: input.topicId,
       testId: savedTopic.copyId,
       revision: savedTopic.revision,
-    };
-    const receiptCreatedAt = new Date();
-    await tx.learningReceipt.create({
-      data: {
-        ...receiptKey,
-        payloadHash,
-        outcome: result,
-        createdAt: receiptCreatedAt,
-        expiresAt: new Date(receiptCreatedAt.getTime() + LEARNING_OPERATION_RECEIPT_LIFETIME_MS),
-      },
     });
-    return result;
   }
 
   private async lockAndAuthorizeCopy(
@@ -388,36 +351,5 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
       data: { updatedAt: new Date() },
     });
     return { copyId, revision: savedTopic.revision };
-  }
-
-  private findReceipt(
-    client: Prisma.TransactionClient,
-    receiptKey: CopyReceiptKey,
-  ): Promise<StoredCopyReceipt | null> {
-    return client.learningReceipt.findUnique({
-      where: { principalKey_operationName_operationId: receiptKey },
-      select: { payloadHash: true, expiresAt: true, outcome: true },
-    });
-  }
-
-  private replayReceipt(
-    receipt: StoredCopyReceipt,
-    payloadHash: string,
-  ): CopiedLearningTestToTopic {
-    if (receipt.payloadHash !== payloadHash) {
-      throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
-    }
-    if (receipt.expiresAt.getTime() <= Date.now()) {
-      throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
-    }
-    return this.parseReceipt(receipt.outcome);
-  }
-
-  private parseReceipt(input: unknown): CopiedLearningTestToTopic {
-    const parsed = copyReceiptOutcomeSchema.safeParse(input);
-    if (!parsed.success) {
-      throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LEARNING_RECEIPT);
-    }
-    return parsed.data;
   }
 }

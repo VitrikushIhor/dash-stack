@@ -12,6 +12,11 @@ import type { CopiedLearningTestToTopic } from '../../application/ports/learning
 import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
 import type { PublishedLearningTopic } from '../../application/ports/learning-topic-publication.repository.port';
 import type { IssuedLearningOperationTicket } from '../../application/ports/learning-operation-ticket.port';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
+import {
+  LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
+  type RemovedLearningTopicExercise,
+} from '../../application/ports/learning-topic-exercise-removal.repository.port';
 
 @ObjectType('LearningTopicAuthoringTicket')
 export class LearningTopicAuthoringTicketGraphqlDto implements IssuedLearningOperationTicket {
@@ -34,6 +39,12 @@ export class PublishedLearningTopicGraphqlDto implements PublishedLearningTopic 
 registerEnumType(LEARNING_TEST_COPY_SNAPSHOT, { name: 'LearningTestCopySnapshot' });
 registerEnumType(LEARNING_TOPIC_DRAFT_EXERCISE_STATUS, {
   name: 'LearningTopicDraftExerciseStatus',
+});
+registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL, {
+  name: 'LearningTopicExerciseRemovalChoice',
+});
+registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT, {
+  name: 'LearningTopicExerciseRemovalResult',
 });
 
 @ObjectType('CreatedLearningTopic')
@@ -100,4 +111,19 @@ export class LearningTopicDraftExerciseGraphqlDto implements LearningTopicDraftE
 
   @Field(() => LEARNING_TOPIC_DRAFT_EXERCISE_STATUS)
   status!: LearningTopicDraftExerciseView['status'];
+}
+
+@ObjectType('RemovedLearningTopicExercise')
+export class RemovedLearningTopicExerciseGraphqlDto implements RemovedLearningTopicExercise {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field(() => ID)
+  testId!: string;
+
+  @Field(() => Int)
+  revision!: number;
+
+  @Field(() => LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT)
+  result!: RemovedLearningTopicExercise['result'];
 }
