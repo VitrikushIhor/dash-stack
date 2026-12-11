@@ -17,6 +17,48 @@ const UNAVAILABLE_TOPIC = {
   OR: [{ deletedAt: { not: null } }, { restrictions: { some: { liftedAt: null } } }],
 } satisfies Prisma.LearningTopicWhereInput;
 
+const AVAILABLE_TOPIC = {
+  deletedAt: null,
+  restrictions: { none: { liftedAt: null } },
+} satisfies Prisma.LearningTopicWhereInput;
+
+const UNAVAILABLE_TEST = {
+  OR: [
+    { deletedAt: { not: null } },
+    { lineage: { is: { restrictions: { some: { liftedAt: null } } } } },
+    { topic: { is: UNAVAILABLE_TOPIC } },
+  ],
+} satisfies Prisma.LearningTestWhereInput;
+
+const UNAVAILABLE_USES = [
+  { topicDraft: { is: { topic: { is: UNAVAILABLE_TOPIC } } } },
+  { topicVersion: { is: { topic: { is: UNAVAILABLE_TOPIC } } } },
+  { testDraft: { is: { test: { is: UNAVAILABLE_TEST } } } },
+  { testVersion: { is: { test: { is: UNAVAILABLE_TEST } } } },
+] satisfies Prisma.LearningMediaUseWhereInput[];
+
+// A draft the actor owns and may still edit: its images stay readable even when another
+// author uploaded them, as happens for an exercise copied from a public topic.
+function ownedEditableUses(actorUserId: string): Prisma.LearningMediaUseWhereInput[] {
+  return [
+    {
+      testDraft: {
+        is: {
+          test: {
+            is: {
+              ownerUserId: actorUserId,
+              deletedAt: null,
+              lineage: { is: { restrictions: { none: { liftedAt: null } } } },
+              OR: [{ topicId: null }, { topic: { is: AVAILABLE_TOPIC } }],
+            },
+          },
+        },
+      },
+    },
+    { topicDraft: { is: { topic: { is: { ownerUserId: actorUserId, ...AVAILABLE_TOPIC } } } } },
+  ];
+}
+
 @Injectable()
 export class PrismaLearningMediaRepository implements LearningMediaRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -56,12 +98,12 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
     const asset = await this.prisma.learningAsset.findFirst({
       where: {
         id: input.assetId,
-        uploaderUserId: input.actorUserId,
         state: LEARNING_MEDIA_STATE.READY,
         deletionClaimedAt: null,
       },
       select: {
         id: true,
+        uploaderUserId: true,
         storageKey: true,
         mimeType: true,
         byteSize: true,
@@ -70,18 +112,7 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
       },
     });
     if (asset === null) return null;
-
-    const restrictedUse = await this.prisma.learningMediaUse.findFirst({
-      where: {
-        assetId: input.assetId,
-        OR: [
-          { topicDraft: { is: { topic: { is: UNAVAILABLE_TOPIC } } } },
-          { topicVersion: { is: { topic: { is: UNAVAILABLE_TOPIC } } } },
-        ],
-      },
-      select: { id: true },
-    });
-    if (restrictedUse !== null) return null;
+    if (!(await this.canRead(asset.uploaderUserId, input))) return null;
 
     if (!isLearningMediaMimeType(asset.mimeType)) return null;
 
@@ -93,5 +124,25 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
       width: asset.width,
       height: asset.height,
     };
+  }
+
+  private async canRead(
+    uploaderUserId: string,
+    input: { readonly assetId: string; readonly actorUserId: string },
+  ): Promise<boolean> {
+    if (await this.hasUse(input.assetId, ownedEditableUses(input.actorUserId))) return true;
+    if (uploaderUserId !== input.actorUserId) return false;
+    return !(await this.hasUse(input.assetId, UNAVAILABLE_USES));
+  }
+
+  private async hasUse(
+    assetId: string,
+    uses: Prisma.LearningMediaUseWhereInput[],
+  ): Promise<boolean> {
+    const use = await this.prisma.learningMediaUse.findFirst({
+      where: { assetId, OR: uses },
+      select: { id: true },
+    });
+    return use !== null;
   }
 }

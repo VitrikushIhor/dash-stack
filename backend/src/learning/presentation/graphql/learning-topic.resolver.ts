@@ -20,6 +20,7 @@ import {
   ChangedLearningTopicVisibilityGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
+import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-cases/copy-published-topic-exercise-to-topic.use-case';
 import {
   LEARNING_TEST_COPY_SNAPSHOT,
   type LearningTestCopySnapshot,
@@ -47,6 +48,8 @@ const PUBLICATION_TICKETS_PER_WINDOW = 10;
 const PUBLICATION_TICKET_WINDOW_MS = 60_000;
 const COPY_SOURCE_SEARCHES_PER_WINDOW = 30;
 const COPY_SOURCE_SEARCH_WINDOW_MS = 60_000;
+const TOPIC_EXERCISE_COPIES_PER_WINDOW = 20;
+const TOPIC_EXERCISE_COPY_WINDOW_MS = 60_000;
 
 @Resolver()
 export class LearningTopicResolver {
@@ -55,6 +58,7 @@ export class LearningTopicResolver {
     private readonly getLearningTopicDraftUseCase: GetLearningTopicDraftUseCase,
     private readonly saveLearningTopicDraftUseCase: SaveLearningTopicDraftUseCase,
     private readonly copyLearningTestToTopicUseCase: CopyLearningTestToTopicUseCase,
+    private readonly copyPublishedTopicExerciseToTopicUseCase: CopyPublishedTopicExerciseToTopicUseCase,
     private readonly authoringTickets: IssueLearningAuthoringTicketUseCase,
     private readonly publishLearningTopicUseCase: PublishLearningTopicUseCase,
     private readonly removeLearningTopicExerciseUseCase: RemoveLearningTopicExerciseUseCase,
@@ -162,6 +166,36 @@ export class LearningTopicResolver {
       sourceSnapshot,
       expectedSourceRevision,
       expectedTopicRevision,
+      operationId,
+    });
+  }
+
+  @Mutation(() => CopiedLearningTestToTopicGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TOPIC_EXERCISE_COPIES_PER_WINDOW,
+      ttl: TOPIC_EXERCISE_COPY_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  copyPublishedTopicExerciseToTopic(
+    @Args('destinationTopicId', { type: () => ID }) destinationTopicId: string,
+    @Args('sourceTopicId', { type: () => ID }) sourceTopicId: string,
+    @Args('sourceTopicVersion', { type: () => Int }) sourceTopicVersion: number,
+    @Args('sourceTestId', { type: () => ID }) sourceTestId: string,
+    @Args('expectedDestinationRevision', { type: () => Int })
+    expectedDestinationRevision: number,
+    @Args('operationId', { type: () => String }) operationId: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<CopiedLearningTestToTopicGraphqlDto> {
+    return this.copyPublishedTopicExerciseToTopicUseCase.execute({
+      actorUserId: context.req.user.id,
+      destinationTopicId,
+      sourceTopicId,
+      sourceTopicVersion,
+      sourceTestId,
+      expectedDestinationRevision,
       operationId,
     });
   }

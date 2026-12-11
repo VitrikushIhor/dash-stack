@@ -43,6 +43,7 @@ import { CreateLearningTopicUseCase } from '../../application/use-cases/create-l
 import { GetLearningTopicDraftUseCase } from '../../application/use-cases/get-learning-topic-draft.use-case';
 import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-learning-topic-draft.use-case';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
+import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-cases/copy-published-topic-exercise-to-topic.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
@@ -95,6 +96,9 @@ describe('Learning GraphQL operations', () => {
     jest.fn();
   const copyTestToTopicExecute: jest.MockedFunction<CopyLearningTestToTopicUseCase['execute']> =
     jest.fn();
+  const copyPublishedTopicExerciseExecute: jest.MockedFunction<
+    CopyPublishedTopicExerciseToTopicUseCase['execute']
+  > = jest.fn();
   const publishTopicExecute: jest.MockedFunction<PublishLearningTopicUseCase['execute']> =
     jest.fn();
   const removeTopicExerciseExecute: jest.MockedFunction<
@@ -168,6 +172,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: CopyLearningTestToTopicUseCase,
           useValue: { execute: copyTestToTopicExecute },
+        },
+        {
+          provide: CopyPublishedTopicExerciseToTopicUseCase,
+          useValue: { execute: copyPublishedTopicExerciseExecute },
         },
         { provide: PublishLearningTopicUseCase, useValue: { execute: publishTopicExecute } },
         {
@@ -573,6 +581,46 @@ describe('Learning GraphQL operations', () => {
     });
   });
 
+  it('should_copy_a_selected_public_topic_exercise_to_the_authenticated_destination', async () => {
+    copyPublishedTopicExerciseExecute.mockResolvedValue({
+      topicId: 'destination-1',
+      testId: 'copy-1',
+      revision: 6,
+    });
+    const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
+    const response = await execute(
+      'mutation CopyTopicExercise($destinationTopicId: ID!, $sourceTopicId: ID!, $sourceTopicVersion: Int!, $sourceTestId: ID!, $expectedDestinationRevision: Int!, $operationId: String!) { copyPublishedTopicExerciseToTopic(destinationTopicId: $destinationTopicId, sourceTopicId: $sourceTopicId, sourceTopicVersion: $sourceTopicVersion, sourceTestId: $sourceTestId, expectedDestinationRevision: $expectedDestinationRevision, operationId: $operationId) { topicId testId revision } }',
+      {
+        destinationTopicId: 'destination-1',
+        sourceTopicId: 'source-topic-1',
+        sourceTopicVersion: 2,
+        sourceTestId: 'exercise-1',
+        expectedDestinationRevision: 5,
+        operationId,
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        copyPublishedTopicExerciseToTopic: {
+          topicId: 'destination-1',
+          testId: 'copy-1',
+          revision: 6,
+        },
+      },
+    });
+    expect(copyPublishedTopicExerciseExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      destinationTopicId: 'destination-1',
+      sourceTopicId: 'source-topic-1',
+      sourceTopicVersion: 2,
+      sourceTestId: 'exercise-1',
+      expectedDestinationRevision: 5,
+      operationId,
+    });
+  });
+
   it('should_remove_a_topic_exercise_with_the_authenticated_owner_and_revision', async () => {
     removeTopicExerciseExecute.mockResolvedValue({
       topicId: 'topic-6',
@@ -737,6 +785,18 @@ describe('Learning GraphQL operations', () => {
     expect(response.status).toBe(200);
     expect(response.payload).toMatchObject({ errors: [{ extensions: { code: 'UNAUTHORIZED' } }] });
     expect(copyTestToTopicExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_require_authentication_to_copy_a_public_topic_exercise', async () => {
+    const response = await execute(
+      'mutation { copyPublishedTopicExerciseToTopic(destinationTopicId: "destination-1", sourceTopicId: "source-1", sourceTopicVersion: 1, sourceTestId: "exercise-1", expectedDestinationRevision: 0, operationId: "4f7d4fd3-25f1-45f3-8c85-05b99061e2d7") { topicId testId revision } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toMatchObject({ errors: [{ extensions: { code: 'UNAUTHORIZED' } }] });
+    expect(copyPublishedTopicExerciseExecute).not.toHaveBeenCalled();
   });
 
   it('should_require_authentication_to_read_a_topic_draft', async () => {

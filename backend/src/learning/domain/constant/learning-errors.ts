@@ -92,6 +92,10 @@ export const LEARNING_ERRORS = {
     'Exercise publication state changed; reload before choosing how to remove it',
   LEARNING_TEST_SOURCE_REVISION_CONFLICT: 'Selected test version changed; reload before copying',
   LEARNING_TOPIC_DRAFT_REVISION_CONFLICT: 'Topic draft revision changed; reload before saving',
+  LEARNING_TOPIC_SOURCE_VERSION_CONFLICT:
+    'Selected topic publication changed; reload before copying',
+  LEARNING_TOPIC_SOURCE_VERSION_MUST_BE_POSITIVE:
+    'Learning topic source version must be a positive integer',
   LEARNING_TEST_BINDING_CHANGED: 'Test topic or lineage changed; reload before saving',
   LEARNING_TEST_DRAFT_REVISION_CONFLICT: 'Draft revision changed; reload before saving',
   TEST_IS_RESTRICTED: 'Learning test is restricted',

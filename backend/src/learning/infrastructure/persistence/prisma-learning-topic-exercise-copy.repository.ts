@@ -14,6 +14,7 @@ import type {
   LearningTopicExerciseCopyRepositoryPort,
 } from '../../application/ports/learning-topic-exercise-copy.repository.port';
 import type { CopyLearningTestToTopicCommand } from '../../application/commands/copy-learning-test-to-topic.command';
+import type { CopyPublishedTopicExerciseToTopicCommand } from '../../application/commands/copy-published-topic-exercise-to-topic.command';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
@@ -29,8 +30,10 @@ import {
   type UserOperation,
 } from './learning-user-operation-receipt';
 import { toPersistedQuestionConfiguration } from './mappers/learning-question-configuration.persistence-mapper';
+import { orderIdsForLocking } from './learning-lock-order';
 
 const OPERATION_NAME = 'COPY_TEST_TO_TOPIC';
+const TOPIC_EXERCISE_OPERATION_NAME = 'COPY_TOPIC_EXERCISE_TO_TOPIC';
 const FIRST_EXERCISE_POSITION = 0;
 
 type CopySourceAccess = {
@@ -49,8 +52,36 @@ function isForeignPublicPublishedCopy(
   return isPublishedPublicSource(source) && snapshot === LEARNING_TEST_COPY_SNAPSHOT.PUBLISHED;
 }
 
+type CopySourceTopic = {
+  readonly visibility: string;
+  readonly publishedAt: Date | null;
+  readonly currentVersionId: string | null;
+  readonly deletedAt: Date | null;
+};
+
+function isPublishedPublicTopic(topic: CopySourceTopic | null): topic is CopySourceTopic {
+  if (topic?.deletedAt !== null) return false;
+  return isPublishedPublicSource(topic) && topic.currentVersionId !== null;
+}
+
+type CopyDestination = Pick<CopyLearningTestToTopicCommand, 'actorUserId' | 'topicId'>;
+
 function nextExercisePosition(lastExercise: { readonly position: number } | null): number {
   return lastExercise === null ? FIRST_EXERCISE_POSITION : lastExercise.position + 1;
+}
+type SelectedTopicExercise = {
+  readonly testVersion: {
+    readonly testId: string;
+    readonly test: { readonly deletedAt: Date | null };
+  };
+};
+
+function isActiveExerciseOf<T extends SelectedTopicExercise>(
+  exercise: T | null,
+  testId: string,
+): exercise is T {
+  if (exercise?.testVersion.testId !== testId) return false;
+  return exercise.testVersion.test.deletedAt === null;
 }
 const copyReceiptOutcomeSchema = z
   .object({
@@ -109,6 +140,191 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
     return runIdempotentUserOperation(this.prisma, operation, (tx) =>
       this.copyWithinTransaction(tx, input, operation),
     );
+  }
+
+  async copyPublishedTopicExerciseIntoOwnedTopic(
+    input: CopyPublishedTopicExerciseToTopicCommand,
+  ): Promise<CopiedLearningTestToTopic> {
+    const operation = userOperation({
+      actorUserId: input.actorUserId,
+      operationName: TOPIC_EXERCISE_OPERATION_NAME,
+      operationId: input.operationId,
+      payload: {
+        destinationTopicId: input.destinationTopicId,
+        sourceTopicId: input.sourceTopicId,
+        sourceTopicVersion: input.sourceTopicVersion,
+        sourceTestId: input.sourceTestId,
+        expectedDestinationRevision: input.expectedDestinationRevision,
+      },
+      outcomeSchema: copyReceiptOutcomeSchema,
+    });
+    return runIdempotentUserOperation(this.prisma, operation, (tx) =>
+      this.copyTopicExerciseWithinTransaction(tx, input, operation),
+    );
+  }
+
+  private async copyTopicExerciseWithinTransaction(
+    tx: Prisma.TransactionClient,
+    input: CopyPublishedTopicExerciseToTopicCommand,
+    operation: UserOperation<CopiedLearningTestToTopic>,
+  ): Promise<CopiedLearningTestToTopic> {
+    const selected = await this.findSelectedTopicExercise(tx, input);
+    await tx.$queryRaw`
+      SELECT "id"
+      FROM "learning_test_lineage"
+      WHERE "id" = ${selected.rootId}
+      FOR UPDATE
+    `;
+    for (const topicId of orderIdsForLocking([input.sourceTopicId, input.destinationTopicId])) {
+      await tx.$queryRaw`
+        SELECT "id"
+        FROM "learning_topics"
+        WHERE "id" = ${topicId}
+        FOR UPDATE
+      `;
+    }
+    const { sourceTopic, destinationRevision } = await this.authorizeTopicExerciseCopy(tx, input);
+    const exercise = await this.loadTopicExercise(tx, input, selected.topicVersionId);
+
+    const replayed = await replayUserOperation(tx, operation);
+    if (replayed !== null) return replayed;
+
+    if (sourceTopic.currentVersionId !== selected.topicVersionId) {
+      throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_SOURCE_VERSION_CONFLICT);
+    }
+    if (destinationRevision !== input.expectedDestinationRevision) {
+      throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
+    }
+
+    const version = exercise.testVersion;
+    const copyContent = cloneLearningTestDraftContent(
+      toLearningTestDraftContentFromPersistence({
+        schemaVersion: version.schemaVersion,
+        title: version.title,
+        description: version.description,
+        groups: version.groups,
+      }),
+      randomUUID,
+    );
+    const savedTopic = await this.appendCopiedExercise(
+      tx,
+      { actorUserId: input.actorUserId, topicId: input.destinationTopicId },
+      version.test,
+      copyContent,
+    );
+    if (version.mediaUses.length > 0) {
+      await tx.learningMediaUse.createMany({
+        data: version.mediaUses.map(({ assetId }) => ({ assetId, testDraftId: savedTopic.copyId })),
+      });
+    }
+
+    return recordUserOperation(tx, operation, {
+      topicId: input.destinationTopicId,
+      testId: savedTopic.copyId,
+      revision: savedTopic.revision,
+    });
+  }
+
+  private async findSelectedTopicExercise(
+    tx: Prisma.TransactionClient,
+    input: CopyPublishedTopicExerciseToTopicCommand,
+  ): Promise<{ readonly topicVersionId: string; readonly rootId: string }> {
+    const topicVersion = await tx.learningTopicVersion.findUnique({
+      where: {
+        topicId_versionNumber: {
+          topicId: input.sourceTopicId,
+          versionNumber: input.sourceTopicVersion,
+        },
+      },
+      select: { id: true },
+    });
+    if (topicVersion === null) throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    const exercise = await tx.learningTopicVersionExercise.findUnique({
+      where: {
+        topicVersionId_testId: { topicVersionId: topicVersion.id, testId: input.sourceTestId },
+      },
+      select: {
+        testVersion: {
+          select: { testId: true, test: { select: { lineage: { select: { rootId: true } } } } },
+        },
+      },
+    });
+    if (exercise?.testVersion.testId !== input.sourceTestId) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
+    return { topicVersionId: topicVersion.id, rootId: exercise.testVersion.test.lineage.rootId };
+  }
+
+  private async authorizeTopicExerciseCopy(
+    tx: Prisma.TransactionClient,
+    input: CopyPublishedTopicExerciseToTopicCommand,
+  ): Promise<{ readonly sourceTopic: CopySourceTopic; readonly destinationRevision: number }> {
+    const [sourceTopic, destinationTopic] = await Promise.all([
+      tx.learningTopic.findUnique({
+        where: { id: input.sourceTopicId },
+        select: { visibility: true, currentVersionId: true, publishedAt: true, deletedAt: true },
+      }),
+      tx.learningTopic.findUnique({
+        where: { id: input.destinationTopicId },
+        select: { ownerUserId: true, deletedAt: true, draft: { select: { revision: true } } },
+      }),
+    ]);
+    if (!isPublishedPublicTopic(sourceTopic)) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
+    if (
+      !isActiveTopicOwnedBy(destinationTopic, input.actorUserId) ||
+      destinationTopic.draft === null
+    ) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
+    const [sourceRestriction, destinationRestriction] = await Promise.all([
+      this.findActiveTopicRestriction(tx, input.sourceTopicId),
+      this.findActiveTopicRestriction(tx, input.destinationTopicId),
+    ]);
+    if (sourceRestriction !== null) throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    if (destinationRestriction !== null) {
+      throw new ForbiddenException(LEARNING_ERRORS.TOPIC_IS_RESTRICTED);
+    }
+    return { sourceTopic, destinationRevision: destinationTopic.draft.revision };
+  }
+
+  private findActiveTopicRestriction(tx: Prisma.TransactionClient, topicId: string) {
+    return tx.learningTopicRestriction.findFirst({
+      where: { topicId, liftedAt: null },
+      select: { caseId: true },
+    });
+  }
+
+  private async loadTopicExercise(
+    tx: Prisma.TransactionClient,
+    input: CopyPublishedTopicExerciseToTopicCommand,
+    topicVersionId: string,
+  ) {
+    const exercise = await tx.learningTopicVersionExercise.findUnique({
+      where: { topicVersionId_testId: { topicVersionId, testId: input.sourceTestId } },
+      select: {
+        testVersion: {
+          select: {
+            testId: true,
+            ...learningTestCopyContentSelect,
+            mediaUses: { select: { assetId: true } },
+            test: {
+              select: { deletedAt: true, lineageId: true, lineage: { select: { rootId: true } } },
+            },
+          },
+        },
+      },
+    });
+    if (!isActiveExerciseOf(exercise, input.sourceTestId)) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
+    const testRestriction = await tx.learningTestRestriction.findFirst({
+      where: { lineageId: exercise.testVersion.test.lineageId, liftedAt: null },
+      select: { caseId: true },
+    });
+    if (testRestriction !== null) throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    return exercise;
   }
 
   private async copyWithinTransaction(
@@ -273,7 +489,7 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
 
   private async appendCopiedExercise(
     tx: Prisma.TransactionClient,
-    input: CopyLearningTestToTopicCommand,
+    input: CopyDestination,
     source: { readonly lineageId: string; readonly lineage: { readonly rootId: string } },
     copyContent: ReturnType<typeof cloneLearningTestDraftContent>,
   ) {

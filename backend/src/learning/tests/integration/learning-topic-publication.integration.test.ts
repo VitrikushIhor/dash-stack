@@ -28,6 +28,7 @@ import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/lear
 import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
 import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/prisma-learning-topic-draft.reader';
 import { PrismaLearningTopicExerciseRemovalRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
+import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/prisma-learning-media.repository';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
 if (!databaseUrl)
@@ -192,6 +193,171 @@ describe('Learning topic publication PostgreSQL', () => {
     });
   });
 
+  it('should_copy_only_an_exercise_in_the_selected_current_publication', async () => {
+    const sourceOwnerUserId = randomUUID();
+    await prisma.user.create({
+      data: { id: sourceOwnerUserId, email: `${sourceOwnerUserId}@example.test` },
+    });
+    const createdSourceTopic = await topicCreation.createOwnedTopic({
+      actorUserId: sourceOwnerUserId,
+    });
+    const savedSourceTopic = await topicDrafts.saveOwnedDraft({
+      topicId: createdSourceTopic.topicId,
+      actorUserId: sourceOwnerUserId,
+      expectedRevision: createdSourceTopic.revision,
+      content: topicContent(),
+    });
+    const sourceTopic = {
+      topicId: createdSourceTopic.topicId,
+      revision: savedSourceTopic.revision,
+    };
+    const sourceExercise = await createIncludedExercise(
+      sourceTopic.topicId,
+      validTestContent(),
+      sourceTopic.revision,
+      sourceOwnerUserId,
+    );
+    await publication.publishOwnedTopic({
+      topicId: sourceTopic.topicId,
+      actorUserId: sourceOwnerUserId,
+      expectedRevision: sourceExercise.topicRevision,
+      claims: createAuthoringClaims(
+        {
+          operationName: 'PUBLISH_TOPIC',
+          topicId: sourceTopic.topicId,
+          revision: sourceExercise.topicRevision,
+        },
+        sourceOwnerUserId,
+      ),
+    });
+    await prisma.learningTopic.update({
+      where: { id: sourceTopic.topicId },
+      data: { visibility: 'PUBLIC' },
+    });
+    const sourceVersion = await prisma.learningTest.findUniqueOrThrow({
+      where: { id: sourceExercise.testId },
+      select: { currentVersionId: true },
+    });
+    if (sourceVersion.currentVersionId === null) {
+      throw new Error('Expected the published exercise to have a current version');
+    }
+    const assetId = randomUUID();
+    await prisma.learningAsset.create({
+      data: {
+        id: assetId,
+        storageKey: `learning/${assetId}`,
+        uploaderUserId: sourceOwnerUserId,
+        mimeType: 'image/png',
+        byteSize: 5n,
+        width: 2,
+        height: 3,
+        state: 'READY',
+        leaseExpiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await prisma.learningMediaUse.create({
+      data: { assetId, testVersionId: sourceVersion.currentVersionId },
+    });
+
+    const destination = await createDraftTopic();
+    const copied = await copy.copyPublishedTopicExerciseIntoOwnedTopic({
+      actorUserId: ownerUserId,
+      destinationTopicId: destination.topicId,
+      sourceTopicId: sourceTopic.topicId,
+      sourceTopicVersion: 1,
+      sourceTestId: sourceExercise.testId,
+      expectedDestinationRevision: destination.revision,
+      operationId: randomUUID(),
+    });
+
+    expect(copied).toMatchObject({ topicId: destination.topicId, revision: 2 });
+    expect(copied.testId).not.toBe(sourceExercise.testId);
+    await expect(
+      prisma.learningTest.findUniqueOrThrow({
+        where: { id: copied.testId },
+        select: {
+          ownerUserId: true,
+          topicId: true,
+          draft: { select: { title: true } },
+        },
+      }),
+    ).resolves.toEqual({
+      ownerUserId,
+      topicId: destination.topicId,
+      draft: { title: 'Future forms' },
+    });
+    await expect(
+      prisma.learningMediaUse.findUnique({
+        where: { assetId_testDraftId: { assetId, testDraftId: copied.testId } },
+        select: { assetId: true, testDraftId: true },
+      }),
+    ).resolves.toEqual({ assetId, testDraftId: copied.testId });
+    await prisma.learningTest.update({
+      where: { id: sourceExercise.testId },
+      data: { deletedAt: new Date() },
+    });
+    await expect(
+      new PrismaLearningMediaRepository(prisma).findReadableOwned({
+        assetId,
+        actorUserId: ownerUserId,
+      }),
+    ).resolves.toMatchObject({ id: assetId, storageKey: `learning/${assetId}` });
+  });
+
+  it('should_reject_copying_from_a_topic_publication_that_is_no_longer_current', async () => {
+    const sourceTopic = await createDraftTopic();
+    const sourceExercise = await createIncludedExercise(sourceTopic.topicId);
+    await publication.publishOwnedTopic({
+      topicId: sourceTopic.topicId,
+      actorUserId: ownerUserId,
+      expectedRevision: sourceExercise.topicRevision,
+      claims: createAuthoringClaims(
+        {
+          operationName: 'PUBLISH_TOPIC',
+          topicId: sourceTopic.topicId,
+          revision: sourceExercise.topicRevision,
+        },
+        ownerUserId,
+      ),
+    });
+    await prisma.learningTopic.update({
+      where: { id: sourceTopic.topicId },
+      data: { visibility: 'PUBLIC' },
+    });
+    const updatedSource = await topicDrafts.saveOwnedDraft({
+      topicId: sourceTopic.topicId,
+      actorUserId: ownerUserId,
+      expectedRevision: sourceExercise.topicRevision,
+      content: { ...topicContent(), title: 'Updated topic' },
+    });
+    await publication.publishOwnedTopic({
+      topicId: sourceTopic.topicId,
+      actorUserId: ownerUserId,
+      expectedRevision: updatedSource.revision,
+      claims: createAuthoringClaims(
+        {
+          operationName: 'PUBLISH_TOPIC',
+          topicId: sourceTopic.topicId,
+          revision: updatedSource.revision,
+        },
+        ownerUserId,
+      ),
+    });
+
+    const destination = await createDraftTopic();
+    await expect(
+      copy.copyPublishedTopicExerciseIntoOwnedTopic({
+        actorUserId: ownerUserId,
+        destinationTopicId: destination.topicId,
+        sourceTopicId: sourceTopic.topicId,
+        sourceTopicVersion: 1,
+        sourceTestId: sourceExercise.testId,
+        expectedDestinationRevision: destination.revision,
+        operationId: randomUUID(),
+      }),
+    ).rejects.toThrow(LEARNING_ERRORS.LEARNING_TOPIC_SOURCE_VERSION_CONFLICT);
+  });
+
   it('should_redact_restricted_exercise_titles_from_topic_draft_metadata', async () => {
     const topic = await createDraftTopic();
     const included = await createIncludedExercise(topic.topicId);
@@ -267,16 +433,17 @@ describe('Learning topic publication PostgreSQL', () => {
     topicId: string,
     content: LearningTestDraftContent = validTestContent(),
     expectedTopicRevision = 1,
+    exerciseOwnerUserId = ownerUserId,
   ): Promise<{ testId: string; topicRevision: number }> {
-    const source = await testCreation.createOwnedTest({ actorUserId: ownerUserId });
+    const source = await testCreation.createOwnedTest({ actorUserId: exerciseOwnerUserId });
     await testDrafts.saveOwnedDraft({
       testId: source.testId,
-      actorUserId: ownerUserId,
+      actorUserId: exerciseOwnerUserId,
       expectedRevision: source.revision,
       content,
     });
     const copied = await copy.copyIntoOwnedTopic({
-      actorUserId: ownerUserId,
+      actorUserId: exerciseOwnerUserId,
       topicId,
       sourceTestId: source.testId,
       sourceSnapshot: 'DRAFT',
