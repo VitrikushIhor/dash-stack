@@ -25,7 +25,16 @@ import { OpenLearningTestUseCase } from '../../application/use-cases/open-learni
 import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
 import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
+import { MS_PER_HOUR } from '../../domain/time-units';
+import { LEARNING_OPENING_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
+
+const GUEST_RESULT_LIFETIME_MS = 24 * MS_PER_HOUR;
+
+function expiredWindow(lifetimeMs: number): { readonly startedAt: Date; readonly expiresAt: Date } {
+  const expiresAt = Date.now() - MS_PER_HOUR;
+  return { startedAt: new Date(expiresAt - lifetimeMs), expiresAt: new Date(expiresAt) };
+}
 
 const databaseUrl = requireLearningTestDatabaseUrl('Submission');
 
@@ -619,11 +628,12 @@ describe('Learning test submission PostgreSQL', () => {
 
   it('should_reject_submission_after_opening_expiry_without_creating_an_attempt', async () => {
     const opened = await openGuest();
+    const expired = expiredWindow(LEARNING_OPENING_LIFETIME_MS);
     await prisma.learningOpening.update({
       where: { id: opened.openingId },
       data: {
-        createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
-        expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+        createdAt: expired.startedAt,
+        expiresAt: expired.expiresAt,
       },
     });
     const ticket = issuer.execute({ openingId: opened.openingId, answers }).ticket;
@@ -649,11 +659,12 @@ describe('Learning test submission PostgreSQL', () => {
       ticket,
     };
     const submitted = await submitter.execute(input);
+    const expired = expiredWindow(GUEST_RESULT_LIFETIME_MS);
     await prisma.learningAttempt.update({
       where: { id: submitted.attemptId },
       data: {
-        submittedAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
-        expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+        submittedAt: expired.startedAt,
+        expiresAt: expired.expiresAt,
       },
     });
 
