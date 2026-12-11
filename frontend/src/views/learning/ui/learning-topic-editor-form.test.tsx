@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LearningApiError } from '../api/learning-api'
+import { learningMediaApi } from '../api/learning-media-api'
 import { topicAuthoringApi } from '../api/topic-authoring-api'
 import type { LearningTopicDraft } from '../model/learning-topic-content.schema'
 import { LearningTopicEditorForm } from './learning-topic-editor-form'
@@ -117,6 +118,64 @@ describe('LearningTopicEditorForm', () => {
       ['topic-1', 5, 'topic-ticket'],
       ['topic-1', 5, 'topic-ticket'],
     ])
+  })
+
+  it('should_disable_save_and_publish_while_a_material_image_is_uploading', async () => {
+    vi.spyOn(topicAuthoringApi, 'saveDraft').mockResolvedValue({
+      topicId: 'topic-1',
+      revision: 5,
+    })
+    let completeUpload:
+      | ((media: {
+          id: string
+          mimeType: 'image/png'
+          byteSize: number
+          width: number
+          height: number
+        }) => void)
+      | undefined
+    vi.spyOn(learningMediaApi, 'upload').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          completeUpload = resolve
+        })
+    )
+    renderEditor()
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Updated topic' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument())
+    expect(
+      screen.getByRole('button', { name: 'Publish saved version' })
+    ).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText('Add image file input'), {
+      target: {
+        files: [new File(['image'], 'chart.png', { type: 'image/png' })],
+      },
+    })
+    expect(await screen.findAllByText('Uploading image…')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Publish saved version' })
+    ).toBeDisabled()
+
+    if (!completeUpload) throw new Error('The upload request did not start')
+    const finishUpload = completeUpload
+    await act(async () => {
+      finishUpload({
+        id: 'bdf105e9-c77b-45e8-94f9-bd3d50964511',
+        mimeType: 'image/png',
+        byteSize: 5,
+        width: 2,
+        height: 3,
+      })
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled()
+    )
   })
 
   it('should_retry_the_same_copy_after_an_authorization_failure_and_preserve_unsaved_materials', async () => {
@@ -536,9 +595,7 @@ describe('LearningTopicEditorForm', () => {
     const title = await screen.findByRole('textbox', { name: 'Title' })
     await waitFor(() => expect(loadLatest).toHaveBeenCalledOnce())
     expect(title).toBeDisabled()
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Loading latest draft…'
-    )
+    expect(screen.getByText('Loading latest draft…')).toBeInTheDocument()
 
     await act(async () => resolveLatest?.(draft))
     expect(title).toHaveValue('Initial topic')
