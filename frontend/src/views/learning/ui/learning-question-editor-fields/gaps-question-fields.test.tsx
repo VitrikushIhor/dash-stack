@@ -17,6 +17,7 @@ import {
   QUESTION_KIND,
 } from '../../model/learning-question-constants'
 import { GapsQuestionFields } from './gaps-question-fields'
+import { applyBoldToLeadingText } from './label-editor-test-utils'
 
 describe('GapsQuestionFields', () => {
   it('should_apply_formatting_to_selected_select_gap_option_text', () => {
@@ -24,24 +25,7 @@ describe('GapsQuestionFields', () => {
     const onChange =
       vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
     render(<GapsQuestionFields question={question} onChange={onChange} />)
-    const editor = screen.getByRole('textbox', {
-      name: 'Option 1 for gap 1',
-    })
-    const textNode = editor.firstChild
-    if (!textNode) throw new Error('Expected an editable gap option')
-
-    const range = document.createRange()
-    range.setStart(textNode, 0)
-    range.setEnd(textNode, 4)
-    const selection = window.getSelection()
-    if (!selection) throw new Error('Expected a browser text selection')
-    selection.removeAllRanges()
-    selection.addRange(range)
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Bold selected text in option 1 for gap 1',
-      })
-    )
+    applyBoldToLeadingText('Option 1 for gap 1', 'will')
 
     const update = onChange.mock.calls[0]?.[0]
     if (!update) throw new Error('Expected the formatted gap option update')

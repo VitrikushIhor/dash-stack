@@ -6,6 +6,7 @@ import {
   documentFromText,
 } from '../../model/learning-content'
 import { INLINE_MARK } from '../../model/learning-question-constants'
+import { applyBoldToLeadingText } from './label-editor-test-utils'
 import { MatchingQuestionFields } from './matching-question-fields'
 import { parseLearningLabelEditor } from './parse-learning-label-editor'
 
@@ -121,23 +122,7 @@ describe('MatchingQuestionFields', () => {
     const onChange =
       vi.fn<(update: (value: LearningQuestion) => LearningQuestion) => void>()
     render(<MatchingQuestionFields question={question} onChange={onChange} />)
-    const editor = screen.getByRole('textbox', { name: 'Left item 1' })
-    const textNode = editor.firstChild
-    if (!textNode) throw new Error('Expected an editable matching label')
-
-    const range = document.createRange()
-    range.setStart(textNode, 0)
-    range.setEnd(textNode, 3)
-    const selection = window.getSelection()
-    if (!selection) throw new Error('Expected a browser text selection')
-    selection.removeAllRanges()
-    selection.addRange(range)
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Bold selected text in left item 1',
-      })
-    )
+    applyBoldToLeadingText('Left item 1', 'cat')
 
     const update = onChange.mock.calls[0]?.[0]
     if (!update) throw new Error('Expected the formatted label update')

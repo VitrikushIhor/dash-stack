@@ -10,6 +10,7 @@ import {
   INLINE_MARK,
   QUESTION_KIND,
 } from '../../model/learning-question-constants'
+import { applyBoldToLeadingText } from './label-editor-test-utils'
 import { MultipleChoiceQuestionFields } from './multiple-choice-question-fields'
 
 describe('MultipleChoiceQuestionFields', () => {
@@ -35,20 +36,7 @@ describe('MultipleChoiceQuestionFields', () => {
         onChange={onChange}
       />
     )
-    const editor = screen.getByRole('textbox', { name: 'Option 1' })
-    const textNode = editor.firstChild
-    if (!textNode) throw new Error('Expected an editable option label')
-
-    const range = document.createRange()
-    range.setStart(textNode, 0)
-    range.setEnd(textNode, 3)
-    const selection = window.getSelection()
-    if (!selection) throw new Error('Expected a browser text selection')
-    selection.removeAllRanges()
-    selection.addRange(range)
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Bold selected text in option 1' })
-    )
+    applyBoldToLeadingText('Option 1', 'cat')
 
     const update = onChange.mock.calls[0]?.[0]
     if (!update) throw new Error('Expected the formatted option update')
