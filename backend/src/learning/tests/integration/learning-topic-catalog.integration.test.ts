@@ -7,6 +7,11 @@ import {
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import type { LearningTopicCatalogSearch } from '../../application/ports/learning-topic-catalog.reader.port';
 import { PrismaLearningTopicCatalogReader } from '../../infrastructure/persistence/prisma-learning-topic-catalog.reader';
+import {
+  LEARNING_TOPIC_CATALOG_LEVEL_FILTER,
+  LEARNING_TOPIC_CATALOG_SORT,
+} from '../../domain/topics/learning-topic-catalog-search';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Topic catalog');
 
@@ -49,7 +54,7 @@ describe('Learning topic catalog PostgreSQL', () => {
       data: {
         id: topicId,
         ownerUserId,
-        visibility: input.visibility ?? 'PUBLIC',
+        visibility: input.visibility ?? LEARNING_TEST_VISIBILITY.PUBLIC,
         publishedAt:
           input.publishedAt === undefined
             ? new Date('2026-12-01T00:00:00.000Z')
@@ -93,7 +98,7 @@ describe('Learning topic catalog PostgreSQL', () => {
     return {
       search: '',
       englishLevel: null,
-      sort: 'NEWEST',
+      sort: LEARNING_TOPIC_CATALOG_SORT.NEWEST,
       page: 1,
       pageSize: 20,
       ...overrides,
@@ -154,23 +159,40 @@ describe('Learning topic catalog PostgreSQL', () => {
     const betaId = await createTopic({
       topicId: 'catalog-sort-beta',
       title: 'sort-case Beta',
-      englishLevel: 'B1',
+      englishLevel: LEARNING_TOPIC_CATALOG_LEVEL_FILTER.B1,
       publishedAt: new Date('2026-12-01T00:00:00.000Z'),
       pageOpenCount: 30n,
     });
 
     const firstPage = await reader.searchTopics(
-      query({ search: 'sort-case-', englishLevel: 'NONE', sort: 'TITLE', pageSize: 1 }),
+      query({
+        search: 'sort-case-',
+        englishLevel: LEARNING_TOPIC_CATALOG_LEVEL_FILTER.NONE,
+        sort: LEARNING_TOPIC_CATALOG_SORT.TITLE,
+        pageSize: 1,
+      }),
     );
     const secondPage = await reader.searchTopics(
-      query({ search: 'sort-case-', englishLevel: 'NONE', sort: 'TITLE', page: 2, pageSize: 1 }),
+      query({
+        search: 'sort-case-',
+        englishLevel: LEARNING_TOPIC_CATALOG_LEVEL_FILTER.NONE,
+        sort: LEARNING_TOPIC_CATALOG_SORT.TITLE,
+        page: 2,
+        pageSize: 1,
+      }),
     );
     const beyondLastPage = await reader.searchTopics(
-      query({ search: 'sort-case-', englishLevel: 'NONE', sort: 'TITLE', page: 3, pageSize: 1 }),
+      query({
+        search: 'sort-case-',
+        englishLevel: LEARNING_TOPIC_CATALOG_LEVEL_FILTER.NONE,
+        sort: LEARNING_TOPIC_CATALOG_SORT.TITLE,
+        page: 3,
+        pageSize: 1,
+      }),
     );
     const newest = await reader.searchTopics(query({ search: 'sort-case-' }));
     const mostViewed = await reader.searchTopics(
-      query({ search: 'sort-case-', sort: 'MOST_VIEWED' }),
+      query({ search: 'sort-case-', sort: LEARNING_TOPIC_CATALOG_SORT.MOST_VIEWED }),
     );
 
     expect(firstPage).toMatchObject({ totalCount: 2, page: 1, pageSize: 1 });

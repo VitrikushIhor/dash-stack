@@ -21,6 +21,7 @@ describe('GetLearningTestDraftUseCase', () => {
       testId: 'test-1',
       revision: 3,
       accessRevision: 0,
+      topicId: null,
       content: {
         schemaVersion: 1,
         title: 'Future forms',

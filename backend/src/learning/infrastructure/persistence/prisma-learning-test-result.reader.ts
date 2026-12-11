@@ -13,12 +13,11 @@ import type {
 } from '../../application/ports/learning-test-result-reader.port';
 import type { SubmittedLearningTestSnapshot } from '../../application/ports/learning-test-submission.repository.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { canOpenLearningTest } from '../../domain/policies/learning-test-opening.policy';
 import { parseStoredLearningAttemptEvaluation } from './mappers/learning-attempt.persistence-mapper';
 import { toPublishedLearningTestVersionFromPersistence } from './mappers/learning-test-content.persistence-mapper';
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
 import { parseStoredLearningTestPlayerContent } from './mappers/learning-player-content.persistence-mapper';
-import { getCurrentTopicExerciseAccess } from './learning-topic-exercise-access.persistence';
+import { canAccessOpenedTest } from './learning-topic-exercise-access.persistence';
 
 @Injectable()
 export class PrismaLearningTestResultReader implements LearningTestResultReaderPort {
@@ -89,11 +88,7 @@ export class PrismaLearningTestResultReader implements LearningTestResultReaderP
         } else {
           throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
         }
-        const accessAllowed =
-          attempt.test.topicId === null
-            ? canOpenLearningTest(attempt.test, command.actorUserId)
-            : (await getCurrentTopicExerciseAccess(tx, attempt.test, command.actorUserId)).allowed;
-        if (!accessAllowed) {
+        if (!(await canAccessOpenedTest(tx, attempt.test, command.actorUserId))) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
         }
         const restriction = await tx.learningTestRestriction.findFirst({

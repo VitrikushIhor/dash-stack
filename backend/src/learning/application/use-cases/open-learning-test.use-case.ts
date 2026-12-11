@@ -1,5 +1,6 @@
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { isValidLearningId } from '../validation/learning-command-fields';
 import { toLearningTestPlayer } from '../projections/to-learning-test-player';
 import type { OpenedLearningTest } from '../dto/opened-learning-test';
 import type { OpenLearningTestCommand } from '../commands/open-learning-test.command';
@@ -14,6 +15,13 @@ export type OpenLearningTestInput = {
   readonly excludeFromViewCount: boolean;
 };
 
+function validateTopicId(topicId: string): void {
+  if (!topicId) throw new BadRequestException(LEARNING_ERRORS.TOPIC_ID_IS_REQUIRED);
+  if (!isValidLearningId(topicId)) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_TOPIC_ID);
+  }
+}
+
 export class OpenLearningTestUseCase {
   constructor(
     private readonly ticketPort: LearningOperationTicketPort,
@@ -24,19 +32,14 @@ export class OpenLearningTestUseCase {
     if (!input.testId) {
       throw new BadRequestException(LEARNING_ERRORS.TEST_ID_IS_REQUIRED);
     }
-    if (input.testId.length > 256) {
+    if (!isValidLearningId(input.testId)) {
       throw new BadRequestException(LEARNING_ERRORS.INVALID_TEST_ID);
     }
     if (!input.ticket) {
       throw new BadRequestException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
     }
 
-    if (input.topicId !== undefined && !input.topicId) {
-      throw new BadRequestException(LEARNING_ERRORS.TOPIC_ID_IS_REQUIRED);
-    }
-    if (input.topicId !== undefined && input.topicId.length > 256) {
-      throw new BadRequestException(LEARNING_ERRORS.INVALID_TOPIC_ID);
-    }
+    if (input.topicId !== undefined) validateTopicId(input.topicId);
     const ticketOptions = { allowExpiredForReceiptReplay: true } as const;
     const claims =
       input.topicId === undefined

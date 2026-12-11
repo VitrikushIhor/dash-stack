@@ -140,8 +140,18 @@ describe('Learning test draft reader PostgreSQL', () => {
       accessRevision: 0,
       testId,
       revision: 1,
+      topicId: null,
       content: content(),
     });
+  });
+
+  it('should_return_topic_membership_for_an_embedded_test_draft', async () => {
+    const topicId = await attachTopic();
+    await saveDraft();
+
+    const result = await reader.getOwnedDraft({ testId, actorUserId: ownerId });
+
+    expect(result.topicId).toBe(topicId);
   });
 
   it('should_hide_another_owners_draft', async () => {

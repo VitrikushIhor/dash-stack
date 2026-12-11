@@ -5,6 +5,7 @@ import { PrismaService } from 'nestjs-prisma';
 import {
   ConflictException,
   ForbiddenException,
+  InternalErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@common/exceptions/domain.exception';
@@ -17,8 +18,8 @@ import type { LearningOperationTicketPort } from '../../application/ports/learni
 import { evaluateLearningTest } from '../../application/evaluation/evaluate-learning-test';
 import { toLearningTestPlayer } from '../../application/projections/to-learning-test-player';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import {
-  canOpenLearningTest,
   isLearningOpeningExpired,
   isLearningOperationReceiptExpired,
   LEARNING_OPERATION_RECEIPT_LIFETIME_MS,
@@ -31,7 +32,7 @@ import {
 } from './mappers/learning-attempt.persistence-mapper';
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
 import { parseStoredLearningTestPlayerContent } from './mappers/learning-player-content.persistence-mapper';
-import { getCurrentTopicExerciseAccess } from './learning-topic-exercise-access.persistence';
+import { canAccessOpenedTest } from './learning-topic-exercise-access.persistence';
 
 const AUTHENTICATED_RESULT_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
 const GUEST_RESULT_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -106,11 +107,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
         ) {
           throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
         }
-        const accessAllowed =
-          opening.test.topicId === null
-            ? canOpenLearningTest(opening.test, command.actorUserId)
-            : (await getCurrentTopicExerciseAccess(tx, opening.test, command.actorUserId)).allowed;
-        if (!accessAllowed) {
+        if (!(await canAccessOpenedTest(tx, opening.test, command.actorUserId))) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
         }
         const restriction = await tx.learningTestRestriction.findFirst({
@@ -197,36 +194,40 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
               : { guestResultSecretHash: this.tickets.hashCapability(resultCapability) }),
             answers: command.answers.map((answer) => {
               switch (answer.kind) {
-                case 'SINGLE_CHOICE':
+                case QUESTION_TYPE.SINGLE_CHOICE:
                   return {
                     questionId: answer.questionId,
                     kind: answer.kind,
                     selectedOptionId: answer.selectedOptionId,
                   };
-                case 'MULTIPLE_CHOICE':
+                case QUESTION_TYPE.MULTIPLE_CHOICE:
                   return {
                     questionId: answer.questionId,
                     kind: answer.kind,
                     selectedOptionIds: answer.selectedOptionIds,
                   };
-                case 'TEXT':
+                case QUESTION_TYPE.TEXT:
                   return {
                     questionId: answer.questionId,
                     kind: answer.kind,
                     text: answer.text,
                   };
-                case 'GAPS':
+                case QUESTION_TYPE.GAPS:
                   return {
                     questionId: answer.questionId,
                     kind: answer.kind,
                     gaps: answer.gaps,
                   };
-                case 'MATCHING':
+                case QUESTION_TYPE.MATCHING:
                   return {
                     questionId: answer.questionId,
                     kind: answer.kind,
                     pairs: answer.pairs,
                   };
+                default: {
+                  const _unsupported: never = answer;
+                  throw new InternalErrorException(LEARNING_ERRORS.INVALID_ANSWER);
+                }
               }
             }),
             presentation: toPrismaJson(

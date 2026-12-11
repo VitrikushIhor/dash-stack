@@ -21,8 +21,8 @@ import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-co
 import type { PublishedLearningTopic } from '../../application/ports/learning-topic-publication.repository.port';
 import type { IssuedLearningOperationTicket } from '../../application/ports/learning-operation-ticket.port';
 import type { ChangedLearningTopicVisibility } from '../../application/ports/learning-topic-visibility.repository.port';
+import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import type { OpenedLearningTopic } from '../../application/dto/opened-learning-topic';
-import { type LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
 import {
@@ -33,6 +33,10 @@ import type {
   LearningTopicCatalogItem,
   LearningTopicCatalogPage,
 } from '../../application/ports/learning-topic-catalog.reader.port';
+import {
+  LEARNING_TOPIC_CATALOG_LEVEL_FILTER,
+  LEARNING_TOPIC_CATALOG_SORT,
+} from '../../domain/topics/learning-topic-catalog-search';
 
 @ObjectType('LearningTopicAuthoringTicket')
 export class LearningTopicAuthoringTicketGraphqlDto implements IssuedLearningOperationTicket {
@@ -94,8 +98,7 @@ export class OpenedLearningTopicGraphqlDto implements OpenedLearningTopic {
   content!: OpenedLearningTopic['content'];
 }
 
-export const LearningTestCopySnapshotGraphqlEnum = LEARNING_TEST_COPY_SNAPSHOT;
-registerEnumType(LearningTestCopySnapshotGraphqlEnum, { name: 'LearningTestCopySnapshot' });
+registerEnumType(LEARNING_TEST_COPY_SNAPSHOT, { name: 'LearningTestCopySnapshot' });
 registerEnumType(LEARNING_TOPIC_DRAFT_EXERCISE_STATUS, {
   name: 'LearningTopicDraftExerciseStatus',
 });
@@ -106,25 +109,10 @@ registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT, {
   name: 'LearningTopicExerciseRemovalResult',
 });
 
-export const LearningTopicCatalogEnglishLevelFilterGraphqlEnum = {
-  A1: 'A1',
-  A2: 'A2',
-  B1: 'B1',
-  B2: 'B2',
-  C1: 'C1',
-  C2: 'C2',
-  NONE: 'NONE',
-} as const;
-registerEnumType(LearningTopicCatalogEnglishLevelFilterGraphqlEnum, {
+registerEnumType(LEARNING_TOPIC_CATALOG_LEVEL_FILTER, {
   name: 'LearningTopicCatalogEnglishLevelFilter',
 });
-
-export const LearningTopicCatalogSortGraphqlEnum = {
-  NEWEST: 'NEWEST',
-  MOST_VIEWED: 'MOST_VIEWED',
-  TITLE: 'TITLE',
-} as const;
-registerEnumType(LearningTopicCatalogSortGraphqlEnum, { name: 'LearningTopicCatalogSort' });
+registerEnumType(LEARNING_TOPIC_CATALOG_SORT, { name: 'LearningTopicCatalogSort' });
 
 @ObjectType('LearningTopicCatalogItem')
 export class LearningTopicCatalogItemGraphqlDto implements LearningTopicCatalogItem {
@@ -215,7 +203,7 @@ export class LearningTopicDraftExerciseGraphqlDto implements LearningTopicDraftE
   @Field(() => ID)
   testId!: string;
 
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   title!: string | null;
 
   @Field(() => Int, { nullable: true })
