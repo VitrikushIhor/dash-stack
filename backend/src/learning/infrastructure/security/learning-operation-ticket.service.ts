@@ -38,6 +38,15 @@ type ResourceOpening = {
   readonly payload: Record<string, string>;
 };
 
+// An exercise opening is bound to the test and to the topic it is opened from.
+function topicExerciseOpening(topicId: string, testId: string): ResourceOpening {
+  return {
+    operationName: LEARNING_OPERATION_NAME.OPEN_TOPIC_EXERCISE,
+    resourceId: testId,
+    payload: { topicId, testId },
+  };
+}
+
 function openingPayloadHash(opening: ResourceOpening): string {
   return createHash('sha256')
     .update(JSON.stringify({ operationName: opening.operationName, ...opening.payload }))
@@ -126,6 +135,32 @@ export class LearningOperationTicketService
         resourceId: topicId,
         payload: { topicId },
       },
+      actorUserId,
+      now,
+      options,
+    );
+  }
+
+  issueTopicExerciseOpeningTicket(
+    topicId: string,
+    testId: string,
+    actorUserId?: string,
+    now = Date.now(),
+  ): IssuedLearningOperationTicket {
+    return this.issueResourceOpeningTicket(topicExerciseOpening(topicId, testId), actorUserId, now);
+  }
+
+  verifyTopicExerciseOpeningTicket(
+    ticket: string,
+    topicId: string,
+    testId: string,
+    actorUserId?: string,
+    now = Date.now(),
+    options: LearningOperationTicketVerificationOptions = {},
+  ): LearningOperationTicketClaims {
+    return this.verifyResourceOpeningTicket(
+      ticket,
+      topicExerciseOpening(topicId, testId),
       actorUserId,
       now,
       options,

@@ -131,6 +131,44 @@ describe('LearningOperationTicketService', () => {
       service.verifyTopicOpeningTicket(issued.ticket, 'topic-1', 'user-2', now + 1),
     ).toThrow(UnauthorizedException);
   });
+
+  it('should_bind_topic_exercise_opening_tickets_to_topic_test_and_principal', () => {
+    const service = createTestTicketService();
+    const issued = service.issueTopicExerciseOpeningTicket('topic-1', 'test-1', 'user-1', now);
+
+    expect(
+      service.verifyTopicExerciseOpeningTicket(
+        issued.ticket,
+        'topic-1',
+        'test-1',
+        'user-1',
+        now + 1,
+      ),
+    ).toMatchObject({
+      principalKind: 'USER',
+      principalId: 'user-1',
+      operationName: 'OPEN_TOPIC_EXERCISE',
+      resourceId: 'test-1',
+    });
+    expect(() =>
+      service.verifyTopicExerciseOpeningTicket(
+        issued.ticket,
+        'topic-2',
+        'test-1',
+        'user-1',
+        now + 1,
+      ),
+    ).toThrow(ConflictException);
+    expect(() =>
+      service.verifyTopicExerciseOpeningTicket(
+        issued.ticket,
+        'topic-1',
+        'test-2',
+        'user-1',
+        now + 1,
+      ),
+    ).toThrow(UnauthorizedException);
+  });
   it('should_bind_publication_tickets_to_actor_resource_operation_and_revision', () => {
     const service = createTestTicketService();
     const operation = { operationName: 'PUBLISH_TEST', testId: 'test-1', revision: 3 } as const;

@@ -50,6 +50,7 @@ import { SearchLearningTestCopySourcesUseCase } from '../../application/use-case
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
 import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learning-topic.use-case';
+import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -116,6 +117,9 @@ describe('Learning GraphQL operations', () => {
     IssueLearningTopicOpeningTicketUseCase['execute']
   > = jest.fn();
   const openTopicExecute: jest.MockedFunction<OpenLearningTopicUseCase['execute']> = jest.fn();
+  const issueTopicExerciseOpeningTicketExecute: jest.MockedFunction<
+    IssueLearningTopicExerciseOpeningTicketUseCase['execute']
+  > = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -201,6 +205,10 @@ describe('Learning GraphQL operations', () => {
           useValue: { execute: issueTopicOpeningTicketExecute },
         },
         { provide: OpenLearningTopicUseCase, useValue: { execute: openTopicExecute } },
+        {
+          provide: IssueLearningTopicExerciseOpeningTicketUseCase,
+          useValue: { execute: issueTopicExerciseOpeningTicketExecute },
+        },
       ],
     }).compile();
 
@@ -823,6 +831,58 @@ describe('Learning GraphQL operations', () => {
     expect(issueTopicOpeningTicketExecute).toHaveBeenCalledWith({
       topicId: 'topic-public',
       actorUserId: undefined,
+    });
+  });
+
+  it('should_issue_a_topic_exercise_ticket_for_a_guest', async () => {
+    issueTopicExerciseOpeningTicketExecute.mockReturnValue({
+      ticket: 'topic-exercise-ticket',
+      admissionDeadline: 1_800_000_000_000,
+    });
+
+    const response = await execute(
+      'mutation { issueLearningTopicExerciseOpeningTicket(topicId: "topic-public", testId: "exercise-1") { ticket admissionDeadline } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        issueLearningTopicExerciseOpeningTicket: {
+          ticket: 'topic-exercise-ticket',
+          admissionDeadline: 1_800_000_000_000,
+        },
+      },
+    });
+    expect(issueTopicExerciseOpeningTicketExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      testId: 'exercise-1',
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_open_a_topic_exercise_with_its_topic_bound_ticket', async () => {
+    openTestExecute.mockResolvedValue({
+      openingId: 'topic-exercise-opening',
+      openingCapability: 'guest-opening-secret',
+      expiresAt: new Date('2026-12-06T10:00:00.000Z'),
+      content: { schemaVersion: 1, title: 'Exercise', description: '', groups: [] },
+    });
+
+    const response = await execute(
+      'mutation { openLearningTopicExercise(topicId: "topic-public", testId: "exercise-1", ticket: "topic-exercise-ticket") { openingId openingCapability expiresAt content } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(openTestExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      testId: 'exercise-1',
+      ticket: 'topic-exercise-ticket',
+      actorUserId: undefined,
+      excludeFromViewCount: false,
     });
   });
 

@@ -127,6 +127,11 @@ enum LearningTopicDraftExerciseStatus {
   RESTRICTED
 }
 
+type LearningTopicExerciseOpeningTicket {
+  admissionDeadline: Float!
+  ticket: String!
+}
+
 enum LearningTopicExerciseRemovalChoice {
   DELETE
   KEEP_PRIVATE
@@ -188,6 +193,10 @@ type Mutation {
     testId: ID!
     visibility: LearningTestVisibility!
   ): LearningTestAuthoringTicket!
+  issueLearningTopicExerciseOpeningTicket(
+    testId: ID!
+    topicId: ID!
+  ): LearningTopicExerciseOpeningTicket!
   issueLearningTopicOpeningTicket(topicId: ID!): LearningTopicOpeningTicket!
   issueLearningTopicPublicationTicket(
     expectedRevision: Int!
@@ -201,6 +210,7 @@ type Mutation {
   learningTestResult(attemptId: ID!, resultCapability: String): SubmittedLearningTest!
   openLearningTest(testId: ID!, ticket: String!): OpenedLearningTest!
   openLearningTopic(ticket: String!, topicId: ID!): OpenedLearningTopic!
+  openLearningTopicExercise(testId: ID!, ticket: String!, topicId: ID!): OpenedLearningTest!
   publishLearningTest(expectedRevision: Int!, testId: ID!, ticket: String!): PublishedLearningTest!
   publishLearningTopic(
     expectedRevision: Int!

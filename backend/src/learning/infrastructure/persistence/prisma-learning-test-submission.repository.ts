@@ -20,7 +20,6 @@ import { toLearningTestPlayer } from '../../application/projections/to-learning-
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import {
-  canOpenLearningTest,
   isLearningOpeningExpired,
   isLearningOperationReceiptExpired,
   LEARNING_OPERATION_RECEIPT_LIFETIME_MS,
@@ -33,6 +32,7 @@ import {
 } from './mappers/learning-attempt.persistence-mapper';
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
 import { parseStoredLearningTestPlayerContent } from './mappers/learning-player-content.persistence-mapper';
+import { canAccessOpenedTest } from './learning-topic-exercise-access.persistence';
 
 const AUTHENTICATED_RESULT_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
 const GUEST_RESULT_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -82,6 +82,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
             testVersion: { select: learningTestOpeningVersionSelect },
             test: {
               select: {
+                id: true,
                 ownerUserId: true,
                 lineageId: true,
                 visibility: true,
@@ -106,7 +107,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
         ) {
           throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
         }
-        if (!canOpenLearningTest(opening.test, command.actorUserId)) {
+        if (!(await canAccessOpenedTest(tx, opening.test, command.actorUserId))) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
         }
         const restriction = await tx.learningTestRestriction.findFirst({
