@@ -37,6 +37,7 @@ import { LearningTopicResolver } from '../../presentation/graphql/learning-topic
 import { CreateLearningTopicUseCase } from '../../application/use-cases/create-learning-topic.use-case';
 import { GetLearningTopicDraftUseCase } from '../../application/use-cases/get-learning-topic-draft.use-case';
 import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-learning-topic-draft.use-case';
+import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -82,6 +83,8 @@ describe('Learning GraphQL operations', () => {
   const getTopicDraftExecute: jest.MockedFunction<GetLearningTopicDraftUseCase['execute']> =
     jest.fn();
   const saveTopicDraftExecute: jest.MockedFunction<SaveLearningTopicDraftUseCase['execute']> =
+    jest.fn();
+  const copyTestToTopicExecute: jest.MockedFunction<CopyLearningTestToTopicUseCase['execute']> =
     jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningTestAuthoringTicketUseCase['execute']
@@ -142,6 +145,10 @@ describe('Learning GraphQL operations', () => {
         { provide: CreateLearningTopicUseCase, useValue: { execute: createTopicExecute } },
         { provide: GetLearningTopicDraftUseCase, useValue: { execute: getTopicDraftExecute } },
         { provide: SaveLearningTopicDraftUseCase, useValue: { execute: saveTopicDraftExecute } },
+        {
+          provide: CopyLearningTestToTopicUseCase,
+          useValue: { execute: copyTestToTopicExecute },
+        },
       ],
     }).compile();
 
@@ -411,6 +418,59 @@ describe('Learning GraphQL operations', () => {
       expectedRevision: 3,
       content,
     });
+  });
+
+  it('should_copy_a_test_snapshot_to_the_authenticated_user_topic', async () => {
+    copyTestToTopicExecute.mockResolvedValue({
+      topicId: 'topic-5',
+      testId: 'copy-5',
+      revision: 6,
+    });
+    const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
+    const response = await execute(
+      'mutation CopyTest($topicId: ID!, $sourceTestId: ID!, $sourceSnapshot: LearningTestCopySnapshot!, $expectedSourceRevision: Int!, $expectedTopicRevision: Int!, $operationId: String!) { copyLearningTestToTopic(topicId: $topicId, sourceTestId: $sourceTestId, sourceSnapshot: $sourceSnapshot, expectedSourceRevision: $expectedSourceRevision, expectedTopicRevision: $expectedTopicRevision, operationId: $operationId) { topicId testId revision } }',
+      {
+        topicId: 'topic-5',
+        sourceTestId: 'test-5',
+        sourceSnapshot: 'PUBLISHED',
+        expectedSourceRevision: 2,
+        expectedTopicRevision: 5,
+        operationId,
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: { copyLearningTestToTopic: { topicId: 'topic-5', testId: 'copy-5', revision: 6 } },
+    });
+    expect(copyTestToTopicExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      topicId: 'topic-5',
+      sourceTestId: 'test-5',
+      sourceSnapshot: 'PUBLISHED',
+      expectedSourceRevision: 2,
+      expectedTopicRevision: 5,
+      operationId,
+    });
+  });
+
+  it('should_require_authentication_to_copy_a_test_into_a_topic', async () => {
+    const response = await execute(
+      'mutation CopyTest($topicId: ID!, $sourceTestId: ID!, $sourceSnapshot: LearningTestCopySnapshot!, $expectedSourceRevision: Int!, $expectedTopicRevision: Int!, $operationId: String!) { copyLearningTestToTopic(topicId: $topicId, sourceTestId: $sourceTestId, sourceSnapshot: $sourceSnapshot, expectedSourceRevision: $expectedSourceRevision, expectedTopicRevision: $expectedTopicRevision, operationId: $operationId) { topicId testId revision } }',
+      {
+        topicId: 'topic-6',
+        sourceTestId: 'test-6',
+        sourceSnapshot: 'DRAFT',
+        expectedSourceRevision: 0,
+        expectedTopicRevision: 0,
+        operationId: '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7',
+      },
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toMatchObject({ errors: [{ extensions: { code: 'UNAUTHORIZED' } }] });
+    expect(copyTestToTopicExecute).not.toHaveBeenCalled();
   });
 
   it('should_require_authentication_to_read_a_topic_draft', async () => {

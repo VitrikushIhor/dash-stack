@@ -5,13 +5,13 @@ import {
   type SaveLearningTestDraftInput,
 } from '../../application/ports/learning-test-draft.repository.port';
 import { PrismaService } from 'nestjs-prisma';
+import { toPersistedQuestionConfiguration } from './mappers/learning-question-configuration.persistence-mapper';
 import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { QUESTION_TYPE } from '../../domain/enums/question-type';
 
 @Injectable()
 export class PrismaLearningTestDraftRepository implements LearningTestDraftRepositoryPort {
@@ -178,15 +178,7 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
           position,
           kind: question.kind,
           prompt: question.prompt,
-          configuration:
-            question.kind === QUESTION_TYPE.SINGLE_CHOICE
-              ? {
-                  options: question.options.map((option) => ({
-                    optionId: option.optionId,
-                    label: option.label,
-                  })),
-                }
-              : question.configuration,
+          configuration: toPersistedQuestionConfiguration(question),
           solution: question.solution,
           explanation: question.explanation,
         })),

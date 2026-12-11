@@ -1,5 +1,10 @@
 import type { InlineMarkType } from '../enums/inline-mark';
 
+export const LEARNING_DOCUMENT_NODE_TYPE = {
+  PARAGRAPH: 'paragraph',
+  GAP: 'gap',
+} as const;
+
 export type LearningDocument = {
   readonly schemaVersion: 1;
   readonly type: 'doc';

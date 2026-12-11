@@ -1,4 +1,10 @@
-export type LearningOperationPrincipalKind = 'USER' | 'GUEST';
+export const LEARNING_OPERATION_PRINCIPAL_KIND = {
+  USER: 'USER',
+  GUEST: 'GUEST',
+} as const;
+
+export type LearningOperationPrincipalKind =
+  (typeof LEARNING_OPERATION_PRINCIPAL_KIND)[keyof typeof LEARNING_OPERATION_PRINCIPAL_KIND];
 
 export type LearningOperationTicketClaims = {
   readonly ticketVersion: 1;

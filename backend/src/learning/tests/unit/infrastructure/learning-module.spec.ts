@@ -11,6 +11,8 @@ import { STORAGE_PROVIDER } from '../../../../storage/interfaces/storage.interfa
 import { LearningMediaCleanupService } from '../../../infrastructure/maintenance/learning-media-cleanup.service';
 import { PrismaLearningMediaCleanupRepository } from '../../../infrastructure/persistence/prisma-learning-media-cleanup.repository';
 import { LearningMediaStorageAdapter } from '../../../infrastructure/media/learning-media-storage.adapter';
+import { CopyLearningTestToTopicUseCase } from '../../../application/use-cases/copy-learning-test-to-topic.use-case';
+import { PrismaLearningTopicExerciseCopyRepository } from '../../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
 
 @Global()
 @Module({
@@ -48,6 +50,12 @@ describe('LearningModule', () => {
     try {
       expect(module.get(OpenLearningTestUseCase)).toBeInstanceOf(OpenLearningTestUseCase);
       expect(module.get(LearningMediaCleanupService)).toBeInstanceOf(LearningMediaCleanupService);
+      expect(module.get(CopyLearningTestToTopicUseCase)).toBeInstanceOf(
+        CopyLearningTestToTopicUseCase,
+      );
+      expect(module.get(PrismaLearningTopicExerciseCopyRepository)).toBeInstanceOf(
+        PrismaLearningTopicExerciseCopyRepository,
+      );
       expect(module.get(LEARNING_MEDIA_TOKENS.CLEANUP_REPOSITORY)).toBeInstanceOf(
         PrismaLearningMediaCleanupRepository,
       );

@@ -4,6 +4,12 @@ type ChangedLearningTestVisibility {
   visibility: LearningTestVisibility!
 }
 
+type CopiedLearningTestToTopic {
+  revision: Int!
+  testId: ID!
+  topicId: ID!
+}
+
 type CreatedLearningTest {
   revision: Int!
   testId: ID!
@@ -26,6 +32,11 @@ scalar LearningJSON
 
 type LearningTestAuthoringTicket {
   ticket: String!
+}
+
+enum LearningTestCopySnapshot {
+  DRAFT
+  PUBLISHED
 }
 
 type LearningTestDraft {
@@ -63,6 +74,14 @@ type Mutation {
     ticket: String!
     visibility: LearningTestVisibility!
   ): ChangedLearningTestVisibility!
+  copyLearningTestToTopic(
+    expectedSourceRevision: Int!
+    expectedTopicRevision: Int!
+    operationId: String!
+    sourceSnapshot: LearningTestCopySnapshot!
+    sourceTestId: ID!
+    topicId: ID!
+  ): CopiedLearningTestToTopic!
   createLearningTest: CreatedLearningTest!
   createLearningTopic: CreatedLearningTopic!
   issueLearningTestOpeningTicket(testId: ID!): LearningTestOpeningTicket!

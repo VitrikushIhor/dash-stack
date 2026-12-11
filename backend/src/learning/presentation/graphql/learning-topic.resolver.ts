@@ -10,7 +10,13 @@ import {
   CreatedLearningTopicGraphqlDto,
   LearningTopicDraftGraphqlDto,
   SavedLearningTopicDraftGraphqlDto,
+  CopiedLearningTestToTopicGraphqlDto,
 } from './learning-topic.graphql.dto';
+import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
+import {
+  LEARNING_TEST_COPY_SNAPSHOT,
+  type LearningTestCopySnapshot,
+} from '../../domain/enums/learning-test-copy-snapshot';
 
 @Resolver()
 export class LearningTopicResolver {
@@ -18,6 +24,7 @@ export class LearningTopicResolver {
     private readonly createLearningTopicUseCase: CreateLearningTopicUseCase,
     private readonly getLearningTopicDraftUseCase: GetLearningTopicDraftUseCase,
     private readonly saveLearningTopicDraftUseCase: SaveLearningTopicDraftUseCase,
+    private readonly copyLearningTestToTopicUseCase: CopyLearningTestToTopicUseCase,
   ) {}
 
   @Mutation(() => CreatedLearningTopicGraphqlDto)
@@ -53,6 +60,30 @@ export class LearningTopicResolver {
       actorUserId: context.req.user.id,
       expectedRevision,
       content,
+    });
+  }
+
+  @Mutation(() => CopiedLearningTestToTopicGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard)
+  copyLearningTestToTopic(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('sourceTestId', { type: () => ID }) sourceTestId: string,
+    @Args('sourceSnapshot', { type: () => LEARNING_TEST_COPY_SNAPSHOT })
+    sourceSnapshot: LearningTestCopySnapshot,
+    @Args('expectedSourceRevision', { type: () => Int })
+    expectedSourceRevision: number,
+    @Args('expectedTopicRevision', { type: () => Int }) expectedTopicRevision: number,
+    @Args('operationId', { type: () => String }) operationId: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<CopiedLearningTestToTopicGraphqlDto> {
+    return this.copyLearningTestToTopicUseCase.execute({
+      actorUserId: context.req.user.id,
+      topicId,
+      sourceTestId,
+      sourceSnapshot,
+      expectedSourceRevision,
+      expectedTopicRevision,
+      operationId,
     });
   }
 }

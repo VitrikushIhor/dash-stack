@@ -5,23 +5,13 @@ import {
   createIsolatedPostgres,
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
+import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import { NotFoundException } from '../../../common/exceptions/domain.exception';
 import { PrismaLearningTestCreationRepository } from '../../infrastructure/persistence/prisma-learning-test-creation.repository';
 import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 
-const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
-if (!databaseUrl)
-  throw new Error('LEARNING_TEST_DATABASE_URL is required; no application database fallback');
-const target = new URL(databaseUrl);
-if (
-  !['localhost', '127.0.0.1'].includes(target.hostname) ||
-  target.pathname !== '/learning_foundation_test'
-) {
-  throw new Error(
-    'Creation tests require the dedicated loopback learning_foundation_test database',
-  );
-}
+const databaseUrl = requireLearningTestDatabaseUrl('Creation');
 
 const emptyDocument = { schemaVersion: 1, type: 'doc', content: [] } as const;
 
