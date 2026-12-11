@@ -1,5 +1,5 @@
-const POSTGRES_PROTOCOLS: readonly string[] = ['postgres:', 'postgresql:'];
-const LOOPBACK_HOSTS: readonly string[] = ['localhost', '127.0.0.1'];
+const POSTGRES_PROTOCOLS: ReadonlySet<string> = new Set(['postgres:', 'postgresql:']);
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1']);
 const LEARNING_TEST_DATABASE_PATH = '/learning_foundation_test';
 
 function parseDatabaseUrl(databaseUrl: string): URL | null {
@@ -11,8 +11,8 @@ function parseDatabaseUrl(databaseUrl: string): URL | null {
 }
 
 function isDedicatedLoopbackDatabase(target: URL): boolean {
-  const isPostgres = POSTGRES_PROTOCOLS.includes(target.protocol);
-  const isLoopback = LOOPBACK_HOSTS.includes(target.hostname);
+  const isPostgres = POSTGRES_PROTOCOLS.has(target.protocol);
+  const isLoopback = LOOPBACK_HOSTS.has(target.hostname);
   return isPostgres && isLoopback && target.pathname === LEARNING_TEST_DATABASE_PATH;
 }
 
