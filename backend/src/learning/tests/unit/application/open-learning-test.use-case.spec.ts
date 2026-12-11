@@ -54,6 +54,8 @@ describe('OpenLearningTestUseCase', () => {
     verify: jest.fn(),
     issueOpeningTicket: jest.fn(),
     verifyOpeningTicket: jest.fn(),
+    issueTopicExerciseOpeningTicket: jest.fn(),
+    verifyTopicExerciseOpeningTicket: jest.fn(),
     deriveCapability: jest.fn(),
     hashCapability: jest.fn(),
   };
@@ -135,6 +137,42 @@ describe('OpenLearningTestUseCase', () => {
       claims: { ...ticketClaims, principalKind: 'USER', principalId: 'user-1' },
       actorUserId: 'user-1',
       excludeFromViewCount: true,
+    });
+  });
+
+  it('should_verify_a_ticket_bound_to_the_topic_before_opening_its_exercise', async () => {
+    const topicClaims = { ...ticketClaims, operationName: 'OPEN_TOPIC_EXERCISE' as const };
+    ticketPort.verifyTopicExerciseOpeningTicket.mockReturnValue(topicClaims);
+    repository.openPublishedTest.mockResolvedValue({
+      openingId: 'opening-topic',
+      openingCapability: 'capability',
+      expiresAt: new Date(50_000),
+      presentationSeed: 'seed-topic',
+      publishedContent,
+    });
+
+    await useCase.execute({
+      topicId: 'topic-1',
+      testId: 'test-1',
+      ticket: 'topic-ticket',
+      actorUserId: 'user-1',
+      excludeFromViewCount: false,
+    });
+
+    expect(ticketPort.verifyTopicExerciseOpeningTicket).toHaveBeenCalledWith(
+      'topic-ticket',
+      'topic-1',
+      'test-1',
+      'user-1',
+      expect.any(Number),
+      { allowExpiredForReceiptReplay: true },
+    );
+    expect(ticketPort.verifyOpeningTicket).not.toHaveBeenCalled();
+    expect(repository.openPublishedTest).toHaveBeenCalledWith({
+      topicId: 'topic-1',
+      claims: topicClaims,
+      actorUserId: 'user-1',
+      excludeFromViewCount: false,
     });
   });
 });

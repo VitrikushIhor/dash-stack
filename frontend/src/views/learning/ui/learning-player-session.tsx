@@ -14,9 +14,11 @@ import { LearningPlayerSkeleton } from './skeletons/learning-player-skeleton'
 
 export function LearningPlayerSession({
   testId,
+  topicId,
   session,
 }: {
   testId: string
+  topicId?: string
   session: ReturnType<typeof useCurrentUserState>
 }) {
   const confirmation = useLearningConfirmation()
@@ -45,7 +47,7 @@ export function LearningPlayerSession({
     startAgain,
     clearAnswers,
     viewLatest,
-  } = useLearningPlayer(testId, session, confirmation.request)
+  } = useLearningPlayer(testId, topicId, session, confirmation.request)
   if (isOpening) return <LearningPlayerSkeleton />
   if (openingError && !opened)
     return (
@@ -70,6 +72,13 @@ export function LearningPlayerSession({
     return (
       <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
         <LearningConfirmationDialog confirmation={confirmation} />
+        {topicId && (
+          <Button variant='link' asChild>
+            <Link href={`/learning/topics/${encodeURIComponent(topicId)}`}>
+              Back to topic
+            </Link>
+          </Button>
+        )}
         <h1 className='text-3xl font-semibold'>{result.content.title}</h1>
         <LearningTestResult result={result} />
         <Button onClick={startAgain}>Take the test again</Button>
@@ -84,6 +93,13 @@ export function LearningPlayerSession({
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
       <LearningConfirmationDialog confirmation={confirmation} />
+      {topicId && (
+        <Button variant='link' asChild>
+          <Link href={`/learning/topics/${encodeURIComponent(topicId)}`}>
+            Back to topic
+          </Link>
+        </Button>
+      )}
       <header>
         <p className='text-muted-foreground text-sm'>Learning test</p>
         <h1 className='mt-1 text-3xl font-semibold'>
@@ -121,8 +137,8 @@ export function LearningPlayerSession({
               content={opened.content}
               answers={answers}
               disabled={locked}
-              onChoose={(questionId, optionId) =>
-                chooseAnswer(questionId, optionId)
+              onAnswer={(questionId, answer) =>
+                chooseAnswer(questionId, answer)
               }
             />
           )}

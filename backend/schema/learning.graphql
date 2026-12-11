@@ -4,6 +4,12 @@ type ChangedLearningTestVisibility {
   visibility: LearningTestVisibility!
 }
 
+type ChangedLearningTopicVisibility {
+  accessRevision: Int!
+  topicId: ID!
+  visibility: LearningTestVisibility!
+}
+
 type CopiedLearningTestToTopic {
   revision: Int!
   testId: ID!
@@ -121,6 +127,11 @@ enum LearningTopicDraftExerciseStatus {
   RESTRICTED
 }
 
+type LearningTopicExerciseOpeningTicket {
+  admissionDeadline: Float!
+  ticket: String!
+}
+
 enum LearningTopicExerciseRemovalChoice {
   DELETE
   KEEP_PRIVATE
@@ -132,6 +143,11 @@ enum LearningTopicExerciseRemovalResult {
   REMOVED_FROM_DRAFT
 }
 
+type LearningTopicOpeningTicket {
+  admissionDeadline: Float!
+  ticket: String!
+}
+
 type Mutation {
   changeLearningTestVisibility(
     expectedAccessRevision: Int!
@@ -139,6 +155,12 @@ type Mutation {
     ticket: String!
     visibility: LearningTestVisibility!
   ): ChangedLearningTestVisibility!
+  changeLearningTopicVisibility(
+    expectedAccessRevision: Int!
+    ticket: String!
+    topicId: ID!
+    visibility: LearningTestVisibility!
+  ): ChangedLearningTopicVisibility!
   copyLearningTestToTopic(
     expectedSourceRevision: Int!
     expectedTopicRevision: Int!
@@ -146,6 +168,14 @@ type Mutation {
     sourceSnapshot: LearningTestCopySnapshot!
     sourceTestId: ID!
     topicId: ID!
+  ): CopiedLearningTestToTopic!
+  copyPublishedTopicExerciseToTopic(
+    destinationTopicId: ID!
+    expectedDestinationRevision: Int!
+    operationId: String!
+    sourceTestId: ID!
+    sourceTopicId: ID!
+    sourceTopicVersion: Int!
   ): CopiedLearningTestToTopic!
   createLearningTest: CreatedLearningTest!
   createLearningTopic(operationId: String!): CreatedLearningTopic!
@@ -163,12 +193,24 @@ type Mutation {
     testId: ID!
     visibility: LearningTestVisibility!
   ): LearningTestAuthoringTicket!
+  issueLearningTopicExerciseOpeningTicket(
+    testId: ID!
+    topicId: ID!
+  ): LearningTopicExerciseOpeningTicket!
+  issueLearningTopicOpeningTicket(topicId: ID!): LearningTopicOpeningTicket!
   issueLearningTopicPublicationTicket(
     expectedRevision: Int!
     topicId: ID!
   ): LearningTopicAuthoringTicket!
+  issueLearningTopicVisibilityTicket(
+    expectedAccessRevision: Int!
+    topicId: ID!
+    visibility: LearningTestVisibility!
+  ): LearningTopicAuthoringTicket!
   learningTestResult(attemptId: ID!, resultCapability: String): SubmittedLearningTest!
   openLearningTest(testId: ID!, ticket: String!): OpenedLearningTest!
+  openLearningTopic(ticket: String!, topicId: ID!): OpenedLearningTopic!
+  openLearningTopicExercise(testId: ID!, ticket: String!, topicId: ID!): OpenedLearningTest!
   publishLearningTest(expectedRevision: Int!, testId: ID!, ticket: String!): PublishedLearningTest!
   publishLearningTopic(
     expectedRevision: Int!
@@ -212,6 +254,12 @@ type OpenedLearningTest {
   expiresAt: DateTime!
   openingCapability: String
   openingId: ID!
+}
+
+type OpenedLearningTopic {
+  content: LearningJSON!
+  topicId: ID!
+  versionNumber: Int!
 }
 
 type PublishedLearningTest {

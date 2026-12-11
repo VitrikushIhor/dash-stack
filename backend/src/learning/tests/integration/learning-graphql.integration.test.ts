@@ -1,4 +1,9 @@
 import { Prisma } from '@prisma/client';
+import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT } from '../../application/ports/learning-topic-exercise-removal.repository.port';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
+import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
 import { HttpAdapterHost } from '@nestjs/core';
 import { GraphqlAwarePrismaClientExceptionFilter } from '../../../common/filters/graphql-aware-prisma-client-exception.filter';
 import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
@@ -38,10 +43,15 @@ import { CreateLearningTopicUseCase } from '../../application/use-cases/create-l
 import { GetLearningTopicDraftUseCase } from '../../application/use-cases/get-learning-topic-draft.use-case';
 import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-learning-topic-draft.use-case';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
+import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-cases/copy-published-topic-exercise-to-topic.use-case';
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
 import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/restore-learning-topic-exercise.use-case';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
+import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
+import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
+import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learning-topic.use-case';
+import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -90,6 +100,9 @@ describe('Learning GraphQL operations', () => {
     jest.fn();
   const copyTestToTopicExecute: jest.MockedFunction<CopyLearningTestToTopicUseCase['execute']> =
     jest.fn();
+  const copyPublishedTopicExerciseExecute: jest.MockedFunction<
+    CopyPublishedTopicExerciseToTopicUseCase['execute']
+  > = jest.fn();
   const publishTopicExecute: jest.MockedFunction<PublishLearningTopicUseCase['execute']> =
     jest.fn();
   const removeTopicExerciseExecute: jest.MockedFunction<
@@ -100,6 +113,16 @@ describe('Learning GraphQL operations', () => {
   > = jest.fn();
   const searchCopySourcesExecute: jest.MockedFunction<
     SearchLearningTestCopySourcesUseCase['execute']
+  > = jest.fn();
+  const changeTopicVisibilityExecute: jest.MockedFunction<
+    ChangeLearningTopicVisibilityUseCase['execute']
+  > = jest.fn();
+  const issueTopicOpeningTicketExecute: jest.MockedFunction<
+    IssueLearningTopicOpeningTicketUseCase['execute']
+  > = jest.fn();
+  const openTopicExecute: jest.MockedFunction<OpenLearningTopicUseCase['execute']> = jest.fn();
+  const issueTopicExerciseOpeningTicketExecute: jest.MockedFunction<
+    IssueLearningTopicExerciseOpeningTicketUseCase['execute']
   > = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
@@ -164,6 +187,10 @@ describe('Learning GraphQL operations', () => {
           provide: CopyLearningTestToTopicUseCase,
           useValue: { execute: copyTestToTopicExecute },
         },
+        {
+          provide: CopyPublishedTopicExerciseToTopicUseCase,
+          useValue: { execute: copyPublishedTopicExerciseExecute },
+        },
         { provide: PublishLearningTopicUseCase, useValue: { execute: publishTopicExecute } },
         {
           provide: RemoveLearningTopicExerciseUseCase,
@@ -176,6 +203,19 @@ describe('Learning GraphQL operations', () => {
         {
           provide: SearchLearningTestCopySourcesUseCase,
           useValue: { execute: searchCopySourcesExecute },
+        },
+        {
+          provide: ChangeLearningTopicVisibilityUseCase,
+          useValue: { execute: changeTopicVisibilityExecute },
+        },
+        {
+          provide: IssueLearningTopicOpeningTicketUseCase,
+          useValue: { execute: issueTopicOpeningTicketExecute },
+        },
+        { provide: OpenLearningTopicUseCase, useValue: { execute: openTopicExecute } },
+        {
+          provide: IssueLearningTopicExerciseOpeningTicketUseCase,
+          useValue: { execute: issueTopicExerciseOpeningTicketExecute },
         },
       ],
     }).compile();
@@ -348,8 +388,13 @@ describe('Learning GraphQL operations', () => {
     expect(JSON.stringify(guestResponse.payload)).toContain('UNAUTHORIZED');
   });
 
-  async function execute(query: string, variables?: Record<string, unknown>, authenticated = true) {
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
+  async function execute(
+    query: string,
+    variables?: Record<string, unknown>,
+    authenticated = true,
+    extraHeaders: Record<string, string> = {},
+  ) {
+    const headers: Record<string, string> = { 'content-type': 'application/json', ...extraHeaders };
     if (authenticated) headers.authorization = `Bearer ${accessToken}`;
 
     const response = await fetch(`${origin}/graphql`, {
@@ -488,7 +533,7 @@ describe('Learning GraphQL operations', () => {
           title: 'Future forms practice',
           draftPosition: 0,
           publishedPosition: null,
-          status: 'AVAILABLE',
+          status: LEARNING_TOPIC_DRAFT_EXERCISE_STATUS.AVAILABLE,
         },
       ],
     } as const;
@@ -594,12 +639,52 @@ describe('Learning GraphQL operations', () => {
     });
   });
 
+  it('should_copy_a_selected_public_topic_exercise_to_the_authenticated_destination', async () => {
+    copyPublishedTopicExerciseExecute.mockResolvedValue({
+      topicId: 'destination-1',
+      testId: 'copy-1',
+      revision: 6,
+    });
+    const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
+    const response = await execute(
+      'mutation CopyTopicExercise($destinationTopicId: ID!, $sourceTopicId: ID!, $sourceTopicVersion: Int!, $sourceTestId: ID!, $expectedDestinationRevision: Int!, $operationId: String!) { copyPublishedTopicExerciseToTopic(destinationTopicId: $destinationTopicId, sourceTopicId: $sourceTopicId, sourceTopicVersion: $sourceTopicVersion, sourceTestId: $sourceTestId, expectedDestinationRevision: $expectedDestinationRevision, operationId: $operationId) { topicId testId revision } }',
+      {
+        destinationTopicId: 'destination-1',
+        sourceTopicId: 'source-topic-1',
+        sourceTopicVersion: 2,
+        sourceTestId: 'exercise-1',
+        expectedDestinationRevision: 5,
+        operationId,
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        copyPublishedTopicExerciseToTopic: {
+          topicId: 'destination-1',
+          testId: 'copy-1',
+          revision: 6,
+        },
+      },
+    });
+    expect(copyPublishedTopicExerciseExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      destinationTopicId: 'destination-1',
+      sourceTopicId: 'source-topic-1',
+      sourceTopicVersion: 2,
+      sourceTestId: 'exercise-1',
+      expectedDestinationRevision: 5,
+      operationId,
+    });
+  });
+
   it('should_remove_a_topic_exercise_with_the_authenticated_owner_and_revision', async () => {
     removeTopicExerciseExecute.mockResolvedValue({
       topicId: 'topic-6',
       testId: 'test-6',
       revision: 8,
-      result: 'KEPT_PRIVATE',
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
     });
     const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
     const response = await execute(
@@ -608,7 +693,7 @@ describe('Learning GraphQL operations', () => {
         topicId: 'topic-6',
         testId: 'test-6',
         expectedRevision: 7,
-        choice: 'KEEP_PRIVATE',
+        choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
         operationId,
       },
     );
@@ -620,7 +705,7 @@ describe('Learning GraphQL operations', () => {
           topicId: 'topic-6',
           testId: 'test-6',
           revision: 8,
-          result: 'KEPT_PRIVATE',
+          result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
         },
       },
     });
@@ -629,7 +714,7 @@ describe('Learning GraphQL operations', () => {
       topicId: 'topic-6',
       testId: 'test-6',
       expectedRevision: 7,
-      choice: 'KEEP_PRIVATE',
+      choice: LEARNING_TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE,
       operationId,
     });
   });
@@ -706,9 +791,236 @@ describe('Learning GraphQL operations', () => {
       },
     });
     expect(authoringTicketExecute).toHaveBeenCalledWith(
-      { operationName: 'PUBLISH_TOPIC', topicId: 'topic-5', revision: 7 },
+      { operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC, topicId: 'topic-5', revision: 7 },
       authenticatedUser.id,
     );
+  });
+
+  it('should_issue_a_topic_visibility_ticket_for_the_authenticated_owner', async () => {
+    authoringTicketExecute.mockReturnValue({
+      ticket: 'topic-visibility-ticket',
+      admissionDeadline: 123,
+    });
+
+    const response = await execute(
+      'mutation { issueLearningTopicVisibilityTicket(topicId: "topic-9", expectedAccessRevision: 3, visibility: PUBLIC) { ticket } }',
+    );
+
+    expect(response.payload).toMatchObject({
+      data: {
+        issueLearningTopicVisibilityTicket: { ticket: 'topic-visibility-ticket' },
+      },
+    });
+    expect(authoringTicketExecute).toHaveBeenCalledWith(
+      {
+        operationName: 'CHANGE_TOPIC_VISIBILITY',
+        topicId: 'topic-9',
+        revision: 3,
+        visibility: 'PUBLIC',
+      },
+      authenticatedUser.id,
+    );
+  });
+
+  it('should_change_topic_visibility_for_the_authenticated_owner', async () => {
+    changeTopicVisibilityExecute.mockResolvedValue({
+      topicId: 'topic-9',
+      visibility: 'UNLISTED',
+      accessRevision: 4,
+    });
+
+    const response = await execute(
+      'mutation { changeLearningTopicVisibility(topicId: "topic-9", expectedAccessRevision: 3, visibility: UNLISTED, ticket: "signed-ticket") { topicId visibility accessRevision } }',
+    );
+
+    expect(response.payload).toMatchObject({
+      data: {
+        changeLearningTopicVisibility: {
+          topicId: 'topic-9',
+          visibility: 'UNLISTED',
+          accessRevision: 4,
+        },
+      },
+    });
+    expect(changeTopicVisibilityExecute).toHaveBeenCalledWith({
+      topicId: 'topic-9',
+      expectedAccessRevision: 3,
+      visibility: 'UNLISTED',
+      ticket: 'signed-ticket',
+      actorUserId: authenticatedUser.id,
+    });
+  });
+
+  it('should_issue_a_topic_opening_ticket_for_a_guest', async () => {
+    issueTopicOpeningTicketExecute.mockReturnValue({
+      ticket: 'topic-opening-ticket',
+      admissionDeadline: 1_800_000_000_000,
+    });
+
+    const response = await execute(
+      'mutation { issueLearningTopicOpeningTicket(topicId: "topic-public") { ticket admissionDeadline } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        issueLearningTopicOpeningTicket: {
+          ticket: 'topic-opening-ticket',
+          admissionDeadline: 1_800_000_000_000,
+        },
+      },
+    });
+    expect(issueTopicOpeningTicketExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_issue_a_topic_exercise_ticket_for_a_guest', async () => {
+    issueTopicExerciseOpeningTicketExecute.mockReturnValue({
+      ticket: 'topic-exercise-ticket',
+      admissionDeadline: 1_800_000_000_000,
+    });
+
+    const response = await execute(
+      'mutation { issueLearningTopicExerciseOpeningTicket(topicId: "topic-public", testId: "exercise-1") { ticket admissionDeadline } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        issueLearningTopicExerciseOpeningTicket: {
+          ticket: 'topic-exercise-ticket',
+          admissionDeadline: 1_800_000_000_000,
+        },
+      },
+    });
+    expect(issueTopicExerciseOpeningTicketExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      testId: 'exercise-1',
+      actorUserId: undefined,
+    });
+  });
+
+  it('should_open_a_topic_exercise_with_its_topic_bound_ticket', async () => {
+    openTestExecute.mockResolvedValue({
+      openingId: 'topic-exercise-opening',
+      openingCapability: 'guest-opening-secret',
+      expiresAt: new Date('2026-12-06T10:00:00.000Z'),
+      content: { schemaVersion: 1, title: 'Exercise', description: '', groups: [] },
+    });
+
+    const response = await execute(
+      'mutation { openLearningTopicExercise(topicId: "topic-public", testId: "exercise-1", ticket: "topic-exercise-ticket") { openingId openingCapability expiresAt content } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(openTestExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      testId: 'exercise-1',
+      ticket: 'topic-exercise-ticket',
+      actorUserId: undefined,
+      excludeFromViewCount: false,
+    });
+  });
+
+  it('should_open_published_topic_content_for_a_guest_without_returning_authoring_data', async () => {
+    const openedTopic: Awaited<ReturnType<OpenLearningTopicUseCase['execute']>> = {
+      topicId: 'topic-public',
+      versionNumber: 3,
+      content: {
+        schemaVersion: 1,
+        title: 'Future forms',
+        description: 'Practice future tenses',
+        englishLevel: 'B1',
+        materials: { schemaVersion: 1, type: 'doc', content: [] },
+        exercises: [
+          {
+            testId: 'test-available',
+            position: 0,
+            status: 'AVAILABLE',
+            title: 'Exercise 1',
+            description: 'Choose the right form',
+            englishLevel: 'B1',
+            versionNumber: 2,
+          },
+          {
+            testId: 'test-restricted',
+            position: 1,
+            status: 'RESTRICTED',
+            title: null,
+            description: null,
+            englishLevel: null,
+            versionNumber: null,
+          },
+        ],
+      },
+    };
+    openTopicExecute.mockResolvedValue(openedTopic);
+
+    const response = await execute(
+      'mutation { openLearningTopic(topicId: "topic-public", ticket: "topic-opening-ticket") { topicId versionNumber content } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({ data: { openLearningTopic: openedTopic } });
+    expect(openTopicExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      ticket: 'topic-opening-ticket',
+      actorUserId: undefined,
+      excludeFromViewCount: false,
+    });
+    expect(JSON.stringify(response.payload)).not.toContain('correctOptionId');
+    expect(JSON.stringify(response.payload)).not.toContain('explanation');
+  });
+
+  it('should_exclude_sec_purpose_prefetch_with_parameters_from_topic_view_counts', async () => {
+    openTopicExecute.mockResolvedValue({
+      topicId: 'topic-public',
+      versionNumber: 1,
+      content: {
+        schemaVersion: 1,
+        title: 'Future forms',
+        description: '',
+        englishLevel: null,
+        materials: { schemaVersion: 1, type: 'doc', content: [] },
+        exercises: [],
+      },
+    });
+
+    const response = await execute(
+      'mutation { openLearningTopic(topicId: "topic-public", ticket: "topic-opening-ticket") { topicId } }',
+      undefined,
+      false,
+      { 'sec-purpose': 'prefetch;prerender' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(openTopicExecute).toHaveBeenCalledWith({
+      topicId: 'topic-public',
+      ticket: 'topic-opening-ticket',
+      actorUserId: undefined,
+      excludeFromViewCount: true,
+    });
+  });
+
+  it('should_require_authentication_to_change_topic_visibility', async () => {
+    const response = await execute(
+      'mutation { changeLearningTopicVisibility(topicId: "topic-9", expectedAccessRevision: 3, visibility: PUBLIC, ticket: "signed-ticket") { topicId } }',
+      undefined,
+      false,
+    );
+
+    expect(response.payload).toMatchObject({ errors: [{ extensions: { code: 'UNAUTHORIZED' } }] });
+    expect(changeTopicVisibilityExecute).not.toHaveBeenCalled();
   });
 
   it('should_require_authentication_to_copy_a_test_into_a_topic', async () => {
@@ -728,6 +1040,18 @@ describe('Learning GraphQL operations', () => {
     expect(response.status).toBe(200);
     expect(response.payload).toMatchObject({ errors: [{ extensions: { code: 'UNAUTHORIZED' } }] });
     expect(copyTestToTopicExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_require_authentication_to_copy_a_public_topic_exercise', async () => {
+    const response = await execute(
+      'mutation { copyPublishedTopicExerciseToTopic(destinationTopicId: "destination-1", sourceTopicId: "source-1", sourceTopicVersion: 1, sourceTestId: "exercise-1", expectedDestinationRevision: 0, operationId: "4f7d4fd3-25f1-45f3-8c85-05b99061e2d7") { topicId testId revision } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toMatchObject({ errors: [{ extensions: { code: 'UNAUTHORIZED' } }] });
+    expect(copyPublishedTopicExerciseExecute).not.toHaveBeenCalled();
   });
 
   it('should_require_authentication_to_read_a_topic_draft', async () => {
@@ -1101,7 +1425,7 @@ describe('Learning GraphQL operations', () => {
         operationName: 'CHANGE_TEST_VISIBILITY',
         testId: 'test-1',
         revision: 2,
-        visibility: 'PRIVATE',
+        visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       },
       authenticatedUser.id,
     );

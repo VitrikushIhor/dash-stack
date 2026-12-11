@@ -53,7 +53,7 @@ export function LearningTopicEditor({ topicId }: { topicId: string }) {
       </main>
     )
   if (isLoading) return <LearningTopicEditorSkeleton />
-  if (!draft || draft.topicId !== topicId)
+  if (draft?.topicId !== topicId)
     return (
       <main className='mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'>
         <ErrorFallback

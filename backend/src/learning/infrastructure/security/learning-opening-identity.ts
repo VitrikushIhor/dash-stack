@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { LearningOperationPrincipalKind } from '../../application/ports/learning-operation-ticket.port';
+import { formatPresentationSeed } from '../../application/projections/learning-presentation-seed';
 
 export function createLearningPrincipalKey(
   principalKind: LearningOperationPrincipalKind,
@@ -13,5 +14,5 @@ export function createLearningOpeningId(): string {
 }
 
 export function createLearningPresentationSeed(): string {
-  return `v1:${randomBytes(32).toString('base64url')}`;
+  return formatPresentationSeed(randomBytes(32).toString('base64url'));
 }
