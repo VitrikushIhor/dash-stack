@@ -47,6 +47,7 @@ import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-
 import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
 import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/restore-learning-topic-exercise.use-case';
+import { DeleteLearningTopicUseCase } from '../../application/use-cases/delete-learning-topic.use-case';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
@@ -125,6 +126,8 @@ describe('Learning GraphQL operations', () => {
   const restoreTopicExerciseExecute: jest.MockedFunction<
     RestoreLearningTopicExerciseUseCase['execute']
   > = jest.fn();
+  const deleteLearningTopicExecute: jest.MockedFunction<DeleteLearningTopicUseCase['execute']> =
+    jest.fn();
   const searchCopySourcesExecute: jest.MockedFunction<
     SearchLearningTestCopySourcesUseCase['execute']
   > = jest.fn();
@@ -257,6 +260,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: RestoreLearningTopicExerciseUseCase,
           useValue: { execute: restoreTopicExerciseExecute },
+        },
+        {
+          provide: DeleteLearningTopicUseCase,
+          useValue: { execute: deleteLearningTopicExecute },
         },
         {
           provide: SearchLearningTestCopySourcesUseCase,
@@ -1299,6 +1306,55 @@ describe('Learning GraphQL operations', () => {
       expectedRevision: 8,
       operationId,
     });
+  });
+
+  it('should_forward_a_confirmed_topic_deletion_choice_for_the_authenticated_owner', async () => {
+    const operationId = '4f7d4fd3-25f1-45f3-8c85-05b99061e2d7';
+    const deletedAt = new Date('2026-12-08T10:00:00.000Z');
+    deleteLearningTopicExecute.mockResolvedValue({
+      topicId: 'topic-6',
+      deletedAt,
+      detachedExerciseCount: 2,
+      deletedExerciseCount: 2,
+    });
+    const response = await execute(
+      'mutation DeleteTopic($topicId: ID!, $expectedRevision: Int!, $choice: LearningTopicDeletionChoice!, $operationId: String!) { deleteLearningTopic(topicId: $topicId, expectedRevision: $expectedRevision, choice: $choice, operationId: $operationId) { topicId deletedAt detachedExerciseCount deletedExerciseCount } }',
+      {
+        topicId: 'topic-6',
+        expectedRevision: 3,
+        choice: 'DELETE',
+        operationId,
+      },
+    );
+
+    expect(response.payload).toEqual({
+      data: {
+        deleteLearningTopic: {
+          topicId: 'topic-6',
+          deletedAt: '2026-12-08T10:00:00.000Z',
+          detachedExerciseCount: 2,
+          deletedExerciseCount: 2,
+        },
+      },
+    });
+    expect(deleteLearningTopicExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      topicId: 'topic-6',
+      expectedRevision: 3,
+      choice: 'DELETE',
+      operationId,
+    });
+  });
+
+  it('should_require_authentication_before_deleting_a_topic', async () => {
+    const response = await execute(
+      'mutation { deleteLearningTopic(topicId: "topic-6", expectedRevision: 3, choice: KEEP_PRIVATE, operationId: "4f7d4fd3-25f1-45f3-8c85-05b99061e2d7") { topicId } }',
+      undefined,
+      false,
+    );
+
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(deleteLearningTopicExecute).not.toHaveBeenCalled();
   });
 
   it('should_publish_a_topic_with_the_authenticated_user_and_expected_revision', async () => {

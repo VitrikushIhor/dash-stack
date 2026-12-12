@@ -44,6 +44,22 @@ export async function lockLineageRootsForUpdate(
   }
 }
 
+// Callers pass ids already ordered for locking.
+export async function lockTestsForUpdate(
+  transaction: Transaction,
+  testIds: readonly string[],
+): Promise<void> {
+  for (const batch of inBatches(testIds)) {
+    await transaction.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "learning_tests"
+      WHERE "id" IN (${Prisma.join(batch)})
+      ORDER BY "id" ASC
+      FOR UPDATE
+    `;
+  }
+}
+
 const IDEMPOTENT_AUDIT_SELECT = {
   actorUserId: true,
   action: true,

@@ -25,6 +25,8 @@ import type { LearningTestVisibility } from '../../domain/enums/learning-test-vi
 import type { OpenedLearningTopic } from '../../application/dto/opened-learning-topic';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
+import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/delete-learning-topic.command';
+import type { DeletedLearningTopic } from '../../application/dto/deleted-learning-topic';
 import {
   LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
   type RemovedLearningTopicExercise,
@@ -109,6 +111,7 @@ registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL, {
 registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT, {
   name: 'LearningTopicExerciseRemovalResult',
 });
+registerEnumType(LEARNING_TOPIC_DELETION_CHOICE, { name: 'LearningTopicDeletionChoice' });
 
 registerEnumType(LEARNING_TOPIC_CATALOG_LEVEL_FILTER, {
   name: 'LearningTopicCatalogEnglishLevelFilter',
@@ -242,4 +245,19 @@ export class RestoredLearningTopicExerciseGraphqlDto implements RestoredLearning
 
   @Field(() => Int)
   revision!: number;
+}
+
+@ObjectType('DeletedLearningTopic')
+export class DeletedLearningTopicGraphqlDto implements DeletedLearningTopic {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field(() => GraphQLISODateTime)
+  deletedAt!: Date;
+
+  @Field(() => Int)
+  detachedExerciseCount!: number;
+
+  @Field(() => Int)
+  deletedExerciseCount!: number;
 }

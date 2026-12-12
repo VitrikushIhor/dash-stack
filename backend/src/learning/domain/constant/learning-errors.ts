@@ -88,6 +88,7 @@ export const LEARNING_ERRORS = {
   INVALID_LEARNING_OPERATION_ID: 'Learning operation ID must be a UUID',
   TOPIC_EXERCISES_LIMIT_EXCEEDED: 'A topic can contain at most 50 exercises',
   INVALID_TOPIC_EXERCISE_REMOVAL_CHOICE: 'Topic exercise removal choice is invalid',
+  INVALID_TOPIC_DELETION_CHOICE: 'Topic deletion choice is invalid',
   INVALID_TOPIC_EXERCISE_ORDER:
     'Topic exercise order must contain each current draft exercise exactly once',
   TOPIC_EXERCISE_PUBLICATION_STATE_CHANGED:

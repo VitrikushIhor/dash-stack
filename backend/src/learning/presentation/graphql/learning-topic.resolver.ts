@@ -27,6 +27,7 @@ import {
   OpenedLearningTopicGraphqlDto,
   LearningTopicCatalogPageGraphqlDto,
   RestoredLearningTopicExerciseGraphqlDto,
+  DeletedLearningTopicGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
 import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-cases/copy-published-topic-exercise-to-topic.use-case';
@@ -43,6 +44,8 @@ import {
   type LearningTopicExerciseRemovalChoice,
 } from '../../application/commands/remove-learning-topic-exercise.command';
 import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/restore-learning-topic-exercise.use-case';
+import { DeleteLearningTopicUseCase } from '../../application/use-cases/delete-learning-topic.use-case';
+import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/delete-learning-topic.command';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-source.graphql.dto';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
@@ -77,6 +80,8 @@ const TOPIC_OPENINGS_PER_WINDOW = 30;
 const TOPIC_OPENING_WINDOW_MS = 60_000;
 const TOPIC_EXERCISE_COPIES_PER_WINDOW = 20;
 const TOPIC_EXERCISE_COPY_WINDOW_MS = 60_000;
+const TOPIC_DELETIONS_PER_WINDOW = 10;
+const TOPIC_DELETION_WINDOW_MS = 60_000;
 const TOPIC_CATALOG_SEARCHES_PER_WINDOW = 30;
 const TOPIC_CATALOG_SEARCH_WINDOW_MS = 60_000;
 
@@ -99,6 +104,7 @@ export class LearningTopicResolver {
     private readonly openLearningTestUseCase: OpenLearningTestUseCase,
     private readonly searchLearningTopicCatalogUseCase: SearchLearningTopicCatalogUseCase,
     private readonly restoreLearningTopicExerciseUseCase: RestoreLearningTopicExerciseUseCase,
+    private readonly deleteLearningTopicUseCase: DeleteLearningTopicUseCase,
   ) {}
 
   @Query(() => LearningTopicCatalogPageGraphqlDto)
@@ -311,6 +317,32 @@ export class LearningTopicResolver {
       topicId,
       testId,
       expectedRevision,
+      operationId,
+    });
+  }
+
+  @Mutation(() => DeletedLearningTopicGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TOPIC_DELETIONS_PER_WINDOW,
+      ttl: TOPIC_DELETION_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  deleteLearningTopic(
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('expectedRevision', { type: () => Int }) expectedRevision: number,
+    @Args('choice', { type: () => LEARNING_TOPIC_DELETION_CHOICE })
+    choice: keyof typeof LEARNING_TOPIC_DELETION_CHOICE,
+    @Args('operationId', { type: () => String }) operationId: string,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<DeletedLearningTopicGraphqlDto> {
+    return this.deleteLearningTopicUseCase.execute({
+      actorUserId: context.req.user.id,
+      topicId,
+      expectedRevision,
+      choice: LEARNING_TOPIC_DELETION_CHOICE[choice],
       operationId,
     });
   }
