@@ -7,7 +7,7 @@ import {
 import type {
   ManageLearningPlatformRoleCommand,
   RevokeLearningPlatformRoleCommand,
-} from '../../../application/ports/learning-platform-role-management.repository.port';
+} from '../../../application/commands/manage-learning-platform-role.command';
 import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrastructure/persistence/prisma-learning-platform-role-management.repository';
 
 interface TransactionDouble {
@@ -143,7 +143,9 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
       { userId: 'user-c', role: 'PLATFORM_ADMIN', revision: 1 },
     ]);
 
-    await expect(repository.listAssignments('admin-1', 2, 'user-0')).resolves.toEqual({
+    await expect(
+      repository.listAssignments({ actorUserId: 'admin-1', first: 2, afterUserId: 'user-0' }),
+    ).resolves.toEqual({
       assignments: [
         { userId: 'user-a', role: 'MODERATOR', revision: 2 },
         { userId: 'user-b', role: 'SENIOR_MODERATOR', revision: 0 },

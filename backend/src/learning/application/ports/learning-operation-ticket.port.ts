@@ -1,12 +1,31 @@
-export type LearningOperationPrincipalKind = 'USER' | 'GUEST';
+export const LEARNING_OPERATION_PRINCIPAL_KIND = {
+  USER: 'USER',
+  GUEST: 'GUEST',
+} as const;
+
+export type LearningOperationPrincipalKind =
+  (typeof LEARNING_OPERATION_PRINCIPAL_KIND)[keyof typeof LEARNING_OPERATION_PRINCIPAL_KIND];
+
+export const LEARNING_OPERATION_NAME = {
+  OPEN_TEST: 'OPEN_TEST',
+  OPEN_TOPIC: 'OPEN_TOPIC',
+  OPEN_TOPIC_EXERCISE: 'OPEN_TOPIC_EXERCISE',
+  PUBLISH_TEST: 'PUBLISH_TEST',
+  PUBLISH_TOPIC: 'PUBLISH_TOPIC',
+  CHANGE_TEST_VISIBILITY: 'CHANGE_TEST_VISIBILITY',
+  CHANGE_TOPIC_VISIBILITY: 'CHANGE_TOPIC_VISIBILITY',
+  SUBMIT_TEST: 'SUBMIT_TEST',
+} as const;
+
+export type LearningOperationName =
+  (typeof LEARNING_OPERATION_NAME)[keyof typeof LEARNING_OPERATION_NAME];
 
 export type LearningOperationTicketClaims = {
   readonly ticketVersion: 1;
   readonly keyVersion: string;
   readonly principalKind: LearningOperationPrincipalKind;
   readonly principalId: string;
-  readonly operationName:
-    'OPEN_TEST' | 'PUBLISH_TEST' | 'PUBLISH_TOPIC' | 'CHANGE_TEST_VISIBILITY' | 'SUBMIT_TEST';
+  readonly operationName: LearningOperationName;
   readonly resourceId: string;
   readonly nonce: string;
   readonly payloadHash: string;
@@ -57,6 +76,20 @@ export interface LearningOperationTicketPort {
   ): IssuedLearningOperationTicket;
   verifyOpeningTicket(
     ticket: string,
+    testId: string,
+    actorUserId?: string,
+    now?: number,
+    options?: LearningOperationTicketVerificationOptions,
+  ): LearningOperationTicketClaims;
+  issueTopicExerciseOpeningTicket(
+    topicId: string,
+    testId: string,
+    actorUserId?: string,
+    now?: number,
+  ): IssuedLearningOperationTicket;
+  verifyTopicExerciseOpeningTicket(
+    ticket: string,
+    topicId: string,
     testId: string,
     actorUserId?: string,
     now?: number,
