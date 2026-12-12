@@ -1,4 +1,5 @@
 import { NotFoundException, StreamableFile } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import type { GetLearningTopicMediaUseCase } from '../../../application/use-cases/get-learning-topic-media.use-case';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { LearningTopicMediaController } from '../../../presentation/http/learning-topic-media.controller';
@@ -33,5 +34,14 @@ describe('LearningTopicMediaController', () => {
 
   it('should_not_require_a_browser_user_session_for_a_valid_scoped_capability', () => {
     expect(Reflect.getMetadata('__guards__', LearningTopicMediaController)).toBeUndefined();
+  });
+
+  it('should_rate_limit_ticket_reads_because_the_route_has_no_session', () => {
+    const guards: unknown = Reflect.getMetadata(
+      '__guards__',
+      LearningTopicMediaController.prototype.read,
+    );
+
+    expect(guards).toEqual([ThrottlerGuard]);
   });
 });

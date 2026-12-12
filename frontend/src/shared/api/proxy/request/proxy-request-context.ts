@@ -10,6 +10,18 @@ import type {
 } from '../proxy.types'
 import { BODY_LESS_PROXY_METHODS } from './proxy-method-groups'
 import { maxRequestBodyBytes, readBoundedBody } from './proxy-request'
+import { TOPIC_MEDIA_TICKET, isTopicMediaRead } from './topic-media-route'
+
+function topicMediaTicketFor(
+  req: NextRequest,
+  normalizedPath: readonly string[]
+): string | null {
+  if (!isTopicMediaRead(req.method, normalizedPath)) return null
+  const ticket = req.headers.get(TOPIC_MEDIA_TICKET.REQUEST_HEADER)
+  return ticket && ticket.length <= TOPIC_MEDIA_TICKET.MAX_LENGTH
+    ? ticket
+    : null
+}
 
 export async function createProxyRequestContext(
   req: NextRequest,
@@ -29,22 +41,9 @@ export async function createProxyRequestContext(
     ...(token && { Authorization: `Bearer ${token}` }),
   }
 
-  const topicMediaTicket = req.headers.get('x-learning-topic-ticket')
-  const isTopicMediaRead =
-    req.method === 'GET' &&
-    normalizedPath.length === 5 &&
-    normalizedPath[0] === 'learning' &&
-    normalizedPath[1] === 'topics' &&
-    normalizedPath[2].length > 0 &&
-    normalizedPath[3] === 'media' &&
-    normalizedPath[4].length > 0
-  if (
-    isTopicMediaRead &&
-    topicMediaTicket !== null &&
-    topicMediaTicket.length <= 8_192
-  ) {
-    headers['X-Learning-Topic-Ticket'] = topicMediaTicket
-  }
+  const topicMediaTicket = topicMediaTicketFor(req, normalizedPath)
+  if (topicMediaTicket)
+    headers[TOPIC_MEDIA_TICKET.FORWARDED_HEADER] = topicMediaTicket
 
   let body: ArrayBuffer | undefined
 

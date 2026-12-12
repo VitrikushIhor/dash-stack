@@ -1,3 +1,4 @@
+import { LEARNING_MEDIA_TOKENS } from './application/ports/learning-media-tokens';
 import { IssueLearningAuthoringTicketUseCase } from './application/use-cases/issue-learning-authoring-ticket.use-case';
 import { Module } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
@@ -40,10 +41,12 @@ import { PrismaLearningMediaCleanupRepository } from './infrastructure/persisten
 import { LearningMediaCleanupService } from './infrastructure/maintenance/learning-media-cleanup.service';
 import { PrismaLearningTopicExerciseCopyRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
 import { CopyLearningTestToTopicUseCase } from './application/use-cases/copy-learning-test-to-topic.use-case';
+import { CopyPublishedTopicExerciseToTopicUseCase } from './application/use-cases/copy-published-topic-exercise-to-topic.use-case';
 import { PrismaLearningTopicPublicationRepository } from './infrastructure/persistence/prisma-learning-topic-publication.repository';
 import { PublishLearningTopicUseCase } from './application/use-cases/publish-learning-topic.use-case';
 import { PrismaLearningTopicExerciseRemovalRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
 import { RemoveLearningTopicExerciseUseCase } from './application/use-cases/remove-learning-topic-exercise.use-case';
+import { RestoreLearningTopicExerciseUseCase } from './application/use-cases/restore-learning-topic-exercise.use-case';
 import { PrismaLearningTestCopySourceReader } from './infrastructure/persistence/prisma-learning-test-copy-source.reader';
 import { SearchLearningTestCopySourcesUseCase } from './application/use-cases/search-learning-test-copy-sources.use-case';
 import { PrismaLearningTopicVisibilityRepository } from './infrastructure/persistence/prisma-learning-topic-visibility.repository';
@@ -84,11 +87,11 @@ import { GetLearningTopicMediaUseCase } from './application/use-cases/get-learni
     LearningMediaCleanupService,
     SharpLearningImageProcessor,
     {
-      provide: 'LearningMediaCleanupRepositoryPort',
+      provide: LEARNING_MEDIA_TOKENS.CLEANUP_REPOSITORY,
       useExisting: PrismaLearningMediaCleanupRepository,
     },
     {
-      provide: 'LearningMediaStoragePort',
+      provide: LEARNING_MEDIA_TOKENS.STORAGE,
       useExisting: LearningMediaStorageAdapter,
     },
     PrismaLearningTestDraftReader,
@@ -182,6 +185,12 @@ import { GetLearningTopicMediaUseCase } from './application/use-cases/get-learni
       inject: [PrismaLearningTopicExerciseCopyRepository],
     },
     {
+      provide: CopyPublishedTopicExerciseToTopicUseCase,
+      useFactory: (repository: PrismaLearningTopicExerciseCopyRepository) =>
+        new CopyPublishedTopicExerciseToTopicUseCase(repository),
+      inject: [PrismaLearningTopicExerciseCopyRepository],
+    },
+    {
       provide: PublishLearningTopicUseCase,
       useFactory: (
         repository: PrismaLearningTopicPublicationRepository,
@@ -222,6 +231,12 @@ import { GetLearningTopicMediaUseCase } from './application/use-cases/get-learni
       useFactory: (tickets: LearningOperationTicketService) =>
         new IssueLearningTopicExerciseOpeningTicketUseCase(tickets),
       inject: [LearningOperationTicketService],
+    },
+    {
+      provide: RestoreLearningTopicExerciseUseCase,
+      useFactory: (repository: PrismaLearningTopicExerciseRemovalRepository) =>
+        new RestoreLearningTopicExerciseUseCase(repository),
+      inject: [PrismaLearningTopicExerciseRemovalRepository],
     },
     {
       provide: SearchLearningTestCopySourcesUseCase,

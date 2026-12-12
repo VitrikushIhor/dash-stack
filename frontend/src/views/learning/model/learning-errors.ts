@@ -32,6 +32,14 @@ export function isLearningOperationTerminal(error: unknown): boolean {
   )
 }
 
+export function isLearningTestCopySourceConflict(error: unknown): boolean {
+  return (
+    error instanceof LearningApiError &&
+    error.code === 'CONFLICT' &&
+    error.message === 'Selected test version changed; reload before copying'
+  )
+}
+
 export function isLearningReceiptExpired(error: unknown): boolean {
   return hasLearningError(
     error,

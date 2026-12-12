@@ -4,27 +4,21 @@ import { proxyErrorResponse } from './errors/proxy-errors'
 import { buildProxyResponse } from './proxy-response'
 import { handleUnauthorizedResponse } from './proxy-session'
 import { sendUpstreamRequest } from './proxy-upstream'
-import { isTrustedMutation, normalizePath } from './request/proxy-request'
+import {
+  BODY_LIMITS,
+  isTrustedMutation,
+  normalizePath,
+} from './request/proxy-request'
 import { createProxyRequestContext } from './request/proxy-request-context'
-
-const MAX_TOPIC_MEDIA_RESPONSE_BYTES = 5 * 1024 * 1024
+import { isTopicMediaRead } from './request/topic-media-route'
 
 function responseBodyLimitFor(
   method: string,
-  path: string[]
+  path: readonly string[]
 ): number | undefined {
-  if (
-    method === 'GET' &&
-    path.length === 5 &&
-    path[0] === 'learning' &&
-    path[1] === 'topics' &&
-    path[2].length > 0 &&
-    path[3] === 'media' &&
-    path[4].length > 0
-  )
-    return MAX_TOPIC_MEDIA_RESPONSE_BYTES
-
-  return undefined
+  return isTopicMediaRead(method, path)
+    ? BODY_LIMITS.LEARNING_TOPIC_MEDIA_RESPONSE
+    : undefined
 }
 
 export async function forwardProxyRequestFacade(

@@ -1,9 +1,9 @@
 # Learning — Question, Answer and Result Contracts
 
 - Date: 2026-10-09
-- Updated: 2026-12-08 (TEXT authoring increment)
+- Updated: 2026-12-10 (GAPS frontend rebased onto dev)
 - Status: Contract proposal; agreed product rules distinguished from remaining decisions
-- Implementation: TEXT backend and learner rendering exist in the stacked branches; owner-side TEXT authoring is in progress in PR #82.
+- Implementation: `SINGLE_CHOICE`, `TEXT` and `MULTIPLE_CHOICE` are merged end to end. GAPS and MATCHING backends (PRs #50/#51) are merged; GAPS frontend PR #52 and MATCHING frontend PR #53 are open.
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
 - Persistence proposal: [Schema and dependencies](SCHEMA-AND-DEPENDENCIES-learning.md)
@@ -40,7 +40,7 @@ Construct player DTOs from an allowlist; never serialize the author DTO and dele
 
 Owner preview uses the player renderer and an authorized draft projection. Incomplete questions show author-only validation issues; they are not silently repaired or published. Preview evaluation must not create learner attempts, public views or persistent results. A blocked owner cannot obtain preview data.
 
-Agreed v1 editor capabilities: topic materials, question prompts, shared group text and explanations support paragraphs, headings, bold, italic, underline, lists, blockquotes, links and authorized images. Choice labels and matching-side labels support text plus bold/italic/underline only, without images, links or complex blocks. Titles, short descriptions and accepted text answers are plain text. Insert gap nodes through a dedicated editor action only in a GAPS question prompt. Tables, video, arbitrary HTML, text colors and font selection are deferred. Document schemas must enforce these field-specific capabilities server-side as well as in the editor.
+Agreed v1 editor capabilities: topic materials, question prompts, shared group text and explanations support paragraphs, headings, bold, italic, underline, lists, blockquotes, links and authorized images. Choice labels and matching-side labels support text plus bold/italic/underline only, without images, links or complex blocks. Titles, short descriptions and accepted text answers are plain text. In schemaVersion 1 documents, marks serialize on text nodes as a `marks` array of strict `{ type }` objects, for example `[{ "type": "bold" }]`; each of `bold`, `italic`, and `underline` may appear at most once per text node, and mark order has no meaning. Insert gap nodes through a dedicated editor action only in a GAPS question prompt. Tables, video, arbitrary HTML, text colors and font selection are deferred. Document schemas must enforce these field-specific capabilities server-side as well as in the editor.
 
 In v1, gap nodes may appear inline in ordinary paragraphs or list-item paragraphs within a GAPS prompt, including multiple gaps in one sentence. Exclude gaps from headings, links, image captions and other gaps. Each gap has independent TEXT or SELECT answer configuration. Display numbering is derived from document order; moving a gap preserves its identity and solution. Deleting a gap removes its node, configuration and solution from local editor state together; persist only through explicit Save draft. Existing exactly-one-node/definition/solution validation still applies.
 
@@ -317,7 +317,7 @@ Required future behavior tests (documentation examples are not executable Learni
 O-10 is partially resolved: text normalization, duplicate accepted-answer handling, identical visible choice and matching-side label rejection, publication minima, whole percentages and simple one-to-one matching are confirmed. The shapes and mutation semantics above are a reviewable engineering proposal. Before the corresponding implementation, settle:
 
 1. Visible-label comparison is agreed: compare rendered text while ignoring bold, italic, color and link formatting; ignore leading/trailing whitespace and collapse repeated ordinary spaces. Preserve case and punctuation differences. Canonically equivalent Unicode characters compare equally through NFC. Apply this within each choice list and independently within each matching side; opposite matching sides may share a label. This is distinct from case-insensitive accepted-text-answer normalization. Label fields are text-only with bold/italic/underline marks in v1; apply the rendered-text extraction and grapheme rules in the feature/schema contracts.
-2. Review the proposed rich-document node/mark schema and field-specific bounds (O-04/O-05), including bounded nesting and validation of the agreed editor capabilities and gap placement. Rendered-text extraction and separators are agreed in the feature/schema contracts.
+2. Implement the remaining rich-document node schema and field-specific bounds (O-04/O-05), including bounded nesting and validation of headings, lists, blockquotes, links, images and gap placement. Inline mark serialization is now defined above; rendered-text extraction and separators are agreed in the feature/schema contracts.
 3. GraphQL inputs/outputs and error mapping for full answer snapshots, plus implementation of the agreed submit-only lifecycle, signed-ticket/HMAC capability protocol and cleanup deadlines in O-01/O-02. Learner answer-save conflicts are removed by submit-only persistence. O-09 copy/removal product choices are resolved in the lifecycle contract.
 
 The [implementation plan](IMPLEMENTATION-PLAN-learning.md) phase 1 remains open. Its [state/operation authorization matrix](STATE-AND-ACCESS-learning.md) now complements this question contract; resolve the remaining choices in both before dependent implementation. Prisma, migrations, dependencies and runtime implementation remain separate work.

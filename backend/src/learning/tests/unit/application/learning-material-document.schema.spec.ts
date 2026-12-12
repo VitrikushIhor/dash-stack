@@ -3,7 +3,19 @@ import {
   extractLearningMaterialText,
   parseLearningMaterialDocument,
 } from '../../../application/validation/learning-material-document.schema';
+import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+
+const textParagraph = (text: string) => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text }],
+});
+
+const paragraphDocument = (content: readonly unknown[]) => ({
+  schemaVersion: 1,
+  type: 'doc',
+  content: [{ type: 'paragraph', content }],
+});
 
 describe('Learning material document schema', () => {
   it('should_parse_the_agreed_material_nodes_and_render_text_in_document_order', () => {
@@ -249,5 +261,60 @@ describe('Learning material document schema', () => {
     expect(() => parseLearningMaterialDocument({ schemaVersion: 1, type: 'doc', content })).toThrow(
       LEARNING_ERRORS.INVALID_PARSE_DOCUMENT,
     );
+  });
+
+  it('should_reject_wide_arrays_and_objects_with_a_client_error', () => {
+    const wideLength = 200_000;
+    const wideObject = Object.fromEntries(
+      Array.from({ length: wideLength }, (_, index) => [`key${index}`, 0]),
+    );
+
+    expect(() =>
+      parseLearningMaterialDocument({
+        schemaVersion: 1,
+        type: 'doc',
+        content: new Array(wideLength).fill(0),
+      }),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      parseLearningMaterialDocument({ schemaVersion: 1, type: 'doc', content: [], wideObject }),
+    ).toThrow(BadRequestException);
+  });
+
+  it.each(['https://example.test/\u0000', 'https://example.test/\ud800'])(
+    'should_reject_link_hrefs_that_cannot_be_persisted: %j',
+    (href) => {
+      expect(() =>
+        parseLearningMaterialDocument(
+          paragraphDocument([{ type: 'text', text: 'link', marks: [{ type: 'link', href }] }]),
+        ),
+      ).toThrow(LEARNING_ERRORS.INVALID_PARSE_DOCUMENT);
+    },
+  );
+
+  it.each([
+    ['an empty list', { type: 'bulletList', content: [] }],
+    ['an empty list item', { type: 'bulletList', content: [{ type: 'listItem', content: [] }] }],
+    [
+      'a list item that starts with a list',
+      {
+        type: 'orderedList',
+        content: [
+          {
+            type: 'listItem',
+            content: [
+              {
+                type: 'bulletList',
+                content: [{ type: 'listItem', content: [textParagraph('nested')] }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  ])('should_reject_%s', (_, list) => {
+    expect(() =>
+      parseLearningMaterialDocument({ schemaVersion: 1, type: 'doc', content: [list] }),
+    ).toThrow(LEARNING_ERRORS.INVALID_PARSE_DOCUMENT);
   });
 });

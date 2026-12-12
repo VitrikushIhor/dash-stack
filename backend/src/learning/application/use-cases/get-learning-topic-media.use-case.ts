@@ -3,11 +3,7 @@ import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import type { LearningMediaStoragePort } from '../ports/learning-media-storage.port';
 import type { LearningTopicOpeningTicketPort } from '../ports/learning-topic-opening-ticket.port';
 import type { LearningTopicMediaRepositoryPort } from '../ports/learning-topic-media.repository.port';
-
-export type ReadableLearningTopicMedia = {
-  readonly mimeType: string;
-  readonly bytes: Buffer;
-};
+import { readStoredLearningMedia, type ReadableLearningMedia } from './get-learning-media.use-case';
 
 export class GetLearningTopicMediaUseCase {
   constructor(
@@ -20,7 +16,7 @@ export class GetLearningTopicMediaUseCase {
     readonly topicId: string;
     readonly assetId: string;
     readonly ticket: string;
-  }): Promise<ReadableLearningTopicMedia> {
+  }): Promise<ReadableLearningMedia> {
     const claims = this.tickets.verifyTopicOpeningCapability(
       input.ticket,
       input.topicId,
@@ -36,11 +32,6 @@ export class GetLearningTopicMediaUseCase {
       throw new NotFoundException(LEARNING_ERRORS.LEARNING_MEDIA_NOT_FOUND);
     }
 
-    const bytes = await this.storage.read(asset.storageKey);
-    if (bytes.length !== asset.byteSize) {
-      throw new Error('Stored Learning image size does not match its asset record');
-    }
-
-    return { mimeType: asset.mimeType, bytes };
+    return readStoredLearningMedia(this.storage, asset);
   }
 }

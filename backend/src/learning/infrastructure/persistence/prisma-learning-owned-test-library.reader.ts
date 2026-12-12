@@ -10,6 +10,7 @@ import type {
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_TEST_LIBRARY_LIMITS } from '../../domain/tests/learning-test-library';
 
 const libraryRowSchema = z
   .object({
@@ -27,13 +28,24 @@ const libraryRowSchema = z
 
 const libraryRowsSchema = z.array(libraryRowSchema);
 const englishLevelSchema = z.enum(LEARNING_ENGLISH_LEVELS).nullable();
-const visibilitySchema = z
-  .enum([
-    LEARNING_TEST_VISIBILITY.PRIVATE,
-    LEARNING_TEST_VISIBILITY.PUBLIC,
-    LEARNING_TEST_VISIBILITY.UNLISTED,
-  ])
-  .nullable();
+const visibilitySchema = z.enum(LEARNING_TEST_VISIBILITY).nullable();
+
+type LibraryRow = z.infer<typeof libraryRowSchema>;
+
+type LibraryPageRow = LibraryRow & {
+  readonly test_id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly updated_at: Date;
+  readonly page_open_count: bigint;
+};
+
+// The totals row joins an empty page as nulls, so only complete rows are tests.
+function isLibraryRow(row: LibraryRow): row is LibraryPageRow {
+  return [row.test_id, row.title, row.description, row.updated_at, row.page_open_count].every(
+    (value) => value !== null,
+  );
+}
 
 function toSafeCount(value: bigint): number {
   if (value < 0n || value > BigInt(Number.MAX_SAFE_INTEGER)) {
@@ -49,7 +61,7 @@ export class PrismaLearningOwnedTestLibraryReader implements LearningOwnedTestLi
   async searchOwnedTests(
     input: LearningOwnedTestLibrarySearch,
   ): Promise<LearningOwnedTestLibraryPage> {
-    const offset = (input.page - 1) * input.pageSize;
+    const offset = (input.page - LEARNING_TEST_LIBRARY_LIMITS.FIRST_PAGE) * input.pageSize;
     const rawRows: unknown = await this.prisma.$queryRaw`
       WITH eligible_tests AS MATERIALIZED (
         SELECT
@@ -109,38 +121,22 @@ export class PrismaLearningOwnedTestLibraryReader implements LearningOwnedTestLi
     }
 
     const totalCount = toSafeCount(parsed.data[0]?.total_count ?? 0n);
-    const items = parsed.data.flatMap((row) => {
-      if (
-        row.test_id === null ||
-        row.title === null ||
-        row.description === null ||
-        row.updated_at === null ||
-        row.page_open_count === null
-      ) {
-        return [];
-      }
+    const items = parsed.data.filter(isLibraryRow).map((row) => {
       const englishLevel = englishLevelSchema.safeParse(row.english_level);
       const visibility = visibilitySchema.safeParse(row.visibility);
-      if (
-        !englishLevel.success ||
-        !visibility.success ||
-        row.page_open_count < 0n ||
-        row.page_open_count > BigInt(Number.MAX_SAFE_INTEGER)
-      ) {
+      if (!englishLevel.success || !visibility.success) {
         throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_TEST_LIBRARY_ENTRY);
       }
-      return [
-        {
-          testId: row.test_id,
-          title: row.title,
-          description: row.description,
-          englishLevel: englishLevel.data,
-          visibility: visibility.data,
-          publishedAt: row.published_at,
-          updatedAt: row.updated_at,
-          pageOpenCount: Number(row.page_open_count),
-        },
-      ];
+      return {
+        testId: row.test_id,
+        title: row.title,
+        description: row.description,
+        englishLevel: englishLevel.data,
+        visibility: visibility.data,
+        publishedAt: row.published_at,
+        updatedAt: row.updated_at,
+        pageOpenCount: toSafeCount(row.page_open_count),
+      };
     });
 
     return { items, totalCount, page: input.page, pageSize: input.pageSize };

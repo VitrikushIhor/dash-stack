@@ -1,5 +1,3 @@
-import { BadRequestException } from '../../../common/exceptions/domain.exception';
-import { LEARNING_ERRORS } from '../constant/learning-errors';
 import type {
   MultipleChoiceDraftContent,
   PublishedMultipleChoiceContent,
@@ -10,10 +8,6 @@ export function publishMultipleChoiceContent(
   draft: MultipleChoiceDraftContent,
 ): PublishedMultipleChoiceContent {
   validateMultipleChoicePublication(draft);
-  const correctOptionIds = draft.solution.correctOptionIds;
-  if (correctOptionIds.length === 0) {
-    throw new BadRequestException(LEARNING_ERRORS.CORRECT_OPTION_IDS_ARE_REQUIRED);
-  }
 
   return structuredClone({
     questionId: draft.questionId,
@@ -25,7 +19,7 @@ export function publishMultipleChoiceContent(
         label: option.label,
       })),
     },
-    solution: { correctOptionIds },
+    solution: { correctOptionIds: draft.solution.correctOptionIds },
     explanation: draft.explanation,
   });
 }

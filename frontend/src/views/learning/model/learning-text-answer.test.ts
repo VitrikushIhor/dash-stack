@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canCountTextAnswerGraphemes,
   countTextAnswerGraphemes,
+  hasAnswerValue,
   isPersistableTextAnswer,
-  normalizeTextAnswer,
+  readAnswerValue,
 } from './learning-text-answer'
 
 describe('Learning TEXT answer values', () => {
@@ -13,24 +13,25 @@ describe('Learning TEXT answer values', () => {
     expect(countTextAnswerGraphemes('😀'.repeat(501))).toBe(501)
   })
 
-  it('should_reject_unpersistable_unicode_and_accept_valid_surrogate_pairs', () => {
+  it('should_reject_postgres_unpersistable_unicode_but_accept_valid_surrogate_pairs', () => {
     expect(isPersistableTextAnswer('😀')).toBe(true)
     expect(isPersistableTextAnswer('\u0000')).toBe(false)
     expect(isPersistableTextAnswer('\ud800')).toBe(false)
     expect(isPersistableTextAnswer('\udfff')).toBe(false)
   })
 
-  it('should_normalize_answers_like_the_backend', () => {
-    expect(normalizeTextAnswer('  Cafe\u0301  ')).toBe('café')
-  })
-
-  it('should_require_grapheme_support_instead_of_approximating_the_limit', () => {
-    if (canCountTextAnswerGraphemes()) {
-      expect(countTextAnswerGraphemes('e\u0301'.repeat(500))).toBe(500)
-      return
-    }
-    expect(() => countTextAnswerGraphemes('e\u0301'.repeat(500))).toThrow(
-      'Grapheme counting is unavailable in this environment'
-    )
+  it('should_read_answers_only_from_own_properties', () => {
+    const answers = Object.create({
+      constructor: 'inherited answer',
+    }) as Record<string, string>
+    expect(hasAnswerValue(answers, 'constructor')).toBe(false)
+    expect(readAnswerValue(answers, 'constructor')).toBe('')
+    Object.defineProperty(answers, 'constructor', {
+      value: 'own answer',
+      enumerable: true,
+      configurable: true,
+    })
+    expect(hasAnswerValue(answers, 'constructor')).toBe(true)
+    expect(readAnswerValue(answers, 'constructor')).toBe('own answer')
   })
 })

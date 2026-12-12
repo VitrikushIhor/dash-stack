@@ -129,7 +129,7 @@ function LearningTopicSession({ topicId }: { topicId: string }) {
           <LearningTopicMaterials
             content={content.materials.content}
             topicId={topicId}
-            ticket={opening.openingTicket ?? ''}
+            ticket={opening.openingTicket}
           />
         </TabsContent>
       </Tabs>

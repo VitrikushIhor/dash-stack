@@ -1,5 +1,6 @@
 import type { LearningTestCatalogReaderPort } from '../../../application/ports/learning-test-catalog.reader.port';
 import { SearchLearningTestCatalogUseCase } from '../../../application/use-cases/search-learning-test-catalog.use-case';
+import { LEARNING_TEST_CATALOG_SORT } from '../../../domain/tests/learning-test-catalog-search';
 
 describe('SearchLearningTestCatalogUseCase', () => {
   it('should_apply_public_catalog_defaults_and_return_the_reader_page', async () => {
@@ -19,7 +20,7 @@ describe('SearchLearningTestCatalogUseCase', () => {
     expect(reader.searchTests).toHaveBeenCalledWith({
       search: '',
       englishLevel: null,
-      sort: 'NEWEST',
+      sort: LEARNING_TEST_CATALOG_SORT.NEWEST,
       page: 1,
       pageSize: 20,
     });
