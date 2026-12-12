@@ -4,6 +4,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LearningApiError } from '../api/learning-api'
 import { learningMediaApi } from '../api/learning-media-api'
+import { learningQueryKeys } from '../api/learning-query-keys'
 import { topicAuthoringApi } from '../api/topic-authoring-api'
 import type { LearningTopicDraft } from '../model/learning-topic-content.schema'
 import { LearningTopicEditorForm } from './learning-topic-editor-form'
@@ -43,16 +44,21 @@ const initialDraft: LearningTopicDraft = {
   exercises: [],
 }
 
+function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+  })
+}
+
 function renderEditor({
   loadLatest = async () => initialDraft,
   draft = initialDraft,
+  queryClient = createQueryClient(),
 }: {
   loadLatest?: () => Promise<LearningTopicDraft | undefined>
   draft?: LearningTopicDraft
+  queryClient?: QueryClient
 } = {}) {
-  const queryClient = new QueryClient({
-    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
-  })
   return render(
     <NuqsTestingAdapter hasMemory>
       <QueryClientProvider client={queryClient}>
@@ -524,7 +530,9 @@ describe('LearningTopicEditorForm', () => {
         revision: 5,
         result: 'KEPT_PRIVATE',
       })
-    renderEditor({ draft })
+    const queryClient = createQueryClient()
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    renderEditor({ draft, queryClient })
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep private' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
@@ -540,6 +548,12 @@ describe('LearningTopicEditorForm', () => {
     expect(
       await screen.findByText('No exercises have been added to this topic yet.')
     ).toBeInTheDocument()
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: learningQueryKeys.ownedTestLibraryPrefix(),
+    })
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: learningQueryKeys.copySourcesPrefix(),
+    })
   })
 
   it('should_keep_topic_access_and_allow_metadata_only_removal_when_an_exercise_is_restricted', async () => {
