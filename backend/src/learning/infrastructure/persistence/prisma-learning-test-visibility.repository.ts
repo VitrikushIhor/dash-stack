@@ -17,6 +17,7 @@ import type {
   LearningTestVisibilityRepositoryPort,
 } from '../../application/ports/learning-test-visibility.repository.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaLearningTestVisibilityRepository implements LearningTestVisibilityRepositoryPort {
@@ -26,6 +27,10 @@ export class PrismaLearningTestVisibilityRepository implements LearningTestVisib
     input: ChangeLearningTestVisibilityInput,
   ): Promise<ChangedLearningTestVisibility> {
     return this.prisma.$transaction(async (tx) => {
+      if (!(await lockActiveUser(tx, input.actorUserId))) {
+        throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
+      }
+
       const reference = await tx.learningTest.findUnique({
         where: { id: input.testId },
         select: { topicId: true, lineage: { select: { rootId: true } } },

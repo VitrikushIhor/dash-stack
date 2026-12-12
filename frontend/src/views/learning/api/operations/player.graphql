@@ -9,6 +9,10 @@ mutation OpenLearningTest($testId: ID!, $ticket: String!) {
     openingId
     openingCapability
     expiresAt
+    sourceAttribution {
+      displayName
+      avatarKey
+    }
     content
   }
 }

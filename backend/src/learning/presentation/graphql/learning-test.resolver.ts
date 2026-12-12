@@ -37,19 +37,23 @@ import type {
   AuthenticatedLearningGraphqlContext,
   LearningGraphqlContext,
 } from './learning-graphql-context';
+import { shouldExcludeFromLearningViewCount } from './learning-view-count-exclusion';
+import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/search-learning-test-catalog.use-case';
+import {
+  LEARNING_TEST_CATALOG_LEVEL_FILTER,
+  LEARNING_TEST_CATALOG_LIMITS,
+  LEARNING_TEST_CATALOG_SORT,
+} from '../../domain/tests/learning-test-catalog-search';
+import { LearningTestCatalogPageGraphqlDto } from './learning-test-catalog.graphql.dto';
 
-const KNOWN_BOT_USER_AGENT =
-  /bot|crawler|spider|slurp|preview|facebookexternalhit|whatsapp|telegram/i;
+import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/search-learning-owned-test-library.use-case';
+import { LEARNING_TEST_LIBRARY_LIMITS } from '../../domain/tests/learning-test-library';
+import { LearningOwnedTestLibraryPageGraphqlDto } from './learning-owned-test-library.graphql.dto';
 
-function isPrefetchRequest(context: LearningGraphqlContext): boolean {
-  const purposeHeaders = [context.req.headers.purpose, context.req.headers['sec-purpose']].filter(
-    (value): value is string => value !== undefined,
-  );
-
-  return purposeHeaders.some((value) =>
-    value.split(',').some((purpose) => purpose.trim().toLowerCase() === 'prefetch'),
-  );
-}
+const TEST_CATALOG_SEARCHES_PER_WINDOW = 30;
+const TEST_LIBRARY_SEARCHES_PER_WINDOW = 30;
+const TEST_LIBRARY_SEARCH_WINDOW_MS = 60_000;
+const TEST_CATALOG_SEARCH_WINDOW_MS = 60_000;
 
 @Resolver()
 export class LearningTestResolver {
@@ -65,8 +69,74 @@ export class LearningTestResolver {
     private readonly issueLearningTestSubmissionTicketUseCase: IssueLearningTestSubmissionTicketUseCase,
     private readonly submitLearningTestUseCase: SubmitLearningTestUseCase,
     private readonly getLearningTestResultUseCase: GetLearningTestResultUseCase,
+    private readonly searchLearningTestCatalogUseCase: SearchLearningTestCatalogUseCase,
+    private readonly searchLearningOwnedTestLibraryUseCase: SearchLearningOwnedTestLibraryUseCase,
     private readonly deleteBlockedLearningTestUseCase: DeleteBlockedLearningTestUseCase,
   ) {}
+
+  @Query(() => LearningOwnedTestLibraryPageGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TEST_LIBRARY_SEARCHES_PER_WINDOW,
+      ttl: TEST_LIBRARY_SEARCH_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  learningOwnedTestLibrary(
+    @Args('page', { type: () => Int, defaultValue: LEARNING_TEST_LIBRARY_LIMITS.FIRST_PAGE })
+    page: number,
+    @Args('pageSize', {
+      type: () => Int,
+      defaultValue: LEARNING_TEST_LIBRARY_LIMITS.DEFAULT_PAGE_SIZE,
+    })
+    pageSize: number,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): ReturnType<SearchLearningOwnedTestLibraryUseCase['execute']> {
+    return this.searchLearningOwnedTestLibraryUseCase.execute({
+      actorUserId: context.req.user.id,
+      page,
+      pageSize,
+    });
+  }
+
+  @Query(() => LearningTestCatalogPageGraphqlDto)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TEST_CATALOG_SEARCHES_PER_WINDOW,
+      ttl: TEST_CATALOG_SEARCH_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  learningTestCatalog(
+    @Args('search', { type: () => String, defaultValue: '' }) search: string,
+    @Args('englishLevel', {
+      type: () => LEARNING_TEST_CATALOG_LEVEL_FILTER,
+      nullable: true,
+    })
+    englishLevel: string | undefined,
+    @Args('sort', {
+      type: () => LEARNING_TEST_CATALOG_SORT,
+      defaultValue: LEARNING_TEST_CATALOG_SORT.NEWEST,
+    })
+    sort: string,
+    @Args('page', { type: () => Int, defaultValue: LEARNING_TEST_CATALOG_LIMITS.FIRST_PAGE })
+    page: number,
+    @Args('pageSize', {
+      type: () => Int,
+      defaultValue: LEARNING_TEST_CATALOG_LIMITS.DEFAULT_PAGE_SIZE,
+    })
+    pageSize: number,
+  ): ReturnType<SearchLearningTestCatalogUseCase['execute']> {
+    return this.searchLearningTestCatalogUseCase.execute({
+      search,
+      englishLevel,
+      sort,
+      page,
+      pageSize,
+    });
+  }
 
   @Mutation(() => CreatedLearningTestGraphqlDto)
   @UseGuards(GqlJwtAuthGuard)
@@ -212,12 +282,11 @@ export class LearningTestResolver {
     @Args('ticket') ticket: string,
     @Context() context: LearningGraphqlContext,
   ): ReturnType<OpenLearningTestUseCase['execute']> {
-    const userAgent = context.req.headers['user-agent'] ?? '';
     return this.openLearningTestUseCase.execute({
       testId,
       ticket,
       actorUserId: context.req.user?.id,
-      excludeFromViewCount: KNOWN_BOT_USER_AGENT.test(userAgent) || isPrefetchRequest(context),
+      excludeFromViewCount: shouldExcludeFromLearningViewCount(context),
     });
   }
 

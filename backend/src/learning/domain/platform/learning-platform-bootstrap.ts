@@ -1,0 +1,14 @@
+export const LEARNING_PLATFORM_BOOTSTRAP = {
+  KEY: 'FIRST_PLATFORM_ADMIN',
+  CONFIRMATION: 'BOOTSTRAP_FIRST_PLATFORM_ADMIN',
+  MAX_USER_ID_LENGTH: 128,
+  MAX_REASON_LENGTH: 500,
+} as const;
+
+export const LEARNING_PLATFORM_BOOTSTRAP_RESULT = {
+  BOOTSTRAPPED: 'bootstrapped',
+  ALREADY_BOOTSTRAPPED: 'already_bootstrapped',
+} as const;
+
+export type LearningPlatformBootstrapResult =
+  (typeof LEARNING_PLATFORM_BOOTSTRAP_RESULT)[keyof typeof LEARNING_PLATFORM_BOOTSTRAP_RESULT];
