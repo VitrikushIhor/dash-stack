@@ -1,3 +1,8 @@
+export const LEARNING_SOURCE_ATTRIBUTION_FALLBACK = {
+  DELETED_AUTHOR_NAME: 'Deleted user',
+  UNNAMED_AUTHOR_NAME: 'Learning author',
+} as const;
+
 export interface LearningSourceAuthorRecord {
   readonly firstName: string | null;
   readonly lastName: string | null;
@@ -14,16 +19,23 @@ export function toLearningSourceAttribution(
   author: LearningSourceAuthorRecord | null,
 ): LearningSourceAttribution {
   if (author === null || author.deletedAt !== null) {
-    return { displayName: 'Deleted user', avatarKey: null };
+    return {
+      displayName: LEARNING_SOURCE_ATTRIBUTION_FALLBACK.DELETED_AUTHOR_NAME,
+      avatarKey: null,
+    };
   }
 
   const displayName = [author.firstName, author.lastName]
-    .filter((part): part is string => part !== null && part.trim().length > 0)
-    .map((part) => part.trim())
+    .map((part) => part?.trim() ?? '')
+    .filter((part) => part.length > 0)
     .join(' ');
+  const avatarKey = author.avatar?.trim() ?? '';
 
   return {
-    displayName: displayName.length > 0 ? displayName : 'Learning author',
-    avatarKey: author.avatar?.trim() || null,
+    displayName:
+      displayName.length > 0
+        ? displayName
+        : LEARNING_SOURCE_ATTRIBUTION_FALLBACK.UNNAMED_AUTHOR_NAME,
+    avatarKey: avatarKey.length > 0 ? avatarKey : null,
   };
 }

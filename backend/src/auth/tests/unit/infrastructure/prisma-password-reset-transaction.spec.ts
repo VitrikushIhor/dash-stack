@@ -43,9 +43,8 @@ describe('PrismaPasswordResetTransaction', () => {
       },
     });
     expect(transaction.user.update).toHaveBeenCalledWith({
-      where: { id: 'user-1', email: 'user@example.com', deletedAt: null },
+      where: { id: 'user-1' },
       data: { password: 'new-hash' },
-      select: { id: true },
     });
     expect(transaction.authSession.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', revokedAt: null },

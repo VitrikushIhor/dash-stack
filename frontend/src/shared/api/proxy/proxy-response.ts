@@ -1,17 +1,51 @@
 import { NextResponse } from 'next/server'
 import { COOKIE_CONFIG } from '@/shared/lib/session-cookies'
+import { PROXY_ERROR_CONFIG } from './errors/proxy-error-config'
+import { proxyErrorResponse } from './errors/proxy-errors'
 import type { PendingCookie } from './proxy.types'
+import { readBoundedBody } from './request/proxy-request'
 
 const AUTH_COOKIE_NAMES = new Set<string>([
   COOKIE_CONFIG.ACCESS_TOKEN.name,
   COOKIE_CONFIG.REFRESH_TOKEN.name,
 ])
 
+const NO_CONTENT_STATUS = 204
+const TOO_LARGE = Symbol('proxy-response-too-large')
+
+function setBaseProxyHeaders(headers: Headers, requestId: string): void {
+  headers.set('Cache-Control', 'no-store')
+  headers.set('X-Request-Id', requestId)
+  headers.set('X-Content-Type-Options', 'nosniff')
+}
+
+async function readProxyResponseBody(
+  res: Response,
+  maxBytes: number | undefined
+): Promise<ArrayBuffer | null | typeof TOO_LARGE> {
+  if (res.status === NO_CONTENT_STATUS) return null
+  if (maxBytes === undefined) return res.arrayBuffer()
+  return (await readBoundedBody(res, maxBytes)) ?? TOO_LARGE
+}
+
+function payloadTooLargeResponse(
+  requestId: string,
+  upstreamHeaders: Headers
+): NextResponse {
+  const headers = new Headers()
+  setBaseProxyHeaders(headers, requestId)
+  for (const cookie of upstreamHeaders.getSetCookie()) {
+    headers.append('set-cookie', cookie)
+  }
+  return proxyErrorResponse(PROXY_ERROR_CONFIG.PAYLOAD_TOO_LARGE, headers)
+}
+
 export async function buildProxyResponse(
   res: Response,
   requestId: string,
   cookiesToSet: PendingCookie[],
-  cookiesToDelete: string[]
+  cookiesToDelete: string[],
+  maxResponseBodyBytes?: number
 ): Promise<NextResponse> {
   const resHeaders = new Headers()
   const resContentType = res.headers.get('content-type')
@@ -26,9 +60,7 @@ export async function buildProxyResponse(
     resHeaders.set('Content-Disposition', resContentDisposition)
   }
 
-  resHeaders.set('Cache-Control', 'no-store')
-  resHeaders.set('X-Request-Id', requestId)
-  resHeaders.set('X-Content-Type-Options', 'nosniff')
+  setBaseProxyHeaders(resHeaders, requestId)
 
   // Forward non-auth upstream Set-Cookie headers individually.
   // Auth cookies are exclusively owned by this proxy layer.
@@ -40,11 +72,11 @@ export async function buildProxyResponse(
     }
   }
 
-  const data = res.status === 204 ? null : await res.arrayBuffer()
-  const response = new NextResponse(data, {
-    status: res.status,
-    headers: resHeaders,
-  })
+  const body = await readProxyResponseBody(res, maxResponseBodyBytes)
+  const response =
+    body === TOO_LARGE
+      ? payloadTooLargeResponse(requestId, resHeaders)
+      : new NextResponse(body, { status: res.status, headers: resHeaders })
 
   // Apply pending cookie operations explicitly on the response
   for (const pending of cookiesToSet) {

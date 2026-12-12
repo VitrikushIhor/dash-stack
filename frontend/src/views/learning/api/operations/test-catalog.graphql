@@ -1,0 +1,27 @@
+query LearningTestCatalog(
+  $search: String!
+  $englishLevel: LearningTestCatalogEnglishLevelFilter
+  $sort: LearningTestCatalogSort!
+  $page: Int!
+  $pageSize: Int!
+) {
+  learningTestCatalog(
+    search: $search
+    englishLevel: $englishLevel
+    sort: $sort
+    page: $page
+    pageSize: $pageSize
+  ) {
+    items {
+      testId
+      title
+      description
+      englishLevel
+      publishedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}

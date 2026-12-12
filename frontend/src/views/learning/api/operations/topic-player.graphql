@@ -1,0 +1,38 @@
+mutation IssueLearningTopicOpeningTicket($topicId: ID!) {
+  issueLearningTopicOpeningTicket(topicId: $topicId) {
+    ticket
+    admissionDeadline
+  }
+}
+
+mutation OpenLearningTopic($topicId: ID!, $ticket: String!) {
+  openLearningTopic(topicId: $topicId, ticket: $ticket) {
+    topicId
+    versionNumber
+    content
+  }
+}
+
+mutation IssueLearningTopicExerciseOpeningTicket($topicId: ID!, $testId: ID!) {
+  issueLearningTopicExerciseOpeningTicket(topicId: $topicId, testId: $testId) {
+    ticket
+    admissionDeadline
+  }
+}
+
+mutation OpenLearningTopicExercise(
+  $topicId: ID!
+  $testId: ID!
+  $ticket: String!
+) {
+  openLearningTopicExercise(
+    topicId: $topicId
+    testId: $testId
+    ticket: $ticket
+  ) {
+    openingId
+    openingCapability
+    expiresAt
+    content
+  }
+}
