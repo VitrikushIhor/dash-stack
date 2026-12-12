@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 
 export function LearningTestsPage() {
@@ -11,10 +12,13 @@ export function LearningTestsPage() {
       </p>
       <div className='flex flex-wrap gap-3'>
         <Button asChild>
-          <Link href='/learning/tests/new'>Create a test</Link>
+          <Link href={ROUTES.learningTestNew}>Create a test</Link>
         </Button>
         <Button asChild variant='outline'>
-          <Link href='/learning/topics/new'>Create a topic</Link>
+          <Link href={ROUTES.learningTopicNew}>Create a topic</Link>
+        </Button>
+        <Button asChild variant='outline'>
+          <Link href={ROUTES.learningTopics}>Browse topics</Link>
         </Button>
       </div>
     </main>

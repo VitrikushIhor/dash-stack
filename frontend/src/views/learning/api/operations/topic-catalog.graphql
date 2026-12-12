@@ -1,0 +1,27 @@
+query LearningTopicCatalog(
+  $search: String!
+  $englishLevel: LearningTopicCatalogEnglishLevelFilter
+  $sort: LearningTopicCatalogSort!
+  $page: Int!
+  $pageSize: Int!
+) {
+  learningTopicCatalog(
+    search: $search
+    englishLevel: $englishLevel
+    sort: $sort
+    page: $page
+    pageSize: $pageSize
+  ) {
+    items {
+      topicId
+      title
+      description
+      englishLevel
+      publishedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
