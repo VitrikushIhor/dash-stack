@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
-import type { LearningResult } from './learning-content'
+import type { LearningAnswerValue, LearningResult } from './learning-content'
+import { buildLearningTestResultHref } from './learning-result-route'
 import { useLatestLearningResult } from './use-latest-learning-result'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import { useLearningExpiry } from './use-learning-expiry'
@@ -14,18 +15,22 @@ import { useLearningSubmission } from './use-learning-submission'
 
 export function useLearningPlayer(
   testId: string,
+  topicId: string | undefined,
   { authState }: ReturnType<typeof useCurrentUserState>,
   requestConfirmation: RequestLearningConfirmation
 ) {
   const router = useRouter()
-  const [answers, setAnswers] = useState<Record<string, string[]>>({})
+  const [answers, setAnswers] = useState<Record<string, LearningAnswerValue>>(
+    {}
+  )
   const [result, setResult] = useState<LearningResult | null>(null)
   const { isActive, deactivate } = useLearningPageLifetime()
   const signedIn = authState.status === AUTH_STATE_STATUS.AUTHENTICATED
   const opening = useLearningOpening(
     testId,
     signedIn || authState.status === AUTH_STATE_STATUS.GUEST,
-    isActive
+    isActive,
+    topicId
   )
   const submission = useLearningSubmission({
     opened: opening.opened,
@@ -35,11 +40,11 @@ export function useLearningPlayer(
       setAnswers({})
       if (signedIn)
         router.push(
-          `/learning/results/${submitted.attemptId}?testId=${encodeURIComponent(testId)}`
+          buildLearningTestResultHref(submitted.attemptId, testId, topicId)
         )
     },
   })
-  const latest = useLatestLearningResult(testId, isActive)
+  const latest = useLatestLearningResult(testId, isActive, topicId)
   const deadlineReached = useLearningExpiry(
     result?.expiresAt ?? opening.opened?.expiresAt
   )
@@ -134,20 +139,15 @@ export function useLearningPlayer(
     submit: () => {
       if (!result) void submission.submit(answers)
     },
-    chooseAnswer: (questionId: string, optionId: string) => {
-      if (submission.canEdit() && !result && !deadlineReached)
-        setAnswers((current) => ({ ...current, [questionId]: [optionId] }))
-    },
-    toggleAnswer: (questionId: string, optionId: string) => {
+    chooseAnswer: (questionId: string, answer: LearningAnswerValue) => {
       if (submission.canEdit() && !result && !deadlineReached)
         setAnswers((current) => {
-          const selected = current[questionId] ?? []
-          const next = selected.includes(optionId)
-            ? selected.filter((selectedId) => selectedId !== optionId)
-            : [...selected, optionId]
-          const nextAnswers = { ...current, [questionId]: next }
-          if (next.length === 0) delete nextAnswers[questionId]
-          return nextAnswers
+          if (answer === '' || (Array.isArray(answer) && answer.length === 0)) {
+            const remaining = { ...current }
+            delete remaining[questionId]
+            return remaining
+          }
+          return { ...current, [questionId]: answer }
         })
     },
     startAgain,

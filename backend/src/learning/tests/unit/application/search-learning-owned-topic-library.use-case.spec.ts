@@ -59,4 +59,28 @@ describe('SearchLearningOwnedTopicLibraryUseCase', () => {
     ).rejects.toThrow('Page number is invalid');
     expect(reader.searchOwnedTopics).not.toHaveBeenCalled();
   });
+
+  it('should_reject_a_non_positive_page_size', async () => {
+    const reader: jest.Mocked<LearningOwnedTopicLibraryReaderPort> = {
+      searchOwnedTopics: jest.fn(),
+    };
+    const useCase = new SearchLearningOwnedTopicLibraryUseCase(reader);
+
+    await expect(useCase.execute({ actorUserId: 'owner-1', pageSize: 0 })).rejects.toThrow(
+      'Page size is invalid',
+    );
+    expect(reader.searchOwnedTopics).not.toHaveBeenCalled();
+  });
+
+  it('should_reject_a_blank_actor', async () => {
+    const reader: jest.Mocked<LearningOwnedTopicLibraryReaderPort> = {
+      searchOwnedTopics: jest.fn(),
+    };
+    const useCase = new SearchLearningOwnedTopicLibraryUseCase(reader);
+
+    await expect(useCase.execute({ actorUserId: '  ' })).rejects.toThrow(
+      'Actor user ID is required',
+    );
+    expect(reader.searchOwnedTopics).not.toHaveBeenCalled();
+  });
 });

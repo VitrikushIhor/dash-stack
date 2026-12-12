@@ -1,3 +1,4 @@
+import { LEARNING_MEDIA_TOKENS } from '../../../application/ports/learning-media-tokens';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -12,6 +13,8 @@ import { PrismaLearningMediaCleanupRepository } from '../../../infrastructure/pe
 import { LearningMediaStorageAdapter } from '../../../infrastructure/media/learning-media-storage.adapter';
 import { CopyLearningTestToTopicUseCase } from '../../../application/use-cases/copy-learning-test-to-topic.use-case';
 import { PrismaLearningTopicExerciseCopyRepository } from '../../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
+import { OpenLearningTopicUseCase } from '../../../application/use-cases/open-learning-topic.use-case';
+import { IssueLearningTopicOpeningTicketUseCase } from '../../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
 import { ManageLearningPlatformRoleUseCase } from '../../../application/use-cases/manage-learning-platform-role.use-case';
 import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrastructure/persistence/prisma-learning-platform-role-management.repository';
 
@@ -50,6 +53,10 @@ describe('LearningModule', () => {
       .compile();
     try {
       expect(module.get(OpenLearningTestUseCase)).toBeInstanceOf(OpenLearningTestUseCase);
+      expect(module.get(OpenLearningTopicUseCase)).toBeInstanceOf(OpenLearningTopicUseCase);
+      expect(module.get(IssueLearningTopicOpeningTicketUseCase)).toBeInstanceOf(
+        IssueLearningTopicOpeningTicketUseCase,
+      );
       expect(module.get(LearningMediaCleanupService)).toBeInstanceOf(LearningMediaCleanupService);
       expect(module.get(CopyLearningTestToTopicUseCase)).toBeInstanceOf(
         CopyLearningTestToTopicUseCase,
@@ -63,10 +70,10 @@ describe('LearningModule', () => {
       expect(module.get(PrismaLearningPlatformRoleManagementRepository)).toBeInstanceOf(
         PrismaLearningPlatformRoleManagementRepository,
       );
-      expect(module.get('LearningMediaCleanupRepositoryPort')).toBeInstanceOf(
+      expect(module.get(LEARNING_MEDIA_TOKENS.CLEANUP_REPOSITORY)).toBeInstanceOf(
         PrismaLearningMediaCleanupRepository,
       );
-      expect(module.get('LearningMediaStoragePort')).toBeInstanceOf(LearningMediaStorageAdapter);
+      expect(module.get(LEARNING_MEDIA_TOKENS.STORAGE)).toBeInstanceOf(LearningMediaStorageAdapter);
     } finally {
       await module.close();
     }

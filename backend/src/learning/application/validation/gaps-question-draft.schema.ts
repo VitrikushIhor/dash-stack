@@ -9,16 +9,17 @@ import { CHOICE_LIMITS } from '../../domain/questions/choice-limits';
 import { TEXT_ANSWER_LIMITS } from '../../domain/questions/text-answer.types';
 import { isPersistableText } from './is-persistable-text';
 import { parseLearningDocument } from './learning-document.schema';
+import { GAP_MODE } from '../../domain/enums/gap-mode';
 
 const identifierSchema = z.string().refine((value) => value.trim().length > 0);
 const gapOptionSchema = z.object({ optionId: identifierSchema, label: z.unknown() }).strict();
 
 const gapDefinitionSchema = z.discriminatedUnion('mode', [
-  z.object({ gapId: identifierSchema, mode: z.literal('TEXT') }).strict(),
+  z.object({ gapId: identifierSchema, mode: z.literal(GAP_MODE.TEXT) }).strict(),
   z
     .object({
       gapId: identifierSchema,
-      mode: z.literal('SELECT'),
+      mode: z.literal(GAP_MODE.SELECT),
       options: z.array(gapOptionSchema).max(CHOICE_LIMITS.MAX_OPTIONS),
     })
     .strict(),
@@ -28,14 +29,14 @@ const gapSolutionSchema = z.discriminatedUnion('mode', [
   z
     .object({
       gapId: identifierSchema,
-      mode: z.literal('TEXT'),
+      mode: z.literal(GAP_MODE.TEXT),
       acceptedAnswers: z.array(z.string()).max(TEXT_ANSWER_LIMITS.MAX_ACCEPTED_ANSWERS),
     })
     .strict(),
   z
     .object({
       gapId: identifierSchema,
-      mode: z.literal('SELECT'),
+      mode: z.literal(GAP_MODE.SELECT),
       correctOptionId: identifierSchema.nullable(),
     })
     .strict(),
@@ -68,7 +69,7 @@ export function parseGapsQuestionDraft(input: unknown): GapsDraftContent {
     if (!isPersistableText(gap.gapId)) {
       throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
     }
-    if (gap.mode === 'SELECT') {
+    if (gap.mode === GAP_MODE.SELECT) {
       for (const option of gap.options) {
         if (!isPersistableText(option.optionId)) {
           throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
@@ -79,13 +80,13 @@ export function parseGapsQuestionDraft(input: unknown): GapsDraftContent {
   for (const solution of parsed.data.solution.gaps) {
     if (
       !isPersistableText(solution.gapId) ||
-      (solution.mode === 'TEXT' &&
+      (solution.mode === GAP_MODE.TEXT &&
         solution.acceptedAnswers.some((answer) => !isPersistableText(answer)))
     ) {
       throw new BadRequestException(LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE);
     }
     if (
-      solution.mode === 'TEXT' &&
+      solution.mode === GAP_MODE.TEXT &&
       solution.acceptedAnswers.some(
         (answer) => countTextGraphemes(answer) > TEXT_ANSWER_LIMITS.MAX_ANSWER_GRAPHEMES,
       )
@@ -102,7 +103,7 @@ export function parseGapsQuestionDraft(input: unknown): GapsDraftContent {
       throw new BadRequestException(LEARNING_ERRORS.INVALID_GAPS_QUESTION_DRAFT);
     }
     gapsById.set(gap.gapId, gap);
-    if (gap.mode === 'SELECT') {
+    if (gap.mode === GAP_MODE.SELECT) {
       const optionIds = gap.options.map((option) => option.optionId);
       if (new Set(optionIds).size !== optionIds.length) {
         throw new BadRequestException(LEARNING_ERRORS.OPTION_IDS_MUST_BE_UNIQUE);
@@ -127,9 +128,9 @@ export function parseGapsQuestionDraft(input: unknown): GapsDraftContent {
       throw new BadRequestException(LEARNING_ERRORS.INVALID_GAPS_QUESTION_DRAFT);
     }
     solutionIds.add(solution.gapId);
-    if (solution.mode === 'SELECT') {
+    if (solution.mode === GAP_MODE.SELECT) {
       if (
-        definition.mode !== 'SELECT' ||
+        definition.mode !== GAP_MODE.SELECT ||
         (solution.correctOptionId !== null &&
           !definition.options.some((option) => option.optionId === solution.correctOptionId))
       ) {
@@ -152,7 +153,7 @@ export function parseGapsQuestionDraft(input: unknown): GapsDraftContent {
   }
 
   const gaps = parsed.data.configuration.gaps.map((gap) => {
-    if (gap.mode === 'TEXT') return { ...gap };
+    if (gap.mode === GAP_MODE.TEXT) return { ...gap };
     return {
       ...gap,
       options: gap.options.map((option) => ({

@@ -1,24 +1,9 @@
-import {
-  Field,
-  Float,
-  GraphQLISODateTime,
-  ID,
-  Int,
-  ObjectType,
-  registerEnumType,
-} from '@nestjs/graphql';
+import { Field, Float, GraphQLISODateTime, ID, Int, ObjectType } from '@nestjs/graphql';
 import type {
   LearningOwnedTopicLibraryItem,
   LearningOwnedTopicLibraryPage,
-  LearningTopicVisibility,
 } from '../../application/ports/learning-owned-topic-library.reader.port';
-
-export const LearningTopicVisibilityGraphqlEnum = {
-  PRIVATE: 'PRIVATE',
-  PUBLIC: 'PUBLIC',
-  UNLISTED: 'UNLISTED',
-} as const satisfies Record<LearningTopicVisibility, LearningTopicVisibility>;
-registerEnumType(LearningTopicVisibilityGraphqlEnum, { name: 'LearningTopicVisibility' });
+import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 
 @ObjectType('LearningOwnedTopicLibraryItem')
 export class LearningOwnedTopicLibraryItemGraphqlDto implements LearningOwnedTopicLibraryItem {
@@ -34,8 +19,8 @@ export class LearningOwnedTopicLibraryItemGraphqlDto implements LearningOwnedTop
   @Field(() => String, { nullable: true })
   englishLevel!: LearningOwnedTopicLibraryItem['englishLevel'];
 
-  @Field(() => LearningTopicVisibilityGraphqlEnum)
-  visibility!: LearningTopicVisibility;
+  @Field(() => LearningTestVisibilityGraphqlEnum)
+  visibility!: LearningOwnedTopicLibraryItem['visibility'];
 
   @Field(() => GraphQLISODateTime, { nullable: true })
   publishedAt!: Date | null;

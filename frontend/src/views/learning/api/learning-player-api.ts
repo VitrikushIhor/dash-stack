@@ -12,6 +12,7 @@ import {
   SubmitLearningTestDocument,
 } from './generated/graphql'
 import { LearningApiError, executeLearningOperation } from './graphql-client'
+import { learningSourceAttributionSchema } from './learning-source-attribution.schema'
 import type { LearningAnswer } from './learning-types'
 
 const ticketSchema = z.object({ ticket: z.string().min(1) })
@@ -19,10 +20,7 @@ const openingSchema = z.object({
   openingId: z.string(),
   openingCapability: z.string().nullable(),
   expiresAt: z.string().refine((value) => Number.isFinite(Date.parse(value))),
-  sourceAttribution: z.object({
-    displayName: z.string().min(1),
-    avatarKey: z.string().nullable(),
-  }),
+  sourceAttribution: learningSourceAttributionSchema,
   content: z.unknown(),
 })
 

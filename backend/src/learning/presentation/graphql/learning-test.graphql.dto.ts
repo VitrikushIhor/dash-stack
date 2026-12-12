@@ -8,7 +8,7 @@ import {
   type LearningTestVisibility,
 } from '../../domain/enums/learning-test-visibility';
 import type { ChangedLearningTestVisibility } from '../../application/ports/learning-test-visibility.repository.port';
-import type { DeletedBlockedLearningTest } from '../../application/ports/blocked-learning-test-deletion.port';
+import type { DeletedBlockedLearningTest } from '../../application/dto/deleted-blocked-learning-test';
 import type { OpenedLearningTest } from '../../application/dto/opened-learning-test';
 import type { LearningTestPlayerContent } from '../../application/dto/learning-test-player-content';
 import type { LearningSourceAttribution } from '../../domain/tests/learning-source-attribution';

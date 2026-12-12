@@ -1,0 +1,17 @@
+query LearningOwnedTestLibrary($page: Int!, $pageSize: Int!) {
+  learningOwnedTestLibrary(page: $page, pageSize: $pageSize) {
+    items {
+      testId
+      title
+      description
+      englishLevel
+      visibility
+      publishedAt
+      updatedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
