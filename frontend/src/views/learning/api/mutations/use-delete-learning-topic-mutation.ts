@@ -1,7 +1,7 @@
 'use client'
 
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query'
-import type { LearningTopicDeletionChoice } from '../generated/graphql'
+import { type LearningTopicDeletionChoice } from '@/shared/api/learning-graphql'
 import { topicAuthoringApi } from '../topic-authoring-api'
 
 export type DeleteLearningTopicInput = {

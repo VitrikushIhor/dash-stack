@@ -1,10 +1,12 @@
 import { z } from 'zod'
+import {
+  LearningOwnedTestLibraryDocument,
+  executeLearningOperation,
+} from '@/shared/api/learning-graphql'
 import { CATALOG_PAGING } from '../model/learning-catalog-search-params'
 import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
 import type { LearningOwnedLibraryFilters } from '../model/learning-owned-library-search-params'
 import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
-import { LearningOwnedTestLibraryDocument } from './generated/graphql'
-import { executeLearningOperation } from './graphql-client'
 import { learningCatalogPageSchema } from './learning-catalog-schema'
 
 const learningOwnedTestLibraryPageSchema = learningCatalogPageSchema(

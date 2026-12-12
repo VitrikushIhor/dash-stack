@@ -1,7 +1,9 @@
 import { z } from 'zod'
+import {
+  LearningTestCatalogDocument,
+  executeLearningOperation,
+} from '@/shared/api/learning-graphql'
 import type { LearningCatalogFilters } from '../model/learning-catalog-search-params'
-import { LearningTestCatalogDocument } from './generated/graphql'
-import { executeLearningOperation } from './graphql-client'
 import {
   learningCatalogItemFields,
   learningCatalogPageSchema,

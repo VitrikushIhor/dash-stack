@@ -1,17 +1,18 @@
 import { z } from 'zod'
 import {
-  learningResultSchema,
-  playerContentSchema,
-} from '../model/learning-content.schema'
-import {
   IssueLearningTestOpeningTicketDocument,
   IssueLearningTestSubmissionTicketDocument,
   LatestLearningTestResultDocument,
+  LearningApiError,
   LearningTestResultDocument,
   OpenLearningTestDocument,
   SubmitLearningTestDocument,
-} from './generated/graphql'
-import { LearningApiError, executeLearningOperation } from './graphql-client'
+  executeLearningOperation,
+} from '@/shared/api/learning-graphql'
+import {
+  learningResultSchema,
+  playerContentSchema,
+} from '../model/learning-content.schema'
 import { learningSourceAttributionSchema } from './learning-source-attribution.schema'
 import type { LearningAnswer } from './learning-types'
 

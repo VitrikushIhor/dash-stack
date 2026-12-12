@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import type { LearningTestVisibility } from '../api/generated/graphql'
+import { type LearningTestVisibility } from '@/shared/api/learning-graphql'
 import {
   type LearningVisibilityOperation,
   useChangeLearningVisibilityMutation,

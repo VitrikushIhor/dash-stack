@@ -1,7 +1,7 @@
 'use client'
 
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query'
-import type { LearningTestCopySnapshot } from '../generated/graphql'
+import { type LearningTestCopySnapshot } from '@/shared/api/learning-graphql'
 import { topicAuthoringApi } from '../topic-authoring-api'
 
 export type CopyLearningTestToTopicInput = {

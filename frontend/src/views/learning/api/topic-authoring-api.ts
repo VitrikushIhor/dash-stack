@@ -1,15 +1,4 @@
 import { z } from 'zod'
-import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
-import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
-import {
-  type LearningTopicDraftContent,
-  learningTopicDraftContentSchema,
-  learningTopicDraftSchema,
-} from '../model/learning-topic-content.schema'
-import {
-  TOPIC_EXERCISE_REMOVAL_RESULTS,
-  TOPIC_EXERCISE_STATUSES,
-} from '../model/learning-topic-exercise'
 import {
   ChangeLearningTopicVisibilityDocument,
   CopyLearningTestToTopicDocument,
@@ -28,8 +17,19 @@ import {
   RemoveLearningTopicExerciseDocument,
   RestoreLearningTopicExerciseDocument,
   SaveLearningTopicDraftDocument,
-} from './generated/graphql'
-import { executeLearningOperation } from './graphql-client'
+  executeLearningOperation,
+} from '@/shared/api/learning-graphql'
+import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
+import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
+import {
+  type LearningTopicDraftContent,
+  learningTopicDraftContentSchema,
+  learningTopicDraftSchema,
+} from '../model/learning-topic-content.schema'
+import {
+  TOPIC_EXERCISE_REMOVAL_RESULTS,
+  TOPIC_EXERCISE_STATUSES,
+} from '../model/learning-topic-exercise'
 
 const createdTopicSchema = z.object({
   topicId: z.string(),

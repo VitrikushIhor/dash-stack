@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LearningApiError } from './graphql-client'
+import { LearningApiError } from '@/shared/api/learning-graphql'
 
 const MIB = 1024 * 1024
 
