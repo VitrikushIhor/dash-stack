@@ -369,7 +369,8 @@ jobs:
   # ============================================
   test-vocab-e2e:
     name: Vocabulary Browser E2E
-    runs-on: ubuntu-latest
+    # Playwright's --with-deps installs font packages that ubuntu-latest (26.04) images do not ship.
+    runs-on: ubuntu-24.04
     needs: changes
     if: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.root == 'true' }}
     services:
