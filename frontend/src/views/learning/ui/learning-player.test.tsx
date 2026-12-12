@@ -1058,7 +1058,9 @@ describe('LearningPlayer', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
     expect(
-      await screen.findByText('Text answers must be 500 characters or fewer.')
+      await screen.findByText(
+        'Text answer for question 1 must be 500 characters or fewer.'
+      )
     ).toBeInTheDocument()
     expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
     fireEvent.change(answer, { target: { value: '\u0000' } })
