@@ -27,6 +27,7 @@ type TopicTest = {
 };
 
 type OwnedLearningContent = {
+  readonly ownedTestIds: readonly string[];
   readonly topicIds: readonly string[];
   readonly topicTests: readonly TopicTest[];
 };
@@ -65,6 +66,16 @@ export async function eraseLearningAccountData(
   await tx.learningTest.updateMany({
     where: { ownerUserId: userId, deletedAt: null },
     data: { deletedAt: erasedAt, accessRevision: { increment: ACCESS_REVISION_STEP } },
+  });
+  // Tombstoned drafts can never be published, so their images stop counting as in use;
+  // published versions keep theirs for copies that still reference them.
+  await tx.learningMediaUse.deleteMany({
+    where: {
+      OR: [
+        { testDraftId: { in: [...content.ownedTestIds] } },
+        { topicDraftId: { in: [...content.topicIds] } },
+      ],
+    },
   });
   // In-flight uploads lose their uploader, so they can never be attached and expire unreferenced.
   await tx.learningAsset.updateMany({
@@ -119,6 +130,7 @@ async function lockOwnedLearningContent(
   }
   const ownedTopicIds = new Set(topicIds);
   return {
+    ownedTestIds: tests.flatMap(({ id, ownerUserId }) => (ownerUserId === userId ? [id] : [])),
     topicIds,
     topicTests: tests.flatMap(({ topicId, lineageId }) =>
       topicId !== null && ownedTopicIds.has(topicId) ? [{ topicId, lineageId }] : [],

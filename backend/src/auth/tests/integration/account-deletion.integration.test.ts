@@ -186,6 +186,16 @@ describe('Account deletion PostgreSQL', () => {
         maxPoints: 1,
       },
     });
+    await prisma.learningTestDraft.create({ data: { testId } });
+    await prisma.learningTestDraft.create({ data: { testId: independentTestId } });
+    await prisma.learningMediaUse.createMany({
+      data: [
+        { assetId, testDraftId: testId },
+        { assetId, testDraftId: independentTestId },
+        { assetId, testVersionId: versionId },
+        { assetId, topicDraftId: topicId },
+      ],
+    });
     const openedAt = new Date();
     await prisma.learningOpening.create({
       data: {
@@ -289,6 +299,17 @@ describe('Account deletion PostgreSQL', () => {
       uploaderUserId: null,
       state: LEARNING_MEDIA_STATE.UPLOADING,
     });
+    const retainedMediaUses = await prisma.learningMediaUse.findMany({
+      where: { assetId },
+      select: { testDraftId: true, testVersionId: true, topicDraftId: true },
+    });
+    expect(retainedMediaUses).toHaveLength(2);
+    expect(retainedMediaUses).toEqual(
+      expect.arrayContaining([
+        { testDraftId: null, testVersionId: versionId, topicDraftId: null },
+        { testDraftId: independentTestId, testVersionId: null, topicDraftId: null },
+      ]),
+    );
     await expect(prisma.learningReceipt.count({ where: { principalKey } })).resolves.toBe(0);
     await expect(
       prisma.learningAttempt.findUniqueOrThrow({ where: { id: attempt.id } }),
