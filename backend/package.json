@@ -27,6 +27,7 @@
     "learning:schema": "ts-node -r tsconfig-paths/register src/learning/maintenance/export-learning-graphql-schema.ts",
     "learning:schema:check": "pnpm learning:schema --check",
     "learning:schema:check:dist": "node -r tsconfig-paths/register dist/learning/maintenance/export-learning-graphql-schema.js --check",
+    "learning:cleanup:erased-attempts": "ts-node -r tsconfig-paths/register src/learning/maintenance/cleanup-erased-attempts.ts",
     "learning:platform:bootstrap-admin": "ts-node -r tsconfig-paths/register src/learning/maintenance/bootstrap-learning-platform-admin.ts",
     "validate": "pnpm run type-check && pnpm run test",
     "format": "prettier --write .",

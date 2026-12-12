@@ -24,6 +24,7 @@ import { PrismaLearningTestOpeningRepository } from './infrastructure/persistenc
 import { LearningOperationTicketService } from './infrastructure/security/learning-operation-ticket.service';
 import { LearningJsonScalar } from './presentation/graphql/learning-json.scalar';
 import { LearningTestResolver } from './presentation/graphql/learning-test.resolver';
+import { LearningAttemptRetentionService } from './infrastructure/maintenance/learning-attempt-retention.service';
 import { LearningTopicResolver } from './presentation/graphql/learning-topic.resolver';
 import { PrismaLearningTopicCreationRepository } from './infrastructure/persistence/prisma-learning-topic-creation.repository';
 import { PrismaLearningTopicDraftReader } from './infrastructure/persistence/prisma-learning-topic-draft.reader';
@@ -126,6 +127,7 @@ import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete
     PrismaLearningTestDraftRepository,
     PrismaLearningTestPublicationRepository,
     PrismaLearningTestVisibilityRepository,
+    LearningAttemptRetentionService,
     {
       provide: PrismaLearningTestSubmissionRepository,
       useFactory: (prisma: PrismaService, tickets: LearningOperationTicketService) =>
@@ -449,6 +451,7 @@ import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete
     IssueLearningTestSubmissionTicketUseCase,
     SubmitLearningTestUseCase,
     GetLearningTestResultUseCase,
+    LearningAttemptRetentionService,
     DeleteBlockedLearningTestUseCase,
     CreateLearningTopicUseCase,
     GetLearningTopicDraftUseCase,
