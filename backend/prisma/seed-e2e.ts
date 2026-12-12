@@ -26,6 +26,11 @@ const accounts = [
     firstName: 'Connected',
     lastName: 'E2E',
   },
+  {
+    email: 'learning-e2e@dashstack.app',
+    firstName: 'Learning',
+    lastName: 'E2E',
+  },
 ] as const;
 
 async function seedE2EAccounts(): Promise<void> {

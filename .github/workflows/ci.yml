@@ -433,7 +433,12 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter frontend exec playwright install --with-deps chromium
 
-      - name: Run Vocabulary browser E2E
+      - name: Generate Learning operation signing key
+        run: |
+          echo "LEARNING_OPERATION_SIGNING_KEYS={\"ci-e2e\":\"$(openssl rand -base64 32)\"}" >> "$GITHUB_ENV"
+          echo "LEARNING_OPERATION_ACTIVE_KEY_VERSION=ci-e2e" >> "$GITHUB_ENV"
+
+      - name: Run Vocabulary and Learning browser E2E
         run: pnpm --filter frontend run test:e2e
 
       - name: Upload Playwright failure artifacts
