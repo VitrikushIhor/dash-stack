@@ -30,6 +30,7 @@ import {
 } from './common/configs/http-log-serializers';
 import { databasePoolConfig } from './common/configs/database-pool-config';
 import { GraphQLModule } from '@nestjs/graphql';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 
 @Module({
@@ -40,6 +41,7 @@ import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
       envFilePath: '.env',
       validate: validateAppEnvironment,
     }),
+    ScheduleModule.forRoot(),
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'uploads', 'images'),
       serveRoot: '/uploads/images',
