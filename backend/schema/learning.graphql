@@ -73,6 +73,24 @@ type LearningOwnedTestLibraryPage {
   totalCount: Float!
 }
 
+type LearningOwnedTopicLibraryItem {
+  description: String!
+  englishLevel: String
+  pageOpenCount: Float!
+  publishedAt: DateTime
+  title: String!
+  topicId: ID!
+  updatedAt: DateTime!
+  visibility: LearningTestVisibility!
+}
+
+type LearningOwnedTopicLibraryPage {
+  items: [LearningOwnedTopicLibraryItem!]!
+  page: Int!
+  pageSize: Int!
+  totalCount: Float!
+}
+
 enum LearningPlatformRole {
   MODERATOR
   PLATFORM_ADMIN
@@ -475,6 +493,7 @@ type PublishedLearningTopic {
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
   learningOwnedTestLibrary(page: Int! = 1, pageSize: Int! = 20): LearningOwnedTestLibraryPage!
+  learningOwnedTopicLibrary(page: Int! = 1, pageSize: Int! = 20): LearningOwnedTopicLibraryPage!
   learningPlatformRoleAssignments(
     afterUserId: ID = null
     first: Int! = 50

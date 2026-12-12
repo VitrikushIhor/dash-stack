@@ -70,6 +70,9 @@ import {
   LEARNING_TOPIC_CATALOG_SORT,
 } from '../../domain/topics/learning-topic-catalog-search';
 import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/search-learning-topic-catalog.use-case';
+import { SearchLearningOwnedTopicLibraryUseCase } from '../../application/use-cases/search-learning-owned-topic-library.use-case';
+import { LearningOwnedTopicLibraryPageGraphqlDto } from './learning-owned-topic-library.graphql.dto';
+import { LEARNING_TOPIC_LIBRARY_LIMITS } from '../../domain/topics/learning-topic-library';
 
 const PUBLICATION_TICKETS_PER_WINDOW = 10;
 const PUBLICATION_TICKET_WINDOW_MS = 60_000;
@@ -84,6 +87,8 @@ const TOPIC_DELETIONS_PER_WINDOW = 10;
 const TOPIC_DELETION_WINDOW_MS = 60_000;
 const TOPIC_CATALOG_SEARCHES_PER_WINDOW = 30;
 const TOPIC_CATALOG_SEARCH_WINDOW_MS = 60_000;
+const OWNED_TOPIC_LIBRARY_SEARCHES_PER_WINDOW = 30;
+const OWNED_TOPIC_LIBRARY_SEARCH_WINDOW_MS = 60_000;
 
 @Resolver()
 export class LearningTopicResolver {
@@ -105,6 +110,7 @@ export class LearningTopicResolver {
     private readonly searchLearningTopicCatalogUseCase: SearchLearningTopicCatalogUseCase,
     private readonly restoreLearningTopicExerciseUseCase: RestoreLearningTopicExerciseUseCase,
     private readonly deleteLearningTopicUseCase: DeleteLearningTopicUseCase,
+    private readonly searchLearningOwnedTopicLibraryUseCase: SearchLearningOwnedTopicLibraryUseCase,
   ) {}
 
   @Query(() => LearningTopicCatalogPageGraphqlDto)
@@ -140,6 +146,32 @@ export class LearningTopicResolver {
       search,
       englishLevel,
       sort,
+      page,
+      pageSize,
+    });
+  }
+
+  @Query(() => LearningOwnedTopicLibraryPageGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: OWNED_TOPIC_LIBRARY_SEARCHES_PER_WINDOW,
+      ttl: OWNED_TOPIC_LIBRARY_SEARCH_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  learningOwnedTopicLibrary(
+    @Args('page', { type: () => Int, defaultValue: LEARNING_TOPIC_LIBRARY_LIMITS.FIRST_PAGE })
+    page: number,
+    @Args('pageSize', {
+      type: () => Int,
+      defaultValue: LEARNING_TOPIC_LIBRARY_LIMITS.DEFAULT_PAGE_SIZE,
+    })
+    pageSize: number,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): ReturnType<SearchLearningOwnedTopicLibraryUseCase['execute']> {
+    return this.searchLearningOwnedTopicLibraryUseCase.execute({
+      actorUserId: context.req.user.id,
       page,
       pageSize,
     });

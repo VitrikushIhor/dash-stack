@@ -67,6 +67,7 @@ import { BlockLearningTestLineageUseCase } from '../../application/use-cases/blo
 import { LearningTestLineageModerationResolver } from '../../presentation/graphql/learning-test-lineage-moderation.resolver';
 import { ResolveLearningModerationCaseUseCase } from '../../application/use-cases/resolve-learning-moderation-case.use-case';
 import { DeleteBlockedLearningTestUseCase } from '../../application/use-cases/delete-blocked-learning-test.use-case';
+import { SearchLearningOwnedTopicLibraryUseCase } from '../../application/use-cases/search-learning-owned-topic-library.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -148,6 +149,9 @@ describe('Learning GraphQL operations', () => {
   > = jest.fn();
   const issueTopicExerciseOpeningTicketExecute: jest.MockedFunction<
     IssueLearningTopicExerciseOpeningTicketUseCase['execute']
+  > = jest.fn();
+  const searchOwnedTopicsExecute: jest.MockedFunction<
+    SearchLearningOwnedTopicLibraryUseCase['execute']
   > = jest.fn();
   const changePlatformRoleExecute: jest.MockedFunction<
     ManageLearningPlatformRoleUseCase['change']
@@ -285,6 +289,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: IssueLearningTopicExerciseOpeningTicketUseCase,
           useValue: { execute: issueTopicExerciseOpeningTicketExecute },
+        },
+        {
+          provide: SearchLearningOwnedTopicLibraryUseCase,
+          useValue: { execute: searchOwnedTopicsExecute },
         },
         {
           provide: ManageLearningPlatformRoleUseCase,
@@ -813,6 +821,71 @@ describe('Learning GraphQL operations', () => {
         requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
       }),
     );
+  });
+
+  it('should_expose_the_owned_topic_library_query', async () => {
+    const publishedAt = new Date('2026-12-01T00:00:00.000Z');
+    const updatedAt = new Date('2026-12-03T12:00:00.000Z');
+    searchOwnedTopicsExecute.mockResolvedValue({
+      items: [
+        {
+          topicId: 'topic-owned',
+          title: 'Future forms',
+          description: 'Grammar guide',
+          englishLevel: 'B1',
+          visibility: 'PRIVATE',
+          publishedAt,
+          updatedAt,
+          pageOpenCount: 4,
+        },
+      ],
+      totalCount: 1,
+      page: 2,
+      pageSize: 10,
+    });
+    const response = await execute(
+      'query { learningOwnedTopicLibrary(page: 2, pageSize: 10) { items { topicId title description englishLevel visibility publishedAt updatedAt pageOpenCount } totalCount page pageSize } }',
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({
+      data: {
+        learningOwnedTopicLibrary: {
+          items: [
+            {
+              topicId: 'topic-owned',
+              title: 'Future forms',
+              description: 'Grammar guide',
+              englishLevel: 'B1',
+              visibility: 'PRIVATE',
+              publishedAt: publishedAt.toISOString(),
+              updatedAt: updatedAt.toISOString(),
+              pageOpenCount: 4,
+            },
+          ],
+          totalCount: 1,
+          page: 2,
+          pageSize: 10,
+        },
+      },
+    });
+    expect(searchOwnedTopicsExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      page: 2,
+      pageSize: 10,
+    });
+  });
+
+  it('should_require_authentication_to_read_owned_topics', async () => {
+    const response = await execute(
+      'query { learningOwnedTopicLibrary { totalCount } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(searchOwnedTopicsExecute).not.toHaveBeenCalled();
   });
 
   it('should_create_a_topic_using_the_authenticated_user_from_context', async () => {

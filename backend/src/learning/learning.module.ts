@@ -84,6 +84,8 @@ import { ResolveLearningModerationCaseUseCase } from './application/use-cases/re
 import { PrismaLearningModerationCaseResolverRepository } from './infrastructure/persistence/prisma-learning-moderation-case-resolver.repository';
 import { PrismaLearningBlockedTestDeletionRepository } from './infrastructure/persistence/prisma-learning-blocked-test-deletion.repository';
 import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete-blocked-learning-test.use-case';
+import { PrismaLearningOwnedTopicLibraryReader } from './infrastructure/persistence/prisma-learning-owned-topic-library.reader';
+import { SearchLearningOwnedTopicLibraryUseCase } from './application/use-cases/search-learning-owned-topic-library.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -110,6 +112,7 @@ import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete
     PrismaLearningTopicDeletionRepository,
     PrismaLearningBlockedTestDeletionRepository,
     PrismaLearningTestCopySourceReader,
+    PrismaLearningOwnedTopicLibraryReader,
     PrismaLearningMediaRepository,
     PrismaLearningMediaCleanupRepository,
     LearningMediaStorageAdapter,
@@ -370,6 +373,12 @@ import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete
       useFactory: (reader: PrismaLearningOwnedTestLibraryReader) =>
         new SearchLearningOwnedTestLibraryUseCase(reader),
       inject: [PrismaLearningOwnedTestLibraryReader],
+    },
+    {
+      provide: SearchLearningOwnedTopicLibraryUseCase,
+      useFactory: (reader: PrismaLearningOwnedTopicLibraryReader) =>
+        new SearchLearningOwnedTopicLibraryUseCase(reader),
+      inject: [PrismaLearningOwnedTopicLibraryReader],
     },
     {
       provide: CreateLearningTestUseCase,
