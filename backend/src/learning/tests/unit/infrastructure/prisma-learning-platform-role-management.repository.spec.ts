@@ -220,10 +220,14 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
     });
   });
 
-  it('should_reject_a_missing_target_account', async () => {
+  it('should_reject_a_missing_or_deleted_target_account', async () => {
     transaction.user.findUnique.mockResolvedValue(null);
 
     await expect(repository.changeRole(changeCommand)).rejects.toBeInstanceOf(NotFoundException);
+    expect(transaction.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'user-2', deletedAt: null },
+      select: { id: true },
+    });
     expect(transaction.platformRoleAssignment.create).not.toHaveBeenCalled();
   });
 
