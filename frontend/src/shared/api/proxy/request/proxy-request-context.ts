@@ -1,7 +1,6 @@
 import { cookies } from 'next/headers'
 import type { NextRequest } from 'next/server'
 import { randomUUID } from 'node:crypto'
-import { HTTP_METHODS } from '@/shared/api/http-methods'
 import { COOKIE_CONFIG } from '@/shared/lib/session-cookies'
 import { PROXY_ERROR_CONFIG } from '../errors/proxy-error-config'
 import { proxyErrorResponse } from '../errors/proxy-errors'
@@ -11,32 +10,13 @@ import type {
 } from '../proxy.types'
 import { BODY_LESS_PROXY_METHODS } from './proxy-method-groups'
 import { maxRequestBodyBytes, readBoundedBody } from './proxy-request'
-
-const TOPIC_MEDIA_TICKET = {
-  REQUEST_HEADER: 'x-learning-topic-ticket',
-  FORWARDED_HEADER: 'X-Learning-Topic-Ticket',
-  MAX_LENGTH: 4_096,
-} as const
-
-// Only `GET learning/topics/:topicId/media/:assetId` may forward the topic ticket.
-function isTopicMediaReadPath(path: readonly string[]): boolean {
-  const [scope, resource, topicId, media, assetId, ...rest] = path
-  return [
-    scope === 'learning',
-    resource === 'topics',
-    Boolean(topicId),
-    media === 'media',
-    Boolean(assetId),
-    rest.length === 0,
-  ].every(Boolean)
-}
+import { TOPIC_MEDIA_TICKET, isTopicMediaRead } from './topic-media-route'
 
 function topicMediaTicketFor(
   req: NextRequest,
   normalizedPath: readonly string[]
 ): string | null {
-  if (req.method !== HTTP_METHODS.GET || !isTopicMediaReadPath(normalizedPath))
-    return null
+  if (!isTopicMediaRead(req.method, normalizedPath)) return null
   const ticket = req.headers.get(TOPIC_MEDIA_TICKET.REQUEST_HEADER)
   return ticket && ticket.length <= TOPIC_MEDIA_TICKET.MAX_LENGTH
     ? ticket

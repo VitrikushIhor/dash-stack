@@ -6,13 +6,14 @@ import { SAFE_PROXY_METHODS } from './proxy-method-groups'
 const MIB = 1024 * 1024
 const MAX_PATH_DECODE_DEPTH = 4
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1'])
-const BODY_LIMITS = {
+export const BODY_LIMITS = {
   DEFAULT: 5 * MIB,
   LEARNING_GRAPHQL_DRAFT: 10 * MIB,
   FORM: MIB,
   FILE_UPLOAD: 51 * MIB, // 50 MiB file plus multipart overhead
   IMAGE_UPLOAD: 11 * MIB, // 10 MiB image plus multipart overhead
   LEARNING_MEDIA_UPLOAD: 6 * MIB, // 5 MiB image plus multipart overhead
+  LEARNING_TOPIC_MEDIA_RESPONSE: 5 * MIB,
 } as const
 
 function trustedAppOrigin(requestOrigin: string): string | null {
@@ -142,24 +143,32 @@ export function maxRequestBodyBytes(
   return BODY_LIMITS.DEFAULT
 }
 
+type BoundedBodySource = Pick<Request, 'headers' | 'body'>
+
+function exceedsDeclaredLength(
+  declaredLength: string | null,
+  maxBytes: number
+): boolean {
+  if (declaredLength === null) return false
+  const length = Number(declaredLength)
+  return [
+    !/^\d+$/u.test(declaredLength),
+    !Number.isSafeInteger(length),
+    length > maxBytes,
+  ].some(Boolean)
+}
+
 export async function readBoundedBody(
-  req: NextRequest,
+  source: BoundedBodySource,
   maxBytes: number
 ): Promise<ArrayBuffer | null> {
-  const declaredLength = req.headers.get('content-length')
-
-  if (declaredLength !== null) {
-    const length = Number(declaredLength)
-    if (
-      !/^\d+$/u.test(declaredLength) ||
-      !Number.isSafeInteger(length) ||
-      length > maxBytes
-    )
-      return null
+  if (exceedsDeclaredLength(source.headers.get('content-length'), maxBytes)) {
+    await source.body?.cancel()
+    return null
   }
-  if (!req.body) return new ArrayBuffer(0)
+  if (!source.body) return new ArrayBuffer(0)
 
-  const reader = req.body.getReader()
+  const reader = source.body.getReader()
   const chunks: Uint8Array[] = []
   let total = 0
 
