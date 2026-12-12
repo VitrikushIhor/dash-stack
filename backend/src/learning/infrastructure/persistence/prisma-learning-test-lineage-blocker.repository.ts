@@ -25,7 +25,7 @@ import { actorCasesWhere } from './learning-moderation-case-where';
 import { readSeniorModerationRole, writeModerationReviewAudit } from './learning-moderation-review';
 import {
   findIdempotentAuditEvent,
-  inBatches,
+  writeInBatches,
   isCountAtLeast,
   isJsonObject,
   isNonEmptyString,
@@ -41,6 +41,8 @@ type SubtreeTest = {
   readonly lineageId: string;
   readonly ownerUserId: string | null;
   readonly topicId: string | null;
+  readonly currentVersionId: string | null;
+  readonly publishedAt: Date | null;
 };
 
 type BlockScope = {
@@ -210,7 +212,14 @@ async function readSubtreeTests(
   const tests = await transaction.learningTest.findMany({
     where: { lineageId: { in: lineageIds } },
     orderBy: { lineageId: 'asc' },
-    select: { id: true, lineageId: true, ownerUserId: true, topicId: true },
+    select: {
+      id: true,
+      lineageId: true,
+      ownerUserId: true,
+      topicId: true,
+      currentVersionId: true,
+      publishedAt: true,
+    },
   });
   const coveredLineages = new Set(tests.map(({ lineageId }) => lineageId));
   const isOneToOne = [
@@ -296,8 +305,15 @@ async function openLineageBlockCase(
     lineageId,
     appliedAt: now,
   }));
-  for (const batch of inBatches(restrictions)) {
-    await transaction.learningTestRestriction.createMany({ data: batch });
-  }
+  await writeInBatches(restrictions, (data) =>
+    transaction.learningTestRestriction.createMany({ data }),
+  );
+  // The exact published versions are retained as evidence, tombstoned members included.
+  const evidence = scope.tests.flatMap(({ currentVersionId, publishedAt }) =>
+    publishedAt !== null && currentVersionId !== null
+      ? [{ caseId: openedCase.id, testVersionId: currentVersionId }]
+      : [],
+  );
+  await writeInBatches(evidence, (data) => transaction.learningEvidence.createMany({ data }));
   return openedCase.id;
 }

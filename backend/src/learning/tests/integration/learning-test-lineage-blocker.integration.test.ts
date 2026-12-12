@@ -31,7 +31,7 @@ describe('Learning test lineage blocking PostgreSQL', () => {
       .map((lineageId) => ({ lineageId }));
   }
 
-  async function publishVersion(testId: string): Promise<void> {
+  async function publishVersion(testId: string): Promise<string> {
     const version = await prisma.learningTestVersion.create({
       data: {
         testId,
@@ -46,9 +46,12 @@ describe('Learning test lineage blocking PostgreSQL', () => {
       where: { id: testId },
       data: { currentVersionId: version.id },
     });
+    return version.id;
   }
 
-  async function createFixture(options: { readonly actorOwnsDescendant?: boolean } = {}) {
+  async function createFixture(
+    options: { readonly actorOwnsDescendant?: boolean; readonly deletedDescendant?: boolean } = {},
+  ) {
     const actorUserId = randomUUID();
     const ownerUserId = randomUUID();
     const childOwnerUserId = options.actorOwnsDescendant ? actorUserId : randomUUID();
@@ -104,10 +107,11 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         lineageId: childLineageId,
         visibility: 'PUBLIC',
         publishedAt: new Date(now.getTime() + 1),
+        ...(options.deletedDescendant ? { deletedAt: now } : {}),
       },
     });
-    await publishVersion(testId);
-    await publishVersion(childTestId);
+    const testVersionId = await publishVersion(testId);
+    const childTestVersionId = await publishVersion(childTestId);
     await prisma.learningTest.create({
       data: {
         id: grandchildTestId,
@@ -129,10 +133,12 @@ describe('Learning test lineage blocking PostgreSQL', () => {
       actorUserId,
       rootLineageId,
       testId,
+      testVersionId,
       childLineageId,
       grandchildLineageId,
       siblingLineageId,
       childTestId,
+      childTestVersionId,
       command: {
         actorUserId,
         testId,
@@ -145,7 +151,7 @@ describe('Learning test lineage blocking PostgreSQL', () => {
   }
 
   it('should_block_published_and_unpublished_descendants_with_one_audited_case', async () => {
-    const fixture = await createFixture();
+    const fixture = await createFixture({ deletedDescendant: true });
 
     const result = await blocker.blockTestLineage(fixture.command);
     await expect(
@@ -174,6 +180,17 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         fixture.rootLineageId,
         fixture.siblingLineageId,
       ]),
+    );
+    await expect(
+      prisma.learningEvidence.findMany({
+        where: { caseId: result.caseId },
+        orderBy: { testVersionId: 'asc' },
+        select: { testVersionId: true },
+      }),
+    ).resolves.toEqual(
+      [fixture.testVersionId, fixture.childTestVersionId]
+        .sort((left, right) => left.localeCompare(right))
+        .map((testVersionId) => ({ testVersionId })),
     );
     await expect(
       prisma.platformAuditEvent.count({

@@ -11,6 +11,9 @@ type TestRecord = {
   readonly lineageId: string;
   readonly ownerUserId: string | null;
   readonly topicId: string | null;
+  readonly currentVersionId?: string | null;
+  readonly publishedAt?: Date | null;
+  readonly deletedAt?: Date | null;
 };
 
 type AuditRecord = {
@@ -52,6 +55,9 @@ type TransactionDouble = {
         },
       ]
     >;
+  };
+  learningEvidence: {
+    createMany: jest.Mock<Promise<{ count: number }>, [unknown]>;
   };
   platformAuditEvent: {
     findFirst: jest.Mock<Promise<AuditRecord | null>, [unknown]>;
@@ -107,8 +113,19 @@ describe('PrismaLearningTestLineageBlocker', () => {
             lineageId: 'lineage-root-1',
             ownerUserId: 'owner-1',
             topicId: null,
+            currentVersionId: 'version-1',
+            publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+            deletedAt: null,
           },
-          { id: 'test-2', lineageId: 'lineage-2', ownerUserId: 'owner-2', topicId: null },
+          {
+            id: 'test-2',
+            lineageId: 'lineage-2',
+            ownerUserId: 'owner-2',
+            topicId: null,
+            currentVersionId: 'version-2',
+            publishedAt: new Date('2026-12-02T00:00:00.000Z'),
+            deletedAt: new Date('2026-12-03T00:00:00.000Z'),
+          },
         ]),
       },
       learningModerationCase: {
@@ -116,6 +133,9 @@ describe('PrismaLearningTestLineageBlocker', () => {
         create: jest.fn().mockResolvedValue({ id: 'case-1' }),
       },
       learningTestRestriction: {
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+      },
+      learningEvidence: {
         createMany: jest.fn().mockResolvedValue({ count: 2 }),
       },
       platformAuditEvent: {
@@ -155,7 +175,37 @@ describe('PrismaLearningTestLineageBlocker', () => {
         expect.objectContaining({ caseId: 'case-1', lineageId: 'lineage-2' }),
       ]),
     });
+    expect(transaction.learningEvidence.createMany).toHaveBeenCalledWith({
+      data: [
+        { caseId: 'case-1', testVersionId: 'version-1' },
+        { caseId: 'case-1', testVersionId: 'version-2' },
+      ],
+    });
     expect(transaction.platformAuditEvent.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_not_create_version_evidence_for_unpublished_lineage_members', async () => {
+    transaction.$queryRaw.mockReset();
+    transaction.$queryRaw
+      .mockResolvedValueOnce([{ treeRevision: 9 }])
+      .mockResolvedValueOnce([{ id: 'test-1' }]);
+    transaction.learningLineage.findMany.mockResolvedValue([
+      { id: 'lineage-root-1', parentId: null },
+    ]);
+    transaction.learningTest.findMany.mockResolvedValue([
+      {
+        id: 'test-1',
+        lineageId: 'lineage-root-1',
+        ownerUserId: 'owner-1',
+        topicId: null,
+        currentVersionId: null,
+        publishedAt: null,
+      },
+    ]);
+
+    await blocker.blockTestLineage(command);
+
+    expect(transaction.learningEvidence.createMany).not.toHaveBeenCalled();
   });
 
   it('should_reject_a_preview_whose_lineage_revision_is_stale_without_writing', async () => {
@@ -165,6 +215,7 @@ describe('PrismaLearningTestLineageBlocker', () => {
     await expect(blocker.blockTestLineage(command)).rejects.toBeInstanceOf(ConflictException);
     expect(transaction.learningModerationCase.create).not.toHaveBeenCalled();
     expect(transaction.learningTestRestriction.createMany).not.toHaveBeenCalled();
+    expect(transaction.learningEvidence.createMany).not.toHaveBeenCalled();
   });
 
   it('should_reject_a_lineage_that_contains_the_actor_own_test_without_writing', async () => {

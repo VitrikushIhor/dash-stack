@@ -13,6 +13,17 @@ export function inBatches<T>(values: readonly T[]): T[][] {
   return batches;
 }
 
+// Batches run one after another: an interactive transaction serves one statement at a time.
+export async function writeInBatches<T>(
+  values: readonly T[],
+  write: (batch: T[]) => Promise<unknown>,
+): Promise<void> {
+  await inBatches(values).reduce<Promise<unknown>>(
+    (previous, batch) => previous.then(() => write(batch)),
+    Promise.resolve(),
+  );
+}
+
 // Callers pass ids already ordered for locking.
 export async function lockTopicsForUpdate(
   transaction: Transaction,
