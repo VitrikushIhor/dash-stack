@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from '@common/exceptions/domain.exception';
 import { lockActiveUser } from '@common/persistence/lock-active-user';
+import type { LearningModerationMediaLookup } from '../../application/commands/get-learning-media-for-moderation.command';
 import type {
   CreateUploadingLearningMediaInput,
   LearningMediaRepositoryPort,
@@ -178,6 +179,28 @@ export class PrismaLearningMediaRepository
 
     return toReadableAsset(asset);
   }
+
+  async findReadableForModeration(
+    lookup: LearningModerationMediaLookup,
+  ): Promise<LearningMediaAsset | null> {
+    const asset = await this.prisma.learningAsset.findFirst({
+      where: {
+        id: lookup.assetId,
+        state: LEARNING_MEDIA_STATE.READY,
+        deletionClaimedAt: null,
+        uses: {
+          some: {
+            topicVersion: {
+              is: { topicId: lookup.topicId, versionNumber: lookup.versionNumber },
+            },
+          },
+        },
+      },
+      select: READABLE_ASSET_SELECT,
+    });
+    return asset === null ? null : toReadableAsset(asset);
+  }
+
   async findReadableInOpenedTopic(input: {
     readonly topicId: string;
     readonly assetId: string;

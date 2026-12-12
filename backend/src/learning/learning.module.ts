@@ -41,6 +41,7 @@ import { LearningMediaStorageAdapter } from './infrastructure/media/learning-med
 import { SharpLearningImageProcessor } from './infrastructure/media/sharp-learning-image-processor';
 import { UploadLearningMediaUseCase } from './application/use-cases/upload-learning-media.use-case';
 import { GetLearningMediaUseCase } from './application/use-cases/get-learning-media.use-case';
+import { GetLearningMediaForModerationUseCase } from './application/use-cases/get-learning-media-for-moderation.use-case';
 import { PrismaLearningMediaCleanupRepository } from './infrastructure/persistence/prisma-learning-media-cleanup.repository';
 import { LearningMediaCleanupService } from './infrastructure/maintenance/learning-media-cleanup.service';
 import { PrismaLearningTopicExerciseCopyRepository } from './infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
@@ -258,6 +259,19 @@ import { SearchLearningOwnedTopicLibraryUseCase } from './application/use-cases/
         storage: LearningMediaStorageAdapter,
       ) => new GetLearningMediaUseCase(repository, storage),
       inject: [PrismaLearningMediaRepository, LearningMediaStorageAdapter],
+    },
+    {
+      provide: GetLearningMediaForModerationUseCase,
+      useFactory: (
+        repository: PrismaLearningMediaRepository,
+        storage: LearningMediaStorageAdapter,
+        reviewTopic: ReviewLearningTopicUseCase,
+      ) => new GetLearningMediaForModerationUseCase(repository, storage, reviewTopic),
+      inject: [
+        PrismaLearningMediaRepository,
+        LearningMediaStorageAdapter,
+        ReviewLearningTopicUseCase,
+      ],
     },
     {
       provide: GetLearningTopicMediaUseCase,

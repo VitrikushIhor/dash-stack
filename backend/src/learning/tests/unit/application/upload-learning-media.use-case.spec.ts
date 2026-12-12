@@ -18,6 +18,7 @@ describe('UploadLearningMediaUseCase', () => {
       createUploading: jest.fn().mockResolvedValue(undefined),
       markReady: jest.fn().mockResolvedValue(undefined),
       findReadableOwned: jest.fn(),
+      findReadableForModeration: jest.fn(),
     };
     const storage: jest.Mocked<LearningMediaStoragePort> = {
       write: jest.fn().mockResolvedValue(undefined),
