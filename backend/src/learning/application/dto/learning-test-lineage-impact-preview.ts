@@ -12,6 +12,7 @@ export type LearningTestLineageImpactPreview = {
   readonly rootLineageId: string;
   readonly scopeRevision: number;
   readonly totalTestCount: number;
+  readonly blockedTestCount: number;
   readonly entries: readonly LearningTestLineageImpactEntry[];
   readonly hasNextPage: boolean;
   readonly endCursor: string | null;

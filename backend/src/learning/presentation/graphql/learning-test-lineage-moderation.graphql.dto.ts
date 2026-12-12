@@ -41,6 +41,12 @@ export class LearningTestLineageImpactPreviewGraphqlDto implements LearningTestL
   @Field(() => Int)
   totalTestCount!: number;
 
+  @Field(() => Int, {
+    description:
+      'Tests in this scope already blocked by an open case. A new block is rejected with a conflict while this is above zero.',
+  })
+  blockedTestCount!: number;
+
   @Field(() => [LearningTestLineageImpactEntryGraphqlDto])
   entries!: readonly LearningTestLineageImpactEntryGraphqlDto[];
 

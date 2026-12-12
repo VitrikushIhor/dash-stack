@@ -61,6 +61,18 @@ type CandidatePage = {
   readonly hasNextPage: boolean;
 };
 
+// Each lineage holds one test, so blocked lineages count blocked tests.
+async function countBlockedLineages(
+  transaction: Transaction,
+  lineageIds: readonly string[],
+): Promise<number> {
+  const blocked = await transaction.learningTestRestriction.groupBy({
+    by: ['lineageId'],
+    where: { lineageId: { in: [...lineageIds] }, liftedAt: null },
+  });
+  return blocked.length;
+}
+
 const SHARED_VISIBILITIES = [LEARNING_TEST_VISIBILITY.PUBLIC, LEARNING_TEST_VISIBILITY.UNLISTED];
 
 export class PrismaLearningTestLineageImpactPreviewReader implements LearningTestLineageImpactPreviewReaderPort {
@@ -76,6 +88,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
         const totalTestCount = await transaction.learningTest.count({
           where: { lineageId: { in: scope.scopeLineageIds } },
         });
+        const blockedTestCount = await countBlockedLineages(transaction, scope.scopeLineageIds);
         const { candidates, hasNextPage } = await readCandidatePage(transaction, scope);
         const entries = await readEntries(transaction, scope, candidates);
         await writeModerationReviewAudit(transaction, {
@@ -90,6 +103,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
             anchorLineageId: scope.anchor.lineageId,
             scopeRevision: scope.scopeRevision,
             totalTestCount,
+            blockedTestCount,
             returnedTestCount: entries.length,
             actorRole: scope.role,
           },
@@ -98,6 +112,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
           rootLineageId,
           scopeRevision: scope.scopeRevision,
           totalTestCount,
+          blockedTestCount,
           entries,
           hasNextPage,
           endCursor: candidates.slice(-1)[0]?.id ?? null,

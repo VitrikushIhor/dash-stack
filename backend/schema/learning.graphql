@@ -223,6 +223,11 @@ type LearningTestLineageImpactEntry {
 
 type LearningTestLineageImpactPreview {
   """
+  Tests in this scope already blocked by an open case. A new block is rejected with a conflict while this is above zero.
+  """
+  blockedTestCount: Int!
+
+  """
   Last candidate ID examined, including candidates omitted by self-moderation filtering.
   """
   endCursor: ID

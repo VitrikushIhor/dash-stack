@@ -6,6 +6,7 @@ import {
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import { ConflictException, ForbiddenException } from '../../../common/exceptions/domain.exception';
+import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { PrismaLearningTestLineageBlocker } from '../../infrastructure/persistence/prisma-learning-test-lineage-blocker.repository';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Lineage block');
@@ -218,6 +219,28 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         select: { lineageId: true },
       }),
     ).resolves.toEqual(byLineage([fixture.childLineageId, fixture.grandchildLineageId]));
+  });
+
+  it('should_reject_a_second_block_while_part_of_the_lineage_is_already_blocked', async () => {
+    const fixture = await createFixture();
+    const childBlock = await blocker.blockTestLineage({
+      ...fixture.command,
+      testId: fixture.childTestId,
+    });
+    const rootBlock = { ...fixture.command, idempotencyKey: randomUUID() };
+
+    await expect(blocker.blockTestLineage(rootBlock)).rejects.toThrow(
+      new ConflictException(LEARNING_ERRORS.LINEAGE_ALREADY_BLOCKED),
+    );
+    await expect(
+      prisma.learningModerationCase.count({ where: { rootLineageId: fixture.rootLineageId } }),
+    ).resolves.toBe(1);
+
+    await expect(
+      prisma.learningTestRestriction.count({
+        where: { caseId: childBlock.caseId, liftedAt: null },
+      }),
+    ).resolves.toBe(2);
   });
 
   it('should_reject_stale_scope_revisions_without_creating_a_case_or_restrictions', async () => {
