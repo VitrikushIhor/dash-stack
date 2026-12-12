@@ -7,12 +7,14 @@ import type { topicAuthoringApi } from '../api/topic-authoring-api'
 import { useLearningConfirmation } from '../model/use-learning-confirmation'
 import { useLearningTopicDeletion } from '../model/use-learning-topic-deletion'
 import { useLearningTopicEditor } from '../model/use-learning-topic-editor'
+import { useLearningTopicVisibility } from '../model/use-learning-topic-visibility'
 import { LearningConfirmationDialog } from './learning-confirmation-dialog'
 import { LearningTestCopySourcePicker } from './learning-test-copy-source-picker'
 import { LearningTopicDeletionDialog } from './learning-topic-deletion-dialog'
 import { LearningTopicExerciseList } from './learning-topic-exercise-list'
 import { LearningTopicMaterialsEditor } from './learning-topic-materials-editor'
 import { LearningTopicMetadataFields } from './learning-topic-metadata-fields'
+import { LearningVisibilityControl } from './learning-visibility-control'
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
 type TopicEditor = ReturnType<typeof useLearningTopicEditor>
@@ -117,6 +119,14 @@ export function LearningTopicEditorForm({
     topicId,
     actorId,
     revision: editor.revision,
+  })
+  const access = useLearningTopicVisibility({
+    topicId,
+    initialAccessRevision: initialDraft.accessRevision,
+    loadAccessRevision: () =>
+      loadLatest().then((latest) => latest?.accessRevision),
+    requestConfirmation: confirmation.request,
+    blocked: editor.isPublishing || editor.isReloadingLatest,
   })
 
   if (editor.accessDenied) {
@@ -253,20 +263,32 @@ export function LearningTopicEditorForm({
           <h2 className='text-lg font-semibold'>Publish topic</h2>
           <p className='text-muted-foreground mt-1 text-sm'>
             Publishing applies the saved materials and exercise order. Learners
-            cannot see this draft.
+            cannot see this draft. Visibility changes apply immediately to the
+            published topic.
           </p>
         </div>
-        <Button
-          type='button'
-          disabled={!editor.canPublish || isUploadingMedia}
-          onClick={editor.publish}
-          aria-busy={editor.isPublishing}
-        >
-          {editor.isPublishing && (
-            <Loader2 className='size-4 animate-spin' aria-hidden='true' />
-          )}
-          {publishButtonLabel(editor)}
-        </Button>
+        <div className='flex flex-wrap items-center gap-3'>
+          <LearningVisibilityControl
+            visibility={access.visibility}
+            onVisibilityChange={access.setVisibility}
+            selectDisabled={access.hasPendingVisibility}
+            canChangeVisibility={access.canChangeVisibility}
+            isChangingVisibility={access.isChangingVisibility}
+            hasPendingVisibility={access.hasPendingVisibility}
+            onChangeVisibility={access.changeVisibility}
+          />
+          <Button
+            type='button'
+            disabled={!editor.canPublish || isUploadingMedia}
+            onClick={editor.publish}
+            aria-busy={editor.isPublishing}
+          >
+            {editor.isPublishing && (
+              <Loader2 className='size-4 animate-spin' aria-hidden='true' />
+            )}
+            {publishButtonLabel(editor)}
+          </Button>
+        </div>
       </section>
 
       <section className='border-destructive/40 space-y-3 rounded-xl border p-5'>

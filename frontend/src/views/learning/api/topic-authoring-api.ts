@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
+import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
 import {
   type LearningTopicDraftContent,
   learningTopicDraftContentSchema,
@@ -10,13 +11,16 @@ import {
   TOPIC_EXERCISE_STATUSES,
 } from '../model/learning-topic-exercise'
 import {
+  ChangeLearningTopicVisibilityDocument,
   CopyLearningTestToTopicDocument,
   CreateLearningTopicDocument,
   DeleteLearningTopicDocument,
   IssueLearningTopicPublicationTicketDocument,
+  IssueLearningTopicVisibilityTicketDocument,
   type LearningTestCopySnapshot,
   LearningTestCopySourcesDocument,
   type LearningTestCopySourcesQueryVariables,
+  type LearningTestVisibility,
   type LearningTopicDeletionChoice,
   LearningTopicDraftDocument,
   type LearningTopicExerciseRemovalChoice,
@@ -58,6 +62,11 @@ const restoredExerciseSchema = z.object({
   topicId: z.string(),
   testId: z.string(),
   revision: z.number().int(),
+})
+const changedTopicVisibilitySchema = z.object({
+  topicId: z.string(),
+  visibility: z.enum(LEARNING_TEST_VISIBILITY),
+  accessRevision: z.number().int().nonnegative(),
 })
 const deletedTopicSchema = z.object({
   topicId: z.string(),
@@ -126,6 +135,34 @@ export const topicAuthoringApi = {
       )
     return { ...parsed.data, content: parsedContent.data }
   },
+
+  issueVisibilityTicket: (
+    topicId: string,
+    expectedAccessRevision: number,
+    visibility: LearningTestVisibility
+  ) =>
+    executeLearningOperation(
+      IssueLearningTopicVisibilityTicketDocument,
+      { topicId, expectedAccessRevision, visibility },
+      z.object({ issueLearningTopicVisibilityTicket: publicationTicketSchema })
+    ).then(
+      ({ issueLearningTopicVisibilityTicket }) =>
+        issueLearningTopicVisibilityTicket
+    ),
+
+  changeVisibility: (
+    topicId: string,
+    expectedAccessRevision: number,
+    visibility: LearningTestVisibility,
+    ticket: string
+  ) =>
+    executeLearningOperation(
+      ChangeLearningTopicVisibilityDocument,
+      { topicId, expectedAccessRevision, visibility, ticket },
+      z.object({ changeLearningTopicVisibility: changedTopicVisibilitySchema })
+    ).then(
+      ({ changeLearningTopicVisibility }) => changeLearningTopicVisibility
+    ),
 
   saveDraft: (
     topicId: string,
