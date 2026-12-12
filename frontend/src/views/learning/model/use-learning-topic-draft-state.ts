@@ -4,11 +4,30 @@ import { useCallback, useMemo, useState } from 'react'
 import type { topicAuthoringApi } from '../api/topic-authoring-api'
 import type { LearningTopicDraft } from './learning-topic-content.schema'
 import {
+  TOPIC_EXERCISE_REMOVAL_RESULT,
+  type TopicExerciseRemovalResult,
+} from './learning-topic-exercise'
+import {
   getLearningTopicExerciseOrder,
   moveLearningTopicExercise,
 } from './learning-topic-exercise-order'
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
+
+const NO_DRAFT_POSITION = -1
+
+function nextDraftPosition(
+  exercises: readonly { readonly draftPosition: number | null }[]
+): number {
+  const lastPosition = exercises.reduce(
+    (maximum, exercise) =>
+      exercise.draftPosition === null
+        ? maximum
+        : Math.max(maximum, exercise.draftPosition),
+    NO_DRAFT_POSITION
+  )
+  return lastPosition + 1
+}
 
 export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
   const [content, setContent] = useState(initialDraft.content)
@@ -91,15 +110,10 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
       revision: number
     ) => {
       setExercises((current) => {
-        const position =
-          current.reduce(
-            (maximum, item) =>
-              item.draftPosition === null
-                ? maximum
-                : Math.max(maximum, item.draftPosition),
-            -1
-          ) + 1
-        return [...current, { ...exercise, draftPosition: position }]
+        return [
+          ...current,
+          { ...exercise, draftPosition: nextDraftPosition(current) },
+        ]
       })
       setSaved((current) => ({
         ...current,
@@ -110,15 +124,11 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
     []
   )
   const markExerciseRemoved = useCallback(
-    (
-      testId: string,
-      result: 'DELETED' | 'KEPT_PRIVATE' | 'REMOVED_FROM_DRAFT',
-      revision: number
-    ) => {
+    (testId: string, result: TopicExerciseRemovalResult, revision: number) => {
       setExercises((current) => {
         const remaining = current.flatMap((exercise) => {
           if (exercise.testId !== testId) return [{ ...exercise }]
-          return result === 'REMOVED_FROM_DRAFT'
+          return result === TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT
             ? [{ ...exercise, draftPosition: null }]
             : []
         })
@@ -148,14 +158,7 @@ export function useLearningTopicDraftState(initialDraft: TopicDraftView) {
   const markExerciseRestored = useCallback(
     (testId: string, revision: number) => {
       setExercises((current) => {
-        const position =
-          current.reduce(
-            (maximum, exercise) =>
-              exercise.draftPosition === null
-                ? maximum
-                : Math.max(maximum, exercise.draftPosition),
-            -1
-          ) + 1
+        const position = nextDraftPosition(current)
         return current.map((exercise) =>
           exercise.testId === testId
             ? { ...exercise, draftPosition: position }

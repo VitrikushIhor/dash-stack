@@ -11,6 +11,12 @@ type ChangedLearningTestVisibility {
   visibility: LearningTestVisibility!
 }
 
+type ChangedLearningTopicVisibility {
+  accessRevision: Int!
+  topicId: ID!
+  visibility: LearningTestVisibility!
+}
+
 type CopiedLearningTestToTopic {
   revision: Int!
   testId: ID!
@@ -37,6 +43,24 @@ JSON input and output used by versioned learning content
 """
 scalar LearningJSON
 
+type LearningOwnedTestLibraryItem {
+  description: String!
+  englishLevel: String
+  pageOpenCount: Float!
+  publishedAt: DateTime
+  testId: ID!
+  title: String!
+  updatedAt: DateTime!
+  visibility: LearningTestVisibility
+}
+
+type LearningOwnedTestLibraryPage {
+  items: [LearningOwnedTestLibraryItem!]!
+  page: Int!
+  pageSize: Int!
+  totalCount: Float!
+}
+
 enum LearningPlatformRole {
   MODERATOR
   PLATFORM_ADMIN
@@ -57,6 +81,38 @@ type LearningPlatformRoleAssignmentPage {
 
 type LearningTestAuthoringTicket {
   ticket: String!
+}
+
+enum LearningTestCatalogEnglishLevelFilter {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+  NONE
+}
+
+type LearningTestCatalogItem {
+  description: String!
+  englishLevel: String
+  pageOpenCount: Float!
+  publishedAt: DateTime!
+  testId: ID!
+  title: String!
+}
+
+type LearningTestCatalogPage {
+  items: [LearningTestCatalogItem!]!
+  page: Int!
+  pageSize: Int!
+  totalCount: Float!
+}
+
+enum LearningTestCatalogSort {
+  MOST_VIEWED
+  NEWEST
+  TITLE
 }
 
 enum LearningTestCopySnapshot {
@@ -152,6 +208,38 @@ type LearningTopicAuthoringTicket {
   ticket: String!
 }
 
+enum LearningTopicCatalogEnglishLevelFilter {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+  NONE
+}
+
+type LearningTopicCatalogItem {
+  description: String!
+  englishLevel: String
+  pageOpenCount: Float!
+  publishedAt: DateTime!
+  title: String!
+  topicId: ID!
+}
+
+type LearningTopicCatalogPage {
+  items: [LearningTopicCatalogItem!]!
+  page: Int!
+  pageSize: Int!
+  totalCount: Float!
+}
+
+enum LearningTopicCatalogSort {
+  MOST_VIEWED
+  NEWEST
+  TITLE
+}
+
 type LearningTopicDraft {
   accessRevision: Int!
   content: LearningJSON!
@@ -174,6 +262,11 @@ enum LearningTopicDraftExerciseStatus {
   RESTRICTED
 }
 
+type LearningTopicExerciseOpeningTicket {
+  admissionDeadline: Float!
+  ticket: String!
+}
+
 enum LearningTopicExerciseRemovalChoice {
   DELETE
   KEEP_PRIVATE
@@ -183,6 +276,11 @@ enum LearningTopicExerciseRemovalResult {
   DELETED
   KEPT_PRIVATE
   REMOVED_FROM_DRAFT
+}
+
+type LearningTopicOpeningTicket {
+  admissionDeadline: Float!
+  ticket: String!
 }
 
 type ManagedLearningPlatformRole {
@@ -214,6 +312,12 @@ type Mutation {
     ticket: String!
     visibility: LearningTestVisibility!
   ): ChangedLearningTestVisibility!
+  changeLearningTopicVisibility(
+    expectedAccessRevision: Int!
+    ticket: String!
+    topicId: ID!
+    visibility: LearningTestVisibility!
+  ): ChangedLearningTopicVisibility!
   copyLearningTestToTopic(
     expectedSourceRevision: Int!
     expectedTopicRevision: Int!
@@ -221,6 +325,14 @@ type Mutation {
     sourceSnapshot: LearningTestCopySnapshot!
     sourceTestId: ID!
     topicId: ID!
+  ): CopiedLearningTestToTopic!
+  copyPublishedTopicExerciseToTopic(
+    destinationTopicId: ID!
+    expectedDestinationRevision: Int!
+    operationId: String!
+    sourceTestId: ID!
+    sourceTopicId: ID!
+    sourceTopicVersion: Int!
   ): CopiedLearningTestToTopic!
   createLearningTest: CreatedLearningTest!
   createLearningTopic(operationId: String!): CreatedLearningTopic!
@@ -238,12 +350,24 @@ type Mutation {
     testId: ID!
     visibility: LearningTestVisibility!
   ): LearningTestAuthoringTicket!
+  issueLearningTopicExerciseOpeningTicket(
+    testId: ID!
+    topicId: ID!
+  ): LearningTopicExerciseOpeningTicket!
+  issueLearningTopicOpeningTicket(topicId: ID!): LearningTopicOpeningTicket!
   issueLearningTopicPublicationTicket(
     expectedRevision: Int!
     topicId: ID!
   ): LearningTopicAuthoringTicket!
+  issueLearningTopicVisibilityTicket(
+    expectedAccessRevision: Int!
+    topicId: ID!
+    visibility: LearningTestVisibility!
+  ): LearningTopicAuthoringTicket!
   learningTestResult(attemptId: ID!, resultCapability: String): SubmittedLearningTest!
   openLearningTest(testId: ID!, ticket: String!): OpenedLearningTest!
+  openLearningTopic(ticket: String!, topicId: ID!): OpenedLearningTopic!
+  openLearningTopicExercise(testId: ID!, ticket: String!, topicId: ID!): OpenedLearningTest!
   publishLearningTest(expectedRevision: Int!, testId: ID!, ticket: String!): PublishedLearningTest!
   publishLearningTopic(
     expectedRevision: Int!
@@ -302,6 +426,12 @@ type OpenedLearningTest {
   openingId: ID!
 }
 
+type OpenedLearningTopic {
+  content: LearningJSON!
+  topicId: ID!
+  versionNumber: Int!
+}
+
 type PublishedLearningTest {
   testId: ID!
   versionNumber: Int!
@@ -314,10 +444,18 @@ type PublishedLearningTopic {
 
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
+  learningOwnedTestLibrary(page: Int! = 1, pageSize: Int! = 20): LearningOwnedTestLibraryPage!
   learningPlatformRoleAssignments(
     afterUserId: ID = null
     first: Int! = 50
   ): LearningPlatformRoleAssignmentPage!
+  learningTestCatalog(
+    englishLevel: LearningTestCatalogEnglishLevelFilter
+    page: Int! = 1
+    pageSize: Int! = 20
+    search: String! = ""
+    sort: LearningTestCatalogSort! = NEWEST
+  ): LearningTestCatalogPage!
   learningTestCopySources(
     englishLevel: LearningTestCopySourceEnglishLevelFilter
     page: Int! = 1
@@ -326,6 +464,13 @@ type Query {
     sort: LearningTestCopySourceSort! = NEWEST
   ): LearningTestCopySourcesPage!
   learningTestDraft(testId: ID!): LearningTestDraft!
+  learningTopicCatalog(
+    englishLevel: LearningTopicCatalogEnglishLevelFilter
+    page: Int! = 1
+    pageSize: Int! = 20
+    search: String! = ""
+    sort: LearningTopicCatalogSort! = NEWEST
+  ): LearningTopicCatalogPage!
   learningTopicDraft(topicId: ID!): LearningTopicDraft!
   previewLearningTestLineageBlockImpact(
     afterTestId: ID = null

@@ -43,7 +43,7 @@ describe('Learning moderation case resolution PostgreSQL', () => {
       data: { id: lineageId, rootId: lineageId },
     });
     await prisma.learningTest.create({
-      data: { id: testId, ownerUserId, lineageId },
+      data: { id: testId, ownerUserId, lineageId, visibility: 'PRIVATE' },
     });
     await prisma.learningModerationCase.createMany({
       data: [firstCaseId, secondCaseId].map((id) => ({
@@ -95,7 +95,7 @@ describe('Learning moderation case resolution PostgreSQL', () => {
       prisma.learningModerationCase.findUniqueOrThrow({ where: { id: fixture.firstCaseId } }),
     ).resolves.toMatchObject({ state: 'CLOSED', evidenceExpiresAt: result.evidenceExpiresAt });
     await expect(
-      prisma.platformAuditEvent.count({ where: { action: 'LEARNING_MODERATION_CASE_RESOLVED' } }),
+      prisma.platformAuditEvent.count({ where: { action: 'MODERATION_CASE_RESOLVED' } }),
     ).resolves.toBe(1);
   });
 

@@ -18,6 +18,10 @@ export function getLearningTopicExerciseOrder(
     .map((exercise) => exercise.testId)
 }
 
+function isIndexWithin(index: number, length: number): boolean {
+  return index >= 0 && index < length
+}
+
 export function moveLearningTopicExercise<
   Exercise extends LearningTopicExercisePosition,
 >(
@@ -35,13 +39,9 @@ export function moveLearningTopicExercise<
     (exercise) => exercise.testId === testId
   )
   const nextPosition = currentPosition + direction
-  if (
-    currentPosition < 0 ||
-    nextPosition < 0 ||
-    nextPosition >= draftExercises.length
-  ) {
-    return [...exercises]
-  }
+  const canMove =
+    currentPosition >= 0 && isIndexWithin(nextPosition, draftExercises.length)
+  if (!canMove) return [...exercises]
 
   const reorderedExercises = [...draftExercises]
   const [movedExercise] = reorderedExercises.splice(currentPosition, 1)

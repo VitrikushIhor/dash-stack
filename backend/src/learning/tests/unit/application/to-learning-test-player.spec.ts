@@ -92,13 +92,13 @@ describe('toLearningTestPlayer', () => {
   };
 
   it('should_preserve_visible_content_and_order_when_projecting_multiple_groups', () => {
-    const result = toLearningTestPlayer(published);
+    const result = toLearningTestPlayer(published, 'player-projection-test-seed');
 
     expect(result).toEqual(expected);
   });
 
   it('should_exclude_solutions_and_explanations_from_every_question', () => {
-    const result = toLearningTestPlayer(published);
+    const result = toLearningTestPlayer(published, 'player-projection-test-seed');
 
     expect(result).toEqual(expected);
     for (const group of result.groups) {
@@ -127,7 +127,7 @@ describe('toLearningTestPlayer', () => {
       })),
     };
 
-    const result = toLearningTestPlayer(input);
+    const result = toLearningTestPlayer(input, 'player-projection-test-seed');
 
     expect(result).toEqual(expected);
   });
@@ -157,7 +157,10 @@ describe('toLearningTestPlayer', () => {
       ],
     });
 
-    const result = toLearningTestPlayer(publishLearningTestContent(textDraft));
+    const result = toLearningTestPlayer(
+      publishLearningTestContent(textDraft),
+      'player-projection-test-seed',
+    );
 
     expect(result.groups[0]?.questions[0]).toEqual({
       questionId: 'q-text',
