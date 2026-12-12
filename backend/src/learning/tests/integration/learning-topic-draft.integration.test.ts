@@ -14,6 +14,8 @@ import {
 import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/prisma-learning-topic-creation.repository';
 import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/prisma-learning-topic-draft.reader';
 import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persistence/prisma-learning-topic-draft.repository';
+import { LEARNING_MEDIA_STATE } from '../../domain/topics/learning-media.types';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Topic draft');
@@ -85,7 +87,7 @@ describe('Learning topic draft PostgreSQL', () => {
         byteSize: 12n,
         width: 2,
         height: 2,
-        state: 'READY',
+        state: LEARNING_MEDIA_STATE.READY,
         leaseExpiresAt: new Date(Date.now() + 86_400_000),
       },
     });
@@ -101,7 +103,11 @@ describe('Learning topic draft PostgreSQL', () => {
         where: { id: created.topicId },
         select: { ownerUserId: true, visibility: true, deletedAt: true },
       }),
-    ).toEqual({ ownerUserId: ownerId, visibility: 'PRIVATE', deletedAt: null });
+    ).toEqual({
+      ownerUserId: ownerId,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
+      deletedAt: null,
+    });
     expect(await reader.getOwnedDraft({ topicId: created.topicId, actorUserId: ownerId })).toEqual({
       topicId: created.topicId,
       revision: 0,
@@ -178,10 +184,10 @@ describe('Learning topic draft PostgreSQL', () => {
 
   it('should_reject_an_unowned_or_deleting_asset_without_changing_the_topic_draft', async () => {
     const topicId = await createTopic();
-    const before = await reader.getOwnedDraft({ topicId, actorUserId: ownerId });
     const otherUserId = randomUUID();
     await prisma.user.create({ data: { id: otherUserId, email: `${otherUserId}@example.test` } });
     const assetId = await createReadyImageAsset(otherUserId);
+    const before = await reader.getOwnedDraft({ topicId, actorUserId: ownerId });
     const withImage: LearningTopicDraftContent = {
       ...content(),
       materials: {
