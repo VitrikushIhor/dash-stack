@@ -63,3 +63,19 @@ export function isVisibleToReviewer(
   if (visibility === null) return false;
   return visibility !== LEARNING_TEST_VISIBILITY.PRIVATE || hasPrivateReviewAccess;
 }
+
+// Lineage previews show private or unpublished anchors to senior staff only as aggregates;
+// an administrator reaching for private details must still give a valid reason.
+export function assertCanPreviewLineageAnchor(
+  visibility: LearningTestVisibility | null,
+  role: LearningPlatformRole,
+  reason: string | null,
+): void {
+  const needsReason = [
+    visibility === LEARNING_TEST_VISIBILITY.PRIVATE,
+    role === LEARNING_PLATFORM_ROLE.PLATFORM_ADMIN,
+  ].every(Boolean);
+  if (needsReason && !isValidModerationReviewReason(reason ?? '')) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REASON);
+  }
+}

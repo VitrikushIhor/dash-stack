@@ -1,3 +1,10 @@
+type BlockedLearningTestLineage {
+  affectedTestCount: Int!
+  caseId: ID!
+  rootLineageId: ID!
+  scopeRevision: Int!
+}
+
 type ChangedLearningTestVisibility {
   accessRevision: Int!
   testId: ID!
@@ -284,6 +291,13 @@ type ManagedLearningPlatformRole {
 }
 
 type Mutation {
+  blockLearningTestLineage(
+    confirmation: String!
+    expectedScopeRevision: Int!
+    idempotencyKey: String!
+    reason: String!
+    testId: ID!
+  ): BlockedLearningTestLineage!
   changeLearningPlatformRole(
     confirmation: String!
     expectedRevision: Int = null

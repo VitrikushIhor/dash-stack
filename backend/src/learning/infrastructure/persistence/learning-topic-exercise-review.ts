@@ -2,7 +2,15 @@ import type { Prisma } from '@prisma/client';
 import { InternalErrorException } from '../../../common/exceptions/domain.exception';
 import type { ReviewedLearningTopicExercise } from '../../application/dto/reviewed-learning-topic';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_MODERATION_CASE_STATE } from '../../domain/moderation/learning-moderation';
+import {
+  LEARNING_MODERATION_CASE_SCOPE,
+  LEARNING_MODERATION_CASE_STATE,
+} from '../../domain/moderation/learning-moderation';
+import {
+  activeTestRestrictionWhere,
+  lineageBlockCaseWhere,
+  testCaseWhere,
+} from './learning-moderation-case-where';
 import { toPublishedLearningTestVersionFromPersistence } from './mappers/learning-test-content.persistence-mapper';
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
 
@@ -13,11 +21,10 @@ type ExerciseTest = {
   readonly lineageId: string;
   readonly deletedAt: Date | null;
   readonly ownerUserId: string | null;
-  readonly lineage: { readonly rootId: string };
 };
 
 type RetainedCase = {
-  readonly state: string;
+  readonly scope: string;
   readonly rootLineageId: string | null;
   readonly openedByUserId: string | null;
   readonly testRestrictions: readonly { readonly lineageId: string }[];
@@ -45,11 +52,11 @@ export function actorTopicCaseWhere(
 }
 
 function isCaseRelatedToTest(moderationCase: RetainedCase, test: ExerciseTest): boolean {
-  const isOpenRootCase =
-    moderationCase.state === LEARNING_MODERATION_CASE_STATE.OPEN &&
-    moderationCase.rootLineageId === test.lineage.rootId;
+  const isTestCase =
+    moderationCase.scope === LEARNING_MODERATION_CASE_SCOPE.TEST &&
+    moderationCase.rootLineageId === test.lineageId;
   return (
-    isOpenRootCase ||
+    isTestCase ||
     moderationCase.testRestrictions.some(({ lineageId }) => lineageId === test.lineageId)
   );
 }
@@ -89,7 +96,6 @@ async function readExerciseTests(
       lineageId: true,
       deletedAt: true,
       ownerUserId: true,
-      lineage: { select: { rootId: true } },
     },
   });
 }
@@ -125,20 +131,22 @@ async function readRetainedCases(
 ): Promise<RetainedCase[]> {
   if (deletedTests.length === 0) return [];
   const deletedLineages = deletedTests.map(({ lineageId }) => lineageId);
-  const deletedRoots = [...new Set(deletedTests.map(({ lineage }) => lineage.rootId))];
+  const lineageIds = { in: deletedLineages };
+  const now = new Date();
   return transaction.learningModerationCase.findMany({
     where: {
       OR: [
-        { state: LEARNING_MODERATION_CASE_STATE.OPEN, rootLineageId: { in: deletedRoots } },
-        { testRestrictions: { some: { lineageId: { in: deletedLineages }, liftedAt: null } } },
+        lineageBlockCaseWhere(lineageIds, now),
+        testCaseWhere(lineageIds, now),
+        activeTestRestrictionWhere(lineageIds),
       ],
     },
     select: {
-      state: true,
+      scope: true,
       rootLineageId: true,
       openedByUserId: true,
       testRestrictions: {
-        where: { lineageId: { in: deletedLineages }, liftedAt: null },
+        where: { lineageId: { in: deletedLineages } },
         select: { lineageId: true },
       },
     },

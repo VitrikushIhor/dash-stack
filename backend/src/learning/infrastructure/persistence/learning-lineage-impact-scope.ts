@@ -6,7 +6,6 @@ import {
 import {
   isWithinEvidenceRetention,
   LEARNING_MODERATION_CASE_SCOPE,
-  LEARNING_MODERATION_CASE_STATE,
 } from '../../domain/moderation/learning-moderation';
 
 export const LINEAGE_IMPACT_TEST_SELECT = {
@@ -26,24 +25,16 @@ export type LineageImpactTest = Prisma.LearningTestGetPayload<{
   select: typeof LINEAGE_IMPACT_TEST_SELECT;
 }>;
 
-type IdMatch = string | { readonly in: string[] };
-
-export type CaseTargets = {
-  readonly rootLineageId: IdMatch;
-  readonly lineageId: IdMatch;
-  readonly topicId: IdMatch | null;
-};
-
 export type ScopedModerationCase = {
   readonly scope: string;
   readonly state: string;
   readonly evidenceExpiresAt: Date | null;
   readonly rootLineageId: string | null;
   readonly topicId: string | null;
+  readonly testRestrictions: ReadonlyArray<{ readonly lineageId: string }>;
 };
 
 export type ActorModerationCase = ScopedModerationCase & {
-  readonly testRestrictions: ReadonlyArray<{ readonly lineageId: string }>;
   readonly topicRestrictions: ReadonlyArray<{ readonly topicId: string }>;
 };
 
@@ -61,68 +52,6 @@ export type LineageImpactEligibility = {
   readonly actorCases: readonly ActorModerationCase[];
 };
 
-function retainedCaseState(now: Date): Prisma.LearningModerationCaseWhereInput {
-  return {
-    OR: [
-      { state: LEARNING_MODERATION_CASE_STATE.OPEN },
-      { state: LEARNING_MODERATION_CASE_STATE.CLOSED, evidenceExpiresAt: { gt: now } },
-    ],
-  };
-}
-
-function lineageCaseWhere(
-  targets: CaseTargets,
-  now: Date,
-): Prisma.LearningModerationCaseWhereInput[] {
-  return [
-    {
-      scope: LEARNING_MODERATION_CASE_SCOPE.TEST_LINEAGE,
-      rootLineageId: targets.rootLineageId,
-      ...retainedCaseState(now),
-    },
-    {
-      scope: LEARNING_MODERATION_CASE_SCOPE.TEST,
-      rootLineageId: targets.lineageId,
-      ...retainedCaseState(now),
-    },
-  ];
-}
-
-function topicCaseWhere(topicId: IdMatch, now: Date): Prisma.LearningModerationCaseWhereInput {
-  return { scope: LEARNING_MODERATION_CASE_SCOPE.TOPIC, topicId, ...retainedCaseState(now) };
-}
-
-export function retainedCasesWhere(
-  targets: CaseTargets,
-  now: Date,
-): Prisma.LearningModerationCaseWhereInput {
-  const topicCases = targets.topicId === null ? [] : [topicCaseWhere(targets.topicId, now)];
-  return { OR: [...lineageCaseWhere(targets, now), ...topicCases] };
-}
-
-// Cases the actor opened, or restrictions they imposed, on any of the targets.
-export function actorCasesWhere(
-  actorUserId: string,
-  targets: CaseTargets,
-  now: Date,
-): Prisma.LearningModerationCaseWhereInput {
-  const topicCases =
-    targets.topicId === null
-      ? []
-      : [
-          topicCaseWhere(targets.topicId, now),
-          { topicRestrictions: { some: { topicId: targets.topicId, liftedAt: null } } },
-        ];
-  return {
-    openedByUserId: actorUserId,
-    OR: [
-      ...lineageCaseWhere(targets, now),
-      { testRestrictions: { some: { lineageId: targets.lineageId, liftedAt: null } } },
-      ...topicCases,
-    ],
-  };
-}
-
 export function isRestricted(test: LineageImpactTest, restrictions: ActiveRestrictions): boolean {
   if (restrictions.lineageIds.has(test.lineageId)) return true;
   return test.topicId !== null && restrictions.topicIds.has(test.topicId);
@@ -131,7 +60,7 @@ export function isRestricted(test: LineageImpactTest, restrictions: ActiveRestri
 function caseCoversTest(moderationCase: ScopedModerationCase, test: LineageImpactTest): boolean {
   switch (moderationCase.scope) {
     case LEARNING_MODERATION_CASE_SCOPE.TEST_LINEAGE:
-      return moderationCase.rootLineageId === test.lineage.rootId;
+      return moderationCase.testRestrictions.some(({ lineageId }) => lineageId === test.lineageId);
     case LEARNING_MODERATION_CASE_SCOPE.TEST:
       return moderationCase.rootLineageId === test.lineageId;
     case LEARNING_MODERATION_CASE_SCOPE.TOPIC:

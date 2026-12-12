@@ -5,13 +5,22 @@ import type { ReviewedLearningTest } from '../../application/dto/reviewed-learni
 import type { LearningTestModerationReaderPort } from '../../application/ports/learning-test-moderation-reader.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
-import { LEARNING_MODERATION_CASE_STATE } from '../../domain/moderation/learning-moderation';
+import {
+  LEARNING_MODERATION_CASE_SCOPE,
+  LEARNING_MODERATION_CASE_STATE,
+} from '../../domain/moderation/learning-moderation';
 import {
   assertCanReviewVisibility,
   isReviewableVisibility,
   moderationReviewAuditReason,
 } from '../../domain/moderation/learning-moderation-review.policy';
 import { LEARNING_PLATFORM_AUDIT } from '../../domain/platform/learning-platform-audit';
+import {
+  activeTestRestrictionWhere,
+  actorCasesWhere,
+  lineageBlockCaseWhere,
+  topicCaseWhere,
+} from './learning-moderation-case-where';
 import { readModerationRole, writeModerationReviewAudit } from './learning-moderation-review';
 import { lockLearningPlatformRolesForRead } from './learning-platform-role-lock';
 import { toPublishedLearningTestVersionFromPersistence } from './mappers/learning-test-content.persistence-mapper';
@@ -26,18 +35,18 @@ type ReviewableTest = {
   readonly ownerUserId: string | null;
 };
 
-function openCaseFor(test: ReviewableTest): Prisma.LearningModerationCaseWhereInput {
-  return {
+// Cases that keep a deleted test's evidence: its open test case, a retained lineage block or topic case.
+function retainingCasesFor(
+  test: ReviewableTest,
+  now: Date,
+): Prisma.LearningModerationCaseWhereInput[] {
+  const openTestCase = {
+    scope: LEARNING_MODERATION_CASE_SCOPE.TEST,
+    rootLineageId: test.lineageId,
     state: LEARNING_MODERATION_CASE_STATE.OPEN,
-    OR: [
-      { rootLineageId: test.lineageId },
-      ...(test.topicId === null ? [] : [{ topicId: test.topicId }]),
-    ],
   };
-}
-
-function activeRestrictionCaseFor(lineageId: string): Prisma.LearningModerationCaseWhereInput {
-  return { testRestrictions: { some: { lineageId, liftedAt: null } } };
+  const topicCases = test.topicId === null ? [] : [topicCaseWhere(test.topicId, now)];
+  return [openTestCase, lineageBlockCaseWhere(test.lineageId, now), ...topicCases];
 }
 
 export class PrismaLearningTestModerationReader implements LearningTestModerationReaderPort {
@@ -132,11 +141,12 @@ export class PrismaLearningTestModerationReader implements LearningTestModeratio
     isRestricted: boolean,
     command: ReviewLearningTestCommand,
   ): Promise<void> {
+    const now = new Date();
     const retentionCase = await transaction.learningModerationCase.findFirst({
       where: {
         OR: [
-          openCaseFor(test),
-          ...(isRestricted ? [activeRestrictionCaseFor(test.lineageId)] : []),
+          ...retainingCasesFor(test, now),
+          ...(isRestricted ? [activeTestRestrictionWhere(test.lineageId)] : []),
         ],
       },
       select: { id: true, openedByUserId: true },
@@ -146,10 +156,11 @@ export class PrismaLearningTestModerationReader implements LearningTestModeratio
     }
 
     const selfModerationCase = await transaction.learningModerationCase.findFirst({
-      where: {
-        openedByUserId: command.actorUserId,
-        OR: [openCaseFor(test), activeRestrictionCaseFor(test.lineageId)],
-      },
+      where: actorCasesWhere(
+        command.actorUserId,
+        { lineageIds: test.lineageId, topicIds: test.topicId },
+        now,
+      ),
       select: { id: true },
     });
     if (test.ownerUserId === command.actorUserId || selfModerationCase !== null) {

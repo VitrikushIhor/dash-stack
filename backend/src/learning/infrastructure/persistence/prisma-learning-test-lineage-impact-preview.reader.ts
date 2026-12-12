@@ -12,34 +12,36 @@ import type {
 } from '../../application/dto/learning-test-lineage-impact-preview';
 import type { LearningTestLineageImpactPreviewReaderPort } from '../../application/ports/learning-test-lineage-impact-preview.reader.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import {
+  LEARNING_TEST_VISIBILITY,
+  type LearningTestVisibility,
+} from '../../domain/enums/learning-test-visibility';
 import { isValidModerationReviewReason } from '../../domain/moderation/is-valid-review-reason';
 import { LEARNING_MODERATION_REVIEW } from '../../domain/moderation/learning-moderation';
 import {
-  assertCanReviewVisibility,
+  assertCanPreviewLineageAnchor,
   effectiveReviewVisibility,
   isVisibleToReviewer,
 } from '../../domain/moderation/learning-moderation-review.policy';
 import { LEARNING_PLATFORM_AUDIT } from '../../domain/platform/learning-platform-audit';
 import {
-  isSeniorModerationRole,
   LEARNING_PLATFORM_ROLE,
   type LearningPlatformRole,
 } from '../../domain/platform/learning-platform-role';
 import {
-  actorCasesWhere,
   isEligibleLineageImpactTest,
   isRestricted,
   LINEAGE_IMPACT_TEST_SELECT,
-  retainedCasesWhere,
   type ActiveRestrictions,
   type ActorModerationCase,
   type LineageImpactEligibility,
   type LineageImpactTest,
   type ScopedModerationCase,
 } from './learning-lineage-impact-scope';
+import { readLineageSubtree } from './learning-lineage-subtree';
 import { orderIdsForLocking } from './learning-lock-order';
-import { writeModerationReviewAudit } from './learning-moderation-review';
+import { actorCasesWhere, retainedCasesWhere } from './learning-moderation-case-where';
+import { readSeniorModerationRole, writeModerationReviewAudit } from './learning-moderation-review';
 import { lockLearningPlatformRolesForRead } from './learning-platform-role-lock';
 
 type Transaction = Prisma.TransactionClient;
@@ -51,6 +53,7 @@ type PreviewScope = {
   readonly hasPrivateReviewAccess: boolean;
   readonly anchor: LineageImpactTest;
   readonly scopeRevision: number;
+  readonly scopeLineageIds: string[];
 };
 
 type CandidatePage = {
@@ -71,7 +74,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
         const scope = await openPreviewScope(transaction, command);
         const rootLineageId = scope.anchor.lineage.rootId;
         const totalTestCount = await transaction.learningTest.count({
-          where: { lineage: { rootId: rootLineageId } },
+          where: { lineageId: { in: scope.scopeLineageIds } },
         });
         const { candidates, hasNextPage } = await readCandidatePage(transaction, scope);
         const entries = await readEntries(transaction, scope, candidates);
@@ -83,6 +86,8 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
           targetId: rootLineageId,
           reason: previewAuditReason(scope),
           details: {
+            anchorTestId: scope.anchor.id,
+            anchorLineageId: scope.anchor.lineageId,
             scopeRevision: scope.scopeRevision,
             totalTestCount,
             returnedTestCount: entries.length,
@@ -109,48 +114,48 @@ async function openPreviewScope(
 ): Promise<PreviewScope> {
   const now = new Date();
   await lockLearningPlatformRolesForRead(transaction);
-  const role = await readSeniorModerationRole(transaction, command.actorUserId);
+  const role = await readSeniorModerationRole(
+    transaction,
+    command.actorUserId,
+    LEARNING_ERRORS.SENIOR_MODERATION_ROLE_REQUIRED,
+  );
   const { anchor, scopeRevision } = await lockAnchor(transaction, command.testId);
+  const scopeLineageIds = await readLineageSubtree(
+    transaction,
+    anchor.lineage.rootId,
+    anchor.lineageId,
+  );
+  if (scopeLineageIds.length === 0) {
+    throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
+  }
   if (anchor.ownerUserId === command.actorUserId) {
     throw new ForbiddenException(LEARNING_ERRORS.SELF_OWNED_LINEAGE_PREVIEW);
   }
-  const visibility = effectiveReviewVisibility(anchor.visibility, anchor.topic?.visibility);
-  if (visibility === null) throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
-  assertCanReviewVisibility(visibility, role, command.reason);
-  await assertNoActorAnchorCase(transaction, command.actorUserId, anchor, now);
-  if (anchor.deletedAt !== null) await assertDeletedAnchorRetained(transaction, anchor, now);
+  assertCanPreviewLineageAnchor(anchorVisibility(anchor), role, command.reason);
+  await assertNoActorAnchorCase(transaction, command.actorUserId, scopeLineageIds, anchor, now);
   if (command.afterTestId !== null) {
-    await assertCursorInLineage(transaction, command.afterTestId, anchor.lineage.rootId);
+    await assertCursorInScope(transaction, command.afterTestId, scopeLineageIds);
   }
   const hasPrivateReviewAccess =
     role === LEARNING_PLATFORM_ROLE.PLATFORM_ADMIN &&
     isValidModerationReviewReason(command.reason ?? '');
-  return { command, now, role, hasPrivateReviewAccess, anchor, scopeRevision };
+  return { command, now, role, hasPrivateReviewAccess, anchor, scopeRevision, scopeLineageIds };
 }
 
-async function readSeniorModerationRole(
-  transaction: Transaction,
-  actorUserId: string,
-): Promise<LearningPlatformRole> {
-  const assignment = await transaction.platformRoleAssignment.findUnique({
-    where: { userId: actorUserId },
-    select: { role: true },
-  });
-  if (!isSeniorModerationRole(assignment?.role)) {
-    throw new ForbiddenException(LEARNING_ERRORS.SENIOR_MODERATION_ROLE_REQUIRED);
-  }
-  return assignment.role;
+// Unpublished anchors have no visibility yet; a published one must have a reviewable visibility.
+function anchorVisibility(anchor: LineageImpactTest): LearningTestVisibility | null {
+  if (!isPublished(anchor)) return null;
+  const visibility = effectiveReviewVisibility(anchor.visibility, anchor.topic?.visibility);
+  if (visibility === null) throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
+  return visibility;
 }
 
-async function findPublishedTest(
-  transaction: Transaction,
-  testId: string,
-): Promise<LineageImpactTest> {
+async function findLiveTest(transaction: Transaction, testId: string): Promise<LineageImpactTest> {
   const test = await transaction.learningTest.findUnique({
     where: { id: testId },
     select: LINEAGE_IMPACT_TEST_SELECT,
   });
-  if (test === null || !isPublished(test)) {
+  if (test === null || test.deletedAt !== null) {
     throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
   }
   return test;
@@ -165,7 +170,7 @@ async function lockAnchor(
   transaction: Transaction,
   testId: string,
 ): Promise<{ anchor: LineageImpactTest; scopeRevision: number }> {
-  const initialAnchor = await findPublishedTest(transaction, testId);
+  const initialAnchor = await findLiveTest(transaction, testId);
   const [root] = await transaction.$queryRaw<Array<{ treeRevision: number }>>`
     SELECT "tree_revision" AS "treeRevision"
     FROM "learning_test_lineage"
@@ -177,7 +182,7 @@ async function lockAnchor(
     await lockTopicsForShare(transaction, [initialAnchor.topicId]);
   }
   await lockTestsForShare(transaction, [initialAnchor.id]);
-  const anchor = await findPublishedTest(transaction, testId);
+  const anchor = await findLiveTest(transaction, testId);
   const scopeChanged = [
     anchor.lineage.rootId !== initialAnchor.lineage.rootId,
     anchor.topicId !== initialAnchor.topicId,
@@ -213,17 +218,14 @@ async function lockTestsForShare(transaction: Transaction, testIds: string[]): P
 async function assertNoActorAnchorCase(
   transaction: Transaction,
   actorUserId: string,
+  scopeLineageIds: string[],
   anchor: LineageImpactTest,
   now: Date,
 ): Promise<void> {
   const actorCase = await transaction.learningModerationCase.findFirst({
     where: actorCasesWhere(
       actorUserId,
-      {
-        rootLineageId: anchor.lineage.rootId,
-        lineageId: anchor.lineageId,
-        topicId: anchor.topicId,
-      },
+      { lineageIds: { in: scopeLineageIds }, topicIds: anchor.topicId },
       now,
     ),
     select: { id: true },
@@ -233,40 +235,16 @@ async function assertNoActorAnchorCase(
   }
 }
 
-async function assertDeletedAnchorRetained(
-  transaction: Transaction,
-  anchor: LineageImpactTest,
-  now: Date,
-): Promise<void> {
-  const [restrictions, retainedCase] = await Promise.all([
-    readActiveRestrictions(transaction, [anchor.lineageId], topicIdsOf([anchor])),
-    transaction.learningModerationCase.findFirst({
-      where: retainedCasesWhere(
-        {
-          rootLineageId: anchor.lineage.rootId,
-          lineageId: anchor.lineageId,
-          topicId: anchor.topicId,
-        },
-        now,
-      ),
-      select: { id: true },
-    }),
-  ]);
-  if (retainedCase === null && !isRestricted(anchor, restrictions)) {
-    throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
-  }
-}
-
-async function assertCursorInLineage(
+async function assertCursorInScope(
   transaction: Transaction,
   afterTestId: string,
-  rootLineageId: string,
+  scopeLineageIds: readonly string[],
 ): Promise<void> {
   const cursorTest = await transaction.learningTest.findUnique({
     where: { id: afterTestId },
-    select: { id: true, lineage: { select: { rootId: true } } },
+    select: { id: true, lineageId: true },
   });
-  if (cursorTest?.lineage.rootId !== rootLineageId) {
+  if (cursorTest === null || !scopeLineageIds.includes(cursorTest.lineageId)) {
     throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REQUEST);
   }
 }
@@ -288,12 +266,12 @@ function visibilityFilters(hasPrivateReviewAccess: boolean): Prisma.LearningTest
 
 async function readCandidatePage(
   transaction: Transaction,
-  { command, anchor, hasPrivateReviewAccess }: PreviewScope,
+  { command, scopeLineageIds, hasPrivateReviewAccess }: PreviewScope,
 ): Promise<CandidatePage> {
   const cursor = command.afterTestId === null ? [] : [{ id: { gt: command.afterTestId } }];
   const page = await transaction.learningTest.findMany({
     where: {
-      lineage: { rootId: anchor.lineage.rootId },
+      lineageId: { in: scopeLineageIds },
       publishedAt: { not: null },
       currentVersionId: { not: null },
       OR: visibilityFilters(hasPrivateReviewAccess),
@@ -312,7 +290,7 @@ async function readCandidatePage(
 // Locks the page's topics then tests and re-reads them, dropping rows deleted meanwhile.
 async function lockCandidates(
   transaction: Transaction,
-  rootLineageId: string,
+  scopeLineageIds: readonly string[],
   candidates: readonly LineageImpactTest[],
 ): Promise<LineageImpactTest[]> {
   if (candidates.length === 0) return [];
@@ -328,7 +306,7 @@ async function lockCandidates(
     const current = lockedById.get(candidate.id);
     if (current === undefined) return [];
     const moved = [
-      current.lineage.rootId !== rootLineageId,
+      !scopeLineageIds.includes(current.lineageId),
       current.topicId !== candidate.topicId,
     ].some(Boolean);
     if (moved) throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REQUEST);
@@ -364,7 +342,7 @@ async function readEligibility(
 
 function readActorCases(
   transaction: Transaction,
-  { command, anchor, now }: PreviewScope,
+  { command, now }: PreviewScope,
   lineageIds: string[],
   topicIds: string[],
 ): Promise<ActorModerationCase[]> {
@@ -372,11 +350,7 @@ function readActorCases(
   return transaction.learningModerationCase.findMany({
     where: actorCasesWhere(
       command.actorUserId,
-      {
-        rootLineageId: anchor.lineage.rootId,
-        lineageId: { in: lineageIds },
-        topicId: topicIds.length === 0 ? null : { in: topicIds },
-      },
+      { lineageIds: { in: lineageIds }, topicIds: topicIds.length === 0 ? null : { in: topicIds } },
       now,
     ),
     select: {
@@ -386,7 +360,7 @@ function readActorCases(
       rootLineageId: true,
       topicId: true,
       testRestrictions: {
-        where: { lineageId: { in: lineageIds }, liftedAt: null },
+        where: { lineageId: { in: lineageIds } },
         select: { lineageId: true },
       },
       topicRestrictions: {
@@ -429,13 +403,10 @@ function readRetentionCases(
 ): Promise<ScopedModerationCase[]> {
   if (deletedTests.length === 0) return Promise.resolve([]);
   const topicIds = topicIdsOf(deletedTests);
+  const lineageIds = deletedTests.map(({ lineageId }) => lineageId);
   return transaction.learningModerationCase.findMany({
     where: retainedCasesWhere(
-      {
-        rootLineageId: { in: [...new Set(deletedTests.map(({ lineage }) => lineage.rootId))] },
-        lineageId: { in: deletedTests.map(({ lineageId }) => lineageId) },
-        topicId: topicIds.length === 0 ? null : { in: topicIds },
-      },
+      { lineageIds: { in: lineageIds }, topicIds: topicIds.length === 0 ? null : { in: topicIds } },
       now,
     ),
     select: {
@@ -444,6 +415,7 @@ function readRetentionCases(
       evidenceExpiresAt: true,
       rootLineageId: true,
       topicId: true,
+      testRestrictions: { where: { lineageId: { in: lineageIds } }, select: { lineageId: true } },
     },
   });
 }
@@ -453,7 +425,7 @@ async function readEntries(
   scope: PreviewScope,
   candidates: readonly LineageImpactTest[],
 ): Promise<LearningTestLineageImpactEntry[]> {
-  const locked = await lockCandidates(transaction, scope.anchor.lineage.rootId, candidates);
+  const locked = await lockCandidates(transaction, scope.scopeLineageIds, candidates);
   const eligibility = await readEligibility(transaction, scope, locked);
   const eligibleTests = locked.filter((test) => isEligibleLineageImpactTest(test, eligibility));
   if (eligibleTests.length === 0) return [];

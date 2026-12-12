@@ -9,6 +9,7 @@ import {
 } from '../../domain/platform/learning-platform-audit';
 import {
   isLearningPlatformRole,
+  isSeniorModerationRole,
   type LearningPlatformRole,
 } from '../../domain/platform/learning-platform-role';
 
@@ -26,6 +27,19 @@ export async function readModerationRole(
   if (!isLearningPlatformRole(assignment?.role)) {
     throw new ForbiddenException(LEARNING_ERRORS.MODERATION_ROLE_REQUIRED);
   }
+  return assignment.role;
+}
+
+export async function readSeniorModerationRole(
+  transaction: Prisma.TransactionClient,
+  actorUserId: string,
+  deniedMessage: string,
+): Promise<LearningPlatformRole> {
+  const assignment = await transaction.platformRoleAssignment.findUnique({
+    where: { userId: actorUserId },
+    select: { role: true },
+  });
+  if (!isSeniorModerationRole(assignment?.role)) throw new ForbiddenException(deniedMessage);
   return assignment.role;
 }
 

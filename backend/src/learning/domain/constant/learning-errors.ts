@@ -197,6 +197,15 @@ export const LEARNING_ERRORS = {
   SENIOR_MODERATION_ROLE_REQUIRED: 'Senior moderator role required for lineage preview',
   SELF_OWNED_LINEAGE_PREVIEW: 'Staff cannot preview a lineage containing their own test',
   SELF_CASE_LINEAGE_PREVIEW: 'Staff cannot preview content related to a case they opened',
+  SENIOR_MODERATION_ROLE_REQUIRED_FOR_BLOCK:
+    'Senior moderator role required to block a test lineage',
+  SELF_OWNED_LINEAGE_BLOCK: 'Staff cannot block a lineage containing their own test',
+  SELF_CASE_LINEAGE_BLOCK: 'Staff cannot adjudicate a case they opened',
+  LINEAGE_BLOCK_IDEMPOTENCY_KEY_REUSED:
+    'Idempotency key was already used for a different operation',
+  LINEAGE_BLOCK_SCOPE_CHANGED: 'Lineage changed; refresh the impact preview before blocking',
+  LINEAGE_BLOCK_MEMBERSHIP_CHANGED: 'Lineage membership changed; refresh the impact preview',
+  INVALID_STORED_LINEAGE_MEMBERSHIP: 'Test lineage membership is inconsistent',
   SELF_MODERATION_TOPIC_REVIEW:
     'Staff cannot review retained topic content related to their own case',
 } as const;

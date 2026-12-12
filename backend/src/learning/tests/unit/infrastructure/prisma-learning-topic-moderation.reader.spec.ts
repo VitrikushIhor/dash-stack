@@ -243,6 +243,38 @@ describe('PrismaLearningTopicModerationReader', () => {
     );
   });
 
+  it('should_not_retain_a_deleted_embedded_test_for_a_block_on_a_sibling_branch', async () => {
+    transaction.learningTest.findMany.mockResolvedValue([
+      {
+        id: 'test-1',
+        lineageId: 'sibling-lineage',
+        deletedAt: new Date('2026-12-01T00:00:00.000Z'),
+        ownerUserId: 'owner-1',
+        lineage: { rootId: 'physical-tree-root' },
+      },
+    ]);
+    transaction.learningTestRestriction.findMany.mockResolvedValue([]);
+    transaction.learningModerationCase.findMany.mockResolvedValue([
+      {
+        scope: 'TEST_LINEAGE',
+        state: 'OPEN',
+        rootLineageId: 'physical-tree-root',
+        openedByUserId: 'another-moderator',
+        testRestrictions: [],
+      },
+    ]);
+
+    await expect(
+      reader.reviewPublishedTopic({
+        actorUserId: 'moderator-1',
+        topicId: 'topic-1',
+        reason: null,
+        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
+      }),
+    ).resolves.toMatchObject({ exercises: [] });
+    expect(transaction.learningTestVersion.findMany).not.toHaveBeenCalled();
+  });
+
   it('should_retain_a_deleted_embedded_test_for_an_active_parent_topic_restriction', async () => {
     transaction.learningTopicRestriction.findFirst.mockResolvedValue({ caseId: 'topic-case-1' });
     transaction.learningTest.findMany.mockResolvedValue([exerciseTest({ deletedAt: DELETED_AT })]);
