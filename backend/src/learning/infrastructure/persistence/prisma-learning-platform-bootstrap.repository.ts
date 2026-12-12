@@ -22,7 +22,7 @@ async function ensureBootstrapTarget(
   userId: string,
 ): Promise<void> {
   const account = await transaction.user.findUnique({
-    where: { id: userId },
+    where: { id: userId, deletedAt: null },
     select: { id: true },
   });
   if (!account) {

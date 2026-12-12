@@ -31,6 +31,7 @@ import {
 } from './learning-user-operation-receipt';
 import { toPersistedQuestionConfiguration } from './mappers/learning-question-configuration.persistence-mapper';
 import { orderIdsForLocking } from './learning-lock-order';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 const OPERATION_NAME = 'COPY_TEST_TO_TOPIC';
 const TOPIC_EXERCISE_OPERATION_NAME = 'COPY_TOPIC_EXERCISE_TO_TOPIC';
@@ -168,6 +169,9 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
     input: CopyPublishedTopicExerciseToTopicCommand,
     operation: UserOperation<CopiedLearningTestToTopic>,
   ): Promise<CopiedLearningTestToTopic> {
+    if (!(await lockActiveUser(tx, input.actorUserId))) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
     const selected = await this.findSelectedTopicExercise(tx, input);
     await tx.$queryRaw`
       SELECT "id"
@@ -332,6 +336,9 @@ export class PrismaLearningTopicExerciseCopyRepository implements LearningTopicE
     input: CopyLearningTestToTopicCommand,
     operation: UserOperation<CopiedLearningTestToTopic>,
   ): Promise<CopiedLearningTestToTopic> {
+    if (!(await lockActiveUser(tx, input.actorUserId))) {
+      throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+    }
     const sourceReference = await tx.learningTest.findUnique({
       where: { id: input.sourceTestId },
       select: { lineage: { select: { rootId: true } } },

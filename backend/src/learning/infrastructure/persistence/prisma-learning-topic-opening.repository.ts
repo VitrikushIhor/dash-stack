@@ -22,6 +22,7 @@ import {
   writeLearningAuthoringReceipt,
 } from './learning-authoring-receipt';
 import { learningTopicOpeningVersionSelect } from './queries/learning-topic-opening.select';
+import { ensureActiveLearningPrincipal } from './learning-active-principal';
 
 const topicAccessSelect = {
   ownerUserId: true,
@@ -50,6 +51,11 @@ export class PrismaLearningTopicOpeningRepository implements LearningTopicOpenin
     tx: Prisma.TransactionClient,
     input: OpenLearningTopicInput,
   ): Promise<OpenedLearningTopic> {
+    await ensureActiveLearningPrincipal(
+      tx,
+      input.claims,
+      LEARNING_ERRORS.LEARNING_TOPIC_NOT_OPENABLE,
+    );
     const topic = await this.lockOpenableTopic(tx, input);
     const receipt = await readLearningAuthoringReceipt(tx, input.claims);
     if (receipt !== null) {

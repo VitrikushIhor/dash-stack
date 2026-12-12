@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { EMPTY_LEARNING_DOCUMENT } from '../../domain/documents/empty-learning-document';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaLearningTestCreationRepository implements LearningTestCreationRepositoryPort {
@@ -17,12 +18,7 @@ export class PrismaLearningTestCreationRepository implements LearningTestCreatio
 
   async createOwnedTest(input: CreateLearningTestInput): Promise<CreatedLearningTest> {
     return this.prisma.$transaction(async (tx) => {
-      const author = await tx.user.findUnique({
-        where: { id: input.actorUserId },
-        select: { id: true },
-      });
-
-      if (!author) {
+      if (!(await lockActiveUser(tx, input.actorUserId))) {
         throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_AUTHOR_NOT_FOUND);
       }
 

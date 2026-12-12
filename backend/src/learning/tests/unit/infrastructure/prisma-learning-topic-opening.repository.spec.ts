@@ -45,7 +45,7 @@ function setup(
   } = {},
 ) {
   const tx = {
-    $queryRaw: jest.fn(),
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'owner-1' }]),
     $executeRaw: jest.fn(),
     learningTopic: {
       findUnique: jest.fn().mockResolvedValue(

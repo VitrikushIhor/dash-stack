@@ -18,6 +18,7 @@ import {
   runIdempotentUserOperation,
   userOperation,
 } from './learning-user-operation-receipt';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 const OPERATION_NAME = 'CREATE_TOPIC';
 
@@ -53,17 +54,13 @@ export class PrismaLearningTopicCreationRepository implements LearningTopicCreat
     tx: Prisma.TransactionClient,
     actorUserId: string,
   ): Promise<CreatedLearningTopic> {
-    const author = await tx.user.findUnique({
-      where: { id: actorUserId },
-      select: { id: true },
-    });
-    if (author === null) {
+    if (!(await lockActiveUser(tx, actorUserId))) {
       throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_AUTHOR_NOT_FOUND);
     }
 
     const topic = await tx.learningTopic.create({
       data: {
-        ownerUserId: author.id,
+        ownerUserId: actorUserId,
         visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
         draft: {
           create: {

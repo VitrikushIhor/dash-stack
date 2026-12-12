@@ -28,6 +28,7 @@ import {
   readLearningAuthoringReceipt,
   writeLearningAuthoringReceipt,
 } from './learning-authoring-receipt';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 const PUBLICATION_TRANSACTION_MAX_WAIT_MS = 5_000;
 const PUBLICATION_TRANSACTION_TIMEOUT_MS = 30_000;
@@ -188,6 +189,10 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
     tx: Prisma.TransactionClient,
     input: PublishLearningTopicInput,
   ): Promise<TopicAccessWithDraft> {
+    if (!(await lockActiveUser(tx, input.actorUserId))) {
+      throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
+    }
+
     const initialTopic = await tx.learningTopic.findUnique({
       where: { id: input.topicId },
       select: topicAccessSelect,

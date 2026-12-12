@@ -33,6 +33,7 @@ import {
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
 import { parseStoredLearningTestPlayerContent } from './mappers/learning-player-content.persistence-mapper';
 import { canAccessOpenedTest } from './learning-topic-exercise-access.persistence';
+import { ensureActiveLearningPrincipal } from './learning-active-principal';
 
 const AUTHENTICATED_RESULT_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
 const GUEST_RESULT_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -49,6 +50,7 @@ export class PrismaLearningTestSubmissionRepository implements LearningTestSubmi
     const now = new Date();
     return this.prisma.$transaction(
       async (tx) => {
+        await ensureActiveLearningPrincipal(tx, claims, LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
         const reference = await tx.learningOpening.findUnique({
           where: { id: claims.resourceId },
           select: {

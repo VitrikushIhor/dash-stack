@@ -15,6 +15,8 @@ import type {
 } from '../../application/ports/learning-test-opening.repository.port';
 import {
   LEARNING_OPERATION_NAME,
+  LEARNING_OPERATION_PRINCIPAL_KIND,
+  type LearningOperationTicketClaims,
   type LearningOperationTicketPort,
 } from '../../application/ports/learning-operation-ticket.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
@@ -37,6 +39,7 @@ import {
   learningTestOpeningVersionSelect,
 } from './queries/learning-test-opening.select';
 import { openableTopicExerciseVersionId } from './learning-topic-exercise-access.persistence';
+import { ensureActiveLearningPrincipal } from './learning-active-principal';
 
 @Injectable()
 export class PrismaLearningTestOpeningRepository implements LearningTestOpeningRepositoryPort {
@@ -59,6 +62,11 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
 
     return this.prisma.$transaction(
       async (tx) => {
+        if (isForeignUserPrincipal(claims, command.actorUserId)) {
+          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+        }
+        await ensureActiveLearningPrincipal(tx, claims, LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+
         const reference = await tx.learningTest.findUnique({
           where: { id: claims.resourceId },
           select: { topicId: true, lineage: { select: { rootId: true } } },
@@ -136,27 +144,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
         });
 
         if (receipt !== null) {
-          if (receipt.payloadHash !== claims.payloadHash) {
-            throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
-          }
-          if (isLearningOperationReceiptExpired(receipt.expiresAt, now)) {
-            throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
-          }
-          const outcome = parseLearningOpeningReceiptOutcome(receipt.outcome);
-          const opening = await tx.learningOpening.findUnique({
-            where: { id: outcome.openingId },
-            select: learningOpeningWithVersionSelect,
-          });
-          if (
-            opening === null ||
-            opening.testId !== claims.resourceId ||
-            opening.principalKind !== claims.principalKind ||
-            opening.principalKey !== principalKey ||
-            opening.revokedAt !== null ||
-            isLearningOpeningExpired(opening.expiresAt, now)
-          ) {
-            throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_OPENING_EXPIRED);
-          }
+          const opening = await replayedOpening(tx, receipt, claims, principalKey, now);
           return this.toOpeningSnapshot(opening, claims, now);
         }
 
@@ -279,4 +267,65 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
       publishedContent: version.content,
     };
   }
+}
+
+function isForeignUserPrincipal(
+  claims: Pick<LearningOperationTicketClaims, 'principalKind' | 'principalId'>,
+  actorUserId: string | undefined,
+): boolean {
+  return (
+    claims.principalKind === LEARNING_OPERATION_PRINCIPAL_KIND.USER &&
+    claims.principalId !== actorUserId
+  );
+}
+
+type StoredOpeningReceipt = {
+  readonly payloadHash: string;
+  readonly outcome: Prisma.JsonValue;
+  readonly expiresAt: Date;
+};
+
+async function replayedOpening(
+  tx: Prisma.TransactionClient,
+  receipt: StoredOpeningReceipt,
+  claims: LearningOperationTicketClaims,
+  principalKey: string,
+  now: Date,
+) {
+  if (receipt.payloadHash !== claims.payloadHash) {
+    throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
+  }
+  if (isLearningOperationReceiptExpired(receipt.expiresAt, now)) {
+    throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
+  }
+  const outcome = parseLearningOpeningReceiptOutcome(receipt.outcome);
+  const opening = await tx.learningOpening.findUnique({
+    where: { id: outcome.openingId },
+    select: learningOpeningWithVersionSelect,
+  });
+  if (opening === null || !isReplayableOpening(opening, claims, principalKey, now)) {
+    throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_OPENING_EXPIRED);
+  }
+  return opening;
+}
+
+function isReplayableOpening(
+  opening: {
+    readonly testId: string;
+    readonly principalKind: string;
+    readonly principalKey: string;
+    readonly revokedAt: Date | null;
+    readonly expiresAt: Date;
+  },
+  claims: LearningOperationTicketClaims,
+  principalKey: string,
+  now: Date,
+): boolean {
+  return [
+    opening.testId === claims.resourceId,
+    opening.principalKind === claims.principalKind,
+    opening.principalKey === principalKey,
+    opening.revokedAt === null,
+    !isLearningOpeningExpired(opening.expiresAt, now),
+  ].every(Boolean);
 }

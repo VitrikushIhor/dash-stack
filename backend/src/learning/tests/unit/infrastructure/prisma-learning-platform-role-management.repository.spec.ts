@@ -91,7 +91,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
               ? { userId: 'admin-1', role: 'PLATFORM_ADMIN', revision: 0 }
               : null,
           ),
-        count: jest.fn().mockResolvedValue(2),
+        count: jest.fn().mockResolvedValue(1),
         create: jest.fn().mockResolvedValue({ role: 'MODERATOR', revision: 0 }),
         update: jest.fn().mockResolvedValue({ role: 'MODERATOR', revision: 3 }),
         delete: jest.fn().mockResolvedValue({}),
@@ -180,7 +180,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
         ? { userId: 'admin-1', role: 'PLATFORM_ADMIN', revision: 4 }
         : { userId: 'user-2', role: 'PLATFORM_ADMIN', revision: 0 },
     );
-    transaction.platformRoleAssignment.count.mockResolvedValue(1);
+    transaction.platformRoleAssignment.count.mockResolvedValue(0);
     const command = { ...changeCommand, targetUserId: 'admin-1', expectedRevision: 4 };
 
     await expect(repository.changeRole(command)).rejects.toBeInstanceOf(ConflictException);
@@ -253,7 +253,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
         ? { userId: 'admin-1', role: 'PLATFORM_ADMIN', revision: 0 }
         : { userId: 'user-2', role: 'PLATFORM_ADMIN', revision: 2 },
     );
-    transaction.platformRoleAssignment.count.mockResolvedValue(1);
+    transaction.platformRoleAssignment.count.mockResolvedValue(0);
 
     await expect(
       repository.revokeRole({ ...revokeCommand, targetUserId: 'user-2' }),

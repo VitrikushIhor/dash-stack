@@ -28,7 +28,10 @@ import {
   isLearningPlatformRole,
   type LearningPlatformRole,
 } from '../../domain/platform/learning-platform-role';
-import { lockLearningPlatformRoles } from './learning-platform-role-lock';
+import {
+  assertAnotherPlatformAdminExists,
+  lockLearningPlatformRoles,
+} from './learning-platform-role-lock';
 
 const { ACTION } = LEARNING_PLATFORM_AUDIT;
 const CHANGE_ACTIONS: readonly string[] = [
@@ -172,7 +175,7 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
         return result;
       }
       if (demotesAdministrator(current, command.role)) {
-        await this.assertAnotherAdministratorExists(transaction);
+        await assertAnotherPlatformAdminExists(transaction, command.targetUserId);
       }
 
       const revision = await this.saveAssignment(transaction, command, current, occurredAt);
@@ -200,7 +203,7 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
         throw new ConflictException(LEARNING_ERRORS.PLATFORM_ROLE_REVISION_CONFLICT);
       }
       if (demotesAdministrator(current, null)) {
-        await this.assertAnotherAdministratorExists(transaction);
+        await assertAnotherPlatformAdminExists(transaction, command.targetUserId);
       }
 
       const result = { role: null, revision: null, changed: true };
@@ -310,22 +313,11 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
     targetUserId: string,
   ): Promise<void> {
     const target = await transaction.user.findUnique({
-      where: { id: targetUserId },
+      where: { id: targetUserId, deletedAt: null },
       select: { id: true },
     });
     if (target === null) {
       throw new NotFoundException(LEARNING_ERRORS.PLATFORM_ROLE_TARGET_NOT_FOUND);
-    }
-  }
-
-  private async assertAnotherAdministratorExists(
-    transaction: Prisma.TransactionClient,
-  ): Promise<void> {
-    const administrators = await transaction.platformRoleAssignment.count({
-      where: { role: LEARNING_PLATFORM_ROLE.PLATFORM_ADMIN },
-    });
-    if (administrators <= 1) {
-      throw new ConflictException(LEARNING_ERRORS.LAST_PLATFORM_ADMIN);
     }
   }
 

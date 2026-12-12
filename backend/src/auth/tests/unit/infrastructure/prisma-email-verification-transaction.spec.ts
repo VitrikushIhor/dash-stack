@@ -16,6 +16,7 @@ describe('PrismaEmailVerificationTransaction', () => {
 
   it('should verify email and create session after conditional token consumption', async () => {
     const transaction = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'user-1' }]),
       verificationToken: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       user: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -55,6 +56,7 @@ describe('PrismaEmailVerificationTransaction', () => {
 
   it('should perform no writes when token was already consumed', async () => {
     const transaction = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'user-1' }]),
       verificationToken: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
       user: { updateMany: jest.fn(), findUniqueOrThrow: jest.fn() },
       authSession: { create: jest.fn() },

@@ -19,6 +19,7 @@ import {
 import { parseLearningPublicationReceiptOutcome } from './mappers/learning-receipt.persistence-mapper';
 import { toLearningTestDraftContentFromPersistence } from './mappers/learning-test-content.persistence-mapper';
 import { createLearningTestVersion, nextVersionNumber } from './create-learning-test-version';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaLearningTestPublicationRepository implements LearningTestPublicationRepositoryPort {
@@ -26,6 +27,10 @@ export class PrismaLearningTestPublicationRepository implements LearningTestPubl
 
   async publishOwnedTest(input: PublishLearningTestInput): Promise<PublishedLearningTest> {
     return this.prisma.$transaction(async (tx) => {
+      if (!(await lockActiveUser(tx, input.actorUserId))) {
+        throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
+      }
+
       const reference = await tx.learningTest.findUnique({
         where: { id: input.testId },
         select: { topicId: true, lineage: { select: { rootId: true } } },

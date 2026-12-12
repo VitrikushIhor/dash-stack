@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
-import { ConflictException, UnauthorizedException } from '@common/exceptions/domain.exception';
+import {
+  ConflictException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@common/exceptions/domain.exception';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 import type {
   CreateUploadingLearningMediaInput,
   LearningMediaRepositoryPort,
@@ -124,20 +129,25 @@ export class PrismaLearningMediaRepository
   constructor(private readonly prisma: PrismaService) {}
 
   async createUploading(input: CreateUploadingLearningMediaInput): Promise<void> {
-    await this.prisma.learningAsset.create({
-      data: {
-        id: input.id,
-        storageKey: input.storageKey,
-        uploaderUserId: input.uploaderUserId,
-        mimeType: input.mimeType,
-        byteSize: BigInt(input.byteSize),
-        width: input.width,
-        height: input.height,
-        state: LEARNING_MEDIA_STATE.UPLOADING,
-        createdAt: input.createdAt,
-        leaseExpiresAt: input.leaseExpiresAt,
-      },
-      select: { id: true },
+    await this.prisma.$transaction(async (tx) => {
+      if (!(await lockActiveUser(tx, input.uploaderUserId))) {
+        throw new NotFoundException(LEARNING_ERRORS.NOT_FOUND);
+      }
+      await tx.learningAsset.create({
+        data: {
+          id: input.id,
+          storageKey: input.storageKey,
+          uploaderUserId: input.uploaderUserId,
+          mimeType: input.mimeType,
+          byteSize: BigInt(input.byteSize),
+          width: input.width,
+          height: input.height,
+          state: LEARNING_MEDIA_STATE.UPLOADING,
+          createdAt: input.createdAt,
+          leaseExpiresAt: input.leaseExpiresAt,
+        },
+        select: { id: true },
+      });
     });
   }
 

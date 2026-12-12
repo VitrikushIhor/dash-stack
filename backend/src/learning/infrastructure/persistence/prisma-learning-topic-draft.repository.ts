@@ -18,6 +18,7 @@ import { isActiveTopicOwnedBy } from './learning-topic-ownership';
 import { assertOwnedReadyAssets, lockAssets } from './learning-media-asset-locks';
 import { isExactLearningTopicExerciseOrder } from '../../domain/topics/learning-topic-exercise-order';
 import { LEARNING_TOPIC_LIMITS } from '../../domain/topics/learning-topic-limits';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRepositoryPort {
@@ -25,6 +26,10 @@ export class PrismaLearningTopicDraftRepository implements LearningTopicDraftRep
 
   async saveOwnedDraft(input: SaveLearningTopicDraftInput): Promise<SavedLearningTopicDraft> {
     return this.prisma.$transaction(async (tx) => {
+      if (!(await lockActiveUser(tx, input.actorUserId))) {
+        throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
+      }
+
       await tx.$queryRaw`
         SELECT "id"
         FROM "learning_topics"
