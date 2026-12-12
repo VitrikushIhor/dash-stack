@@ -24,7 +24,9 @@ import {
 import { learningTopicDraftContentSchema } from './learning-topic-content.schema'
 import {
   TOPIC_EXERCISE_REMOVAL,
+  TOPIC_EXERCISE_REMOVAL_RESULT,
   type TopicExerciseRemovalChoice,
+  type TopicExerciseRemovalResult,
   canRemoveTopicExercise,
   canRestoreTopicExercise,
   isPublishedTopicExercise,
@@ -65,6 +67,13 @@ const initialFeedback: Feedback = {
   conflicted: false,
   accessDenied: false,
 }
+
+const REMOVAL_SUCCESS_MESSAGE = {
+  REMOVED_FROM_DRAFT:
+    'Exercise removed from the draft. It stays published until you publish the topic.',
+  KEPT_PRIVATE: 'Exercise removed from the topic and kept as a private test.',
+  DELETED: 'Exercise removed from the topic and deleted.',
+} as const satisfies Record<TopicExerciseRemovalResult, string>
 
 const NAVIGATION_WARNING = {
   PUBLICATION:
@@ -253,6 +262,16 @@ export function useLearningTopicEditor({
     },
     onError: reportCopyFailure,
   })
+  // A detached exercise becomes a private standalone test or is deleted, which
+  // changes the owner's library and the tests available to copy.
+  const invalidateDetachedTestQueries = () => {
+    void queryClient.invalidateQueries({
+      queryKey: learningQueryKeys.ownedTestLibraryPrefix(),
+    })
+    void queryClient.invalidateQueries({
+      queryKey: learningQueryKeys.copySourcesPrefix(),
+    })
+  }
   const removalMutation = useRemoveLearningTopicExerciseMutation({
     onSuccess: (result) => {
       if (!isActive()) return
@@ -262,15 +281,9 @@ export function useLearningTopicEditor({
       removalOperationRef.current = null
       setRemovalOperation(null)
       setFeedback(initialFeedback)
-      if (result.result === 'REMOVED_FROM_DRAFT')
-        toast.success(
-          'Exercise removed from the draft. It stays published until you publish the topic.'
-        )
-      else if (result.result === 'KEPT_PRIVATE')
-        toast.success(
-          'Exercise removed from the topic and kept as a private test.'
-        )
-      else toast.success('Exercise removed from the topic and deleted.')
+      toast.success(REMOVAL_SUCCESS_MESSAGE[result.result])
+      if (result.result !== TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT)
+        invalidateDetachedTestQueries()
     },
     onError: (error) => {
       if (!isLearningAccessDenied(error)) {
