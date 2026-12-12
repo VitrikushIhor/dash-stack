@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { TokenType } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
+import { lockActiveUserByEmail } from '../../../common/persistence/lock-active-user';
 import {
   CompletePasswordResetData,
   PasswordResetTransactionPort,
@@ -12,6 +13,9 @@ export class PrismaPasswordResetTransaction implements PasswordResetTransactionP
 
   async complete(data: CompletePasswordResetData): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
+      const userId = await lockActiveUserByEmail(tx, data.email);
+      if (userId === null) return false;
+
       const consumed = await tx.verificationToken.deleteMany({
         where: {
           id: data.tokenId,
@@ -26,14 +30,13 @@ export class PrismaPasswordResetTransaction implements PasswordResetTransactionP
         return false;
       }
 
-      const user = await tx.user.update({
-        where: { email: data.email },
+      await tx.user.update({
+        where: { id: userId },
         data: { password: data.hashedPassword },
-        select: { id: true },
       });
 
       await tx.authSession.updateMany({
-        where: { userId: user.id, revokedAt: null },
+        where: { userId, revokedAt: null },
         data: { revokedAt: data.now },
       });
 

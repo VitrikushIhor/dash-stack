@@ -80,7 +80,7 @@ describe('PrismaLinkedAccountsRepository', () => {
     expect(tx.account.create).not.toHaveBeenCalled();
   });
 
-  it('should_reject_link_when_user_no_longer_exists', async () => {
+  it('should_reject_link_when_user_is_missing_or_deleted', async () => {
     const { tx, repository } = transactionWith(null);
     tx.$queryRaw.mockResolvedValue([]);
 

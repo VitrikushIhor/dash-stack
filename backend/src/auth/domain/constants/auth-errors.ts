@@ -33,4 +33,9 @@ export const AUTH_ERRORS = {
   AUTH0_INVALID_RESPONSE: 'Auth0 returned an invalid response',
   AUTH0_UNAVAILABLE: 'Auth0 is temporarily unavailable',
   AUTH0_NOT_CONFIGURED: 'Auth0 code exchange is not configured',
+
+  ACCOUNT_NOT_FOUND: 'Account not found',
+  ACCOUNT_DELETION_CONFIRMATION_REQUIRED: 'Type DELETE MY ACCOUNT to confirm account deletion',
+  ACCOUNT_DELETION_SOLE_ORGANIZATION_OWNER:
+    'Transfer ownership or delete every organization you solely own before deleting your account',
 } as const;

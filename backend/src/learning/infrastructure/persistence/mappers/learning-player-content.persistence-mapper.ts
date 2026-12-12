@@ -7,6 +7,7 @@ import { learningDocumentSchema } from '../../../application/validation/learning
 import { MATCHING_LIMITS } from '../../../domain/questions/matching.types';
 import { CHOICE_LIMITS } from '../../../domain/questions/choice-limits';
 import { GAPS_LIMITS } from '../../../domain/questions/gaps.types';
+import { GAP_MODE } from '../../../domain/enums/gap-mode';
 
 const identifierSchema = z.string().min(1);
 const optionSchema = z
@@ -16,11 +17,11 @@ const matchingElementSchema = z
   .object({ elementId: identifierSchema, label: learningDocumentSchema })
   .strict();
 const gapDefinitionSchema = z.discriminatedUnion('mode', [
-  z.object({ gapId: identifierSchema, mode: z.literal('TEXT') }).strict(),
+  z.object({ gapId: identifierSchema, mode: z.literal(GAP_MODE.TEXT) }).strict(),
   z
     .object({
       gapId: identifierSchema,
-      mode: z.literal('SELECT'),
+      mode: z.literal(GAP_MODE.SELECT),
       options: z.array(optionSchema).max(CHOICE_LIMITS.MAX_OPTIONS),
     })
     .strict(),
@@ -119,10 +120,12 @@ const playerContentSchema = z
         if (question.kind !== QUESTION_TYPE.MATCHING) continue;
         const leftIds = question.configuration.left.map(({ elementId }) => elementId);
         const rightIds = question.configuration.right.map(({ elementId }) => elementId);
+        const rightIdSet = new Set(rightIds);
         if (
           leftIds.length !== rightIds.length ||
           new Set(leftIds).size !== leftIds.length ||
-          new Set(rightIds).size !== rightIds.length
+          new Set(rightIds).size !== rightIds.length ||
+          leftIds.some((elementId) => rightIdSet.has(elementId))
         ) {
           context.addIssue({
             code: 'custom',
@@ -177,7 +180,7 @@ export function parseStoredLearningTestPlayerContent(input: unknown): LearningTe
               prompt: question.prompt,
               configuration: {
                 gaps: question.configuration.gaps.map((gap) =>
-                  gap.mode === 'TEXT'
+                  gap.mode === GAP_MODE.TEXT
                     ? { gapId: gap.gapId, mode: gap.mode }
                     : {
                         gapId: gap.gapId,
