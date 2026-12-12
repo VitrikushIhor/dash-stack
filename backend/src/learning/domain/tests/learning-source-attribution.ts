@@ -18,7 +18,8 @@ export interface LearningSourceAttribution {
 export function toLearningSourceAttribution(
   author: LearningSourceAuthorRecord | null,
 ): LearningSourceAttribution {
-  if (author === null || author.deletedAt !== null) {
+  // A missing author counts as deleted: undefined !== null.
+  if (author?.deletedAt !== null) {
     return {
       displayName: LEARNING_SOURCE_ATTRIBUTION_FALLBACK.DELETED_AUTHOR_NAME,
       avatarKey: null,
