@@ -137,6 +137,29 @@ export type LearningOwnedTestLibraryQuery = {
   }
 }
 
+export type LearningOwnedTopicLibraryQueryVariables = Exact<{
+  page: number
+  pageSize: number
+}>
+
+export type LearningOwnedTopicLibraryQuery = {
+  learningOwnedTopicLibrary: {
+    totalCount: number
+    page: number
+    pageSize: number
+    items: Array<{
+      topicId: string
+      title: string
+      description: string
+      englishLevel: string | null
+      visibility: LearningTestVisibility
+      publishedAt: string | null
+      updatedAt: string
+      pageOpenCount: number
+    }>
+  }
+}
+
 export type IssueLearningTestOpeningTicketMutationVariables = Exact<{
   testId: string
 }>
@@ -608,6 +631,28 @@ export const LearningOwnedTestLibraryDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LearningOwnedTestLibraryQuery,
   LearningOwnedTestLibraryQueryVariables
+>
+export const LearningOwnedTopicLibraryDocument = new TypedDocumentString(`
+    query LearningOwnedTopicLibrary($page: Int!, $pageSize: Int!) {
+  learningOwnedTopicLibrary(page: $page, pageSize: $pageSize) {
+    items {
+      topicId
+      title
+      description
+      englishLevel
+      visibility
+      publishedAt
+      updatedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningOwnedTopicLibraryQuery,
+  LearningOwnedTopicLibraryQueryVariables
 >
 export const IssueLearningTestOpeningTicketDocument = new TypedDocumentString(`
     mutation IssueLearningTestOpeningTicket($testId: ID!) {

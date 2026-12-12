@@ -49,8 +49,8 @@ vi.mock('@/entities/user', () => ({
   })),
 }))
 
-vi.mock('../model/use-learning-owned-test-library-search-params', () => ({
-  useLearningOwnedTestLibrarySearchParams: () => [
+vi.mock('../model/use-learning-owned-library-search-params', () => ({
+  useLearningOwnedLibrarySearchParams: () => [
     { page: state.page },
     state.setPage,
   ],

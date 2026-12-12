@@ -1,7 +1,7 @@
 import { parseAsInteger } from 'nuqs/server'
 import { CATALOG_PAGING } from './learning-catalog-search-params'
 
-export type LearningOwnedTestLibraryFilters = {
+export type LearningOwnedLibraryFilters = {
   page: number
 }
 
@@ -10,11 +10,11 @@ const LAST_SAFE_PAGE =
   Math.floor(Number.MAX_SAFE_INTEGER / CATALOG_PAGING.PAGE_SIZE) +
   CATALOG_PAGING.FIRST_PAGE
 
-export function clampOwnedTestLibraryPage(page: number): number {
+export function clampOwnedLibraryPage(page: number): number {
   if (!Number.isSafeInteger(page)) return CATALOG_PAGING.FIRST_PAGE
   return Math.min(Math.max(CATALOG_PAGING.FIRST_PAGE, page), LAST_SAFE_PAGE)
 }
 
-export const learningOwnedTestLibrarySearchParams = {
+export const learningOwnedLibrarySearchParams = {
   page: parseAsInteger.withDefault(CATALOG_PAGING.FIRST_PAGE),
 }

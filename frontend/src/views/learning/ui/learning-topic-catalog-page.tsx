@@ -1,5 +1,8 @@
 'use client'
 
+import Link from 'next/link'
+import { ROUTES } from '@/shared/config'
+import { Button } from '@/shared/ui/core/button'
 import { useLearningTopicCatalog } from '../api/queries/use-learning-topic-catalog'
 import { CATALOG_PAGING } from '../model/learning-catalog-search-params'
 import { useLearningCatalogSearchParams } from '../model/use-learning-catalog-search-params'
@@ -18,6 +21,14 @@ export function LearningTopicCatalogPage() {
         <p className='text-muted-foreground max-w-2xl'>
           Browse public topics and their learning materials and exercises.
         </p>
+        <div className='flex flex-wrap gap-2 pt-2'>
+          <Button asChild>
+            <Link href={ROUTES.learningTopicNew}>Create a topic</Link>
+          </Button>
+          <Button asChild variant='outline'>
+            <Link href={ROUTES.learningTopicsMine}>My topics</Link>
+          </Button>
+        </div>
       </header>
       <LearningCatalog
         resource='topics'

@@ -57,6 +57,9 @@ export const ROUTES = {
   learningResults: '/learning/results',
   learningTopics: '/learning/topics',
   learningTopicNew: '/learning/topics/new',
+  learningTopicsMine: '/learning/topics/mine',
+  learningTopicEdit: (topicId: string) =>
+    `/learning/topics/${encodeURIComponent(topicId)}/edit`,
   learningTopic: (topicId: string) =>
     `/learning/topics/${encodeURIComponent(topicId)}`,
 

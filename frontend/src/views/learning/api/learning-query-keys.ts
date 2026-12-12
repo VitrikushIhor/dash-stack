@@ -1,5 +1,5 @@
 import type { LearningCatalogFilters } from '../model/learning-catalog-search-params'
-import type { LearningOwnedTestLibraryFilters } from '../model/learning-owned-test-library-search-params'
+import type { LearningOwnedLibraryFilters } from '../model/learning-owned-library-search-params'
 import type { LearningTestCopySourcesQueryVariables } from './generated/graphql'
 
 export const learningQueryKeys = {
@@ -14,11 +14,11 @@ export const learningQueryKeys = {
   copySourcesPrefix: () => ['learning-test-copy-sources'] as const,
   testCatalog: (filters: LearningCatalogFilters) =>
     ['learning-test-catalog', filters] as const,
-  ownedTestLibrary: (
-    actorId: string,
-    filters: LearningOwnedTestLibraryFilters
-  ) => ['learning-owned-test-library', actorId, filters] as const,
+  ownedTestLibrary: (actorId: string, filters: LearningOwnedLibraryFilters) =>
+    ['learning-owned-test-library', actorId, filters] as const,
   ownedTestLibraryPrefix: () => ['learning-owned-test-library'] as const,
+  ownedTopicLibrary: (actorId: string, filters: LearningOwnedLibraryFilters) =>
+    ['learning-owned-topic-library', actorId, filters] as const,
   draft: (actorId: string | null, testId: string) =>
     ['learning-test-draft', actorId, testId] as const,
   result: (actorId: string | null, attemptId: string) =>
