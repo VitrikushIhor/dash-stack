@@ -69,6 +69,9 @@ import { ManageLearningPlatformRoleUseCase } from './application/use-cases/manag
 import { ReviewLearningTestUseCase } from './application/use-cases/review-learning-test.use-case';
 import { PrismaLearningTestModerationReader } from './infrastructure/persistence/prisma-learning-test-moderation.reader';
 import { LearningTestModerationResolver } from './presentation/graphql/learning-test-moderation.resolver';
+import { ReviewLearningTopicUseCase } from './application/use-cases/review-learning-topic.use-case';
+import { PrismaLearningTopicModerationReader } from './infrastructure/persistence/prisma-learning-topic-moderation.reader';
+import { LearningTopicModerationResolver } from './presentation/graphql/learning-topic-moderation.resolver';
 
 @Module({
   imports: [AuthModule],
@@ -140,6 +143,7 @@ import { LearningTestModerationResolver } from './presentation/graphql/learning-
     LearningTopicResolver,
     LearningPlatformRoleResolver,
     LearningTestModerationResolver,
+    LearningTopicModerationResolver,
     {
       provide: PrismaLearningTestModerationReader,
       useFactory: (prisma: PrismaService) => new PrismaLearningTestModerationReader(prisma),
@@ -150,6 +154,17 @@ import { LearningTestModerationResolver } from './presentation/graphql/learning-
       useFactory: (reader: PrismaLearningTestModerationReader) =>
         new ReviewLearningTestUseCase(reader),
       inject: [PrismaLearningTestModerationReader],
+    },
+    {
+      provide: PrismaLearningTopicModerationReader,
+      useFactory: (prisma: PrismaService) => new PrismaLearningTopicModerationReader(prisma),
+      inject: [PrismaService],
+    },
+    {
+      provide: ReviewLearningTopicUseCase,
+      useFactory: (reader: PrismaLearningTopicModerationReader) =>
+        new ReviewLearningTopicUseCase(reader),
+      inject: [PrismaLearningTopicModerationReader],
     },
     {
       provide: ManageLearningPlatformRoleUseCase,

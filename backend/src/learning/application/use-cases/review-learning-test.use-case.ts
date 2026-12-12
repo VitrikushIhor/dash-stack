@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { BadRequestException } from '../../../common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_IDENTIFIER_LIMITS } from '../../domain/constant/learning-identifier-limits';
-import { isValidReviewReason } from '../../domain/moderation/is-valid-review-reason';
+import { isValidModerationReviewReason } from '../../domain/moderation/is-valid-review-reason';
 import { LEARNING_PLATFORM_ROLE_CHANGE } from '../../domain/platform/learning-platform-role';
 import type { ReviewLearningTestCommand } from '../commands/review-learning-test.command';
 import type { ReviewedLearningTest } from '../dto/reviewed-learning-test';
@@ -24,7 +24,7 @@ export class ReviewLearningTestUseCase {
       throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REQUEST);
     }
     const reason = parsed.data.reason ?? null;
-    if (reason !== null && !isValidReviewReason(reason)) {
+    if (reason !== null && !isValidModerationReviewReason(reason)) {
       throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REASON);
     }
     return this.reader.reviewPublishedTest({ ...parsed.data, reason });

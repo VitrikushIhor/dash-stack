@@ -2,7 +2,7 @@ import { LEARNING_MODERATION_REVIEW } from './learning-moderation';
 
 const LINE_BREAK_OR_TAB_PATTERN = /[\r\n\t]/u;
 
-export function isValidReviewReason(reason: string): boolean {
+export function isValidModerationReviewReason(reason: string): boolean {
   const normalized = reason.trim();
   return [
     normalized.length >= LEARNING_MODERATION_REVIEW.MIN_REASON_LENGTH,

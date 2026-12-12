@@ -425,6 +425,7 @@ type Query {
   ): LearningTopicCatalogPage!
   learningTopicDraft(topicId: ID!): LearningTopicDraft!
   reviewLearningTest(reason: String = null, testId: ID!): ReviewedLearningTest!
+  reviewLearningTopic(reason: String = null, topicId: ID!): ReviewedLearningTopic!
 }
 
 type RemovedLearningTopicExercise {
@@ -446,6 +447,22 @@ type ReviewedLearningTest {
   testId: ID!
   versionNumber: Int!
   visibility: LearningTestVisibility!
+}
+
+type ReviewedLearningTopic {
+  content: LearningJSON!
+  exercises: [ReviewedLearningTopicExercise!]!
+  isRestricted: Boolean!
+  topicId: ID!
+  versionNumber: Int!
+  visibility: LearningTestVisibility!
+}
+
+type ReviewedLearningTopicExercise {
+  content: LearningJSON!
+  isRestricted: Boolean!
+  testId: ID!
+  versionNumber: Int!
 }
 
 type SavedLearningTestDraft {

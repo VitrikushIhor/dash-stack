@@ -194,4 +194,6 @@ export const LEARNING_ERRORS = {
   MODERATION_ROLE_REQUIRED: 'Learning platform moderation role required',
   PRIVATE_REVIEW_REQUIRES_ADMIN: 'Platform administrator role required for private content',
   SELF_MODERATION_REVIEW: 'Staff cannot review retained content related to their own case',
+  SELF_MODERATION_TOPIC_REVIEW:
+    'Staff cannot review retained topic content related to their own case',
 } as const;
