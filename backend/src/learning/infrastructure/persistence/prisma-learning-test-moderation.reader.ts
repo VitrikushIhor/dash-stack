@@ -32,11 +32,11 @@ import { toPublishedLearningTestVersionFromPersistence } from './mappers/learnin
 import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
 
 // Embedded topic tests have no visibility, so they never match the standalone review route.
-const REVIEWABLE_VISIBILITIES: readonly string[] = [
+const REVIEWABLE_VISIBILITIES: ReadonlySet<string> = new Set([
   LEARNING_TEST_VISIBILITY.PUBLIC,
   LEARNING_TEST_VISIBILITY.UNLISTED,
   LEARNING_TEST_VISIBILITY.PRIVATE,
-];
+]);
 
 type ReviewableTest = {
   readonly visibility: LearningTestVisibility;
@@ -48,7 +48,7 @@ type ReviewableTest = {
 };
 
 function isReviewableVisibility(visibility: string | null): visibility is LearningTestVisibility {
-  return visibility !== null && REVIEWABLE_VISIBILITIES.includes(visibility);
+  return visibility !== null && REVIEWABLE_VISIBILITIES.has(visibility);
 }
 
 function openCaseFor(test: ReviewableTest): Prisma.LearningModerationCaseWhereInput {
