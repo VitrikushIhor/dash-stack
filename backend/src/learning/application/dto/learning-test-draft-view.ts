@@ -4,5 +4,6 @@ export type LearningTestDraftView = {
   readonly testId: string;
   readonly revision: number;
   readonly accessRevision: number;
+  readonly topicId: string | null;
   readonly content: LearningTestDraftContent;
 };

@@ -1,5 +1,7 @@
-import { LEARNING_TEST_VISIBILITY } from '../enums/learning-test-visibility';
-import type { LearningTopicOpeningAccess } from './learning-topic-opening.policy';
+import {
+  type LearningTopicOpeningAccess,
+  canOpenLearningTopic,
+} from './learning-topic-opening.policy';
 
 type LearningTopicExerciseOpeningAccess = LearningTopicOpeningAccess & {
   readonly topicId: string;
@@ -9,25 +11,16 @@ type LearningTopicExerciseOpeningAccess = LearningTopicOpeningAccess & {
   readonly isMemberOfCurrentPublication: boolean;
 };
 
+// The exercise must still belong to the topic, be part of its current publication, and
+// neither the topic nor the test may be restricted or deleted.
+function isLiveTopicExercise(access: LearningTopicExerciseOpeningAccess): boolean {
+  if (access.topicHasActiveRestriction || access.testDeletedAt !== null) return false;
+  return access.testTopicId === access.topicId && access.isMemberOfCurrentPublication;
+}
+
 export function canOpenLearningTopicExercise(
   access: LearningTopicExerciseOpeningAccess,
   actorUserId?: string,
 ): boolean {
-  if (
-    access.deletedAt !== null ||
-    access.publishedAt === null ||
-    access.currentVersionId === null ||
-    access.topicHasActiveRestriction ||
-    access.testTopicId !== access.topicId ||
-    access.testDeletedAt !== null ||
-    !access.isMemberOfCurrentPublication
-  ) {
-    return false;
-  }
-
-  if (actorUserId !== undefined && actorUserId === access.ownerUserId) return true;
-  return (
-    access.visibility === LEARNING_TEST_VISIBILITY.PUBLIC ||
-    access.visibility === LEARNING_TEST_VISIBILITY.UNLISTED
-  );
+  return isLiveTopicExercise(access) && canOpenLearningTopic(access, actorUserId);
 }

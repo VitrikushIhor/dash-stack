@@ -5,6 +5,7 @@ import {
   type SaveLearningTestDraftInput,
 } from '../../application/ports/learning-test-draft.repository.port';
 import { PrismaService } from 'nestjs-prisma';
+import { toPersistedQuestionConfiguration } from './mappers/learning-question-configuration.persistence-mapper';
 import {
   ConflictException,
   ForbiddenException,
@@ -177,15 +178,7 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
           position,
           kind: question.kind,
           prompt: question.prompt,
-          configuration:
-            question.kind === 'SINGLE_CHOICE'
-              ? {
-                  options: question.options.map((option) => ({
-                    optionId: option.optionId,
-                    label: option.label,
-                  })),
-                }
-              : question.configuration,
+          configuration: toPersistedQuestionConfiguration(question),
           solution: question.solution,
           explanation: question.explanation,
         })),

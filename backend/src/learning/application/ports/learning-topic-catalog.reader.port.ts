@@ -1,4 +1,8 @@
 import type { LearningEnglishLevel } from '../../domain/enums/learning-english-level';
+import type {
+  LearningTopicCatalogLevelFilter,
+  LearningTopicCatalogSort,
+} from '../../domain/topics/learning-topic-catalog-search';
 
 export type LearningTopicCatalogItem = {
   readonly topicId: string;
@@ -11,8 +15,8 @@ export type LearningTopicCatalogItem = {
 
 export type LearningTopicCatalogSearch = {
   readonly search: string;
-  readonly englishLevel: LearningEnglishLevel | 'NONE' | null;
-  readonly sort: 'NEWEST' | 'MOST_VIEWED' | 'TITLE';
+  readonly englishLevel: LearningTopicCatalogLevelFilter | null;
+  readonly sort: LearningTopicCatalogSort;
   readonly page: number;
   readonly pageSize: number;
 };
