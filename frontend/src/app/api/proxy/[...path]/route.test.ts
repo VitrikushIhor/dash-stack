@@ -163,6 +163,67 @@ describe('Proxy API Route (/api/proxy/[...path])', () => {
     expect(body).toEqual({ key: 'img.webp', url: 'http://localhost/img.webp' })
   })
 
+  it('forwards Learning media uploads with the original multipart boundary', async () => {
+    setupCookieMock({ access_token: 'upload-token' })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json(
+        {
+          id: 'bdf105e9-c77b-45e8-94f9-bd3d50964511',
+          mimeType: 'image/png',
+          byteSize: 5,
+          width: 2,
+          height: 3,
+        },
+        { status: 201 }
+      )
+    )
+    const form = new FormData()
+    form.append('file', new Blob(['image'], { type: 'image/png' }), 'chart.png')
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/media',
+      { method: 'POST', body: form }
+    )
+
+    const response = await POST(req, {
+      params: Promise.resolve({ path: ['learning', 'media'] }),
+    })
+
+    expect(response.status).toBe(201)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8000/api/learning/media',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer upload-token',
+          'Content-Type': expect.stringContaining(
+            'multipart/form-data; boundary='
+          ),
+        }),
+        body: expect.any(ArrayBuffer),
+      })
+    )
+  })
+
+  it('rejects Learning media multipart bodies larger than the upload limit', async () => {
+    setupCookieMock({ access_token: 'upload-token' })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/media',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'multipart/form-data; boundary=test' },
+        body: new Uint8Array(6 * 1024 * 1024 + 1),
+      }
+    )
+
+    const response = await POST(req, {
+      params: Promise.resolve({ path: ['learning', 'media'] }),
+    })
+
+    expect(response.status).toBe(413)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it('rejects an oversized chunked JSON body before forwarding upstream', async () => {
     setupCookieMock({ access_token: 'test-token' })
     const fetchSpy = vi.spyOn(globalThis, 'fetch')

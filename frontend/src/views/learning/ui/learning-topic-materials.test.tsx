@@ -8,7 +8,10 @@ vi.mock('../api/topic-player-api', () => ({
 }))
 
 describe('LearningTopicMaterials', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.clearAllMocks()
+  })
 
   it('should_render_formatted_text_lists_and_safe_external_links', () => {
     render(
@@ -85,6 +88,23 @@ describe('LearningTopicMaterials', () => {
         'Image preview is unavailable.'
       )
     )
+  })
+
+  it('should_not_request_a_topic_image_without_an_opening_ticket', () => {
+    render(
+      <LearningTopicMaterials
+        topicId='topic-1'
+        ticket={null}
+        content={[
+          { type: 'figure', assetId: 'private-asset-id', caption: 'A chart' },
+        ]}
+      />
+    )
+
+    expect(screen.getByRole('img', { name: 'A chart' })).toHaveTextContent(
+      'Image preview is unavailable.'
+    )
+    expect(learningTopicPlayerApi.readTopicMedia).not.toHaveBeenCalled()
   })
 
   it('should_render_the_protected_image_and_release_its_object_url', async () => {

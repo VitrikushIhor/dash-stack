@@ -1,0 +1,157 @@
+mutation CreateLearningTopic($operationId: String!) {
+  createLearningTopic(operationId: $operationId) {
+    topicId
+    revision
+  }
+}
+
+query LearningTopicDraft($topicId: ID!) {
+  learningTopicDraft(topicId: $topicId) {
+    topicId
+    revision
+    accessRevision
+    content
+    exercises {
+      testId
+      title
+      draftPosition
+      publishedPosition
+      status
+    }
+  }
+}
+
+mutation SaveLearningTopicDraft(
+  $topicId: ID!
+  $expectedRevision: Int!
+  $content: LearningJSON!
+  $exerciseOrder: [ID!]!
+) {
+  saveLearningTopicDraft(
+    topicId: $topicId
+    expectedRevision: $expectedRevision
+    content: $content
+    exerciseOrder: $exerciseOrder
+  ) {
+    topicId
+    revision
+  }
+}
+
+mutation CopyLearningTestToTopic(
+  $topicId: ID!
+  $sourceTestId: ID!
+  $sourceSnapshot: LearningTestCopySnapshot!
+  $expectedSourceRevision: Int!
+  $expectedTopicRevision: Int!
+  $operationId: String!
+) {
+  copyLearningTestToTopic(
+    topicId: $topicId
+    sourceTestId: $sourceTestId
+    sourceSnapshot: $sourceSnapshot
+    expectedSourceRevision: $expectedSourceRevision
+    expectedTopicRevision: $expectedTopicRevision
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+  }
+}
+
+mutation IssueLearningTopicPublicationTicket(
+  $topicId: ID!
+  $expectedRevision: Int!
+) {
+  issueLearningTopicPublicationTicket(
+    topicId: $topicId
+    expectedRevision: $expectedRevision
+  ) {
+    ticket
+    admissionDeadline
+  }
+}
+
+mutation PublishLearningTopic(
+  $topicId: ID!
+  $expectedRevision: Int!
+  $ticket: String!
+) {
+  publishLearningTopic(
+    topicId: $topicId
+    expectedRevision: $expectedRevision
+    ticket: $ticket
+  ) {
+    topicId
+    versionNumber
+  }
+}
+
+mutation RemoveLearningTopicExercise(
+  $topicId: ID!
+  $testId: ID!
+  $expectedRevision: Int!
+  $choice: LearningTopicExerciseRemovalChoice!
+  $operationId: String!
+) {
+  removeLearningTopicExercise(
+    topicId: $topicId
+    testId: $testId
+    expectedRevision: $expectedRevision
+    choice: $choice
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+    result
+  }
+}
+
+mutation RestoreLearningTopicExercise(
+  $topicId: ID!
+  $testId: ID!
+  $expectedRevision: Int!
+  $operationId: String!
+) {
+  restoreLearningTopicExercise(
+    topicId: $topicId
+    testId: $testId
+    expectedRevision: $expectedRevision
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+  }
+}
+
+query LearningTestCopySources(
+  $search: String!
+  $englishLevel: LearningTestCopySourceEnglishLevelFilter
+  $sort: LearningTestCopySourceSort!
+  $page: Int!
+  $pageSize: Int!
+) {
+  learningTestCopySources(
+    search: $search
+    englishLevel: $englishLevel
+    sort: $sort
+    page: $page
+    pageSize: $pageSize
+  ) {
+    items {
+      testId
+      snapshot
+      revision
+      title
+      description
+      englishLevel
+      isOwnedByActor
+    }
+    totalCount
+    page
+    pageSize
+  }
+}

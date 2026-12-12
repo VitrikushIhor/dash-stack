@@ -8,6 +8,10 @@ import {
   OpenLearningTopicExerciseDocument,
 } from './generated/graphql'
 import { LearningApiError, executeLearningOperation } from './graphql-client'
+import {
+  LEARNING_MEDIA_LIMITS,
+  LEARNING_MEDIA_MIME_TYPES,
+} from './learning-media-api'
 
 const openingTicketSchema = z.object({
   ticket: z.string().min(1),
@@ -21,12 +25,14 @@ const openedTestSchema = z.object({
   content: z.unknown(),
 })
 
-const allowedTopicMediaTypes = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-])
-const maxTopicMediaBytes = 5 * 1024 * 1024
+const TOPIC_MEDIA_TICKET_HEADER = 'x-learning-topic-ticket'
+const acceptedTopicMediaTypes: ReadonlySet<string> = new Set(
+  LEARNING_MEDIA_MIME_TYPES
+)
+
+function topicMediaPath(topicId: string, assetId: string): string {
+  return `/api/proxy/learning/topics/${encodeURIComponent(topicId)}/media/${encodeURIComponent(assetId)}`
+}
 
 async function readBoundedImage(response: Response): Promise<Blob> {
   const contentType = response.headers
@@ -34,7 +40,7 @@ async function readBoundedImage(response: Response): Promise<Blob> {
     ?.split(';', 1)[0]
     .trim()
     .toLowerCase()
-  if (!contentType || !allowedTopicMediaTypes.has(contentType))
+  if (!contentType || !acceptedTopicMediaTypes.has(contentType))
     throw new LearningApiError(
       'The topic image has an unsupported format.',
       'INVALID_RESPONSE',
@@ -56,7 +62,7 @@ async function readBoundedImage(response: Response): Promise<Blob> {
       const { done, value } = await reader.read()
       if (done) break
       totalBytes += value.byteLength
-      if (totalBytes > maxTopicMediaBytes) {
+      if (totalBytes > LEARNING_MEDIA_LIMITS.MAX_UPLOAD_BYTES) {
         await reader.cancel()
         throw new LearningApiError(
           'The topic image exceeds the supported size.',
@@ -84,22 +90,19 @@ export const learningTopicPlayerApi = {
   ): Promise<Blob> => {
     let response: Response
     try {
-      response = await fetch(
-        `/api/proxy/learning/topics/${encodeURIComponent(topicId)}/media/${encodeURIComponent(assetId)}`,
-        {
-          method: 'GET',
-          headers: {
-            'x-learning-topic-ticket': ticket,
-            Accept: 'image/jpeg, image/png, image/webp',
-          },
-          cache: 'no-store',
-          credentials: 'same-origin',
-          signal: AbortSignal.any([
-            signal ?? new AbortController().signal,
-            AbortSignal.timeout(35_000),
-          ]),
-        }
-      )
+      response = await fetch(topicMediaPath(topicId, assetId), {
+        method: 'GET',
+        headers: {
+          [TOPIC_MEDIA_TICKET_HEADER]: ticket,
+          Accept: LEARNING_MEDIA_MIME_TYPES.join(', '),
+        },
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal: AbortSignal.any([
+          signal ?? new AbortController().signal,
+          AbortSignal.timeout(LEARNING_MEDIA_LIMITS.READ_TIMEOUT_MS),
+        ]),
+      })
     } catch {
       throw new LearningApiError(
         'The topic image could not be loaded. Retry when the connection is restored.'

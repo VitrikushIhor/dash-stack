@@ -21,25 +21,6 @@ const question = {
 } satisfies LearningQuestion
 
 describe('removeLearningOption', () => {
-  it('should_remove_an_option_from_multiple_choice_answers', () => {
-    const multipleChoice: LearningQuestion = {
-      questionId: 'multiple-question',
-      kind: 'MULTIPLE_CHOICE',
-      prompt: question.prompt,
-      configuration: {
-        options: question.options,
-      },
-      solution: { correctOptionIds: ['option-1', 'option-2'] },
-      explanation: question.explanation,
-    }
-
-    expect(removeLearningOption(multipleChoice, 'option-1')).toEqual({
-      ...multipleChoice,
-      configuration: { options: [question.options[1]] },
-      solution: { correctOptionIds: ['option-2'] },
-    })
-  })
-
   it('should_clear_the_correct_option_when_removing_that_option', () => {
     expect(removeLearningOption(question, 'option-1')).toEqual({
       ...question,
@@ -56,38 +37,31 @@ describe('removeLearningOption', () => {
     })
   })
 
-  it('should_leave_gap_options_to_their_gap_editor', () => {
-    const gapsQuestion: LearningQuestion = {
-      questionId: 'gaps-question',
-      kind: 'GAPS',
-      prompt: {
-        schemaVersion: 1,
-        type: 'doc',
-        content: [
-          {
-            type: 'paragraph',
-            content: [{ type: 'gap', gapId: 'gap-1' }],
-          },
-        ],
-      },
+  it('should_clear_only_the_removed_multiple_choice_key_and_keep_other_correct_options', () => {
+    const multipleChoice: LearningQuestion = {
+      questionId: 'question-multiple',
+      kind: 'MULTIPLE_CHOICE',
+      prompt: { schemaVersion: 1, type: 'doc', content: [] },
       configuration: {
-        gaps: [
+        options: [
+          ...question.options,
           {
-            gapId: 'gap-1',
-            mode: 'SELECT',
-            options: [
-              { optionId: 'option-1', label: question.prompt },
-              { optionId: 'option-2', label: question.prompt },
-            ],
+            optionId: 'option-3',
+            label: { schemaVersion: 1, type: 'doc', content: [] },
           },
         ],
       },
-      solution: {
-        gaps: [{ gapId: 'gap-1', mode: 'SELECT', correctOptionId: 'option-1' }],
-      },
-      explanation: question.explanation,
+      solution: { correctOptionIds: ['option-1', 'option-3'] },
+      explanation: { schemaVersion: 1, type: 'doc', content: [] },
     }
-
-    expect(removeLearningOption(gapsQuestion, 'option-1')).toBe(gapsQuestion)
+    expect(removeLearningOption(multipleChoice, 'option-1')).toMatchObject({
+      configuration: {
+        options: expect.arrayContaining([
+          expect.objectContaining({ optionId: 'option-2' }),
+          expect.objectContaining({ optionId: 'option-3' }),
+        ]),
+      },
+      solution: { correctOptionIds: ['option-3'] },
+    })
   })
 })

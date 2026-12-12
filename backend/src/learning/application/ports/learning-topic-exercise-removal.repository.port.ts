@@ -1,4 +1,5 @@
 import type { RemoveLearningTopicExerciseCommand } from '../commands/remove-learning-topic-exercise.command';
+import type { RestoreLearningTopicExerciseCommand } from '../commands/restore-learning-topic-exercise.command';
 
 export const LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT = {
   REMOVED_FROM_DRAFT: 'REMOVED_FROM_DRAFT',
@@ -6,15 +7,27 @@ export const LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT = {
   DELETED: 'DELETED',
 } as const;
 
+export type LearningTopicExerciseRemovalResult =
+  (typeof LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT)[keyof typeof LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT];
+
 export type RemovedLearningTopicExercise = {
   readonly topicId: string;
   readonly testId: string;
   readonly revision: number;
-  readonly result: (typeof LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT)[keyof typeof LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT];
+  readonly result: LearningTopicExerciseRemovalResult;
+};
+
+export type RestoredLearningTopicExercise = {
+  readonly topicId: string;
+  readonly testId: string;
+  readonly revision: number;
 };
 
 export interface LearningTopicExerciseRemovalRepositoryPort {
   removeFromOwnedTopic(
     input: RemoveLearningTopicExerciseCommand,
   ): Promise<RemovedLearningTopicExercise>;
+  restoreToOwnedTopic(
+    input: RestoreLearningTopicExerciseCommand,
+  ): Promise<RestoredLearningTopicExercise>;
 }

@@ -1,5 +1,8 @@
-import { LearningTestCopySourcePickerPage } from '@/views/learning'
+import type { Metadata } from 'next'
+import { CreateLearningTopic } from '@/views/learning'
 
-export default function LearningTopicCreationRoute() {
-  return <LearningTestCopySourcePickerPage />
+export const metadata: Metadata = { title: 'Create a Learning topic' }
+
+export default function CreateLearningTopicRoute() {
+  return <CreateLearningTopic />
 }

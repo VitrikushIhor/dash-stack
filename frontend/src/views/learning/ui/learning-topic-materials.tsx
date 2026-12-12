@@ -48,7 +48,7 @@ function renderParagraph(
   )
 }
 
-type TopicMediaContext = { topicId: string; ticket: string }
+type TopicMediaContext = { topicId: string; ticket: string | null }
 
 function renderList(
   list: LearningMaterialList,
@@ -128,7 +128,7 @@ export function LearningTopicMaterials({
 }: {
   content: readonly LearningMaterialBlock[]
   topicId: string
-  ticket: string
+  ticket: string | null
 }) {
   if (content.length === 0)
     return (
