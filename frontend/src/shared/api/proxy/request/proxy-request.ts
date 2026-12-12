@@ -6,12 +6,14 @@ import { SAFE_PROXY_METHODS } from './proxy-method-groups'
 const MIB = 1024 * 1024
 const MAX_PATH_DECODE_DEPTH = 4
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1'])
-const BODY_LIMITS = {
+export const BODY_LIMITS = {
   DEFAULT: 5 * MIB,
   LEARNING_GRAPHQL_DRAFT: 10 * MIB,
   FORM: MIB,
   FILE_UPLOAD: 51 * MIB, // 50 MiB file plus multipart overhead
   IMAGE_UPLOAD: 11 * MIB, // 10 MiB image plus multipart overhead
+  LEARNING_MEDIA_UPLOAD: 6 * MIB, // 5 MiB image plus multipart overhead
+  LEARNING_TOPIC_MEDIA_RESPONSE: 5 * MIB,
 } as const
 
 function trustedAppOrigin(requestOrigin: string): string | null {
@@ -109,50 +111,64 @@ export function isTrustedMutation(req: NextRequest): boolean {
   return true
 }
 
+const MULTIPART_CONTENT_TYPE = 'multipart/form-data;'
+
+const MULTIPART_UPLOAD_LIMITS: Readonly<Record<string, number>> = {
+  'storage/file': BODY_LIMITS.FILE_UPLOAD,
+  'storage/image': BODY_LIMITS.IMAGE_UPLOAD,
+  'learning/media': BODY_LIMITS.LEARNING_MEDIA_UPLOAD,
+}
+
+function multipartUploadLimit(path: string[]): number | undefined {
+  return MULTIPART_UPLOAD_LIMITS[path.join('/')]
+}
+
 export function maxRequestBodyBytes(
   path: string[],
   method: string,
   contentType: string | null
 ): number {
   const normalizedContentType = contentType?.toLowerCase()
-  if (
-    method === HTTP_METHODS.POST &&
-    path.length === 1 &&
-    path[0] === 'graphql' &&
-    normalizedContentType?.startsWith('application/json')
-  )
-    return BODY_LIMITS.LEARNING_GRAPHQL_DRAFT
-  const multipartUpload =
-    method === HTTP_METHODS.POST &&
-    path.length === 2 &&
-    path[0] === 'storage' &&
-    normalizedContentType?.startsWith('multipart/form-data;')
-
-  if (multipartUpload && path[1] === 'file') return BODY_LIMITS.FILE_UPLOAD
-  if (multipartUpload && path[1] === 'image') return BODY_LIMITS.IMAGE_UPLOAD
+  const isPost = method === HTTP_METHODS.POST
+  const route = path.join('/')
+  if (isPost && route === 'graphql') {
+    if (normalizedContentType?.startsWith('application/json'))
+      return BODY_LIMITS.LEARNING_GRAPHQL_DRAFT
+  }
+  const uploadLimit = isPost ? multipartUploadLimit(path) : undefined
+  if (uploadLimit && normalizedContentType?.startsWith(MULTIPART_CONTENT_TYPE))
+    return uploadLimit
   if (normalizedContentType?.startsWith('application/x-www-form-urlencoded'))
     return BODY_LIMITS.FORM
   return BODY_LIMITS.DEFAULT
 }
 
+type BoundedBodySource = Pick<Request, 'headers' | 'body'>
+
+function exceedsDeclaredLength(
+  declaredLength: string | null,
+  maxBytes: number
+): boolean {
+  if (declaredLength === null) return false
+  const length = Number(declaredLength)
+  return [
+    !/^\d+$/u.test(declaredLength),
+    !Number.isSafeInteger(length),
+    length > maxBytes,
+  ].some(Boolean)
+}
+
 export async function readBoundedBody(
-  req: NextRequest,
+  source: BoundedBodySource,
   maxBytes: number
 ): Promise<ArrayBuffer | null> {
-  const declaredLength = req.headers.get('content-length')
-
-  if (declaredLength !== null) {
-    const length = Number(declaredLength)
-    if (
-      !/^\d+$/u.test(declaredLength) ||
-      !Number.isSafeInteger(length) ||
-      length > maxBytes
-    )
-      return null
+  if (exceedsDeclaredLength(source.headers.get('content-length'), maxBytes)) {
+    await source.body?.cancel()
+    return null
   }
-  if (!req.body) return new ArrayBuffer(0)
+  if (!source.body) return new ArrayBuffer(0)
 
-  const reader = req.body.getReader()
+  const reader = source.body.getReader()
   const chunks: Uint8Array[] = []
   let total = 0
 

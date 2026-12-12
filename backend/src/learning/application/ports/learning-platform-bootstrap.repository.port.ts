@@ -1,4 +1,4 @@
-export type LearningPlatformBootstrapResult = 'bootstrapped' | 'already_bootstrapped';
+import type { LearningPlatformBootstrapResult } from '../../domain/platform/learning-platform-bootstrap';
 
 export interface LearningPlatformBootstrapRepositoryPort {
   bootstrapFirstPlatformAdmin(
