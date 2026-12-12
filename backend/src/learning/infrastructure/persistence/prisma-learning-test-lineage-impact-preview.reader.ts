@@ -33,8 +33,10 @@ import {
   LINEAGE_IMPACT_TEST_SELECT,
   retainedCasesWhere,
   type ActiveRestrictions,
+  type ActorModerationCase,
   type LineageImpactEligibility,
   type LineageImpactTest,
+  type ScopedModerationCase,
 } from './learning-lineage-impact-scope';
 import { orderIdsForLocking } from './learning-lock-order';
 import { writeModerationReviewAudit } from './learning-moderation-review';
@@ -93,7 +95,7 @@ export class PrismaLearningTestLineageImpactPreviewReader implements LearningTes
           totalTestCount,
           entries,
           hasNextPage,
-          endCursor: candidates[candidates.length - 1]?.id ?? null,
+          endCursor: candidates.slice(-1)[0]?.id ?? null,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
@@ -360,13 +362,13 @@ async function readEligibility(
   };
 }
 
-async function readActorCases(
+function readActorCases(
   transaction: Transaction,
   { command, anchor, now }: PreviewScope,
   lineageIds: string[],
   topicIds: string[],
-) {
-  if (lineageIds.length === 0) return [];
+): Promise<ActorModerationCase[]> {
+  if (lineageIds.length === 0) return Promise.resolve([]);
   return transaction.learningModerationCase.findMany({
     where: actorCasesWhere(
       command.actorUserId,
@@ -420,12 +422,12 @@ async function readActiveRestrictions(
   };
 }
 
-async function readRetentionCases(
+function readRetentionCases(
   transaction: Transaction,
   deletedTests: readonly LineageImpactTest[],
   now: Date,
-) {
-  if (deletedTests.length === 0) return [];
+): Promise<ScopedModerationCase[]> {
+  if (deletedTests.length === 0) return Promise.resolve([]);
   const topicIds = topicIdsOf(deletedTests);
   return transaction.learningModerationCase.findMany({
     where: retainedCasesWhere(
