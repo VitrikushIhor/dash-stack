@@ -1,13 +1,11 @@
 import { BadRequestException } from '../../../../common/exceptions/domain.exception';
-import type {
-  LearningTestLineageImpactPreview,
-  LearningTestLineageImpactPreviewReaderPort,
-  PreviewLearningTestLineageImpactInput,
-} from '../../../application/ports/learning-test-lineage-impact-preview.reader.port';
+import type { PreviewLearningTestLineageBlockImpactCommand } from '../../../application/commands/preview-learning-test-lineage-block-impact.command';
+import type { LearningTestLineageImpactPreview } from '../../../application/dto/learning-test-lineage-impact-preview';
+import type { LearningTestLineageImpactPreviewReaderPort } from '../../../application/ports/learning-test-lineage-impact-preview.reader.port';
 import { PreviewLearningTestLineageBlockImpactUseCase } from '../../../application/use-cases/preview-learning-test-lineage-block-impact.use-case';
 
 describe('PreviewLearningTestLineageBlockImpactUseCase', () => {
-  const validInput: PreviewLearningTestLineageImpactInput = {
+  const validInput: PreviewLearningTestLineageBlockImpactCommand = {
     actorUserId: 'moderator-1',
     testId: 'test-1',
     afterTestId: null,
@@ -22,7 +20,7 @@ describe('PreviewLearningTestLineageBlockImpactUseCase', () => {
     reader = {
       previewLineageBlockImpact: jest.fn<
         Promise<LearningTestLineageImpactPreview>,
-        [PreviewLearningTestLineageImpactInput]
+        [PreviewLearningTestLineageBlockImpactCommand]
       >(),
     };
     useCase = new PreviewLearningTestLineageBlockImpactUseCase(reader);

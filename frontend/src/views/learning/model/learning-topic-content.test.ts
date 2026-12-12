@@ -63,6 +63,22 @@ describe('learningTopicDraftSchema', () => {
     expect(learningTopicDraftContentSchema.safeParse(draft).success).toBe(false)
   })
 
+  it('rejects more than fifty material images', () => {
+    const draft = {
+      ...validDraft,
+      materials: {
+        ...validMaterial,
+        content: Array.from({ length: 51 }, (_, index) => ({
+          type: 'figure' as const,
+          assetId: `asset-${index}`,
+          caption: '',
+        })),
+      },
+    }
+
+    expect(learningTopicDraftContentSchema.safeParse(draft).success).toBe(false)
+  })
+
   it('rejects unknown topic fields at the API boundary', () => {
     expect(
       learningTopicDraftContentSchema.safeParse({

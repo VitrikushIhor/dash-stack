@@ -4,10 +4,12 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useLatestLearningResultMutation } from '../api/mutations/use-latest-learning-result-mutation'
 import { isLearningAccessDenied, learningErrorMessage } from './learning-errors'
+import { buildLearningTestResultHref } from './learning-result-route'
 
 export function useLatestLearningResult(
   testId: string,
-  isActive: () => boolean
+  isActive: () => boolean,
+  topicId?: string
 ) {
   const router = useRouter()
   const mutation = useLatestLearningResultMutation(testId, {
@@ -19,7 +21,7 @@ export function useLatestLearningResult(
         toast.info('You do not have a saved result for this test yet.')
       if (isActive() && latest)
         router.push(
-          `/learning/results/${latest.attemptId}?testId=${encodeURIComponent(testId)}`
+          buildLearningTestResultHref(latest.attemptId, testId, topicId)
         )
     },
   })

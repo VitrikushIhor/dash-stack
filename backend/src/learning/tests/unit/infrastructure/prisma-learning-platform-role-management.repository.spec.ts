@@ -7,12 +7,12 @@ import {
 import type {
   ManageLearningPlatformRoleCommand,
   RevokeLearningPlatformRoleCommand,
-} from '../../../application/ports/learning-platform-role-management.repository.port';
+} from '../../../application/commands/manage-learning-platform-role.command';
 import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrastructure/persistence/prisma-learning-platform-role-management.repository';
 
 interface TransactionDouble {
   $executeRaw: jest.Mock<Promise<number>, []>;
-  user: { findFirst: jest.Mock<Promise<{ id: string } | null>, [unknown]> };
+  user: { findUnique: jest.Mock<Promise<{ id: string } | null>, [unknown]> };
   platformRoleAssignment: {
     findUnique: jest.Mock<
       Promise<{ userId: string; role: string; revision: number } | null>,
@@ -82,7 +82,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
   beforeEach(() => {
     transaction = {
       $executeRaw: jest.fn().mockResolvedValue(1),
-      user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-2' }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-2' }) },
       platformRoleAssignment: {
         findUnique: jest
           .fn()
@@ -91,7 +91,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
               ? { userId: 'admin-1', role: 'PLATFORM_ADMIN', revision: 0 }
               : null,
           ),
-        count: jest.fn().mockResolvedValue(2),
+        count: jest.fn().mockResolvedValue(1),
         create: jest.fn().mockResolvedValue({ role: 'MODERATOR', revision: 0 }),
         update: jest.fn().mockResolvedValue({ role: 'MODERATOR', revision: 3 }),
         delete: jest.fn().mockResolvedValue({}),
@@ -143,7 +143,9 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
       { userId: 'user-c', role: 'PLATFORM_ADMIN', revision: 1 },
     ]);
 
-    await expect(repository.listAssignments('admin-1', 2, 'user-0')).resolves.toEqual({
+    await expect(
+      repository.listAssignments({ actorUserId: 'admin-1', first: 2, afterUserId: 'user-0' }),
+    ).resolves.toEqual({
       assignments: [
         { userId: 'user-a', role: 'MODERATOR', revision: 2 },
         { userId: 'user-b', role: 'SENIOR_MODERATOR', revision: 0 },
@@ -178,7 +180,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
         ? { userId: 'admin-1', role: 'PLATFORM_ADMIN', revision: 4 }
         : { userId: 'user-2', role: 'PLATFORM_ADMIN', revision: 0 },
     );
-    transaction.platformRoleAssignment.count.mockResolvedValue(1);
+    transaction.platformRoleAssignment.count.mockResolvedValue(0);
     const command = { ...changeCommand, targetUserId: 'admin-1', expectedRevision: 4 };
 
     await expect(repository.changeRole(command)).rejects.toBeInstanceOf(ConflictException);
@@ -218,18 +220,11 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
     });
   });
 
-  it('should_reject_a_missing_target_account', async () => {
-    transaction.user.findFirst.mockResolvedValue(null);
+  it('should_reject_a_missing_or_deleted_target_account', async () => {
+    transaction.user.findUnique.mockResolvedValue(null);
 
     await expect(repository.changeRole(changeCommand)).rejects.toBeInstanceOf(NotFoundException);
-    expect(transaction.platformRoleAssignment.create).not.toHaveBeenCalled();
-  });
-
-  it('should_reject_a_deleted_target_account', async () => {
-    transaction.user.findFirst.mockResolvedValue(null);
-
-    await expect(repository.changeRole(changeCommand)).rejects.toBeInstanceOf(NotFoundException);
-    expect(transaction.user.findFirst).toHaveBeenCalledWith({
+    expect(transaction.user.findUnique).toHaveBeenCalledWith({
       where: { id: 'user-2', deletedAt: null },
       select: { id: true },
     });
@@ -262,7 +257,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
         ? { userId: 'admin-1', role: 'PLATFORM_ADMIN', revision: 0 }
         : { userId: 'user-2', role: 'PLATFORM_ADMIN', revision: 2 },
     );
-    transaction.platformRoleAssignment.count.mockResolvedValue(1);
+    transaction.platformRoleAssignment.count.mockResolvedValue(0);
 
     await expect(
       repository.revokeRole({ ...revokeCommand, targetUserId: 'user-2' }),

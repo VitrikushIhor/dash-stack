@@ -5,6 +5,8 @@ import {
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
+import { LEARNING_OPENING_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
+import { AUTHENTICATED_RESULT_LIFETIME_MS } from '../../infrastructure/persistence/prisma-learning-test-submission.repository';
 import { LearningExpiredOpeningCleanupService } from '../../infrastructure/maintenance/learning-expired-opening-cleanup.service';
 import {
   createLearningTestFixture,
@@ -53,7 +55,7 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
   ): Promise<{ openingId: string; attemptId: string | null }> {
     const openingId = randomUUID();
     const principalKey = `user:${learnerId}:${openingId}`;
-    const createdAt = new Date(expiresAt.getTime() - 24 * 60 * 60 * 1_000);
+    const createdAt = new Date(expiresAt.getTime() - LEARNING_OPENING_LIFETIME_MS);
     await prisma.learningOpening.create({
       data: {
         id: openingId,
@@ -85,7 +87,7 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
         presentation: { order: ['question-1'] },
         result: { score: 1 },
         submittedAt,
-        expiresAt: new Date(submittedAt.getTime() + 3 * 24 * 60 * 60 * 1_000),
+        expiresAt: new Date(submittedAt.getTime() + AUTHENTICATED_RESULT_LIFETIME_MS),
       },
     });
     return { openingId, attemptId };
@@ -99,17 +101,17 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
     const retainedAttemptId = openingWithRetainedAttempt.attemptId;
     if (!retainedAttemptId) throw new Error('Expected retained attempt fixture');
 
-    await expect(cleanup.hasExpiredOpeningBacklog(now)).resolves.toBe(true);
-    await expect(cleanup.runExpiredOpeningsBatch(now, 1)).resolves.toBe(1);
+    await expect(cleanup.hasExpiredBacklog(now)).resolves.toBe(true);
+    await expect(cleanup.deleteExpiredBatch(now, 1)).resolves.toBe(1);
     expect(
       await prisma.learningOpening.count({
         where: { id: { in: expiredOpenings.map(({ openingId }) => openingId) } },
       }),
     ).toBe(1);
-    await expect(cleanup.hasExpiredOpeningBacklog(now)).resolves.toBe(true);
+    await expect(cleanup.hasExpiredBacklog(now)).resolves.toBe(true);
 
     await expect(cleanup.run(now)).resolves.toBe(1);
-    await expect(cleanup.hasExpiredOpeningBacklog(now)).resolves.toBe(false);
+    await expect(cleanup.hasExpiredBacklog(now)).resolves.toBe(false);
     await expect(cleanup.run(now)).resolves.toBe(0);
     expect(
       await prisma.learningOpening.count({
@@ -124,18 +126,20 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
   });
 
   it('should_preserve_an_attempt_when_submission_holds_the_opening_lock', async () => {
-    const opening = await createOpening(new Date(Date.now() + 24 * 60 * 60 * 1_000), false);
+    const opening = await createOpening(new Date(Date.now() + LEARNING_OPENING_LIFETIME_MS), false);
     const openingExpiresAt = new Date(Date.now() + 8_000);
     await prisma.learningOpening.update({
       where: { id: opening.openingId },
       data: {
-        createdAt: new Date(openingExpiresAt.getTime() - 24 * 60 * 60 * 1_000),
+        createdAt: new Date(openingExpiresAt.getTime() - LEARNING_OPENING_LIFETIME_MS),
         expiresAt: openingExpiresAt,
       },
     });
     const submissionStartedAt = new Date();
     const attemptId = randomUUID();
-    const attemptExpiresAt = new Date(submissionStartedAt.getTime() + 3 * 24 * 60 * 60 * 1_000);
+    const attemptExpiresAt = new Date(
+      submissionStartedAt.getTime() + AUTHENTICATED_RESULT_LIFETIME_MS,
+    );
 
     await prisma.$transaction(
       async (tx) => {
@@ -151,7 +155,7 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
         const waitForExpiryMs = openingExpiresAt.getTime() - Date.now() + 25;
         await new Promise<void>((resolve) => setTimeout(resolve, waitForExpiryMs));
         const cutoff = new Date();
-        await expect(cleanup.runExpiredOpeningsBatch(cutoff, 1)).resolves.toBe(0);
+        await expect(cleanup.deleteExpiredBatch(cutoff, 1)).resolves.toBe(0);
 
         await tx.learningAttempt.create({
           data: {
@@ -173,10 +177,10 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
       { maxWait: 5_000, timeout: 20_000 },
     );
 
-    expect(await prisma.learningOpening.findUnique({ where: { id: opening.openingId } })).not.toBe(
-      null,
-    );
-    expect(await prisma.learningAttempt.findUnique({ where: { id: attemptId } })).not.toBe(null);
-    await expect(cleanup.hasExpiredOpeningBacklog(new Date())).resolves.toBe(false);
+    expect(
+      await prisma.learningOpening.findUnique({ where: { id: opening.openingId } }),
+    ).not.toBeNull();
+    expect(await prisma.learningAttempt.findUnique({ where: { id: attemptId } })).not.toBeNull();
+    await expect(cleanup.hasExpiredBacklog(new Date())).resolves.toBe(false);
   }, 25_000);
 });

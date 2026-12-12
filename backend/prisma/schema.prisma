@@ -19,6 +19,7 @@ model User {
   dob                             DateTime?
   bio                             String?
   urls                            String[]                   @default([])
+  deletedAt                       DateTime?                  @map("deleted_at") @db.Timestamptz(3)
   accounts                        Account[]
   memberships                     Membership[]
   authSessions                    AuthSession[]
