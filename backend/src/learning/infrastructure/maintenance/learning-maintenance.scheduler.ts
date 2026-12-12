@@ -75,7 +75,7 @@ export class LearningMaintenanceScheduler {
   }
 
   // Every API replica fires the job; the transaction-scoped advisory lock lets one of them run it.
-  async runExclusively(now: Date): Promise<boolean> {
+  runExclusively(now: Date): Promise<boolean> {
     return this.prisma.$transaction(
       async (transaction) => {
         const [lock] = await transaction.$queryRaw<LockRow[]>`
