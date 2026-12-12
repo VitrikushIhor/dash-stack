@@ -9,7 +9,7 @@ import {
   useLearningPageLifetime,
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { useCreateLearningTestMutation } from '../api/mutations/use-create-learning-test-mutation'
+import { useCreateLearningTestMutation } from '../api/use-create-learning-test-mutation'
 
 export function useCreateLearningTest() {
   const router = useRouter()

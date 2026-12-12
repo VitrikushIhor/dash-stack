@@ -19,8 +19,8 @@
 
 - Лише перенесення (`git mv` + імпорти + public API), без зміни поведінки й тестів.
 - Одна сутність `entities/learning`; GraphQL-транспорт і codegen — `shared/api/learning-graphql`.
-- Фічі: `learning-catalog-filters`, `create-learning-test`, `create-learning-topic`, `take-learning-test`, `study-learning-topic`, `edit-learning-test`, `edit-learning-topic`, `delete-learning-topic`.
-- Віджети: `learning-catalog`, `learning-owned-library`, `learning-topic-editor`.
+- Фічі (група `features/learning/*`): `catalog-filters`, `create-test`, `create-topic`, `take-test`, `study-topic`, `edit-test`, `edit-topic`, `delete-topic`.
+- Віджети (група `widgets/learning/*`): `catalog`, `owned-library`, `topic-editor`.
 - `views/learning` — лише сторінки, skeletons і page-хуки.
 
 ## План PR

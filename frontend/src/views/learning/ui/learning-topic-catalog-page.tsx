@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { CATALOG_PAGING, useLearningTopicCatalog } from '@/entities/learning'
-import { useLearningCatalogSearchParams } from '../model/use-learning-catalog-search-params'
+import { useLearningCatalogSearchParams } from '@/features/learning/catalog-filters'
 import { LearningCatalog, toLearningCatalogQuery } from './learning-catalog'
 
 export function LearningTopicCatalogPage() {

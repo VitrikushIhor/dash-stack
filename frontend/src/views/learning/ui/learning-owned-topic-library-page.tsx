@@ -9,7 +9,7 @@ import {
   useLearningOwnedTopicLibrary,
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { useLearningOwnedLibrarySearchParams } from '../model/use-learning-owned-library-search-params'
+import { useLearningOwnedLibrarySearchParams } from '@/features/learning/catalog-filters'
 import {
   OwnedLibraryAccessState,
   OwnedLibraryCard,

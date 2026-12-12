@@ -40,7 +40,10 @@ const state = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../model/use-learning-catalog-search-params', () => ({
+vi.mock('@/features/learning/catalog-filters', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/features/learning/catalog-filters')
+  >()),
   useLearningCatalogSearchParams: () => [state.params, state.setParams],
 }))
 vi.mock('@/entities/learning', async (importOriginal) => ({

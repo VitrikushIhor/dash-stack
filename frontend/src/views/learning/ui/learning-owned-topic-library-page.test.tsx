@@ -65,7 +65,10 @@ vi.mock('@/entities/user', async (importOriginal) => {
   }
 })
 
-vi.mock('../model/use-learning-owned-library-search-params', () => ({
+vi.mock('@/features/learning/catalog-filters', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/features/learning/catalog-filters')
+  >()),
   useLearningOwnedLibrarySearchParams: () => [
     { page: mocks.urlPage },
     mocks.setPage,
