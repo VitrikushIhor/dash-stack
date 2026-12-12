@@ -4,9 +4,10 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '../../../../common/exceptions/domain.exception';
+import type { PreviewLearningTestLineageBlockImpactCommand } from '../../../application/commands/preview-learning-test-lineage-block-impact.command';
 import { PrismaLearningTestLineageImpactPreviewReader } from '../../../infrastructure/persistence/prisma-learning-test-lineage-impact-preview.reader';
 
-interface PreviewTestRecord {
+type PreviewTestRecord = {
   id: string;
   ownerUserId: string | null;
   visibility: string | null;
@@ -17,9 +18,9 @@ interface PreviewTestRecord {
   lineageId: string;
   lineage: { rootId: string };
   topic: { id: string; visibility: string; deletedAt: Date | null } | null;
-}
+};
 
-interface TransactionDouble {
+type TransactionDouble = {
   $executeRaw: jest.Mock<Promise<number>, []>;
   $queryRaw: jest.Mock<Promise<Array<{ treeRevision: number }>>, [unknown]>;
   platformRoleAssignment: { findUnique: jest.Mock<Promise<{ role: string } | null>, [unknown]> };
@@ -56,7 +57,7 @@ interface TransactionDouble {
     >;
   };
   platformAuditEvent: { create: jest.Mock<Promise<unknown>, [unknown]> };
-}
+};
 
 const publicDate = new Date('2026-12-01T00:00:00.000Z');
 const makeTest = (overrides: Partial<PreviewTestRecord> = {}): PreviewTestRecord => ({
@@ -123,6 +124,17 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
     reader = new PrismaLearningTestLineageImpactPreviewReader(prisma);
   });
 
+  const preview = (overrides: Partial<PreviewLearningTestLineageBlockImpactCommand> = {}) =>
+    reader.previewLineageBlockImpact({
+      actorUserId: 'moderator-1',
+      testId: 'test-1',
+      afterTestId: null,
+      first: 20,
+      reason: null,
+      requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
+      ...overrides,
+    });
+
   it('should_list_only_authorized_published_descendants_and_keep_the_total_aggregate', async () => {
     transaction.learningTest.count.mockResolvedValue(4);
     transaction.learningTest.findMany.mockResolvedValue([
@@ -135,16 +147,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       }),
     ]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({
+    await expect(preview()).resolves.toMatchObject({
       rootLineageId: 'lineage-root-1',
       scopeRevision: 9,
       totalTestCount: 4,
@@ -173,16 +176,9 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
     ]);
     transaction.learningTopicRestriction.findMany.mockResolvedValue([{ topicId: 'topic-1' }]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ entries: [{ testId: 'test-1', isRestricted: true }] });
+    await expect(preview()).resolves.toMatchObject({
+      entries: [{ testId: 'test-1', isRestricted: true }],
+    });
   });
 
   it('should_recheck_visibility_after_locking_candidate_rows_before_returning_titles', async () => {
@@ -190,16 +186,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       .mockResolvedValueOnce([makeTest()])
       .mockResolvedValueOnce([makeTest({ visibility: 'PRIVATE' })]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ entries: [] });
+    await expect(preview()).resolves.toMatchObject({ entries: [] });
     expect(transaction.learningTestVersion.findMany).not.toHaveBeenCalled();
   });
 
@@ -208,16 +195,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       .mockResolvedValueOnce(makeTest())
       .mockResolvedValueOnce(makeTest({ visibility: 'PRIVATE' }));
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(preview()).rejects.toBeInstanceOf(ForbiddenException);
     expect(transaction.learningTest.findMany).not.toHaveBeenCalled();
   });
 
@@ -248,16 +226,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       },
     ]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({
+    await expect(preview()).resolves.toMatchObject({
       entries: [
         { testId: 'test-1', title: 'Source test' },
         { testId: 'deleted-test', title: 'Retained evidence' },
@@ -285,16 +254,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       { id: 'deleted-version', testId: 'deleted-test', title: 'Retained topic evidence' },
     ]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({
+    await expect(preview()).resolves.toMatchObject({
       entries: [
         { testId: 'test-1', title: 'Source test' },
         { testId: 'deleted-test', title: 'Retained topic evidence', isRestricted: true },
@@ -329,16 +289,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       },
     ]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({
+    await expect(preview()).resolves.toMatchObject({
       entries: [
         { testId: 'test-1', title: 'Source test' },
         { testId: 'deleted-test', title: 'Retained evidence' },
@@ -369,16 +320,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       },
     ]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ entries: [{ testId: 'test-1' }] });
+    await expect(preview()).resolves.toMatchObject({ entries: [{ testId: 'test-1' }] });
   });
 
   it('should_hide_deleted_published_tests_without_active_retention', async () => {
@@ -394,16 +336,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
     transaction.learningTestRestriction.findMany.mockResolvedValue([]);
     transaction.learningModerationCase.findMany.mockResolvedValue([]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ entries: [{ testId: 'test-1' }] });
+    await expect(preview()).resolves.toMatchObject({ entries: [{ testId: 'test-1' }] });
   });
 
   it('should_allow_a_deleted_anchor_while_an_active_restriction_retains_its_evidence', async () => {
@@ -412,47 +345,22 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
     transaction.learningTest.findMany.mockResolvedValue([retainedAnchor]);
     transaction.learningTestRestriction.findMany.mockResolvedValue([{ lineageId: 'lineage-1' }]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ entries: [{ testId: 'test-1', title: 'Source test' }] });
+    await expect(preview()).resolves.toMatchObject({
+      entries: [{ testId: 'test-1', title: 'Source test' }],
+    });
   });
 
   it('should_reject_a_deleted_anchor_without_active_retention', async () => {
     transaction.learningTest.findUnique.mockResolvedValue(makeTest({ deletedAt: publicDate }));
     transaction.learningTestRestriction.findMany.mockResolvedValue([]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(preview()).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('should_deny_a_moderator_from_previewing_lineage_scope', async () => {
     transaction.platformRoleAssignment.findUnique.mockResolvedValue({ role: 'MODERATOR' });
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(preview()).rejects.toBeInstanceOf(ForbiddenException);
     expect(transaction.learningTest.findMany).not.toHaveBeenCalled();
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
@@ -475,16 +383,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       makeTest({ id: 'own-test', ownerUserId: 'moderator-1', lineageId: 'own-lineage' }),
     ]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({
+    await expect(preview()).resolves.toMatchObject({
       totalTestCount: 4,
       entries: [{ testId: 'test-1', title: 'Source test' }],
     });
@@ -496,16 +395,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
   it('should_deny_a_senior_moderator_from_previewing_a_private_anchor', async () => {
     transaction.learningTest.findUnique.mockResolvedValue(makeTest({ visibility: 'PRIVATE' }));
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'admin-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(preview({ actorUserId: 'admin-1' })).rejects.toBeInstanceOf(ForbiddenException);
     expect(transaction.learningTest.findMany).not.toHaveBeenCalled();
   });
 
@@ -516,14 +406,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
     transaction.learningTest.findMany.mockResolvedValue([privateAnchor]);
 
     await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'admin-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: 'Policy review case 42',
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
+      preview({ actorUserId: 'admin-1', reason: 'Policy review case 42' }),
     ).resolves.toMatchObject({ entries: [{ testId: 'test-1', title: 'Source test' }] });
     expect(transaction.platformAuditEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ reason: 'Policy review case 42' }),
@@ -533,16 +416,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
   it('should_deny_previewing_content_related_to_a_case_opened_by_the_actor', async () => {
     transaction.learningModerationCase.findFirst.mockResolvedValue({ id: 'own-case' });
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(preview()).rejects.toBeInstanceOf(ForbiddenException);
     expect(transaction.learningTest.findMany).not.toHaveBeenCalled();
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
@@ -573,16 +447,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       .mockResolvedValueOnce([actorCase])
       .mockResolvedValueOnce([actorCase]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ entries: [{ testId: 'test-1' }] });
+    await expect(preview()).resolves.toMatchObject({ entries: [{ testId: 'test-1' }] });
   });
 
   it('should_reject_a_cursor_from_a_different_lineage', async () => {
@@ -591,16 +456,9 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       .mockResolvedValueOnce(makeTest())
       .mockResolvedValueOnce(makeTest({ id: 'other-test', lineage: { rootId: 'other-root' } }));
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: 'other-test',
-        first: 20,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(preview({ afterTestId: 'other-test' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 
   it('should_advance_a_cursor_when_self_moderation_filters_a_candidate_page', async () => {
@@ -620,15 +478,10 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       },
     ]);
 
-    await expect(
-      reader.previewLineageBlockImpact({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        afterTestId: null,
-        first: 1,
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ entries: [], hasNextPage: true, endCursor: 'test-1' });
+    await expect(preview({ first: 1 })).resolves.toMatchObject({
+      entries: [],
+      hasNextPage: true,
+      endCursor: 'test-1',
+    });
   });
 });

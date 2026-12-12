@@ -1,6 +1,9 @@
 import type { PoolConfig } from 'pg';
 import { ZodError } from 'zod';
-import { databasePoolConfig } from '../../common/configs/database-pool-config';
+import {
+  INVALID_DATABASE_SCHEMA_CONFIGURATION,
+  databasePoolConfig,
+} from '../../common/configs/database-pool-config';
 import { DomainException } from '../../common/exceptions/domain.exception';
 
 const DATABASE_CONNECTION_TIMEOUT_MILLISECONDS = 10_000;
@@ -19,7 +22,7 @@ export function getLearningPlatformBootstrapFailureMessage(error: unknown): stri
       .map((issue) => `${issue.path.join('.') || 'configuration'}: ${issue.message}`)
       .join('; ');
   }
-  if (error instanceof Error && error.message === 'Invalid database schema configuration') {
+  if (error instanceof Error && error.message === INVALID_DATABASE_SCHEMA_CONFIGURATION) {
     return error.message;
   }
   return 'Learning platform administrator bootstrap failed due to a database or internal error';
