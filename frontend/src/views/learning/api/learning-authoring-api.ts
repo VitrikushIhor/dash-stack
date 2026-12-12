@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { learningDraftSchema } from '../model/learning-content.schema'
 import {
   ChangeLearningTestVisibilityDocument,
   CreateLearningTestDocument,
@@ -9,8 +8,9 @@ import {
   type LearningTestVisibility,
   PublishLearningTestDocument,
   SaveLearningTestDraftDocument,
-} from './generated/graphql'
-import { executeLearningOperation } from './graphql-client'
+  executeLearningOperation,
+} from '@/shared/api/learning-graphql'
+import { learningDraftSchema } from '../model/learning-content.schema'
 
 const idRevisionSchema = z.object({
   testId: z.string(),

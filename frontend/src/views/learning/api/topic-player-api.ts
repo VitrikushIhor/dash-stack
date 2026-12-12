@@ -1,13 +1,14 @@
 import { z } from 'zod'
-import { playerContentSchema } from '../model/learning-content.schema'
-import { learningTopicPlayerContentSchema } from '../model/learning-topic-player.schema'
 import {
   IssueLearningTopicExerciseOpeningTicketDocument,
   IssueLearningTopicOpeningTicketDocument,
+  LearningApiError,
   OpenLearningTopicDocument,
   OpenLearningTopicExerciseDocument,
-} from './generated/graphql'
-import { LearningApiError, executeLearningOperation } from './graphql-client'
+  executeLearningOperation,
+} from '@/shared/api/learning-graphql'
+import { playerContentSchema } from '../model/learning-content.schema'
+import { learningTopicPlayerContentSchema } from '../model/learning-topic-player.schema'
 import {
   LEARNING_MEDIA_LIMITS,
   LEARNING_MEDIA_MIME_TYPES,

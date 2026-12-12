@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import type { LearningTestCopySourcesQueryVariables } from '../generated/graphql'
+import { type LearningTestCopySourcesQueryVariables } from '@/shared/api/learning-graphql'
 import { learningQueryKeys } from '../learning-query-keys'
 import { topicAuthoringApi } from '../topic-authoring-api'
 
