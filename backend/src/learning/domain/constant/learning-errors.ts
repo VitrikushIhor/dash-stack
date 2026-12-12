@@ -219,6 +219,8 @@ export const LEARNING_ERRORS = {
     'Idempotency key was already used for a different operation',
   LINEAGE_BLOCK_SCOPE_CHANGED: 'Lineage changed; refresh the impact preview before blocking',
   LINEAGE_BLOCK_MEMBERSHIP_CHANGED: 'Lineage membership changed; refresh the impact preview',
+  LINEAGE_ALREADY_BLOCKED:
+    'Part of this lineage is already blocked; continue in the existing moderation case',
   INVALID_STORED_LINEAGE_MEMBERSHIP: 'Test lineage membership is inconsistent',
   INVALID_MODERATION_CASE_RESOLUTION: 'Invalid moderation case resolution request',
   SENIOR_MODERATION_ROLE_REQUIRED_FOR_RESOLUTION:

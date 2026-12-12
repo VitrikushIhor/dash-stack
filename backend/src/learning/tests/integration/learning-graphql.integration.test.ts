@@ -602,6 +602,7 @@ describe('Learning GraphQL operations', () => {
       rootLineageId: 'lineage-root-1',
       scopeRevision: 9,
       totalTestCount: 1,
+      blockedTestCount: 1,
       entries: [
         {
           testId: 'test-1',
@@ -616,12 +617,13 @@ describe('Learning GraphQL operations', () => {
     });
 
     const response = await execute(
-      'query($reason: String) { previewLearningTestLineageBlockImpact(testId: "test-1", first: 20, reason: $reason) { rootLineageId scopeRevision totalTestCount hasNextPage endCursor entries { testId title authorUserId visibility isRestricted } } }',
+      'query($reason: String) { previewLearningTestLineageBlockImpact(testId: "test-1", first: 20, reason: $reason) { rootLineageId scopeRevision totalTestCount blockedTestCount hasNextPage endCursor entries { testId title authorUserId visibility isRestricted } } }',
       { reason: 'Review private descendants' },
     );
 
     expect(response.status).toBe(200);
     expect(JSON.stringify(response.payload)).toContain('Source test');
+    expect(JSON.stringify(response.payload)).toContain('"blockedTestCount":1');
     expect(previewLearningTestLineageExecute).toHaveBeenCalledWith({
       actorUserId: authenticatedUser.id,
       testId: 'test-1',

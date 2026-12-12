@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
 } from '../../../../common/exceptions/domain.exception';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import type { BlockLearningTestLineageCommand } from '../../../application/commands/block-learning-test-lineage.command';
 import { PrismaLearningTestLineageBlocker } from '../../../infrastructure/persistence/prisma-learning-test-lineage-blocker.repository';
 
@@ -43,6 +44,7 @@ type TransactionDouble = {
     create: jest.Mock<Promise<{ id: string }>, [unknown]>;
   };
   learningTestRestriction: {
+    findFirst: jest.Mock<Promise<{ caseId: string } | null>, [unknown]>;
     createMany: jest.Mock<
       Promise<{ count: number }>,
       [
@@ -133,6 +135,7 @@ describe('PrismaLearningTestLineageBlocker', () => {
         create: jest.fn().mockResolvedValue({ id: 'case-1' }),
       },
       learningTestRestriction: {
+        findFirst: jest.fn().mockResolvedValue(null),
         createMany: jest.fn().mockResolvedValue({ count: 2 }),
       },
       learningEvidence: {
@@ -206,6 +209,21 @@ describe('PrismaLearningTestLineageBlocker', () => {
     await blocker.blockTestLineage(command);
 
     expect(transaction.learningEvidence.createMany).not.toHaveBeenCalled();
+  });
+
+  it('should_reject_a_lineage_already_blocked_by_an_open_case_without_writing', async () => {
+    transaction.learningTestRestriction.findFirst.mockResolvedValue({ caseId: 'case-0' });
+
+    await expect(blocker.blockTestLineage(command)).rejects.toThrow(
+      new ConflictException(LEARNING_ERRORS.LINEAGE_ALREADY_BLOCKED),
+    );
+    expect(transaction.learningTestRestriction.findFirst).toHaveBeenCalledWith({
+      where: { lineageId: { in: ['lineage-2', 'lineage-root-1'] }, liftedAt: null },
+      select: { caseId: true },
+    });
+    expect(transaction.learningModerationCase.create).not.toHaveBeenCalled();
+    expect(transaction.learningTestRestriction.createMany).not.toHaveBeenCalled();
+    expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
 
   it('should_reject_a_preview_whose_lineage_revision_is_stale_without_writing', async () => {

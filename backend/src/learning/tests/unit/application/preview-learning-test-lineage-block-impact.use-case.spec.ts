@@ -45,6 +45,7 @@ describe('PreviewLearningTestLineageBlockImpactUseCase', () => {
       rootLineageId: 'lineage-root-1',
       scopeRevision: 9,
       totalTestCount: 1,
+      blockedTestCount: 0,
       entries: [],
       hasNextPage: false,
       endCursor: null,

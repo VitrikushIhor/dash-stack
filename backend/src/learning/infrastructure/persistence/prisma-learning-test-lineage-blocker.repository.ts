@@ -190,7 +190,22 @@ async function lockBlockScope(
   if (!hasSameMembership(initialTests, tests)) {
     throw new ConflictException(LEARNING_ERRORS.LINEAGE_BLOCK_MEMBERSHIP_CHANGED);
   }
+  await assertNoActiveLineageRestriction(transaction, lineageIds);
   return { rootLineageId, scopeRevision, lineageIds, topicIds, tests };
+}
+
+// A lineage is blocked by one open case at a time; read under the tree-root lock.
+async function assertNoActiveLineageRestriction(
+  transaction: Transaction,
+  lineageIds: readonly string[],
+): Promise<void> {
+  const activeRestriction = await transaction.learningTestRestriction.findFirst({
+    where: { lineageId: { in: [...lineageIds] }, liftedAt: null },
+    select: { caseId: true },
+  });
+  if (activeRestriction !== null) {
+    throw new ConflictException(LEARNING_ERRORS.LINEAGE_ALREADY_BLOCKED);
+  }
 }
 
 async function lockTreeRoot(transaction: Transaction, rootLineageId: string): Promise<number> {

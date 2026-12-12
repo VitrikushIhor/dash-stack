@@ -38,6 +38,7 @@ type TransactionDouble = {
   };
   learningTestRestriction: {
     findMany: jest.Mock<Promise<Array<{ lineageId: string }>>, [unknown]>;
+    groupBy: jest.Mock<Promise<Array<{ lineageId: string }>>, [unknown]>;
   };
   learningTopicRestriction: {
     findMany: jest.Mock<Promise<Array<{ topicId: string }>>, [unknown]>;
@@ -137,6 +138,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       },
       learningTestRestriction: {
         findMany: jest.fn().mockResolvedValue([{ lineageId: 'lineage-2' }]),
+        groupBy: jest.fn().mockResolvedValue([{ lineageId: 'lineage-2' }]),
       },
       learningTopicRestriction: { findMany: jest.fn().mockResolvedValue([]) },
       learningModerationCase: {
@@ -204,6 +206,7 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       rootLineageId: 'lineage-root-1',
       scopeRevision: 9,
       totalTestCount: 4,
+      blockedTestCount: 1,
       entries: [
         { testId: 'test-1', title: 'Source test', isRestricted: false },
         { testId: 'test-2', title: 'Public copy', isRestricted: true },
@@ -413,8 +416,16 @@ describe('PrismaLearningTestLineageImpactPreviewReader', () => {
       transaction.learningTest.findUnique.mockResolvedValue(makeTest(anchor));
       transaction.learningTest.count.mockResolvedValue(3);
       transaction.learningTest.findMany.mockResolvedValue([]);
+      transaction.learningTestRestriction.groupBy.mockResolvedValue([
+        { lineageId: 'lineage-2' },
+        { lineageId: 'lineage-3' },
+      ]);
 
-      await expect(preview()).resolves.toMatchObject({ totalTestCount: 3, entries: [] });
+      await expect(preview()).resolves.toMatchObject({
+        totalTestCount: 3,
+        blockedTestCount: 2,
+        entries: [],
+      });
       expect(transaction.learningTestVersion.findMany).not.toHaveBeenCalled();
     },
   );
