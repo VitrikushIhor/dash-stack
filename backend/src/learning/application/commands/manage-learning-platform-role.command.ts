@@ -22,3 +22,9 @@ export type ListLearningPlatformRoleAssignmentsCommand = {
   readonly first: number;
   readonly afterUserId: string | null;
 };
+
+export type ListLearningPlatformAuditEventsCommand = {
+  readonly actorUserId: string;
+  readonly first: number;
+  readonly afterCursor: string | null;
+};

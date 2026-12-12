@@ -7,11 +7,13 @@ import {
   NotFoundException,
 } from '../../../common/exceptions/domain.exception';
 import type {
+  ListLearningPlatformAuditEventsCommand,
   ListLearningPlatformRoleAssignmentsCommand,
   ManageLearningPlatformRoleCommand,
   RevokeLearningPlatformRoleCommand,
 } from '../../application/commands/manage-learning-platform-role.command';
 import type {
+  LearningPlatformAuditEventPage,
   LearningPlatformRoleAssignmentPage,
   ManagedLearningPlatformRole,
 } from '../../application/dto/learning-platform-role';
@@ -32,6 +34,11 @@ import {
   assertAnotherPlatformAdminExists,
   lockLearningPlatformRoles,
 } from './learning-platform-role-lock';
+import {
+  decodeLearningPlatformAuditCursor,
+  encodeLearningPlatformAuditCursor,
+  type LearningPlatformAuditCursor,
+} from './learning-platform-audit-cursor';
 
 const { ACTION } = LEARNING_PLATFORM_AUDIT;
 const CHANGE_ACTIONS: readonly string[] = [
@@ -41,6 +48,18 @@ const CHANGE_ACTIONS: readonly string[] = [
 ];
 const REVOKE_ACTIONS: readonly string[] = [ACTION.PLATFORM_ROLE_REVOKED];
 const ROLE_OPERATION_ACTIONS = [...CHANGE_ACTIONS, ...REVOKE_ACTIONS];
+
+function auditEventsAfter(
+  cursor: LearningPlatformAuditCursor | null,
+): Prisma.PlatformAuditEventWhereInput {
+  if (cursor === null) return {};
+  return {
+    OR: [
+      { occurredAt: { lt: cursor.occurredAt } },
+      { occurredAt: cursor.occurredAt, id: { lt: cursor.id } },
+    ],
+  };
+}
 
 type RoleOperationCommand = ManageLearningPlatformRoleCommand | RevokeLearningPlatformRoleCommand;
 
@@ -147,6 +166,39 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
       return {
         assignments,
         endCursor: assignments.at(-1)?.userId ?? null,
+        hasNextPage: rows.length > first,
+      };
+    });
+  }
+
+  async listAuditEvents(
+    command: ListLearningPlatformAuditEventsCommand,
+  ): Promise<LearningPlatformAuditEventPage> {
+    const { actorUserId, first, afterCursor } = command;
+    const cursor = afterCursor === null ? null : decodeLearningPlatformAuditCursor(afterCursor);
+    return this.prisma.$transaction(async (transaction) => {
+      await lockLearningPlatformRoles(transaction);
+      await this.assertAdministrator(transaction, actorUserId);
+      const rows = await transaction.platformAuditEvent.findMany({
+        where: { expiresAt: { gt: new Date() }, ...auditEventsAfter(cursor) },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take: first + 1,
+        select: {
+          id: true,
+          actorKey: true,
+          action: true,
+          targetKind: true,
+          targetId: true,
+          reason: true,
+          occurredAt: true,
+          expiresAt: true,
+        },
+      });
+      const events = rows.slice(0, first);
+      const lastEvent = events.at(-1);
+      return {
+        events,
+        endCursor: lastEvent ? encodeLearningPlatformAuditCursor(lastEvent) : null,
         hasNextPage: rows.length > first,
       };
     });

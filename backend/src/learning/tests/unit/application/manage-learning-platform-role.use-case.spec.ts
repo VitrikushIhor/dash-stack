@@ -18,6 +18,7 @@ describe('ManageLearningPlatformRoleUseCase', () => {
 
   const repository: jest.Mocked<LearningPlatformRoleManagementRepositoryPort> = {
     listAssignments: jest.fn(),
+    listAuditEvents: jest.fn(),
     changeRole: jest.fn(),
     revokeRole: jest.fn(),
   };
@@ -84,5 +85,23 @@ describe('ManageLearningPlatformRoleUseCase', () => {
       first: 20,
       afterUserId: 'user-1',
     });
+  });
+
+  it('should_validate_and_forward_bounded_audit_event_pages', async () => {
+    const page = { events: [], endCursor: null, hasNextPage: false };
+    repository.listAuditEvents.mockResolvedValue(page);
+    const useCase = new ManageLearningPlatformRoleUseCase(repository);
+
+    await expect(
+      useCase.listAuditEvents({ actorUserId: 'admin-1', first: 20, afterCursor: null }),
+    ).resolves.toEqual(page);
+    expect(repository.listAuditEvents).toHaveBeenCalledWith({
+      actorUserId: 'admin-1',
+      first: 20,
+      afterCursor: null,
+    });
+    await expect(
+      useCase.listAuditEvents({ actorUserId: 'admin-1', first: 101, afterCursor: null }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 });

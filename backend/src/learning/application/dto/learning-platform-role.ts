@@ -17,3 +17,20 @@ export type LearningPlatformRoleAssignmentPage = {
   readonly endCursor: string | null;
   readonly hasNextPage: boolean;
 };
+
+export type LearningPlatformAuditEventSummary = {
+  readonly id: string;
+  readonly actorKey: string;
+  readonly action: string;
+  readonly targetKind: string;
+  readonly targetId: string;
+  readonly reason: string;
+  readonly occurredAt: Date;
+  readonly expiresAt: Date;
+};
+
+export type LearningPlatformAuditEventPage = {
+  readonly events: readonly LearningPlatformAuditEventSummary[];
+  readonly endCursor: string | null;
+  readonly hasNextPage: boolean;
+};

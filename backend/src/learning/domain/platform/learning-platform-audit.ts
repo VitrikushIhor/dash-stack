@@ -20,6 +20,11 @@ export const LEARNING_PLATFORM_AUDIT = {
     MODERATION_CASE_RESOLVED: 'MODERATION_CASE_RESOLVED',
   },
   SYSTEM_ACTOR: { BOOTSTRAP: 'system:learning-platform-bootstrap' },
+  HISTORY: {
+    DEFAULT_PAGE_SIZE: 50,
+    MAX_PAGE_SIZE: 100,
+    MAX_CURSOR_LENGTH: 512,
+  },
   USER_ACTOR_PREFIX: 'user:',
 } as const;
 

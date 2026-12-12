@@ -91,6 +91,23 @@ type LearningOwnedTopicLibraryPage {
   totalCount: Float!
 }
 
+type LearningPlatformAuditEvent {
+  action: String!
+  actorKey: String!
+  expiresAt: DateTime!
+  id: ID!
+  occurredAt: DateTime!
+  reason: String!
+  targetId: ID!
+  targetKind: String!
+}
+
+type LearningPlatformAuditEventPage {
+  endCursor: String
+  events: [LearningPlatformAuditEvent!]!
+  hasNextPage: Boolean!
+}
+
 enum LearningPlatformRole {
   MODERATOR
   PLATFORM_ADMIN
@@ -494,6 +511,10 @@ type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
   learningOwnedTestLibrary(page: Int! = 1, pageSize: Int! = 20): LearningOwnedTestLibraryPage!
   learningOwnedTopicLibrary(page: Int! = 1, pageSize: Int! = 20): LearningOwnedTopicLibraryPage!
+  learningPlatformAuditEvents(
+    after: String = null
+    first: Int! = 50
+  ): LearningPlatformAuditEventPage!
   learningPlatformRoleAssignments(
     afterUserId: ID = null
     first: Int! = 50

@@ -1,16 +1,19 @@
 import { z } from 'zod';
 import { BadRequestException } from '../../../common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { LEARNING_PLATFORM_AUDIT } from '../../domain/platform/learning-platform-audit';
 import {
   LEARNING_PLATFORM_ROLES,
   LEARNING_PLATFORM_ROLE_CHANGE,
 } from '../../domain/platform/learning-platform-role';
 import type {
+  ListLearningPlatformAuditEventsCommand,
   ListLearningPlatformRoleAssignmentsCommand,
   ManageLearningPlatformRoleCommand,
   RevokeLearningPlatformRoleCommand,
 } from '../commands/manage-learning-platform-role.command';
 import type {
+  LearningPlatformAuditEventPage,
   LearningPlatformRoleAssignmentPage,
   ManagedLearningPlatformRole,
 } from '../dto/learning-platform-role';
@@ -48,6 +51,16 @@ const listSchema = z.object({
   first: z.number().int().min(1).max(LEARNING_PLATFORM_ROLE_CHANGE.MAX_PAGE_SIZE),
   afterUserId: userIdSchema.nullable(),
 });
+const auditListSchema = z.object({
+  actorUserId: userIdSchema,
+  first: z.number().int().min(1).max(LEARNING_PLATFORM_AUDIT.HISTORY.MAX_PAGE_SIZE),
+  afterCursor: z
+    .string()
+    .trim()
+    .min(1)
+    .max(LEARNING_PLATFORM_AUDIT.HISTORY.MAX_CURSOR_LENGTH)
+    .nullable(),
+});
 
 type Confirmed<T> = T & { readonly confirmation: string };
 
@@ -65,6 +78,17 @@ export class ManageLearningPlatformRoleUseCase {
     return this.repository.listAssignments({
       ...parsed.data,
       afterUserId: parsed.data.afterUserId ?? null,
+    });
+  }
+
+  async listAuditEvents(
+    input: ListLearningPlatformAuditEventsCommand,
+  ): Promise<LearningPlatformAuditEventPage> {
+    const parsed = auditListSchema.safeParse(input);
+    if (!parsed.success) throw new BadRequestException(LEARNING_ERRORS.INVALID_PLATFORM_AUDIT_PAGE);
+    return this.repository.listAuditEvents({
+      ...parsed.data,
+      afterCursor: parsed.data.afterCursor ?? null,
     });
   }
 

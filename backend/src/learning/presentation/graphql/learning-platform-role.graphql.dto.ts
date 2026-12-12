@@ -1,5 +1,7 @@
-import { Field, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
+import { Field, GraphQLISODateTime, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
 import type {
+  LearningPlatformAuditEventPage,
+  LearningPlatformAuditEventSummary,
   LearningPlatformRoleAssignmentPage,
   LearningPlatformRoleAssignmentSummary,
   ManagedLearningPlatformRole,
@@ -42,6 +44,45 @@ export class LearningPlatformRoleAssignmentGraphqlDto implements LearningPlatfor
 export class LearningPlatformRoleAssignmentPageGraphqlDto implements LearningPlatformRoleAssignmentPage {
   @Field(() => [LearningPlatformRoleAssignmentGraphqlDto])
   assignments!: readonly LearningPlatformRoleAssignmentGraphqlDto[];
+
+  @Field(() => String, { nullable: true })
+  endCursor!: string | null;
+
+  @Field()
+  hasNextPage!: boolean;
+}
+
+@ObjectType('LearningPlatformAuditEvent')
+export class LearningPlatformAuditEventGraphqlDto implements LearningPlatformAuditEventSummary {
+  @Field(() => ID)
+  id!: string;
+
+  @Field()
+  actorKey!: string;
+
+  @Field()
+  action!: string;
+
+  @Field()
+  targetKind!: string;
+
+  @Field(() => ID)
+  targetId!: string;
+
+  @Field()
+  reason!: string;
+
+  @Field(() => GraphQLISODateTime)
+  occurredAt!: Date;
+
+  @Field(() => GraphQLISODateTime)
+  expiresAt!: Date;
+}
+
+@ObjectType('LearningPlatformAuditEventPage')
+export class LearningPlatformAuditEventPageGraphqlDto implements LearningPlatformAuditEventPage {
+  @Field(() => [LearningPlatformAuditEventGraphqlDto])
+  events!: readonly LearningPlatformAuditEventGraphqlDto[];
 
   @Field(() => String, { nullable: true })
   endCursor!: string | null;
