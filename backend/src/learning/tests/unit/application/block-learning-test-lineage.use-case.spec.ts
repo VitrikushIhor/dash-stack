@@ -1,11 +1,9 @@
-import type {
-  BlockLearningTestLineageCommand,
-  LearningTestLineageBlockerPort,
-} from '../../../application/ports/learning-test-lineage-blocker.port';
+import type { BlockLearningTestLineageRequest } from '../../../application/commands/block-learning-test-lineage.command';
+import type { LearningTestLineageBlockerPort } from '../../../application/ports/learning-test-lineage-blocker.port';
 import { BlockLearningTestLineageUseCase } from '../../../application/use-cases/block-learning-test-lineage.use-case';
 
 describe('BlockLearningTestLineageUseCase', () => {
-  const command: BlockLearningTestLineageCommand & { confirmation: string } = {
+  const command: BlockLearningTestLineageRequest = {
     actorUserId: 'moderator-1',
     testId: 'test-1',
     expectedScopeRevision: 9,

@@ -1,17 +1,31 @@
 'use client'
 
 import { Button } from '@/shared/ui/core/button'
-import { Input } from '@/shared/ui/core/input'
-import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/core/select'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningQuestion,
   documentFromText,
   textFromDocument,
 } from '../model/learning-content'
-import { removeLearningOption } from '../model/learning-question-editing'
-import { moveLearningItem } from '../model/move-learning-item'
+import { QUESTION_KIND } from '../model/learning-question-constants'
+import {
+  convertQuestionKind,
+  hasTypeSpecificContent,
+  isQuestionKind,
+} from '../model/learning-question-editing'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
+import { GapsQuestionFields } from './learning-question-editor-fields/gaps-question-fields'
+import { MatchingQuestionFields } from './learning-question-editor-fields/matching-question-fields'
+import { MultipleChoiceQuestionFields } from './learning-question-editor-fields/multiple-choice-question-fields'
+import { SingleChoiceQuestionFields } from './learning-question-editor-fields/single-choice-question-fields'
+import { TextQuestionFields } from './learning-question-editor-fields/text-question-fields'
 
 export function LearningQuestionEditor({
   question,
@@ -34,13 +48,16 @@ export function LearningQuestionEditor({
   onRemove: () => void
   requestConfirmation: RequestLearningConfirmation
 }) {
-  const remove = () => {
-    const populated = Boolean(
+  const hasRemovableContent = () => {
+    if (
       textFromDocument(question.prompt) ||
-      textFromDocument(question.explanation) ||
-      question.options.some((option) => textFromDocument(option.label))
+      textFromDocument(question.explanation)
     )
-    if (!populated) {
+      return true
+    return hasTypeSpecificContent(question)
+  }
+  const remove = () => {
+    if (!hasRemovableContent()) {
       onRemove()
       return
     }
@@ -48,15 +65,87 @@ export function LearningQuestionEditor({
       action: 'remove-question',
       title: 'Remove question',
       description:
-        'Delete this question, its answer options and correct answer?',
+        'Delete this question, its answer and type-specific content?',
       onConfirm: onRemove,
     })
   }
+  const changeType = (kind: string) => {
+    if (!isQuestionKind(kind) || kind === question.kind) return
+    const replace = () =>
+      onChange((current) => convertQuestionKind(current, kind))
+    if (!hasTypeSpecificContent(question)) {
+      replace()
+      return
+    }
+    requestConfirmation({
+      action: 'change-question-type',
+      title: 'Change question type',
+      description:
+        question.kind === QUESTION_KIND.GAPS
+          ? 'Changing the type removes gap markers and gap answer settings. The surrounding prompt text and explanation will be kept.'
+          : 'Changing the type clears this question’s answer options, correct answers or accepted answers. The prompt and explanation will be kept.',
+      onConfirm: replace,
+    })
+  }
+  const common = (
+    <>
+      {question.kind !== QUESTION_KIND.GAPS && (
+        <label className='block space-y-1.5 text-sm font-medium'>
+          Question prompt
+          <Textarea
+            value={textFromDocument(question.prompt)}
+            onChange={(event) =>
+              onChange((current) => ({
+                ...current,
+                prompt: documentFromText(event.target.value),
+              }))
+            }
+            rows={2}
+          />
+        </label>
+      )}
+      <label className='block space-y-1.5 text-sm font-medium'>
+        Explanation after submission
+        <Textarea
+          value={textFromDocument(question.explanation)}
+          onChange={(event) =>
+            onChange((current) => ({
+              ...current,
+              explanation: documentFromText(event.target.value),
+            }))
+          }
+          rows={2}
+        />
+      </label>
+    </>
+  )
 
   return (
     <article className='bg-muted/30 space-y-4 rounded-lg p-4'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <h3 className='font-semibold'>Question {index + 1} · Single choice</h3>
+        <div className='flex flex-wrap items-center gap-3'>
+          <h3 className='font-semibold'>Question {index + 1}</h3>
+          <Select value={question.kind} onValueChange={changeType}>
+            <SelectTrigger aria-label={`Question ${index + 1} type`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={QUESTION_KIND.SINGLE_CHOICE}>
+                Single choice
+              </SelectItem>
+              <SelectItem value={QUESTION_KIND.MULTIPLE_CHOICE}>
+                Multiple choice
+              </SelectItem>
+              <SelectItem value={QUESTION_KIND.TEXT}>Text answer</SelectItem>
+              <SelectItem value={QUESTION_KIND.GAPS}>
+                Fill in the gaps
+              </SelectItem>
+              <SelectItem value={QUESTION_KIND.MATCHING}>
+                Matching pairs
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <div className='flex flex-wrap gap-2'>
           <Button
             type='button'
@@ -95,145 +184,47 @@ export function LearningQuestionEditor({
           </Button>
         </div>
       </div>
-      <label className='block space-y-1.5 text-sm font-medium'>
-        Question prompt
-        <Textarea
-          value={textFromDocument(question.prompt)}
-          onChange={(event) =>
-            onChange((current) => ({
-              ...current,
-              prompt: documentFromText(event.target.value),
-            }))
-          }
-          rows={2}
-        />
-      </label>
-      <fieldset className='space-y-3'>
-        <legend className='text-sm font-medium'>
-          Answer options. Select the radio button for the correct answer.
-        </legend>
-        <RadioGroup
-          value={question.solution.correctOptionId ?? ''}
-          onValueChange={(optionId) =>
-            onChange((current) => ({
-              ...current,
-              solution: { correctOptionId: optionId },
-            }))
-          }
-          aria-label={`Correct answer for question ${index + 1}`}
-        >
-          {question.options.map((option, optionIndex) => (
-            <div
-              key={option.optionId}
-              className='flex flex-wrap items-center gap-3'
-            >
-              <RadioGroupItem
-                value={option.optionId}
-                aria-label={`Correct answer option ${optionIndex + 1}`}
-              />
-              <Input
-                className='min-w-40 flex-1'
-                aria-label={`Option ${optionIndex + 1}`}
-                value={textFromDocument(option.label)}
-                onChange={(event) =>
-                  onChange((current) => ({
-                    ...current,
-                    options: current.options.map((candidate) =>
-                      candidate.optionId === option.optionId
-                        ? {
-                            ...candidate,
-                            label: documentFromText(event.target.value),
-                          }
-                        : candidate
-                    ),
-                  }))
-                }
-              />
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                aria-label={`Move option ${optionIndex + 1} up`}
-                disabled={optionIndex === 0}
-                onClick={() =>
-                  onChange((current) => ({
-                    ...current,
-                    options: moveLearningItem(
-                      current.options,
-                      optionIndex,
-                      optionIndex - 1
-                    ),
-                  }))
-                }
-              >
-                Move up
-              </Button>
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                aria-label={`Move option ${optionIndex + 1} down`}
-                disabled={optionIndex === question.options.length - 1}
-                onClick={() =>
-                  onChange((current) => ({
-                    ...current,
-                    options: moveLearningItem(
-                      current.options,
-                      optionIndex,
-                      optionIndex + 1
-                    ),
-                  }))
-                }
-              >
-                Move down
-              </Button>
-              <Button
-                type='button'
-                size='sm'
-                variant='ghost'
-                aria-label={`Remove option ${optionIndex + 1}`}
-                onClick={() =>
-                  onChange((current) =>
-                    removeLearningOption(current, option.optionId)
-                  )
-                }
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
-        </RadioGroup>
-      </fieldset>
-      <Button
-        type='button'
-        size='sm'
-        variant='outline'
-        disabled={question.options.length >= 10}
-        onClick={() =>
-          onChange((current) => ({
-            ...current,
-            options: [
-              ...current.options,
-              { optionId: crypto.randomUUID(), label: documentFromText('') },
-            ],
-          }))
-        }
-      >
-        Add option
-      </Button>
-      <label className='block space-y-1.5 text-sm font-medium'>
-        Explanation after submission
-        <Textarea
-          value={textFromDocument(question.explanation)}
-          onChange={(event) =>
-            onChange((current) => ({
-              ...current,
-              explanation: documentFromText(event.target.value),
-            }))
-          }
-          rows={2}
-        />
-      </label>
+      {common}
+      <QuestionFields
+        question={question}
+        questionNumber={index + 1}
+        onChange={onChange}
+      />
     </article>
   )
+}
+
+function QuestionFields({
+  question,
+  questionNumber,
+  onChange,
+}: {
+  question: LearningQuestion
+  questionNumber: number
+  onChange: (update: (question: LearningQuestion) => LearningQuestion) => void
+}) {
+  switch (question.kind) {
+    case QUESTION_KIND.SINGLE_CHOICE:
+      return (
+        <SingleChoiceQuestionFields
+          question={question}
+          questionNumber={questionNumber}
+          onChange={onChange}
+        />
+      )
+    case QUESTION_KIND.MULTIPLE_CHOICE:
+      return (
+        <MultipleChoiceQuestionFields
+          question={question}
+          questionNumber={questionNumber}
+          onChange={onChange}
+        />
+      )
+    case QUESTION_KIND.GAPS:
+      return <GapsQuestionFields question={question} onChange={onChange} />
+    case QUESTION_KIND.MATCHING:
+      return <MatchingQuestionFields question={question} onChange={onChange} />
+    case QUESTION_KIND.TEXT:
+      return <TextQuestionFields question={question} onChange={onChange} />
+  }
 }

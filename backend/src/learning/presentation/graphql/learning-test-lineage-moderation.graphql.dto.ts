@@ -2,8 +2,8 @@ import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
 import type {
   LearningTestLineageImpactEntry,
   LearningTestLineageImpactPreview,
-} from '../../application/ports/learning-test-lineage-impact-preview.reader.port';
-import type { BlockedLearningTestLineage } from '../../application/ports/learning-test-lineage-blocker.port';
+} from '../../application/dto/learning-test-lineage-impact-preview';
+import type { BlockedLearningTestLineage } from '../../application/dto/blocked-learning-test-lineage';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 

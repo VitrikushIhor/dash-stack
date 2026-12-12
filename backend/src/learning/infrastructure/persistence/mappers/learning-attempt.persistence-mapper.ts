@@ -4,6 +4,7 @@ import { InternalErrorException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import type { LearningQuestionResult } from '../../../domain/questions/learning-question-answer.types';
+import { GAP_MODE } from '../../../domain/enums/gap-mode';
 
 const evaluationSchema = z
   .object({
@@ -58,7 +59,7 @@ const evaluationSchema = z
                 z
                   .object({
                     gapId: z.string().min(1),
-                    mode: z.literal('TEXT'),
+                    mode: z.literal(GAP_MODE.TEXT),
                     text: z.string().nullable(),
                     acceptedAnswers: z.array(z.string()),
                     isCorrect: z.boolean(),
@@ -69,7 +70,7 @@ const evaluationSchema = z
                 z
                   .object({
                     gapId: z.string().min(1),
-                    mode: z.literal('SELECT'),
+                    mode: z.literal(GAP_MODE.SELECT),
                     selectedOptionId: z.string().nullable(),
                     correctOptionId: z.string().min(1),
                     isCorrect: z.boolean(),
@@ -146,7 +147,7 @@ export function parseStoredLearningAttemptEvaluation(input: unknown) {
           questionId: question.questionId,
           kind: question.kind,
           gaps: question.gaps.map((gap) =>
-            gap.mode === 'TEXT'
+            gap.mode === GAP_MODE.TEXT
               ? {
                   gapId: gap.gapId,
                   mode: gap.mode,

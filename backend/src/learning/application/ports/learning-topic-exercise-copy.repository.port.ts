@@ -1,4 +1,5 @@
 import type { CopyLearningTestToTopicCommand } from '../commands/copy-learning-test-to-topic.command';
+import type { CopyPublishedTopicExerciseToTopicCommand } from '../commands/copy-published-topic-exercise-to-topic.command';
 
 export type CopiedLearningTestToTopic = {
   readonly topicId: string;
@@ -8,4 +9,7 @@ export type CopiedLearningTestToTopic = {
 
 export interface LearningTopicExerciseCopyRepositoryPort {
   copyIntoOwnedTopic(input: CopyLearningTestToTopicCommand): Promise<CopiedLearningTestToTopic>;
+  copyPublishedTopicExerciseIntoOwnedTopic(
+    input: CopyPublishedTopicExerciseToTopicCommand,
+  ): Promise<CopiedLearningTestToTopic>;
 }

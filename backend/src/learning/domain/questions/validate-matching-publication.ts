@@ -11,7 +11,11 @@ import {
 export function validateMatchingPublication(question: MatchingDraftContent): void {
   validateLearningQuestionContentLimits(question);
   const { left, right } = question.configuration;
-  if (left.length < 2 || left.length > MATCHING_LIMITS.MAX_PAIRS || right.length !== left.length) {
+  if (
+    left.length < MATCHING_LIMITS.MIN_PAIRS ||
+    left.length > MATCHING_LIMITS.MAX_PAIRS ||
+    right.length !== left.length
+  ) {
     throw new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT);
   }
 
@@ -27,6 +31,9 @@ export function validateMatchingPublication(question: MatchingDraftContent): voi
 
   const leftIds = new Set(left.map(({ elementId }) => elementId));
   const rightIds = new Set(right.map(({ elementId }) => elementId));
+  if ([...leftIds].some((elementId) => rightIds.has(elementId))) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT);
+  }
   const pairsByLeft = new Map<string, string>();
   const assignedRightIds = new Set<string>();
   for (const pair of question.solution.pairs) {
