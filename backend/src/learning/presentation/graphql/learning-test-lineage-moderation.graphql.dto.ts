@@ -5,6 +5,8 @@ import type {
 } from '../../application/dto/learning-test-lineage-impact-preview';
 import type { BlockedLearningTestLineage } from '../../application/dto/blocked-learning-test-lineage';
 import type { ResolvedLearningModerationCase } from '../../application/dto/resolved-learning-moderation-case';
+import type { PurgedLearningContent } from '../../application/dto/purged-learning-content';
+import type { LearningContentPurgeTarget } from '../../application/commands/purge-learning-content.command';
 import type { LEARNING_MODERATION_CASE_STATE } from '../../domain/moderation/learning-moderation';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
@@ -98,4 +100,22 @@ export class ResolvedLearningModerationCaseGraphqlDto implements ResolvedLearnin
 
   @Field(() => Int)
   liftedTopicRestrictionCount!: number;
+}
+
+@ObjectType('PurgedLearningContent')
+export class PurgedLearningContentGraphqlDto implements PurgedLearningContent {
+  @Field(() => String)
+  targetKind!: LearningContentPurgeTarget;
+
+  @Field(() => ID)
+  targetId!: string;
+
+  @Field()
+  purgedAt!: Date;
+
+  @Field(() => Int)
+  purgedTestCount!: number;
+
+  @Field(() => Int)
+  deletedAttemptCount!: number;
 }
