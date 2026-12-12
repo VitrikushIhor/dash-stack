@@ -1,40 +1,40 @@
 import { z } from 'zod'
 import {
-  LearningOwnedTestLibraryDocument,
+  LearningOwnedTopicLibraryDocument,
   executeLearningOperation,
 } from '@/shared/api/learning-graphql'
 import {
   CATALOG_PAGING,
-  LEARNING_ENGLISH_LEVELS,
-  LEARNING_TEST_VISIBILITY,
   type LearningOwnedLibraryFilters,
-} from '@/entities/learning'
+} from '../model/learning-catalog-filters'
+import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
+import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
 import { learningCatalogPageSchema } from './learning-catalog-schema'
 
-const learningOwnedTestLibraryPageSchema = learningCatalogPageSchema(
+const learningOwnedTopicLibraryPageSchema = learningCatalogPageSchema(
   z.object({
-    testId: z.string().min(1),
+    topicId: z.string().min(1),
     title: z.string(),
     description: z.string(),
     englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
-    visibility: z.enum(LEARNING_TEST_VISIBILITY).nullable(),
+    visibility: z.enum(LEARNING_TEST_VISIBILITY),
     publishedAt: z.string().datetime().nullable(),
     updatedAt: z.string().datetime(),
     pageOpenCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   })
 )
 
-const learningOwnedTestLibraryResponseSchema = z.object({
-  learningOwnedTestLibrary: learningOwnedTestLibraryPageSchema,
+const learningOwnedTopicLibraryResponseSchema = z.object({
+  learningOwnedTopicLibrary: learningOwnedTopicLibraryPageSchema,
 })
 
-export const learningOwnedTestLibraryApi = {
+export const learningOwnedTopicLibraryApi = {
   search: async (filters: LearningOwnedLibraryFilters) => {
     const result = await executeLearningOperation(
-      LearningOwnedTestLibraryDocument,
+      LearningOwnedTopicLibraryDocument,
       { page: filters.page, pageSize: CATALOG_PAGING.PAGE_SIZE },
-      learningOwnedTestLibraryResponseSchema
+      learningOwnedTopicLibraryResponseSchema
     )
-    return result.learningOwnedTestLibrary
+    return result.learningOwnedTopicLibrary
   },
 }

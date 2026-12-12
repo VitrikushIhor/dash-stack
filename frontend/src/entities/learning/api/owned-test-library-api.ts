@@ -1,40 +1,40 @@
 import { z } from 'zod'
 import {
-  LearningOwnedTopicLibraryDocument,
+  LearningOwnedTestLibraryDocument,
   executeLearningOperation,
 } from '@/shared/api/learning-graphql'
 import {
   CATALOG_PAGING,
-  LEARNING_ENGLISH_LEVELS,
-  LEARNING_TEST_VISIBILITY,
   type LearningOwnedLibraryFilters,
-} from '@/entities/learning'
+} from '../model/learning-catalog-filters'
+import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
+import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
 import { learningCatalogPageSchema } from './learning-catalog-schema'
 
-const learningOwnedTopicLibraryPageSchema = learningCatalogPageSchema(
+const learningOwnedTestLibraryPageSchema = learningCatalogPageSchema(
   z.object({
-    topicId: z.string().min(1),
+    testId: z.string().min(1),
     title: z.string(),
     description: z.string(),
     englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
-    visibility: z.enum(LEARNING_TEST_VISIBILITY),
+    visibility: z.enum(LEARNING_TEST_VISIBILITY).nullable(),
     publishedAt: z.string().datetime().nullable(),
     updatedAt: z.string().datetime(),
     pageOpenCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   })
 )
 
-const learningOwnedTopicLibraryResponseSchema = z.object({
-  learningOwnedTopicLibrary: learningOwnedTopicLibraryPageSchema,
+const learningOwnedTestLibraryResponseSchema = z.object({
+  learningOwnedTestLibrary: learningOwnedTestLibraryPageSchema,
 })
 
-export const learningOwnedTopicLibraryApi = {
+export const learningOwnedTestLibraryApi = {
   search: async (filters: LearningOwnedLibraryFilters) => {
     const result = await executeLearningOperation(
-      LearningOwnedTopicLibraryDocument,
+      LearningOwnedTestLibraryDocument,
       { page: filters.page, pageSize: CATALOG_PAGING.PAGE_SIZE },
-      learningOwnedTopicLibraryResponseSchema
+      learningOwnedTestLibraryResponseSchema
     )
-    return result.learningOwnedTopicLibrary
+    return result.learningOwnedTestLibrary
   },
 }

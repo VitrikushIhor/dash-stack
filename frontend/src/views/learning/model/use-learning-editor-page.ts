@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback } from 'react'
+import { useLearningTestDraft } from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { useLearningTestDraft } from '../api/queries/use-learning-test-draft'
 
 export function useLearningEditorPage(testId: string) {
   const { authState, refetch: refetchSession } = useCurrentUserState()

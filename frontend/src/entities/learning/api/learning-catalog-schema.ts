@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import {
   CATALOG_PAGING,
-  LEARNING_ENGLISH_LEVELS,
   type LearningCatalogFilters,
-} from '@/entities/learning'
+} from '../model/learning-catalog-filters'
+import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
 
 const safeCount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 

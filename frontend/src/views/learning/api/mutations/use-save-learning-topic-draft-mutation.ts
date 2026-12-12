@@ -1,8 +1,10 @@
 'use client'
 
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query'
-import { type LearningTopicDraftContent } from '@/entities/learning'
-import { topicAuthoringApi } from '../topic-authoring-api'
+import {
+  type LearningTopicDraftContent,
+  topicAuthoringApi,
+} from '@/entities/learning'
 
 export type SaveLearningTopicDraftInput = {
   topicId: string

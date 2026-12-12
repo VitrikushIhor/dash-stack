@@ -3,7 +3,7 @@ import {
   LearningTestCatalogDocument,
   executeLearningOperation,
 } from '@/shared/api/learning-graphql'
-import { type LearningCatalogFilters } from '@/entities/learning'
+import { type LearningCatalogFilters } from '../model/learning-catalog-filters'
 import {
   learningCatalogItemFields,
   learningCatalogPageSchema,

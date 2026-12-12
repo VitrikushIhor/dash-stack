@@ -7,8 +7,8 @@ import {
   type TopicExerciseRemovalResult,
   getLearningTopicExerciseOrder,
   moveLearningTopicExercise,
+  type topicAuthoringApi,
 } from '@/entities/learning'
-import type { topicAuthoringApi } from '../api/topic-authoring-api'
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
 

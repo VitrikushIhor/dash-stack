@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   isLearningOpeningTicketExpired,
   learningErrorMessage,
+  learningTopicPlayerApi,
   observeLearningOpening,
 } from '@/entities/learning'
-import { learningTopicPlayerApi } from '../api/topic-player-api'
 
 export type OpenedLearningTopic = Awaited<
   ReturnType<typeof learningTopicPlayerApi.openTopic>

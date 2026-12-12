@@ -1,9 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { learningTopicPlayerApi } from '../api/topic-player-api'
+import { learningTopicPlayerApi } from '@/entities/learning'
 import { LearningTopicMaterials } from './learning-topic-materials'
 
-vi.mock('../api/topic-player-api', () => ({
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   learningTopicPlayerApi: { readTopicMedia: vi.fn() },
 }))
 

@@ -2,9 +2,11 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ROUTES } from '@/shared/config'
+import {
+  type learningOwnedTopicLibraryApi,
+  useLearningOwnedTopicLibrary,
+} from '@/entities/learning'
 import type * as UserEntity from '@/entities/user'
-import type { learningOwnedTopicLibraryApi } from '../api/owned-topic-library-api'
-import { useLearningOwnedTopicLibrary } from '../api/queries/use-learning-owned-topic-library'
 import { LearningOwnedTopicLibraryPage } from './learning-owned-topic-library-page'
 
 type OwnedTopicPage = Awaited<
@@ -70,7 +72,8 @@ vi.mock('../model/use-learning-owned-library-search-params', () => ({
   ],
 }))
 
-vi.mock('../api/queries/use-learning-owned-topic-library', () => ({
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   useLearningOwnedTopicLibrary: vi.fn(() => mocks.library),
 }))
 

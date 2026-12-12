@@ -2,7 +2,7 @@ import { type LearningTestCopySourcesQueryVariables } from '@/shared/api/learnin
 import {
   type LearningCatalogFilters,
   type LearningOwnedLibraryFilters,
-} from '@/entities/learning'
+} from '../model/learning-catalog-filters'
 
 export const learningQueryKeys = {
   topicCatalog: (filters: LearningCatalogFilters) =>

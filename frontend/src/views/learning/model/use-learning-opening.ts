@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   isLearningOpeningTicketExpired,
+  learningApi,
   learningErrorMessage,
   observeLearningOpening,
 } from '@/entities/learning'
-import { learningApi } from '../api/learning-api'
 
 export type OpenedLearningTest = Awaited<
   ReturnType<typeof learningApi.openTest>

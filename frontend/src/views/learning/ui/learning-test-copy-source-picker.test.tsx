@@ -1,10 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { useLearningTestCopySources as useCopySources } from '../api/queries/use-learning-test-copy-sources'
-import type { topicAuthoringApi } from '../api/topic-authoring-api'
+import {
+  type topicAuthoringApi,
+  useLearningTestCopySources as useCopySources,
+} from '@/entities/learning'
 import { LearningTestCopySourcePicker } from './learning-test-copy-source-picker'
 
-vi.mock('../api/queries/use-learning-test-copy-sources', () => ({
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   useLearningTestCopySources: vi.fn(),
 }))
 

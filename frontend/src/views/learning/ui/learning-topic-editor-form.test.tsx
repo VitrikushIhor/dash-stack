@@ -11,13 +11,13 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ROUTES } from '@/shared/config'
 import {
+  LearningApiError,
   type LearningTopicDraft,
   TOPIC_DELETION_CHOICE,
+  learningMediaApi,
+  learningQueryKeys,
+  topicAuthoringApi,
 } from '@/entities/learning'
-import { LearningApiError } from '../api/learning-api'
-import { learningMediaApi } from '../api/learning-media-api'
-import { learningQueryKeys } from '../api/learning-query-keys'
-import { topicAuthoringApi } from '../api/topic-authoring-api'
 import { LearningTopicEditorForm } from './learning-topic-editor-form'
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))

@@ -1,7 +1,7 @@
 'use client'
 
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query'
-import { topicAuthoringApi } from '../topic-authoring-api'
+import { topicAuthoringApi } from '@/entities/learning'
 
 export type RestoreLearningTopicExerciseInput = {
   topicId: string

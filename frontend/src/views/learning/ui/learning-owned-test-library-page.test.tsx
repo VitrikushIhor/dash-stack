@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLearningOwnedTestLibrary } from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { useLearningOwnedTestLibrary } from '../api/queries/use-learning-owned-test-library'
 import { LearningOwnedTestLibraryPage } from './learning-owned-test-library-page'
 
 const state = vi.hoisted(() => ({
@@ -56,7 +56,8 @@ vi.mock('../model/use-learning-owned-library-search-params', () => ({
   ],
 }))
 
-vi.mock('../api/queries/use-learning-owned-test-library', () => ({
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   useLearningOwnedTestLibrary: vi.fn(() => state.query),
 }))
 

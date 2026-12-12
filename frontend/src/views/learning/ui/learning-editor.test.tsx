@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { LearningApiError, learningApi } from '../api/learning-api'
+import { LearningApiError, learningApi } from '@/entities/learning'
 import { LearningEditor } from './learning-editor'
 
 const mocks = vi.hoisted(() => ({ push: vi.fn<(path: string) => void>() }))

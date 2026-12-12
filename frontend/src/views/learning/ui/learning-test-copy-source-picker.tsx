@@ -23,9 +23,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/core/select'
-import { learningErrorMessage } from '@/entities/learning'
-import { useLearningTestCopySources } from '../api/queries/use-learning-test-copy-sources'
-import type { topicAuthoringApi } from '../api/topic-authoring-api'
+import {
+  learningErrorMessage,
+  type topicAuthoringApi,
+  useLearningTestCopySources,
+} from '@/entities/learning'
 
 type CopySource = Awaited<
   ReturnType<typeof topicAuthoringApi.searchCopySources>

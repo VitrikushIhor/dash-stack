@@ -19,7 +19,8 @@ vi.mock('@/entities/user', () => ({
   },
   useCurrentUserState: () => ({ authState: mocks.authState, refetch: vi.fn() }),
 }))
-vi.mock('../api/learning-api', () => ({
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   learningApi: { createTest: mocks.createTest },
 }))
 
