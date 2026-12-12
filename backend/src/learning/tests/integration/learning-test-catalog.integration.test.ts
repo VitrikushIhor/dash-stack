@@ -7,6 +7,11 @@ import {
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import type { LearningTestCatalogSearch } from '../../application/ports/learning-test-catalog.reader.port';
 import { PrismaLearningTestCatalogReader } from '../../infrastructure/persistence/prisma-learning-test-catalog.reader';
+import {
+  LEARNING_TEST_CATALOG_LEVEL_FILTER,
+  LEARNING_TEST_CATALOG_SORT,
+} from '../../domain/tests/learning-test-catalog-search';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Test catalog');
 
@@ -53,7 +58,7 @@ describe('Learning test catalog PostgreSQL', () => {
         id: testId,
         lineageId,
         ownerUserId,
-        visibility: input.visibility ?? 'PUBLIC',
+        visibility: input.visibility ?? LEARNING_TEST_VISIBILITY.PUBLIC,
         publishedAt:
           input.publishedAt === undefined
             ? new Date('2026-12-01T00:00:00.000Z')
@@ -81,9 +86,12 @@ describe('Learning test catalog PostgreSQL', () => {
     }
     if (input.embedded) {
       const topic = await prisma.learningTopic.create({
-        data: { ownerUserId, visibility: 'PUBLIC', publishedAt: new Date() },
+        data: { ownerUserId, visibility: LEARNING_TEST_VISIBILITY.PUBLIC, publishedAt: new Date() },
       });
-      await prisma.learningTest.update({ where: { id: testId }, data: { topicId: topic.id } });
+      await prisma.learningTest.update({
+        where: { id: testId },
+        data: { topicId: topic.id, visibility: null },
+      });
     }
     if (input.restricted) {
       const moderationCase = await prisma.learningModerationCase.create({
@@ -104,7 +112,7 @@ describe('Learning test catalog PostgreSQL', () => {
     return {
       search: '',
       englishLevel: null,
-      sort: 'NEWEST',
+      sort: LEARNING_TEST_CATALOG_SORT.NEWEST,
       page: 1,
       pageSize: 20,
       ...overrides,
@@ -113,8 +121,14 @@ describe('Learning test catalog PostgreSQL', () => {
 
   it('should_exclude_private_unlisted_unpublished_deleted_restricted_embedded_and_ownerless_tests_from_items_and_count', async () => {
     const eligibleId = await createTest({ title: 'eligibility-case-public' });
-    await createTest({ title: 'eligibility-case-private', visibility: 'PRIVATE' });
-    await createTest({ title: 'eligibility-case-unlisted', visibility: 'UNLISTED' });
+    await createTest({
+      title: 'eligibility-case-private',
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
+    });
+    await createTest({
+      title: 'eligibility-case-unlisted',
+      visibility: LEARNING_TEST_VISIBILITY.UNLISTED,
+    });
     await createTest({ title: 'eligibility-case-unpublished', publishedAt: null });
     await createTest({ title: 'eligibility-case-deleted', deletedAt: new Date() });
     await createTest({ title: 'eligibility-case-restricted', restricted: true });
@@ -122,6 +136,7 @@ describe('Learning test catalog PostgreSQL', () => {
     await createTest({
       title: 'eligibility-case-ownerless',
       ownerUserId: null,
+      deletedAt: new Date(),
     });
 
     await expect(reader.searchTests(query({ search: 'ELIGIBILITY-CASE-' }))).resolves.toMatchObject(
@@ -165,26 +180,43 @@ describe('Learning test catalog PostgreSQL', () => {
     const betaId = await createTest({
       testId: 'catalog-sort-beta',
       title: 'sort-case Beta',
-      englishLevel: 'B1',
+      englishLevel: LEARNING_TEST_CATALOG_LEVEL_FILTER.B1,
       publishedAt: new Date('2026-12-01T00:00:00.000Z'),
       pageOpenCount: 30n,
     });
 
     const firstPage = await reader.searchTests(
-      query({ search: 'sort-case-', englishLevel: 'NONE', sort: 'TITLE', pageSize: 1 }),
+      query({
+        search: 'sort-case',
+        englishLevel: LEARNING_TEST_CATALOG_LEVEL_FILTER.NONE,
+        sort: LEARNING_TEST_CATALOG_SORT.TITLE,
+        pageSize: 1,
+      }),
     );
     const secondPage = await reader.searchTests(
-      query({ search: 'sort-case-', englishLevel: 'NONE', sort: 'TITLE', page: 2, pageSize: 1 }),
+      query({
+        search: 'sort-case',
+        englishLevel: LEARNING_TEST_CATALOG_LEVEL_FILTER.NONE,
+        sort: LEARNING_TEST_CATALOG_SORT.TITLE,
+        page: 2,
+        pageSize: 1,
+      }),
     );
     const beyondLastPage = await reader.searchTests(
-      query({ search: 'sort-case-', englishLevel: 'NONE', sort: 'TITLE', page: 3, pageSize: 1 }),
+      query({
+        search: 'sort-case',
+        englishLevel: LEARNING_TEST_CATALOG_LEVEL_FILTER.NONE,
+        sort: LEARNING_TEST_CATALOG_SORT.TITLE,
+        page: 3,
+        pageSize: 1,
+      }),
     );
     const levelFiltered = await reader.searchTests(
-      query({ search: 'sort-case-', englishLevel: 'B1' }),
+      query({ search: 'sort-case', englishLevel: LEARNING_TEST_CATALOG_LEVEL_FILTER.B1 }),
     );
-    const newest = await reader.searchTests(query({ search: 'sort-case-' }));
+    const newest = await reader.searchTests(query({ search: 'sort-case' }));
     const mostViewed = await reader.searchTests(
-      query({ search: 'sort-case-', sort: 'MOST_VIEWED' }),
+      query({ search: 'sort-case', sort: LEARNING_TEST_CATALOG_SORT.MOST_VIEWED }),
     );
 
     expect(firstPage).toMatchObject({ totalCount: 2, page: 1, pageSize: 1 });

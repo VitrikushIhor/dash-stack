@@ -55,12 +55,14 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        topicId: null,
         content: draftContent,
       })
       .mockResolvedValueOnce({
         testId: 'test-1',
         revision: 5,
         accessRevision: 2,
+        topicId: null,
         content: { ...draftContent, title: 'Updated by another editor' },
       })
     vi.spyOn(learningApi, 'saveDraft').mockRejectedValue(
@@ -69,6 +71,37 @@ describe('LearningEditor', () => {
         'CONFLICT'
       )
     )
+  })
+
+  it('should_hide_standalone_publish_and_visibility_controls_for_a_topic_exercise', async () => {
+    vi.mocked(learningApi.getDraft).mockReset().mockResolvedValue({
+      testId: 'test-1',
+      revision: 4,
+      accessRevision: 2,
+      topicId: 'topic-1',
+      content: draftContent,
+    })
+
+    renderEditor()
+
+    expect(
+      await screen.findByText(
+        /publish the exercise and manage its visibility from the topic editor/u
+      )
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to topic' })).toHaveAttribute(
+      'href',
+      '/learning/topics/topic-1/edit'
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Publish saved version' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Change visibility' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('combobox', { name: 'Set visibility' })
+    ).not.toBeInTheDocument()
   })
 
   it('should_keep_local_edits_on_revision_conflict_and_load_latest_only_after_confirmation', async () => {
@@ -123,6 +156,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        topicId: null,
         content: draftContent,
       })
       .mockImplementationOnce(
@@ -152,6 +186,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 5,
         accessRevision: 3,
+        topicId: null,
         content: { ...draftContent, title: 'Latest saved title' },
       })
     })
@@ -168,6 +203,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        topicId: null,
         content: {
           ...draftContent,
           groups: [
@@ -311,6 +347,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        topicId: null,
         content: draftContent,
       })
       .mockRejectedValueOnce(new Error('Refresh failed'))
@@ -368,6 +405,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        topicId: null,
         content: draftContent,
       })
     })
@@ -414,6 +452,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        topicId: null,
         content: { ...draftContent, title: '' },
       })
     renderEditor()

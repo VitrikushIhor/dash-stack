@@ -7,6 +7,7 @@ import {
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import type { LearningOwnedTestLibrarySearch } from '../../application/ports/learning-owned-test-library.reader.port';
 import { PrismaLearningOwnedTestLibraryReader } from '../../infrastructure/persistence/prisma-learning-owned-test-library.reader';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Owned test library');
 
@@ -54,7 +55,7 @@ describe('Learning owned test library PostgreSQL', () => {
         id: testId,
         lineageId,
         ownerUserId,
-        visibility: 'PRIVATE',
+        visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
         updatedAt,
         publishedAt: input.published ? new Date('2026-12-01T00:00:00.000Z') : null,
         deletedAt: input.deleted ? new Date('2026-12-02T00:00:00.000Z') : null,
@@ -90,12 +91,12 @@ describe('Learning owned test library PostgreSQL', () => {
 
     if (input.embedded) {
       const topic = await prisma.learningTopic.create({
-        data: { ownerUserId, visibility: 'PRIVATE' },
+        data: { ownerUserId, visibility: LEARNING_TEST_VISIBILITY.PRIVATE },
         select: { id: true },
       });
       await prisma.learningTest.update({
         where: { id: test.id },
-        data: { topicId: topic.id },
+        data: { topicId: topic.id, visibility: null },
       });
     }
 
@@ -136,7 +137,7 @@ describe('Learning owned test library PostgreSQL', () => {
     expect(result.items.find((item) => item.testId === draftId)).toMatchObject({
       title: 'owner draft draft',
       description: 'Draft metadata',
-      visibility: 'PRIVATE',
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       publishedAt: null,
     });
     expect(result.items.find((item) => item.testId === publishedId)).toMatchObject({
