@@ -62,6 +62,10 @@ export const ROUTES = {
     `/learning/topics/${encodeURIComponent(topicId)}/edit`,
   learningTopic: (topicId: string) =>
     `/learning/topics/${encodeURIComponent(topicId)}`,
+  learningTopicExercise: (topicId: string, testId: string) =>
+    `/learning/topics/${encodeURIComponent(topicId)}/exercises/${encodeURIComponent(testId)}`,
+  learningResult: (attemptId: string) =>
+    `/learning/results/${encodeURIComponent(attemptId)}`,
 
   // Legal
   terms: '/terms',

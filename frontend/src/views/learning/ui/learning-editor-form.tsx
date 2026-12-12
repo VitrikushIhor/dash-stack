@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
+import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import {
   Select,
@@ -84,8 +85,8 @@ export function LearningEditorForm({
               prefetch={false}
               href={
                 topicId
-                  ? `/learning/topics/${encodeURIComponent(topicId)}/edit`
-                  : `/learning/tests/${encodeURIComponent(testId)}`
+                  ? ROUTES.learningTopicEdit(topicId)
+                  : ROUTES.learningTest(testId)
               }
             >
               {topicId ? 'Back to topic' : 'View test'}

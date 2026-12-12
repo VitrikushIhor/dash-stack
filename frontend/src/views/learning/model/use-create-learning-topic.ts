@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { ROUTES } from '@/shared/config'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useCreateLearningTopicMutation } from '../api/mutations/use-create-learning-topic-mutation'
 import {
@@ -45,7 +46,7 @@ export function useCreateLearningTopic() {
       toast.success('Topic created.')
       navigationStartedRef.current = true
       setIsNavigating(true)
-      router.push(`/learning/topics/${topicId}/edit`)
+      router.push(ROUTES.learningTopicEdit(topicId))
     },
     onError: (error) => {
       if (

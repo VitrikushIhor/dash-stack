@@ -3,6 +3,7 @@
 import { useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { ROUTES } from '@/shared/config'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useCreateLearningTestMutation } from '../api/mutations/use-create-learning-test-mutation'
 import { learningErrorMessage } from './learning-errors'
@@ -17,7 +18,7 @@ export function useCreateLearningTest() {
     onSuccess: ({ testId }) => {
       if (!isActive()) return
       toast.success('Test created.')
-      router.push(`/learning/tests/${testId}/edit`)
+      router.push(ROUTES.learningTestEdit(testId))
     },
     onError: (error) => {
       if (isActive())

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/core/tabs'
 import { ErrorFallback } from '@/shared/ui/error-state'
@@ -32,9 +33,7 @@ function ExerciseCard({
       </div>
       {available ? (
         <Button asChild>
-          <Link
-            href={`/learning/topics/${encodeURIComponent(topicId)}/exercises/${encodeURIComponent(exercise.testId)}`}
-          >
+          <Link href={ROUTES.learningTopicExercise(topicId, exercise.testId)}>
             Start exercise
           </Link>
         </Button>
