@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
 import {
   type LearningTopicCatalogFilters,
-  learningEnglishLevels,
+  TOPIC_CATALOG_PAGING,
 } from '../model/learning-topic-catalog-search-params'
 import { LearningTopicCatalogDocument } from './generated/graphql'
 import { executeLearningOperation } from './graphql-client'
@@ -12,7 +13,7 @@ const learningTopicCatalogPageSchema = z.object({
       topicId: z.string().min(1),
       title: z.string(),
       description: z.string(),
-      englishLevel: z.enum([...learningEnglishLevels]).nullable(),
+      englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
       publishedAt: z
         .string()
         .refine((value) => Number.isFinite(Date.parse(value))),
@@ -25,7 +26,7 @@ const learningTopicCatalogPageSchema = z.object({
   ),
   totalCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   page: z.number().int().positive(),
-  pageSize: z.number().int().positive().max(50),
+  pageSize: z.number().int().positive().max(TOPIC_CATALOG_PAGING.MAX_PAGE_SIZE),
 })
 
 const learningTopicCatalogResponseSchema = z.object({
@@ -45,7 +46,7 @@ export const learningTopicCatalogApi = {
         englishLevel: filters.englishLevel,
         sort: filters.sort,
         page: filters.page,
-        pageSize: 20,
+        pageSize: TOPIC_CATALOG_PAGING.PAGE_SIZE,
       },
       learningTopicCatalogResponseSchema
     )

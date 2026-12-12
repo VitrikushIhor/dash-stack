@@ -13,7 +13,10 @@ import type {
   LearningTestOpeningRepositoryPort,
   LearningTestOpeningSnapshot,
 } from '../../application/ports/learning-test-opening.repository.port';
-import type { LearningOperationTicketPort } from '../../application/ports/learning-operation-ticket.port';
+import {
+  LEARNING_OPERATION_NAME,
+  type LearningOperationTicketPort,
+} from '../../application/ports/learning-operation-ticket.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { toPublishedLearningTestVersionFromPersistence } from './mappers/learning-test-content.persistence-mapper';
 import {
@@ -33,7 +36,7 @@ import {
   learningOpeningWithVersionSelect,
   learningTestOpeningVersionSelect,
 } from './queries/learning-test-opening.select';
-import { getCurrentTopicExerciseAccess } from './learning-topic-exercise-access.persistence';
+import { openableTopicExerciseVersionId } from './learning-topic-exercise-access.persistence';
 
 @Injectable()
 export class PrismaLearningTestOpeningRepository implements LearningTestOpeningRepositoryPort {
@@ -44,10 +47,11 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
 
   async openPublishedTest(command: OpenLearningTestCommand): Promise<LearningTestOpeningSnapshot> {
     const { claims } = command;
-    if (
-      (command.topicId === undefined && claims.operationName !== 'OPEN_TEST') ||
-      (command.topicId !== undefined && claims.operationName !== 'OPEN_TOPIC_EXERCISE')
-    ) {
+    const expectedOperation =
+      command.topicId === undefined
+        ? LEARNING_OPERATION_NAME.OPEN_TEST
+        : LEARNING_OPERATION_NAME.OPEN_TOPIC_EXERCISE;
+    if (claims.operationName !== expectedOperation) {
       throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
     }
     const now = new Date();
@@ -102,18 +106,12 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
 
         let topicExerciseVersionId: string | null = null;
         if (command.topicId !== undefined) {
-          if (test.topicId !== command.topicId) {
-            throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
-          }
-          const topicExercise = await getCurrentTopicExerciseAccess(
+          topicExerciseVersionId = await openableTopicExerciseVersionId(
             tx,
             { ...test, id: claims.resourceId },
+            command.topicId,
             command.actorUserId,
           );
-          if (!topicExercise.allowed || topicExercise.testVersionId === null) {
-            throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
-          }
-          topicExerciseVersionId = topicExercise.testVersionId;
         } else if (!canOpenLearningTest(test, command.actorUserId)) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
         }

@@ -1,4 +1,5 @@
 import type { PublishedGapsContent, GapsScoringQuestion } from '../../domain/questions/gaps.types';
+import { GAP_MODE } from '../../domain/enums/gap-mode';
 
 export function toGapsScoring(question: PublishedGapsContent): GapsScoringQuestion {
   return {
@@ -6,7 +7,7 @@ export function toGapsScoring(question: PublishedGapsContent): GapsScoringQuesti
     kind: question.kind,
     configuration: {
       gaps: question.configuration.gaps.map((gap) =>
-        gap.mode === 'TEXT'
+        gap.mode === GAP_MODE.TEXT
           ? { gapId: gap.gapId, mode: gap.mode }
           : {
               gapId: gap.gapId,

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 
 export function LearningTestsPage() {
@@ -9,12 +10,17 @@ export function LearningTestsPage() {
       <p className='text-muted-foreground max-w-2xl'>
         Create a standalone test, or open a test shared with you using its link.
       </p>
-      <Button asChild>
-        <Link href='/learning/tests/new'>Create a test</Link>
-      </Button>
-      <Button asChild variant='outline'>
-        <Link href='/learning/topics'>Browse topics</Link>
-      </Button>
+      <div className='flex flex-wrap gap-3'>
+        <Button asChild>
+          <Link href={ROUTES.learningTestNew}>Create a test</Link>
+        </Button>
+        <Button asChild variant='outline'>
+          <Link href={ROUTES.learningTopicNew}>Create a topic</Link>
+        </Button>
+        <Button asChild variant='outline'>
+          <Link href={ROUTES.learningTopics}>Browse topics</Link>
+        </Button>
+      </div>
     </main>
   )
 }

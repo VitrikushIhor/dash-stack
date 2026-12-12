@@ -18,6 +18,21 @@ import {
 } from './learning-authoring-receipt';
 import { parseLearningTopicVisibilityReceiptOutcome } from './mappers/learning-receipt.persistence-mapper';
 
+const ACCESS_REVISION_STEP = 1;
+
+type VisibilityTopicRow = {
+  readonly ownerUserId: string;
+  readonly deletedAt: Date | null;
+};
+
+function isActiveTopicOwnedBy<T extends VisibilityTopicRow>(
+  topic: T | null,
+  actorUserId: string,
+): topic is T {
+  if (topic === null || topic.deletedAt !== null) return false;
+  return topic.ownerUserId === actorUserId;
+}
+
 @Injectable()
 export class PrismaLearningTopicVisibilityRepository implements LearningTopicVisibilityRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -47,7 +62,7 @@ export class PrismaLearningTopicVisibilityRepository implements LearningTopicVis
           },
         },
       });
-      if (topic === null || topic.deletedAt !== null || topic.ownerUserId !== input.actorUserId) {
+      if (!isActiveTopicOwnedBy(topic, input.actorUserId)) {
         throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
       }
       if (topic.restrictions.length > 0) {
@@ -82,7 +97,7 @@ export class PrismaLearningTopicVisibilityRepository implements LearningTopicVis
       where: { id: input.topicId },
       data: {
         visibility: input.visibility,
-        accessRevision: { increment: 1 },
+        accessRevision: { increment: ACCESS_REVISION_STEP },
       },
       select: { id: true, accessRevision: true },
     });
