@@ -8,8 +8,14 @@ export default async function LearningTestResultRoute({
   searchParams,
 }: {
   params: Promise<{ attemptId: string }>
-  searchParams: Promise<{ testId?: string }>
+  searchParams: Promise<{ testId?: string; topicId?: string }>
 }) {
   const [{ attemptId }, query] = await Promise.all([params, searchParams])
-  return <LearningResultPage attemptId={attemptId} testId={query.testId} />
+  return (
+    <LearningResultPage
+      attemptId={attemptId}
+      testId={query.testId}
+      topicId={query.topicId}
+    />
+  )
 }

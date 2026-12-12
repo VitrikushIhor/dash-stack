@@ -25,6 +25,29 @@ describe('Learning test lineage blocking PostgreSQL', () => {
     await database?.close();
   });
 
+  function byLineage(lineageIds: string[]): Array<{ lineageId: string }> {
+    return [...lineageIds]
+      .sort((left, right) => left.localeCompare(right))
+      .map((lineageId) => ({ lineageId }));
+  }
+
+  async function publishVersion(testId: string): Promise<void> {
+    const version = await prisma.learningTestVersion.create({
+      data: {
+        testId,
+        versionNumber: 1,
+        title: 'Published test',
+        description: '',
+        scoringVersion: 1,
+        maxPoints: 10,
+      },
+    });
+    await prisma.learningTest.update({
+      where: { id: testId },
+      data: { currentVersionId: version.id },
+    });
+  }
+
   async function createFixture(options: { readonly actorOwnsDescendant?: boolean } = {}) {
     const actorUserId = randomUUID();
     const ownerUserId = randomUUID();
@@ -72,7 +95,6 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         lineageId: rootLineageId,
         visibility: 'PUBLIC',
         publishedAt: now,
-        currentVersionId: randomUUID(),
       },
     });
     await prisma.learningTest.create({
@@ -82,14 +104,16 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         lineageId: childLineageId,
         visibility: 'PUBLIC',
         publishedAt: new Date(now.getTime() + 1),
-        currentVersionId: randomUUID(),
       },
     });
+    await publishVersion(testId);
+    await publishVersion(childTestId);
     await prisma.learningTest.create({
       data: {
         id: grandchildTestId,
         ownerUserId: grandchildOwnerUserId,
         lineageId: grandchildLineageId,
+        visibility: 'PRIVATE',
       },
     });
     await prisma.learningTest.create({
@@ -97,6 +121,7 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         id: siblingTestId,
         ownerUserId: siblingOwnerUserId,
         lineageId: siblingLineageId,
+        visibility: 'PRIVATE',
       },
     });
 
@@ -142,14 +167,18 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         orderBy: { lineageId: 'asc' },
         select: { lineageId: true },
       }),
-    ).resolves.toEqual([
-      { lineageId: fixture.childLineageId },
-      { lineageId: fixture.grandchildLineageId },
-      { lineageId: fixture.rootLineageId },
-      { lineageId: fixture.siblingLineageId },
-    ]);
+    ).resolves.toEqual(
+      byLineage([
+        fixture.childLineageId,
+        fixture.grandchildLineageId,
+        fixture.rootLineageId,
+        fixture.siblingLineageId,
+      ]),
+    );
     await expect(
-      prisma.platformAuditEvent.count({ where: { action: 'LEARNING_TEST_LINEAGE_BLOCKED' } }),
+      prisma.platformAuditEvent.count({
+        where: { action: 'MODERATION_LINEAGE_BLOCKED', targetId: fixture.rootLineageId },
+      }),
     ).resolves.toBe(1);
   });
 
@@ -171,10 +200,7 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         orderBy: { lineageId: 'asc' },
         select: { lineageId: true },
       }),
-    ).resolves.toEqual([
-      { lineageId: fixture.childLineageId },
-      { lineageId: fixture.grandchildLineageId },
-    ]);
+    ).resolves.toEqual(byLineage([fixture.childLineageId, fixture.grandchildLineageId]));
   });
 
   it('should_reject_stale_scope_revisions_without_creating_a_case_or_restrictions', async () => {
@@ -196,7 +222,9 @@ describe('Learning test lineage blocking PostgreSQL', () => {
       }),
     ).resolves.toBe(0);
     await expect(
-      prisma.platformAuditEvent.count({ where: { action: 'LEARNING_TEST_LINEAGE_BLOCKED' } }),
+      prisma.platformAuditEvent.count({
+        where: { action: 'MODERATION_LINEAGE_BLOCKED', targetId: fixture.rootLineageId },
+      }),
     ).resolves.toBe(0);
   });
 
