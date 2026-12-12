@@ -5,9 +5,11 @@ import { Loader2 } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
 import type { topicAuthoringApi } from '../api/topic-authoring-api'
 import { useLearningConfirmation } from '../model/use-learning-confirmation'
+import { useLearningTopicDeletion } from '../model/use-learning-topic-deletion'
 import { useLearningTopicEditor } from '../model/use-learning-topic-editor'
 import { LearningConfirmationDialog } from './learning-confirmation-dialog'
 import { LearningTestCopySourcePicker } from './learning-test-copy-source-picker'
+import { LearningTopicDeletionDialog } from './learning-topic-deletion-dialog'
 import { LearningTopicExerciseList } from './learning-topic-exercise-list'
 import { LearningTopicMaterialsEditor } from './learning-topic-materials-editor'
 import { LearningTopicMetadataFields } from './learning-topic-metadata-fields'
@@ -81,6 +83,17 @@ function isCopyLocked(editor: TopicEditor): boolean {
   ].some(Boolean)
 }
 
+function isDeletionLocked(editor: TopicEditor): boolean {
+  return [
+    isFormLocked(editor),
+    editor.isCopying,
+    editor.isRemovingExercise,
+    editor.isRestoringExercise,
+    editor.pendingCopy !== null,
+    editor.pendingRemoval !== null,
+  ].some(Boolean)
+}
+
 export function LearningTopicEditorForm({
   topicId,
   actorId,
@@ -99,6 +112,11 @@ export function LearningTopicEditorForm({
     initialDraft,
     loadLatest,
     requestConfirmation: confirmation.request,
+  })
+  const deletion = useLearningTopicDeletion({
+    topicId,
+    actorId,
+    revision: editor.revision,
   })
 
   if (editor.accessDenied) {
@@ -122,6 +140,10 @@ export function LearningTopicEditorForm({
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
       <LearningConfirmationDialog confirmation={confirmation} />
+      <LearningTopicDeletionDialog
+        deletion={deletion}
+        discardsUnsavedChanges={editor.dirty}
+      />
       <header className='flex flex-wrap items-center justify-between gap-4'>
         <div>
           <p className='text-muted-foreground text-sm'>
@@ -244,6 +266,24 @@ export function LearningTopicEditorForm({
             <Loader2 className='size-4 animate-spin' aria-hidden='true' />
           )}
           {publishButtonLabel(editor)}
+        </Button>
+      </section>
+
+      <section className='border-destructive/40 space-y-3 rounded-xl border p-5'>
+        <div>
+          <h2 className='font-semibold'>Delete topic</h2>
+          <p className='text-muted-foreground mt-1 text-sm'>
+            Choose whether its exercises should remain private or be deleted.
+            Independent copies in other topics are unaffected.
+          </p>
+        </div>
+        <Button
+          type='button'
+          variant='destructive'
+          onClick={deletion.open}
+          disabled={isDeletionLocked(editor) || isUploadingMedia}
+        >
+          Delete topic…
         </Button>
       </section>
     </main>

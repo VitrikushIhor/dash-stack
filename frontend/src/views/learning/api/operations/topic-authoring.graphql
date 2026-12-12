@@ -155,3 +155,22 @@ query LearningTestCopySources(
     pageSize
   }
 }
+
+mutation DeleteLearningTopic(
+  $topicId: ID!
+  $expectedRevision: Int!
+  $choice: LearningTopicDeletionChoice!
+  $operationId: String!
+) {
+  deleteLearningTopic(
+    topicId: $topicId
+    expectedRevision: $expectedRevision
+    choice: $choice
+    operationId: $operationId
+  ) {
+    topicId
+    deletedAt
+    detachedExerciseCount
+    deletedExerciseCount
+  }
+}

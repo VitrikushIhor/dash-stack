@@ -1,18 +1,29 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ROUTES } from '@/shared/config'
 import { LearningApiError } from '../api/learning-api'
 import { learningMediaApi } from '../api/learning-media-api'
 import { learningQueryKeys } from '../api/learning-query-keys'
 import { topicAuthoringApi } from '../api/topic-authoring-api'
 import type { LearningTopicDraft } from '../model/learning-topic-content.schema'
+import { TOPIC_DELETION_CHOICE } from '../model/learning-topic-deletion'
 import { LearningTopicEditorForm } from './learning-topic-editor-form'
+
+const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
 
 vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: routerPush }) }))
 
 const initialDraft: LearningTopicDraft = {
   topicId: 'topic-1',
@@ -76,6 +87,131 @@ function renderEditor({
 describe('LearningTopicEditorForm', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    routerPush.mockReset()
+  })
+
+  it('should_confirm_topic_deletion_choice_and_explain_independent_copies', async () => {
+    const deleteTopic = vi
+      .spyOn(topicAuthoringApi, 'deleteTopic')
+      .mockResolvedValue({
+        topicId: 'topic-1',
+        deletedAt: '2026-12-08T12:00:00.000Z',
+        detachedExerciseCount: 2,
+        deletedExerciseCount: 2,
+      })
+    const queryClient = createQueryClient()
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    renderEditor({ queryClient })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete topic…' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(
+      'Original tests and copies in other topics are independent'
+    )
+    fireEvent.click(
+      within(dialog).getByRole('radio', {
+        name: 'Delete the topic exercises too',
+      })
+    )
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete topic' })
+    )
+
+    await waitFor(() => expect(deleteTopic).toHaveBeenCalledOnce())
+    expect(deleteTopic).toHaveBeenCalledWith(
+      'topic-1',
+      4,
+      TOPIC_DELETION_CHOICE.DELETE,
+      expect.any(String)
+    )
+    expect(routerPush).toHaveBeenCalledWith(ROUTES.learningTests)
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: learningQueryKeys.ownedTestLibraryPrefix(),
+    })
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: learningQueryKeys.copySourcesPrefix(),
+    })
+  })
+
+  it('should_reuse_the_same_topic_deletion_operation_id_after_an_uncertain_failure', async () => {
+    const deleteTopic = vi
+      .spyOn(topicAuthoringApi, 'deleteTopic')
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValue({
+        topicId: 'topic-1',
+        deletedAt: '2026-12-08T12:00:00.000Z',
+        detachedExerciseCount: 0,
+        deletedExerciseCount: 0,
+      })
+    renderEditor()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete topic…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete topic' }))
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete topic' }))
+
+    await waitFor(() => expect(deleteTopic).toHaveBeenCalledTimes(2))
+    expect(deleteTopic.mock.calls[1]).toEqual(deleteTopic.mock.calls[0])
+    expect(routerPush).toHaveBeenCalledWith(ROUTES.learningTests)
+  })
+
+  it('should_allow_a_fresh_choice_and_revision_after_a_definitive_conflict', async () => {
+    const deleteTopic = vi
+      .spyOn(topicAuthoringApi, 'deleteTopic')
+      .mockRejectedValueOnce(
+        new LearningApiError('The topic draft changed.', 'CONFLICT', 409)
+      )
+      .mockResolvedValue({
+        topicId: 'topic-1',
+        deletedAt: '2026-12-08T12:00:00.000Z',
+        detachedExerciseCount: 0,
+        deletedExerciseCount: 0,
+      })
+    const save = vi
+      .spyOn(topicAuthoringApi, 'saveDraft')
+      .mockResolvedValue({ topicId: 'topic-1', revision: 5 })
+    renderEditor()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete topic…' }))
+    let dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete topic' })
+    )
+    await screen.findByRole('alert')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Updated topic' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(save).toHaveBeenCalledOnce())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete topic…' }))
+    dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(
+      within(dialog).getByRole('radio', {
+        name: 'Delete the topic exercises too',
+      })
+    )
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete topic' })
+    )
+
+    await waitFor(() => expect(deleteTopic).toHaveBeenCalledTimes(2))
+    expect(deleteTopic.mock.calls[0]?.slice(0, 3)).toEqual([
+      'topic-1',
+      4,
+      TOPIC_DELETION_CHOICE.KEEP_PRIVATE,
+    ])
+    expect(deleteTopic.mock.calls[1]?.slice(0, 3)).toEqual([
+      'topic-1',
+      5,
+      TOPIC_DELETION_CHOICE.DELETE,
+    ])
+    expect(deleteTopic.mock.calls[1]?.[3]).not.toBe(
+      deleteTopic.mock.calls[0]?.[3]
+    )
+    expect(routerPush).toHaveBeenCalledWith(ROUTES.learningTests)
   })
 
   it('should_save_explicitly_and_reuse_the_same_publication_ticket_after_an_uncertain_failure', async () => {
