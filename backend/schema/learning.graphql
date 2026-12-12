@@ -54,6 +54,24 @@ type LearningOwnedTestLibraryPage {
   totalCount: Float!
 }
 
+enum LearningPlatformRole {
+  MODERATOR
+  PLATFORM_ADMIN
+  SENIOR_MODERATOR
+}
+
+type LearningPlatformRoleAssignment {
+  revision: Int!
+  role: LearningPlatformRole!
+  userId: ID!
+}
+
+type LearningPlatformRoleAssignmentPage {
+  assignments: [LearningPlatformRoleAssignment!]!
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
 type LearningTestAuthoringTicket {
   ticket: String!
 }
@@ -230,7 +248,22 @@ type LearningTopicOpeningTicket {
   ticket: String!
 }
 
+type ManagedLearningPlatformRole {
+  changed: Boolean!
+  revision: Int
+  role: LearningPlatformRole
+  targetUserId: ID!
+}
+
 type Mutation {
+  changeLearningPlatformRole(
+    confirmation: String!
+    expectedRevision: Int = null
+    idempotencyKey: String!
+    reason: String!
+    role: LearningPlatformRole!
+    targetUserId: ID!
+  ): ManagedLearningPlatformRole!
   changeLearningTestVisibility(
     expectedAccessRevision: Int!
     testId: ID!
@@ -312,6 +345,13 @@ type Mutation {
     testId: ID!
     topicId: ID!
   ): RestoredLearningTopicExercise!
+  revokeLearningPlatformRole(
+    confirmation: String!
+    expectedRevision: Int!
+    idempotencyKey: String!
+    reason: String!
+    targetUserId: ID!
+  ): ManagedLearningPlatformRole!
   saveLearningTestDraft(
     content: LearningJSON!
     expectedRevision: Int!
@@ -357,6 +397,10 @@ type PublishedLearningTopic {
 type Query {
   latestLearningTestResult(testId: ID!): SubmittedLearningTest
   learningOwnedTestLibrary(page: Int! = 1, pageSize: Int! = 20): LearningOwnedTestLibraryPage!
+  learningPlatformRoleAssignments(
+    afterUserId: ID = null
+    first: Int! = 50
+  ): LearningPlatformRoleAssignmentPage!
   learningTestCatalog(
     englishLevel: LearningTestCatalogEnglishLevelFilter
     page: Int! = 1

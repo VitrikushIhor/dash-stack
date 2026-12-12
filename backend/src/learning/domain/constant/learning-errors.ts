@@ -177,4 +177,16 @@ export const LEARNING_ERRORS = {
   PLATFORM_ADMIN_EXISTS_BEFORE_BOOTSTRAP:
     'A platform administrator already exists before bootstrap',
   PLATFORM_BOOTSTRAP_ACCOUNT_HAS_ROLE: 'Selected account already has a platform role assignment',
+  INVALID_PLATFORM_ROLE_PAGE: 'Invalid platform role assignment page',
+  INVALID_PLATFORM_ROLE_CHANGE: 'Invalid platform role change request',
+  INVALID_PLATFORM_ROLE_REVOCATION: 'Invalid platform role revocation request',
+  PLATFORM_ADMIN_REQUIRED: 'Platform administrator role required',
+  PLATFORM_ROLE_TARGET_NOT_FOUND: 'Target account not found',
+  PLATFORM_ROLE_REVISION_CONFLICT: 'Platform role assignment changed; reload before retrying',
+  LAST_PLATFORM_ADMIN: 'The last platform administrator cannot be removed',
+  PLATFORM_ROLE_IDEMPOTENCY_KEY_REUSED:
+    'Idempotency key was already used for a different platform role operation',
+  INVALID_RECORDED_PLATFORM_ROLE_OPERATION:
+    'Previously recorded platform role operation is invalid',
+  UNKNOWN_STORED_PLATFORM_ROLE: 'Platform role assignment contains an unknown role',
 } as const;

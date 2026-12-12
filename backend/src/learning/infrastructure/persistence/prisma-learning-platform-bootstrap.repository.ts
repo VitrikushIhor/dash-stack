@@ -10,10 +10,11 @@ import {
   LEARNING_PLATFORM_BOOTSTRAP_RESULT,
   type LearningPlatformBootstrapResult,
 } from '../../domain/platform/learning-platform-bootstrap';
-import { LEARNING_PLATFORM_ROLE } from '../../domain/platform/learning-platform-role';
+import {
+  LEARNING_PLATFORM_ROLE,
+  LEARNING_PLATFORM_ROLE_CHANGE,
+} from '../../domain/platform/learning-platform-role';
 import { LEARNING_PLATFORM_ROLE_LOCK_KEY } from './learning-platform-role-lock';
-
-const INITIAL_ROLE_REVISION = 0;
 
 // The bootstrap must target an existing account while no administrator or prior role exists.
 async function ensureBootstrapTarget(
@@ -74,7 +75,7 @@ export class PrismaLearningPlatformBootstrapRepository implements LearningPlatfo
         data: {
           userId,
           role: LEARNING_PLATFORM_ROLE.PLATFORM_ADMIN,
-          revision: INITIAL_ROLE_REVISION,
+          revision: LEARNING_PLATFORM_ROLE_CHANGE.INITIAL_REVISION,
         },
       });
       await transaction.platformAuditEvent.create({
