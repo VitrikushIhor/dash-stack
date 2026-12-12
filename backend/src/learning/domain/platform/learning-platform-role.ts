@@ -1,0 +1,8 @@
+export const LEARNING_PLATFORM_ROLE = {
+  MODERATOR: 'MODERATOR',
+  SENIOR_MODERATOR: 'SENIOR_MODERATOR',
+  PLATFORM_ADMIN: 'PLATFORM_ADMIN',
+} as const;
+
+export type LearningPlatformRole =
+  (typeof LEARNING_PLATFORM_ROLE)[keyof typeof LEARNING_PLATFORM_ROLE];

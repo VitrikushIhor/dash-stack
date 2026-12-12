@@ -3,7 +3,10 @@ import {
   LEARNING_TOPIC_EXERCISE_REMOVAL,
   type RemoveLearningTopicExerciseCommand,
 } from '../../../application/commands/remove-learning-topic-exercise.command';
-import type { LearningTopicExerciseRemovalRepositoryPort } from '../../../application/ports/learning-topic-exercise-removal.repository.port';
+import {
+  LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
+  type LearningTopicExerciseRemovalRepositoryPort,
+} from '../../../application/ports/learning-topic-exercise-removal.repository.port';
 import { RemoveLearningTopicExerciseUseCase } from '../../../application/use-cases/remove-learning-topic-exercise.use-case';
 
 describe('RemoveLearningTopicExerciseUseCase', () => {
@@ -30,7 +33,7 @@ describe('RemoveLearningTopicExerciseUseCase', () => {
       topicId: validCommand.topicId,
       testId: validCommand.testId,
       revision: 3,
-      result: 'KEPT_PRIVATE' as const,
+      result: LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.KEPT_PRIVATE,
     };
     removeFromOwnedTopic.mockResolvedValue(result);
 

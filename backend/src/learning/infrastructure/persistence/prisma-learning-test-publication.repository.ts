@@ -18,7 +18,7 @@ import {
 } from './learning-authoring-receipt';
 import { parseLearningPublicationReceiptOutcome } from './mappers/learning-receipt.persistence-mapper';
 import { toLearningTestDraftContentFromPersistence } from './mappers/learning-test-content.persistence-mapper';
-import { createLearningTestVersion } from './create-learning-test-version';
+import { createLearningTestVersion, nextVersionNumber } from './create-learning-test-version';
 
 @Injectable()
 export class PrismaLearningTestPublicationRepository implements LearningTestPublicationRepositoryPort {
@@ -142,7 +142,7 @@ export class PrismaLearningTestPublicationRepository implements LearningTestPubl
         orderBy: { versionNumber: 'desc' },
         select: { versionNumber: true },
       });
-      const versionNumber = (previousVersion?.versionNumber ?? 0) + 1;
+      const versionNumber = nextVersionNumber(previousVersion);
       const version = await createLearningTestVersion(tx, {
         testId: input.testId,
         versionNumber,
