@@ -12,6 +12,7 @@ import {
   LEARNING_MEDIA_LIMITS,
   LEARNING_MEDIA_MIME_TYPES,
 } from './learning-media-api'
+import { learningSourceAttributionSchema } from './learning-source-attribution.schema'
 
 const openingTicketSchema = z.object({
   ticket: z.string().min(1),
@@ -22,6 +23,7 @@ const openedTestSchema = z.object({
   openingId: z.string().min(1),
   openingCapability: z.string().nullable(),
   expiresAt: z.string().refine((value) => Number.isFinite(Date.parse(value))),
+  sourceAttribution: learningSourceAttributionSchema,
   content: z.unknown(),
 })
 

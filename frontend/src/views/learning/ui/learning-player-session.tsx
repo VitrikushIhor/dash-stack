@@ -9,6 +9,7 @@ import { useLearningConfirmation } from '../model/use-learning-confirmation'
 import { useLearningPlayer } from '../model/use-learning-player'
 import { LearningConfirmationDialog } from './learning-confirmation-dialog'
 import { LearningPlayerContent } from './learning-player-content'
+import { LearningSourceAttribution } from './learning-source-attribution'
 import { LearningTestResult } from './learning-test-result'
 import { LearningPlayerSkeleton } from './skeletons/learning-player-skeleton'
 
@@ -111,6 +112,9 @@ export function LearningPlayerSession({
           <p className='text-muted-foreground mt-2'>
             {opened.content.description}
           </p>
+        )}
+        {!accessDenied && opened && (
+          <LearningSourceAttribution attribution={opened.sourceAttribution} />
         )}
       </header>
       {openingError && (

@@ -33,6 +33,10 @@ mutation OpenLearningTopicExercise(
     openingId
     openingCapability
     expiresAt
+    sourceAttribution {
+      displayName
+      avatarKey
+    }
     content
   }
 }

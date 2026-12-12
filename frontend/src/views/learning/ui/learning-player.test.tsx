@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthState } from '@/entities/user'
 import { type LearningAnswer, LearningApiError } from '../api/learning-api'
+import type { LearningSourceAttribution } from '../api/learning-source-attribution.schema'
 import {
   type LearningPlayerContent,
   type LearningResult,
@@ -37,6 +38,12 @@ type OpenedTest = {
   openingCapability: string | null
   expiresAt: string
   content: LearningPlayerContent
+  sourceAttribution: LearningSourceAttribution
+}
+
+const defaultSourceAttribution: LearningSourceAttribution = {
+  displayName: 'Learning author',
+  avatarKey: null,
 }
 
 const mocks = vi.hoisted(() => ({
@@ -285,9 +292,11 @@ describe('LearningPlayer', () => {
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content: playerContent,
+      sourceAttribution: defaultSourceAttribution,
     })
     mocks.openExercise.mockResolvedValue({
       openingId: 'opening-1',
+      sourceAttribution: defaultSourceAttribution,
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content: playerContent,
@@ -298,6 +307,39 @@ describe('LearningPlayer', () => {
     mocks.submitTest
       .mockRejectedValueOnce(new Error('Connection lost'))
       .mockResolvedValueOnce(submittedResult)
+  })
+
+  it('should_render_the_source_author_name', async () => {
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: playerContent,
+      sourceAttribution: {
+        displayName: 'Ada Author',
+        avatarKey: 'avatars/ada.webp',
+      },
+    })
+
+    renderPlayer()
+
+    expect(await screen.findByText('Ada Author')).toBeInTheDocument()
+    expect(screen.getByText('Created by')).toBeInTheDocument()
+  })
+
+  it('should_show_deleted_user_without_an_avatar', async () => {
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: playerContent,
+      sourceAttribution: { displayName: 'Deleted user', avatarKey: null },
+    })
+
+    const { container } = renderPlayer()
+
+    expect(await screen.findByText('Deleted user')).toBeInTheDocument()
+    expect(container.querySelector('img')).not.toBeInTheDocument()
   })
 
   afterEach(() => {
@@ -343,6 +385,7 @@ describe('LearningPlayer', () => {
     }
     mocks.openTest.mockResolvedValue({
       openingId: 'opening-1',
+      sourceAttribution: defaultSourceAttribution,
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content: markedContent,
@@ -411,6 +454,7 @@ describe('LearningPlayer', () => {
     }
     mocks.openTest.mockResolvedValue({
       openingId: 'opening-1',
+      sourceAttribution: defaultSourceAttribution,
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content,
@@ -483,6 +527,7 @@ describe('LearningPlayer', () => {
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content: multipleContent,
+      sourceAttribution: defaultSourceAttribution,
     })
     mocks.submitTest
       .mockReset()
@@ -535,6 +580,7 @@ describe('LearningPlayer', () => {
       const result = createMultipleChoiceResult(content, selectedIds, false)
       mocks.openTest.mockResolvedValue({
         openingId: 'opening-1',
+        sourceAttribution: defaultSourceAttribution,
         openingCapability: 'guest-opening-capability',
         expiresAt,
         content,
@@ -600,6 +646,7 @@ describe('LearningPlayer', () => {
     }
     mocks.openTest.mockResolvedValue({
       openingId: 'opening-1',
+      sourceAttribution: defaultSourceAttribution,
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content: textContent,
@@ -683,6 +730,7 @@ describe('LearningPlayer', () => {
     const content = createMatchingContent()
     mocks.openTest.mockResolvedValue({
       openingId: 'opening-1',
+      sourceAttribution: defaultSourceAttribution,
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content,
@@ -858,6 +906,7 @@ describe('LearningPlayer', () => {
     }
     mocks.openTest.mockResolvedValue({
       openingId: 'opening-1',
+      sourceAttribution: defaultSourceAttribution,
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content,
@@ -906,6 +955,7 @@ describe('LearningPlayer', () => {
     }
     mocks.openTest.mockResolvedValue({
       openingId: 'opening-1',
+      sourceAttribution: defaultSourceAttribution,
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content,
@@ -954,6 +1004,7 @@ describe('LearningPlayer', () => {
     }
     mocks.openTest.mockResolvedValue({
       openingId: 'opening-1',
+      sourceAttribution: defaultSourceAttribution,
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content: textContent,
@@ -1043,6 +1094,7 @@ describe('LearningPlayer', () => {
     }
     mocks.openTest.mockResolvedValue({
       openingId: 'opening-1',
+      sourceAttribution: defaultSourceAttribution,
       openingCapability: 'guest-opening-capability',
       expiresAt,
       content: textContent,
@@ -1089,6 +1141,7 @@ describe('LearningPlayer', () => {
       openingCapability: 'guest-opening-capability',
       expiresAt: openingExpiry,
       content: playerContent,
+      sourceAttribution: defaultSourceAttribution,
     })
     mocks.submitTest
       .mockReset()
@@ -1144,6 +1197,7 @@ describe('LearningPlayer', () => {
         openingCapability: 'guest-secret',
         expiresAt,
         content: playerContent,
+        sourceAttribution: defaultSourceAttribution,
       })
     })
     expect(
@@ -1165,6 +1219,7 @@ describe('LearningPlayer', () => {
         openingCapability: 'guest-opening-capability',
         expiresAt,
         content: playerContent,
+        sourceAttribution: defaultSourceAttribution,
       })
     mocks.issueOpeningTicket
       .mockReset()

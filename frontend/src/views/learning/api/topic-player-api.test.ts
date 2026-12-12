@@ -180,6 +180,10 @@ describe('Learning topic player API', () => {
             openingId: 'opening-1',
             openingCapability: null,
             expiresAt: '2026-12-06T12:00:00.000Z',
+            sourceAttribution: {
+              displayName: 'Exercise author',
+              avatarKey: null,
+            },
             content: {
               schemaVersion: 1,
               title: 'Exercise 1',

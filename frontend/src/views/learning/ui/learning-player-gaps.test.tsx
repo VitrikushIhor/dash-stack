@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
       openingId: string
       openingCapability: string | null
       expiresAt: string
+      sourceAttribution: { displayName: string; avatarKey: string | null }
       content: LearningPlayerContent
     }>
   >(),
@@ -193,6 +194,7 @@ describe('LearningPlayer GAPS submission', () => {
       openingId: 'opening-1',
       openingCapability: 'opening-capability',
       expiresAt,
+      sourceAttribution: { displayName: 'Exercise author', avatarKey: null },
       content,
     })
     mocks.issueSubmissionTicket.mockResolvedValue({
@@ -327,6 +329,7 @@ describe('LearningPlayer GAPS submission', () => {
       openingId: 'opening-1',
       openingCapability: 'opening-capability',
       expiresAt,
+      sourceAttribution: { displayName: 'Exercise author', avatarKey: null },
       content: playerContent,
     })
 
