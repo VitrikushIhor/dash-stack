@@ -10,8 +10,8 @@ import {
   isDefinitiveLearningFailure,
   isTopicDeletionChoice,
   learningErrorMessage,
+  learningQueryKeys,
 } from '@/entities/learning'
-import { learningQueryKeys } from '../api/learning-query-keys'
 import { useDeleteLearningTopicMutation } from '../api/mutations/use-delete-learning-topic-mutation'
 
 type TopicDeletionOperation = {

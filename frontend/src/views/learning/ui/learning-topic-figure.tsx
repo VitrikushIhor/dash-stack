@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import { learningTopicPlayerApi } from '../api/topic-player-api'
+import { learningTopicPlayerApi } from '@/entities/learning'
 
 const IMAGE_STATUS = {
   LOADING: 'loading',

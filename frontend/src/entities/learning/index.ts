@@ -13,7 +13,6 @@ export type {
   LearningCatalogEnglishLevel,
   LearningCatalogFilters,
   LearningCatalogSort,
-  LearningOwnedLibraryFilters,
 } from './model/learning-catalog-filters'
 export {
   applyGapPromptEdit,
@@ -39,8 +38,6 @@ export {
 export {
   gapIdsFromDocument,
   learningDraftSchema,
-  learningResultSchema,
-  playerContentSchema,
 } from './model/learning-content.schema'
 export type {
   LearningDocument,
@@ -62,7 +59,6 @@ export {
   GAP_LIMITS,
   GAP_MODE,
   INLINE_MARK,
-  LEARNING_TEXT_LIMITS,
   MATCHING_DEFAULT_PROMPT,
   MATCHING_LIMITS,
   MATCHING_SIDE,
@@ -92,14 +88,12 @@ export {
   countTextAnswerGraphemes,
   hasAnswerValue,
   isPersistableTextAnswer,
-  normalizeTextAnswer,
   readAnswerMap,
   readAnswerValue,
 } from './model/learning-text-answer'
 export {
   MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS,
   learningTopicDraftContentSchema,
-  learningTopicDraftSchema,
 } from './model/learning-topic-content.schema'
 export type {
   LearningMaterialBlock,
@@ -117,9 +111,7 @@ export {
   TOPIC_EXERCISE_REMOVAL,
   TOPIC_EXERCISE_REMOVAL_KIND,
   TOPIC_EXERCISE_REMOVAL_RESULT,
-  TOPIC_EXERCISE_REMOVAL_RESULTS,
   TOPIC_EXERCISE_STATUS,
-  TOPIC_EXERCISE_STATUSES,
   canRemoveTopicExercise,
   canRestoreTopicExercise,
   isPublishedTopicExercise,
@@ -136,7 +128,6 @@ export {
   getLearningTopicExerciseOrder,
   moveLearningTopicExercise,
 } from './model/learning-topic-exercise-order'
-export { learningTopicPlayerContentSchema } from './model/learning-topic-player.schema'
 export type {
   LearningMaterialBlock as LearningTopicPlayerMaterialBlock,
   LearningMaterialInlineNode as LearningTopicPlayerMaterialInlineNode,
@@ -155,3 +146,23 @@ export type {
   LearningResult,
   LearningTextNode,
 } from './model/learning-content'
+export { LearningApiError, learningApi } from './api/learning-api'
+export {
+  LEARNING_MEDIA_MIME_TYPES,
+  learningMediaApi,
+} from './api/learning-media-api'
+export type { UploadedLearningMedia } from './api/learning-media-api'
+export { learningQueryKeys } from './api/learning-query-keys'
+export type { LearningSourceAttribution } from './api/learning-source-attribution.schema'
+export type { LearningAnswer } from './api/learning-api'
+export { learningOwnedTopicLibraryApi } from './api/owned-topic-library-api'
+export { useLearningOwnedTestLibrary } from './api/queries/use-learning-owned-test-library'
+export { useLearningOwnedTopicLibrary } from './api/queries/use-learning-owned-topic-library'
+export { useLearningTestCatalog } from './api/queries/use-learning-test-catalog'
+export { useLearningTestCopySources } from './api/queries/use-learning-test-copy-sources'
+export { useLearningTestDraft } from './api/queries/use-learning-test-draft'
+export { useLearningTestResult } from './api/queries/use-learning-test-result'
+export { useLearningTopicCatalog } from './api/queries/use-learning-topic-catalog'
+export { useLearningTopicDraft } from './api/queries/use-learning-topic-draft'
+export { topicAuthoringApi } from './api/topic-authoring-api'
+export { learningTopicPlayerApi } from './api/topic-player-api'

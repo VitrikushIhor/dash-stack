@@ -1,8 +1,7 @@
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
-import { learningApi } from '../learning-api'
-import type { LearningAnswer } from '../learning-types'
+import { type LearningAnswer, learningApi } from '@/entities/learning'
 
 type Input = { openingId: string; answers: readonly LearningAnswer[] }
 

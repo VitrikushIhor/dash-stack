@@ -3,11 +3,11 @@
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
+  LearningApiError,
   type LearningTestVisibility,
   isDefinitiveLearningFailure,
   learningErrorMessage,
 } from '@/entities/learning'
-import { LearningApiError } from '../api/learning-api'
 import {
   type LearningTopicVisibilityOperation,
   useChangeLearningTopicVisibilityMutation,

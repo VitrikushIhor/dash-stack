@@ -1,7 +1,7 @@
 'use client'
 
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query'
-import { topicAuthoringApi } from '../topic-authoring-api'
+import { topicAuthoringApi } from '@/entities/learning'
 
 type Result = Awaited<ReturnType<typeof topicAuthoringApi.create>>
 type Options = Omit<

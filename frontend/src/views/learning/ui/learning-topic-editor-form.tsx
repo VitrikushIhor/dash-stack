@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
-import type { topicAuthoringApi } from '../api/topic-authoring-api'
+import { type topicAuthoringApi } from '@/entities/learning'
 import { useLearningConfirmation } from '../model/use-learning-confirmation'
 import { useLearningTopicDeletion } from '../model/use-learning-topic-deletion'
 import { useLearningTopicEditor } from '../model/use-learning-topic-editor'

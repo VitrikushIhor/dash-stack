@@ -6,7 +6,7 @@ import {
   LEARNING_MEDIA_MIME_TYPES,
   type UploadedLearningMedia,
   learningMediaApi,
-} from '../api/learning-media-api'
+} from '@/entities/learning'
 
 const ACCEPTED_IMAGE_TYPES = LEARNING_MEDIA_MIME_TYPES.join(',')
 

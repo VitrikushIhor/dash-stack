@@ -1,7 +1,7 @@
 'use client'
 
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query'
-import { learningApi } from '../learning-api'
+import { learningApi } from '@/entities/learning'
 
 type Result = Awaited<ReturnType<typeof learningApi.createTest>>
 type Options = Omit<

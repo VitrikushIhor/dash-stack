@@ -1,9 +1,11 @@
 'use client'
 
 import { useCallback } from 'react'
-import { isLearningAccessDenied } from '@/entities/learning'
+import {
+  isLearningAccessDenied,
+  useLearningTopicDraft,
+} from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { useLearningTopicDraft } from '../api/queries/use-learning-topic-draft'
 
 export function useLearningTopicEditorPage(topicId: string) {
   const { authState, refetch: refetchSession } = useCurrentUserState()

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useLearningTopicCatalog } from '../api/queries/use-learning-topic-catalog'
+import { useLearningTopicCatalog } from '@/entities/learning'
 import { LearningTopicCatalogPage } from './learning-topic-catalog-page'
 
 if (typeof window !== 'undefined') {
@@ -47,7 +47,8 @@ vi.mock('../model/use-learning-catalog-search-params', () => ({
   ],
 }))
 
-vi.mock('../api/queries/use-learning-topic-catalog', () => ({
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   useLearningTopicCatalog: vi.fn(() => topicCatalogState.query),
 }))
 

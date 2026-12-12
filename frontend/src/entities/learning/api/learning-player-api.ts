@@ -9,7 +9,10 @@ import {
   SubmitLearningTestDocument,
   executeLearningOperation,
 } from '@/shared/api/learning-graphql'
-import { learningResultSchema, playerContentSchema } from '@/entities/learning'
+import {
+  learningResultSchema,
+  playerContentSchema,
+} from '../model/learning-content.schema'
 import { learningSourceAttributionSchema } from './learning-source-attribution.schema'
 import type { LearningAnswer } from './learning-types'
 

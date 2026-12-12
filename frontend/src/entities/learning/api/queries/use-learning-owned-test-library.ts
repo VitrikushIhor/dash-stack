@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { type LearningOwnedLibraryFilters } from '@/entities/learning'
+import { type LearningOwnedLibraryFilters } from '../../model/learning-catalog-filters'
 import { learningQueryKeys } from '../learning-query-keys'
 import { learningOwnedTestLibraryApi } from '../owned-test-library-api'
 

@@ -3,12 +3,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  type LearningAnswer,
   type LearningPlayerContent,
   type LearningResult,
   documentFromText,
 } from '@/entities/learning'
 import type { AuthState } from '@/entities/user'
-import type { LearningAnswer } from '../api/learning-types'
 import { LearningPlayer } from './learning-player'
 
 const mocks = vi.hoisted(() => ({
@@ -62,7 +62,8 @@ vi.mock('@/entities/user', () => ({
     refetch: vi.fn(),
   }),
 }))
-vi.mock('../api/learning-api', () => ({
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   LearningApiError: class LearningApiError extends Error {
     constructor(
       message: string,

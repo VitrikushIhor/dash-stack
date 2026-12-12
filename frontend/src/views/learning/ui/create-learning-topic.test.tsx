@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LearningApiError } from '@/entities/learning'
 import type { AuthState } from '@/entities/user'
-import { LearningApiError } from '../api/learning-api'
 import { CreateLearningTopic } from './create-learning-topic'
 
 const mocks = vi.hoisted(() => ({
@@ -24,7 +24,8 @@ vi.mock('@/entities/user', () => ({
   },
   useCurrentUserState: () => ({ authState: mocks.authState, refetch: vi.fn() }),
 }))
-vi.mock('../api/topic-authoring-api', () => ({
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   topicAuthoringApi: { create: mocks.createTopic },
 }))
 

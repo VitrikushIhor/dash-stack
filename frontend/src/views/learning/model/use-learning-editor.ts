@@ -3,12 +3,12 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
+  LearningApiError,
   isLearningAccessDenied,
   learningDraftSchema,
   learningErrorMessage,
   validatePublishableContent,
 } from '@/entities/learning'
-import { LearningApiError } from '../api/learning-api'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import {
   type LearningDraftView,

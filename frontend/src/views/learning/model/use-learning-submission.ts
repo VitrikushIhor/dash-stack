@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   GAP_MODE,
+  type LearningAnswer,
   type LearningAnswerValue,
   type LearningResult,
   MAX_TEXT_ANSWER_GRAPHEMES,
@@ -18,7 +19,6 @@ import {
   readAnswerMap,
   readAnswerValue,
 } from '@/entities/learning'
-import type { LearningAnswer } from '../api/learning-types'
 import { useIssueLearningSubmissionTicket } from '../api/mutations/use-issue-learning-submission-ticket'
 import {
   type LearningSubmissionOperation,

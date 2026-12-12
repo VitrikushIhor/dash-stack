@@ -12,8 +12,10 @@ import { LearningApiError } from '@/shared/api/learning-graphql'
 import {
   GAP_MODE,
   INLINE_MARK,
+  type LearningAnswer,
   type LearningPlayerContent,
   type LearningResult,
+  type LearningSourceAttribution,
   QUESTION_KIND,
   documentFromText,
   isLearningOperationTerminal,
@@ -21,8 +23,6 @@ import {
   textFromDocument,
 } from '@/entities/learning'
 import type { AuthState } from '@/entities/user'
-import type { LearningAnswer } from '../api/learning-api'
-import type { LearningSourceAttribution } from '../api/learning-source-attribution.schema'
 import { LearningPlayer } from './learning-player'
 
 type MultipleChoicePlayerQuestion = Extract<
@@ -91,7 +91,8 @@ vi.mock('@/entities/user', () => ({
     refetch: vi.fn(),
   }),
 }))
-vi.mock('../api/learning-api', () => ({
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   learningApi: {
     issueOpeningTicket: mocks.issueOpeningTicket,
     openTest: mocks.openTest,

@@ -1,13 +1,15 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { type LearningMaterialDocument } from '@/entities/learning'
-import { learningMediaApi } from '../api/learning-media-api'
+import {
+  type LearningMaterialDocument,
+  learningMediaApi,
+} from '@/entities/learning'
 import { LearningMaterialBlockEditor } from './learning-material-block-editor'
 import { LearningTopicMaterialsEditor } from './learning-topic-materials-editor'
 
-vi.mock('../api/learning-media-api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api/learning-media-api')>()),
+vi.mock('@/entities/learning', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/learning')>()),
   learningMediaApi: { upload: vi.fn() },
 }))
 
