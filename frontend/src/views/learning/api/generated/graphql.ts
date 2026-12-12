@@ -9,6 +9,11 @@ export type Incremental<T> =
       [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never
     }
 
+export type LearningTestCatalogEnglishLevelFilter =
+  'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'NONE'
+
+export type LearningTestCatalogSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
+
 export type LearningTestCopySnapshot = 'DRAFT' | 'PUBLISHED'
 
 export type LearningTestCopySourceEnglishLevelFilter =
@@ -17,6 +22,11 @@ export type LearningTestCopySourceEnglishLevelFilter =
 export type LearningTestCopySourceSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
 
 export type LearningTestVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
+
+export type LearningTopicCatalogEnglishLevelFilter =
+  'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'NONE'
+
+export type LearningTopicCatalogSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
 
 export type LearningTopicDraftExerciseStatus =
   'AVAILABLE' | 'DELETED' | 'RESTRICTED'
@@ -102,6 +112,29 @@ export type ChangeLearningTestVisibilityMutation = {
   }
 }
 
+export type LearningOwnedTestLibraryQueryVariables = Exact<{
+  page: number
+  pageSize: number
+}>
+
+export type LearningOwnedTestLibraryQuery = {
+  learningOwnedTestLibrary: {
+    totalCount: number
+    page: number
+    pageSize: number
+    items: Array<{
+      testId: string
+      title: string
+      description: string
+      englishLevel: string | null
+      visibility: LearningTestVisibility | null
+      publishedAt: string | null
+      updatedAt: string
+      pageOpenCount: number
+    }>
+  }
+}
+
 export type IssueLearningTestOpeningTicketMutationVariables = Exact<{
   testId: string
 }>
@@ -183,6 +216,30 @@ export type LatestLearningTestResultQuery = {
     score: unknown
     questions: unknown
   } | null
+}
+
+export type LearningTestCatalogQueryVariables = Exact<{
+  search: string
+  englishLevel?: LearningTestCatalogEnglishLevelFilter | null | undefined
+  sort: LearningTestCatalogSort
+  page: number
+  pageSize: number
+}>
+
+export type LearningTestCatalogQuery = {
+  learningTestCatalog: {
+    totalCount: number
+    page: number
+    pageSize: number
+    items: Array<{
+      testId: string
+      title: string
+      description: string
+      englishLevel: string | null
+      publishedAt: string
+      pageOpenCount: number
+    }>
+  }
 }
 
 export type CreateLearningTopicMutationVariables = Exact<{
@@ -316,6 +373,78 @@ export type LearningTestCopySourcesQuery = {
   }
 }
 
+export type LearningTopicCatalogQueryVariables = Exact<{
+  search: string
+  englishLevel?: LearningTopicCatalogEnglishLevelFilter | null | undefined
+  sort: LearningTopicCatalogSort
+  page: number
+  pageSize: number
+}>
+
+export type LearningTopicCatalogQuery = {
+  learningTopicCatalog: {
+    totalCount: number
+    page: number
+    pageSize: number
+    items: Array<{
+      topicId: string
+      title: string
+      description: string
+      englishLevel: string | null
+      publishedAt: string
+      pageOpenCount: number
+    }>
+  }
+}
+
+export type IssueLearningTopicOpeningTicketMutationVariables = Exact<{
+  topicId: string
+}>
+
+export type IssueLearningTopicOpeningTicketMutation = {
+  issueLearningTopicOpeningTicket: { ticket: string; admissionDeadline: number }
+}
+
+export type OpenLearningTopicMutationVariables = Exact<{
+  topicId: string
+  ticket: string
+}>
+
+export type OpenLearningTopicMutation = {
+  openLearningTopic: {
+    topicId: string
+    versionNumber: number
+    content: unknown
+  }
+}
+
+export type IssueLearningTopicExerciseOpeningTicketMutationVariables = Exact<{
+  topicId: string
+  testId: string
+}>
+
+export type IssueLearningTopicExerciseOpeningTicketMutation = {
+  issueLearningTopicExerciseOpeningTicket: {
+    ticket: string
+    admissionDeadline: number
+  }
+}
+
+export type OpenLearningTopicExerciseMutationVariables = Exact<{
+  topicId: string
+  testId: string
+  ticket: string
+}>
+
+export type OpenLearningTopicExerciseMutation = {
+  openLearningTopicExercise: {
+    openingId: string
+    openingCapability: string | null
+    expiresAt: string
+    content: unknown
+  }
+}
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -438,6 +567,28 @@ export const ChangeLearningTestVisibilityDocument = new TypedDocumentString(`
   ChangeLearningTestVisibilityMutation,
   ChangeLearningTestVisibilityMutationVariables
 >
+export const LearningOwnedTestLibraryDocument = new TypedDocumentString(`
+    query LearningOwnedTestLibrary($page: Int!, $pageSize: Int!) {
+  learningOwnedTestLibrary(page: $page, pageSize: $pageSize) {
+    items {
+      testId
+      title
+      description
+      englishLevel
+      visibility
+      publishedAt
+      updatedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningOwnedTestLibraryQuery,
+  LearningOwnedTestLibraryQueryVariables
+>
 export const IssueLearningTestOpeningTicketDocument = new TypedDocumentString(`
     mutation IssueLearningTestOpeningTicket($testId: ID!) {
   issueLearningTestOpeningTicket(testId: $testId) {
@@ -524,6 +675,32 @@ export const LatestLearningTestResultDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LatestLearningTestResultQuery,
   LatestLearningTestResultQueryVariables
+>
+export const LearningTestCatalogDocument = new TypedDocumentString(`
+    query LearningTestCatalog($search: String!, $englishLevel: LearningTestCatalogEnglishLevelFilter, $sort: LearningTestCatalogSort!, $page: Int!, $pageSize: Int!) {
+  learningTestCatalog(
+    search: $search
+    englishLevel: $englishLevel
+    sort: $sort
+    page: $page
+    pageSize: $pageSize
+  ) {
+    items {
+      testId
+      title
+      description
+      englishLevel
+      publishedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningTestCatalogQuery,
+  LearningTestCatalogQueryVariables
 >
 export const CreateLearningTopicDocument = new TypedDocumentString(`
     mutation CreateLearningTopic($operationId: String!) {
@@ -683,4 +860,78 @@ export const LearningTestCopySourcesDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LearningTestCopySourcesQuery,
   LearningTestCopySourcesQueryVariables
+>
+export const LearningTopicCatalogDocument = new TypedDocumentString(`
+    query LearningTopicCatalog($search: String!, $englishLevel: LearningTopicCatalogEnglishLevelFilter, $sort: LearningTopicCatalogSort!, $page: Int!, $pageSize: Int!) {
+  learningTopicCatalog(
+    search: $search
+    englishLevel: $englishLevel
+    sort: $sort
+    page: $page
+    pageSize: $pageSize
+  ) {
+    items {
+      topicId
+      title
+      description
+      englishLevel
+      publishedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningTopicCatalogQuery,
+  LearningTopicCatalogQueryVariables
+>
+export const IssueLearningTopicOpeningTicketDocument = new TypedDocumentString(`
+    mutation IssueLearningTopicOpeningTicket($topicId: ID!) {
+  issueLearningTopicOpeningTicket(topicId: $topicId) {
+    ticket
+    admissionDeadline
+  }
+}
+    `) as unknown as TypedDocumentString<
+  IssueLearningTopicOpeningTicketMutation,
+  IssueLearningTopicOpeningTicketMutationVariables
+>
+export const OpenLearningTopicDocument = new TypedDocumentString(`
+    mutation OpenLearningTopic($topicId: ID!, $ticket: String!) {
+  openLearningTopic(topicId: $topicId, ticket: $ticket) {
+    topicId
+    versionNumber
+    content
+  }
+}
+    `) as unknown as TypedDocumentString<
+  OpenLearningTopicMutation,
+  OpenLearningTopicMutationVariables
+>
+export const IssueLearningTopicExerciseOpeningTicketDocument =
+  new TypedDocumentString(`
+    mutation IssueLearningTopicExerciseOpeningTicket($topicId: ID!, $testId: ID!) {
+  issueLearningTopicExerciseOpeningTicket(topicId: $topicId, testId: $testId) {
+    ticket
+    admissionDeadline
+  }
+}
+    `) as unknown as TypedDocumentString<
+    IssueLearningTopicExerciseOpeningTicketMutation,
+    IssueLearningTopicExerciseOpeningTicketMutationVariables
+  >
+export const OpenLearningTopicExerciseDocument = new TypedDocumentString(`
+    mutation OpenLearningTopicExercise($topicId: ID!, $testId: ID!, $ticket: String!) {
+  openLearningTopicExercise(topicId: $topicId, testId: $testId, ticket: $ticket) {
+    openingId
+    openingCapability
+    expiresAt
+    content
+  }
+}
+    `) as unknown as TypedDocumentString<
+  OpenLearningTopicExerciseMutation,
+  OpenLearningTopicExerciseMutationVariables
 >
