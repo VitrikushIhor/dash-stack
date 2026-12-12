@@ -27,6 +27,7 @@ describe('OpenLearningTopicUseCase', () => {
     tickets = {
       issueTopicOpeningTicket: jest.fn(),
       verifyTopicOpeningTicket: jest.fn().mockReturnValue(claims),
+      verifyTopicOpeningCapability: jest.fn(),
     };
     repository = { openPublishedTopic: jest.fn() };
     useCase = new OpenLearningTopicUseCase(tickets, repository);

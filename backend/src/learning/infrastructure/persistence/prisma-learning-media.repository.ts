@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
-import { ConflictException } from '@common/exceptions/domain.exception';
+import { ConflictException, UnauthorizedException } from '@common/exceptions/domain.exception';
 import type {
   CreateUploadingLearningMediaInput,
   LearningMediaRepositoryPort,
@@ -12,6 +12,14 @@ import {
   isLearningMediaMimeType,
 } from '../../domain/topics/learning-media.types';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import {
+  LEARNING_OPERATION_PRINCIPAL_KIND,
+  type LearningOperationTicketClaims,
+} from '../../application/ports/learning-operation-ticket.port';
+import type { LearningTopicMediaRepositoryPort } from '../../application/ports/learning-topic-media.repository.port';
+import { canOpenLearningTopic } from '../../domain/policies/learning-topic-opening.policy';
+import { parseLearningTopicOpeningReceiptOutcome } from './mappers/learning-receipt.persistence-mapper';
+import { readLearningAuthoringReceipt } from './learning-authoring-receipt';
 
 const UNAVAILABLE_TOPIC = {
   OR: [{ deletedAt: { not: null } }, { restrictions: { some: { liftedAt: null } } }],
@@ -59,8 +67,60 @@ function ownedEditableUses(actorUserId: string): Prisma.LearningMediaUseWhereInp
   ];
 }
 
+const READABLE_ASSET_SELECT = {
+  id: true,
+  storageKey: true,
+  mimeType: true,
+  byteSize: true,
+  width: true,
+  height: true,
+} satisfies Prisma.LearningAssetSelect;
+
+type ReadableAssetRow = Prisma.LearningAssetGetPayload<{ select: typeof READABLE_ASSET_SELECT }>;
+
+function toReadableAsset(asset: ReadableAssetRow): LearningMediaAsset | null {
+  if (!isLearningMediaMimeType(asset.mimeType)) return null;
+  return {
+    id: asset.id,
+    storageKey: asset.storageKey,
+    mimeType: asset.mimeType,
+    byteSize: Number(asset.byteSize),
+    width: asset.width,
+    height: asset.height,
+  };
+}
+
+function ticketUserId(claims: LearningOperationTicketClaims): string | undefined {
+  return claims.principalKind === LEARNING_OPERATION_PRINCIPAL_KIND.USER
+    ? claims.principalId
+    : undefined;
+}
+
+// Media is served only from the topic version the ticket's opening receipt pinned.
+async function readOpenedTopicVersionId(
+  tx: Prisma.TransactionClient,
+  topicId: string,
+  claims: LearningOperationTicketClaims,
+): Promise<string> {
+  const receipt = await readLearningAuthoringReceipt(tx, claims);
+  if (receipt === null) {
+    throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
+  }
+  const { topicVersionId } = parseLearningTopicOpeningReceiptOutcome(receipt);
+  const version = await tx.learningTopicVersion.findFirst({
+    where: { id: topicVersionId, topicId },
+    select: { id: true },
+  });
+  if (version === null) {
+    throw new UnauthorizedException(LEARNING_ERRORS.INVALID_STORED_LEARNING_RECEIPT);
+  }
+  return version.id;
+}
+
 @Injectable()
-export class PrismaLearningMediaRepository implements LearningMediaRepositoryPort {
+export class PrismaLearningMediaRepository
+  implements LearningMediaRepositoryPort, LearningTopicMediaRepositoryPort
+{
   constructor(private readonly prisma: PrismaService) {}
 
   async createUploading(input: CreateUploadingLearningMediaInput): Promise<void> {
@@ -101,29 +161,51 @@ export class PrismaLearningMediaRepository implements LearningMediaRepositoryPor
         state: LEARNING_MEDIA_STATE.READY,
         deletionClaimedAt: null,
       },
-      select: {
-        id: true,
-        uploaderUserId: true,
-        storageKey: true,
-        mimeType: true,
-        byteSize: true,
-        width: true,
-        height: true,
-      },
+      select: { ...READABLE_ASSET_SELECT, uploaderUserId: true },
     });
     if (asset === null) return null;
     if (!(await this.canRead(asset.uploaderUserId, input))) return null;
 
-    if (!isLearningMediaMimeType(asset.mimeType)) return null;
+    return toReadableAsset(asset);
+  }
+  async findReadableInOpenedTopic(input: {
+    readonly topicId: string;
+    readonly assetId: string;
+    readonly claims: LearningOperationTicketClaims;
+  }): Promise<LearningMediaAsset | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT "id"
+        FROM "learning_topics"
+        WHERE "id" = ${input.topicId}
+        FOR SHARE
+      `;
+      const topic = await tx.learningTopic.findUnique({
+        where: { id: input.topicId },
+        select: {
+          ownerUserId: true,
+          visibility: true,
+          deletedAt: true,
+          publishedAt: true,
+          currentVersionId: true,
+          restrictions: { where: { liftedAt: null }, select: { caseId: true }, take: 1 },
+        },
+      });
+      if (topic === null || topic.restrictions.length > 0) return null;
+      if (!canOpenLearningTopic(topic, ticketUserId(input.claims))) return null;
 
-    return {
-      id: asset.id,
-      storageKey: asset.storageKey,
-      mimeType: asset.mimeType,
-      byteSize: Number(asset.byteSize),
-      width: asset.width,
-      height: asset.height,
-    };
+      const topicVersionId = await readOpenedTopicVersionId(tx, input.topicId, input.claims);
+      const asset = await tx.learningAsset.findFirst({
+        where: {
+          id: input.assetId,
+          state: LEARNING_MEDIA_STATE.READY,
+          deletionClaimedAt: null,
+          uses: { some: { topicVersionId } },
+        },
+        select: READABLE_ASSET_SELECT,
+      });
+      return asset === null ? null : toReadableAsset(asset);
+    });
   }
 
   private async canRead(

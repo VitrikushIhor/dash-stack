@@ -9,7 +9,7 @@ import {
   NotFoundException,
   Param,
   Post,
-  StreamableFile,
+  type StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -25,14 +25,9 @@ import { LEARNING_MEDIA_LIMITS } from '../../domain/topics/learning-media.types'
 import { GetLearningMediaUseCase } from '../../application/use-cases/get-learning-media.use-case';
 import { UploadLearningMediaUseCase } from '../../application/use-cases/upload-learning-media.use-case';
 import { LearningMediaUploadInterceptor } from './learning-media-upload.interceptor';
+import { PRIVATE_MEDIA_HEADERS, inlineLearningMedia } from './learning-media-response';
 
 const mediaIdSchema = z.string().uuid();
-
-const PRIVATE_MEDIA_HEADERS = {
-  CACHE_CONTROL: 'private, no-store, max-age=0',
-  CONTENT_TYPE_OPTIONS: 'nosniff',
-  RESOURCE_POLICY: 'same-origin',
-} as const;
 
 type LearningMediaUploadResponse = {
   readonly id: string;
@@ -95,10 +90,6 @@ export class LearningMediaController {
       assetId: parsedId.data,
       actorUserId: user.id,
     });
-    return new StreamableFile(media.bytes, {
-      type: media.mimeType,
-      disposition: 'inline',
-      length: media.bytes.length,
-    });
+    return inlineLearningMedia(media);
   }
 }

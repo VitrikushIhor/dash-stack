@@ -38,6 +38,14 @@ type ResourceOpening = {
   readonly payload: Record<string, string>;
 };
 
+function topicOpening(topicId: string): ResourceOpening {
+  return {
+    operationName: LEARNING_OPERATION_NAME.OPEN_TOPIC,
+    resourceId: topicId,
+    payload: { topicId },
+  };
+}
+
 // An exercise opening is bound to the test and to the topic it is opened from.
 function topicExerciseOpening(topicId: string, testId: string): ResourceOpening {
   return {
@@ -94,15 +102,7 @@ export class LearningOperationTicketService
     actorUserId?: string,
     now = Date.now(),
   ): IssuedLearningOperationTicket {
-    return this.issueResourceOpeningTicket(
-      {
-        operationName: LEARNING_OPERATION_NAME.OPEN_TOPIC,
-        resourceId: topicId,
-        payload: { topicId },
-      },
-      actorUserId,
-      now,
-    );
+    return this.issueResourceOpeningTicket(topicOpening(topicId), actorUserId, now);
   }
 
   verifyOpeningTicket(
@@ -121,6 +121,26 @@ export class LearningOperationTicketService
     );
   }
 
+  // Media reads carry no session, so the ticket alone proves the opening for either principal.
+  verifyTopicOpeningCapability(
+    ticket: string,
+    topicId: string,
+    now = Date.now(),
+    options: LearningOperationTicketVerificationOptions = {},
+  ): LearningOperationTicketClaims {
+    const opening = topicOpening(topicId);
+    return this.verify(
+      ticket,
+      {
+        operationName: opening.operationName,
+        resourceId: opening.resourceId,
+        payloadHash: openingPayloadHash(opening),
+      },
+      now,
+      options,
+    );
+  }
+
   verifyTopicOpeningTicket(
     ticket: string,
     topicId: string,
@@ -130,11 +150,7 @@ export class LearningOperationTicketService
   ): LearningOperationTicketClaims {
     return this.verifyResourceOpeningTicket(
       ticket,
-      {
-        operationName: LEARNING_OPERATION_NAME.OPEN_TOPIC,
-        resourceId: topicId,
-        payload: { topicId },
-      },
+      topicOpening(topicId),
       actorUserId,
       now,
       options,
