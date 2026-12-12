@@ -7,8 +7,16 @@ import type {
   LearningMediaCleanupRepositoryPort,
 } from '../../application/ports/learning-media-cleanup.repository.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { MS_PER_HOUR } from '../../domain/time-units';
+import {
+  LEARNING_MEDIA_LIMITS,
+  LEARNING_MEDIA_STATE,
+} from '../../domain/topics/learning-media.types';
 
-export const LEARNING_MEDIA_CLEANUP_CLAIM_LEASE_MS = 60 * 60 * 1000;
+const CLAIM_LEASE_MS = LEARNING_MEDIA_LIMITS.CLEANUP_CLAIM_LEASE_HOURS * MS_PER_HOUR;
+// At most this share of a batch retries stale DELETING claims, so fresh work keeps moving.
+const STALE_CLAIM_BATCH_DIVISOR = 5;
+const { UPLOADING, READY, DELETING } = LEARNING_MEDIA_STATE;
 
 @Injectable()
 export class PrismaLearningMediaCleanupRepository implements LearningMediaCleanupRepositoryPort {
@@ -19,15 +27,15 @@ export class PrismaLearningMediaCleanupRepository implements LearningMediaCleanu
     claimedAt: Date,
     limit: number,
   ): Promise<readonly ClaimedLearningMediaForDeletion[]> {
-    const staleClaimBefore = new Date(claimedAt.getTime() - LEARNING_MEDIA_CLEANUP_CLAIM_LEASE_MS);
-    const retryLimit = Math.min(limit, Math.max(1, Math.floor(limit / 5)));
+    const staleClaimBefore = new Date(claimedAt.getTime() - CLAIM_LEASE_MS);
+    const retryLimit = Math.min(limit, Math.max(1, Math.floor(limit / STALE_CLAIM_BATCH_DIVISOR)));
     return this.prisma.$transaction(
       async (tx) => {
         const candidates = await tx.$queryRaw<Array<{ readonly id: string }>>`
         WITH fresh_candidates AS (
           SELECT asset."id", asset."lease_expires_at"
           FROM "learning_media_assets" AS asset
-          WHERE asset."state" IN ('UPLOADING', 'READY')
+          WHERE asset."state" IN (${UPLOADING}, ${READY})
             AND asset."lease_expires_at" <= ${expiredBefore}
             AND asset."deletion_claimed_at" IS NULL
           AND NOT EXISTS (
@@ -40,7 +48,7 @@ export class PrismaLearningMediaCleanupRepository implements LearningMediaCleanu
         ), retry_candidates AS (
           SELECT asset."id"
           FROM "learning_media_assets" AS asset
-          WHERE asset."state" = 'DELETING'
+          WHERE asset."state" = ${DELETING}
             AND asset."deletion_claimed_at" <= ${staleClaimBefore}
             AND NOT EXISTS (
               SELECT 1 FROM "learning_media_uses" AS media_use
@@ -70,13 +78,13 @@ export class PrismaLearningMediaCleanupRepository implements LearningMediaCleanu
 
         return tx.$queryRaw<ClaimedLearningMediaForDeletion[]>`
         UPDATE "learning_media_assets" AS asset
-        SET "state" = 'DELETING',
+        SET "state" = ${DELETING},
             "deletion_claimed_at" = ${claimedAt}
         WHERE asset."id" IN (${Prisma.join(candidates.map(({ id }) => id))})
           AND (
-            (asset."state" IN ('UPLOADING', 'READY') AND asset."lease_expires_at" <= ${expiredBefore}
+            (asset."state" IN (${UPLOADING}, ${READY}) AND asset."lease_expires_at" <= ${expiredBefore}
               AND asset."deletion_claimed_at" IS NULL)
-            OR (asset."state" = 'DELETING' AND asset."deletion_claimed_at" <= ${staleClaimBefore})
+            OR (asset."state" = ${DELETING} AND asset."deletion_claimed_at" <= ${staleClaimBefore})
           )
           AND NOT EXISTS (
             SELECT 1 FROM "learning_media_uses" AS media_use
@@ -93,7 +101,7 @@ export class PrismaLearningMediaCleanupRepository implements LearningMediaCleanu
     const deleted = await this.prisma.learningAsset.deleteMany({
       where: {
         id: assetId,
-        state: 'DELETING',
+        state: DELETING,
         deletionClaimedAt: claimedAt,
         uses: { none: {} },
       },
