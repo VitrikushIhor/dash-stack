@@ -1,6 +1,5 @@
 import type { LearningEnglishLevel } from '../../domain/enums/learning-english-level';
-
-export type LearningTopicVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED';
+import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 
 export type LearningOwnedTopicLibrarySearch = {
   readonly actorUserId: string;
@@ -13,7 +12,7 @@ export type LearningOwnedTopicLibraryItem = {
   readonly title: string;
   readonly description: string;
   readonly englishLevel: LearningEnglishLevel | null;
-  readonly visibility: LearningTopicVisibility;
+  readonly visibility: LearningTestVisibility;
   readonly publishedAt: Date | null;
   readonly updatedAt: Date;
   readonly pageOpenCount: number;

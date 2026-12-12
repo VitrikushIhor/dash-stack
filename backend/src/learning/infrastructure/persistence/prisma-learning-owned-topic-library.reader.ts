@@ -9,6 +9,8 @@ import type {
 } from '../../application/ports/learning-owned-topic-library.reader.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_TOPIC_LIBRARY_LIMITS } from '../../domain/topics/learning-topic-library';
 
 const libraryRowSchema = z
   .object({
@@ -26,7 +28,24 @@ const libraryRowSchema = z
 
 const libraryRowsSchema = z.array(libraryRowSchema);
 const englishLevelSchema = z.enum(LEARNING_ENGLISH_LEVELS).nullable();
-const visibilitySchema = z.enum(['PRIVATE', 'PUBLIC', 'UNLISTED']);
+const visibilitySchema = z.enum(LEARNING_TEST_VISIBILITY);
+
+type LibraryRow = z.infer<typeof libraryRowSchema>;
+
+type LibraryPageRow = LibraryRow & {
+  readonly topic_id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly updated_at: Date;
+  readonly page_open_count: bigint;
+};
+
+// The totals row joins an empty page as nulls, so only complete rows are topics.
+function isLibraryRow(row: LibraryRow): row is LibraryPageRow {
+  return [row.topic_id, row.title, row.description, row.updated_at, row.page_open_count].every(
+    (value) => value !== null,
+  );
+}
 
 function toSafeCount(value: bigint): number {
   if (value < 0n || value > BigInt(Number.MAX_SAFE_INTEGER)) {
@@ -42,7 +61,7 @@ export class PrismaLearningOwnedTopicLibraryReader implements LearningOwnedTopic
   async searchOwnedTopics(
     input: LearningOwnedTopicLibrarySearch,
   ): Promise<LearningOwnedTopicLibraryPage> {
-    const offset = (input.page - 1) * input.pageSize;
+    const offset = (input.page - LEARNING_TOPIC_LIBRARY_LIMITS.FIRST_PAGE) * input.pageSize;
     const rawRows: unknown = await this.prisma.$queryRaw`
       WITH eligible_topics AS MATERIALIZED (
         SELECT
@@ -104,38 +123,22 @@ export class PrismaLearningOwnedTopicLibraryReader implements LearningOwnedTopic
     }
 
     const totalCount = toSafeCount(parsed.data[0]?.total_count ?? 0n);
-    const items = parsed.data.flatMap((row) => {
-      if (
-        row.topic_id === null ||
-        row.title === null ||
-        row.description === null ||
-        row.updated_at === null ||
-        row.page_open_count === null
-      ) {
-        return [];
-      }
+    const items = parsed.data.filter(isLibraryRow).map((row) => {
       const englishLevel = englishLevelSchema.safeParse(row.english_level);
       const visibility = visibilitySchema.safeParse(row.visibility);
-      if (
-        !englishLevel.success ||
-        !visibility.success ||
-        row.page_open_count < 0n ||
-        row.page_open_count > BigInt(Number.MAX_SAFE_INTEGER)
-      ) {
+      if (!englishLevel.success || !visibility.success) {
         throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_TOPIC_LIBRARY_ENTRY);
       }
-      return [
-        {
-          topicId: row.topic_id,
-          title: row.title,
-          description: row.description,
-          englishLevel: englishLevel.data,
-          visibility: visibility.data,
-          publishedAt: row.published_at,
-          updatedAt: row.updated_at,
-          pageOpenCount: Number(row.page_open_count),
-        },
-      ];
+      return {
+        topicId: row.topic_id,
+        title: row.title,
+        description: row.description,
+        englishLevel: englishLevel.data,
+        visibility: visibility.data,
+        publishedAt: row.published_at,
+        updatedAt: row.updated_at,
+        pageOpenCount: toSafeCount(row.page_open_count),
+      };
     });
 
     return { items, totalCount, page: input.page, pageSize: input.pageSize };

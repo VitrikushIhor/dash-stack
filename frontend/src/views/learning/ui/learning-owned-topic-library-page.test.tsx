@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { useLearningOwnedTopics } from '../api/queries/use-learning-owned-topics'
+import { useLearningOwnedTopicLibrary } from '../api/queries/use-learning-owned-topic-library'
 import { LearningOwnedTopicLibraryPage } from './learning-owned-topic-library-page'
 
 const state = vi.hoisted(() => ({
@@ -49,15 +49,15 @@ vi.mock('@/entities/user', () => ({
   })),
 }))
 
-vi.mock('../model/use-learning-owned-topic-library-search-params', () => ({
-  useLearningOwnedTopicLibrarySearchParams: () => [
+vi.mock('../model/use-learning-owned-library-search-params', () => ({
+  useLearningOwnedLibrarySearchParams: () => [
     { page: state.page },
     state.setPage,
   ],
 }))
 
-vi.mock('../api/queries/use-learning-owned-topics', () => ({
-  useLearningOwnedTopics: vi.fn(() => state.query),
+vi.mock('../api/queries/use-learning-owned-topic-library', () => ({
+  useLearningOwnedTopicLibrary: vi.fn(() => state.query),
 }))
 
 describe('LearningOwnedTopicLibraryPage', () => {
@@ -94,7 +94,7 @@ describe('LearningOwnedTopicLibraryPage', () => {
       refetch: vi.fn(),
     }
     vi.mocked(useCurrentUserState).mockClear()
-    vi.mocked(useLearningOwnedTopics).mockClear()
+    vi.mocked(useLearningOwnedTopicLibrary).mockClear()
   })
 
   it('should_require_sign_in_before_loading_the_topic_library', () => {
@@ -109,7 +109,7 @@ describe('LearningOwnedTopicLibraryPage', () => {
       'href',
       '/sign-in'
     )
-    expect(useLearningOwnedTopics).not.toHaveBeenCalled()
+    expect(useLearningOwnedTopicLibrary).not.toHaveBeenCalled()
   })
 
   it('should_render_owned_topic_metadata_and_editor_links', () => {
@@ -126,7 +126,7 @@ describe('LearningOwnedTopicLibraryPage', () => {
       'href',
       '/learning/topics/topic-1/edit'
     )
-    expect(useLearningOwnedTopics).toHaveBeenCalledWith('learner-1', 1)
+    expect(useLearningOwnedTopicLibrary).toHaveBeenCalledWith('learner-1', 1)
   })
 
   it('should_offer_the_last_page_when_a_stale_url_points_past_the_library', async () => {
@@ -183,5 +183,15 @@ describe('LearningOwnedTopicLibraryPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it('should_offer_topic_creation_when_the_library_is_empty', () => {
+    state.query.data = { items: [], totalCount: 0, page: 1, pageSize: 20 }
+    render(<LearningOwnedTopicLibraryPage />)
+
+    expect(screen.getByText('No topics yet')).toBeVisible()
+    expect(
+      screen.getAllByRole('link', { name: 'Create a topic' })
+    ).not.toHaveLength(0)
   })
 })

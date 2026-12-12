@@ -2,8 +2,6 @@
 
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
-import { getFileUrl } from '@/shared/api'
-import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/core/avatar'
 import { Button } from '@/shared/ui/core/button'
 import { ErrorFallback } from '@/shared/ui/error-state'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
@@ -11,14 +9,17 @@ import { useLearningConfirmation } from '../model/use-learning-confirmation'
 import { useLearningPlayer } from '../model/use-learning-player'
 import { LearningConfirmationDialog } from './learning-confirmation-dialog'
 import { LearningPlayerContent } from './learning-player-content'
+import { LearningSourceAttribution } from './learning-source-attribution'
 import { LearningTestResult } from './learning-test-result'
 import { LearningPlayerSkeleton } from './skeletons/learning-player-skeleton'
 
 export function LearningPlayerSession({
   testId,
+  topicId,
   session,
 }: {
   testId: string
+  topicId?: string
   session: ReturnType<typeof useCurrentUserState>
 }) {
   const confirmation = useLearningConfirmation()
@@ -44,13 +45,10 @@ export function LearningPlayerSession({
     submit,
     retryOpening,
     chooseAnswer,
-    toggleAnswer,
     startAgain,
     clearAnswers,
     viewLatest,
-  } = useLearningPlayer(testId, session, confirmation.request)
-  const sourceAttribution = opened?.sourceAttribution
-  const avatarUrl = getFileUrl(sourceAttribution?.avatarKey)
+  } = useLearningPlayer(testId, topicId, session, confirmation.request)
   if (isOpening) return <LearningPlayerSkeleton />
   if (openingError && !opened)
     return (
@@ -75,6 +73,13 @@ export function LearningPlayerSession({
     return (
       <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
         <LearningConfirmationDialog confirmation={confirmation} />
+        {topicId && (
+          <Button variant='link' asChild>
+            <Link href={`/learning/topics/${encodeURIComponent(topicId)}`}>
+              Back to topic
+            </Link>
+          </Button>
+        )}
         <h1 className='text-3xl font-semibold'>{result.content.title}</h1>
         <LearningTestResult result={result} />
         <Button onClick={startAgain}>Take the test again</Button>
@@ -89,6 +94,13 @@ export function LearningPlayerSession({
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
       <LearningConfirmationDialog confirmation={confirmation} />
+      {topicId && (
+        <Button variant='link' asChild>
+          <Link href={`/learning/topics/${encodeURIComponent(topicId)}`}>
+            Back to topic
+          </Link>
+        </Button>
+      )}
       <header>
         <p className='text-muted-foreground text-sm'>Learning test</p>
         <h1 className='mt-1 text-3xl font-semibold'>
@@ -101,21 +113,8 @@ export function LearningPlayerSession({
             {opened.content.description}
           </p>
         )}
-        {!accessDenied && sourceAttribution && (
-          <div className='text-muted-foreground mt-4 flex items-center gap-2 text-sm'>
-            <Avatar className='size-7' aria-hidden='true'>
-              {avatarUrl ? <AvatarImage src={avatarUrl} alt='' /> : null}
-              <AvatarFallback>
-                {sourceAttribution.displayName.slice(0, 1).toUpperCase() || 'L'}
-              </AvatarFallback>
-            </Avatar>
-            <span>
-              Created by{' '}
-              <span className='text-foreground font-medium'>
-                {sourceAttribution.displayName}
-              </span>
-            </span>
-          </div>
+        {!accessDenied && opened && (
+          <LearningSourceAttribution attribution={opened.sourceAttribution} />
         )}
       </header>
       {openingError && (
@@ -142,11 +141,8 @@ export function LearningPlayerSession({
               content={opened.content}
               answers={answers}
               disabled={locked}
-              onChoose={(questionId, optionId) =>
-                chooseAnswer(questionId, optionId)
-              }
-              onToggle={(questionId, optionId) =>
-                toggleAnswer(questionId, optionId)
+              onAnswer={(questionId, answer) =>
+                chooseAnswer(questionId, answer)
               }
             />
           )}

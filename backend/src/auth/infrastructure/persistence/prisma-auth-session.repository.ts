@@ -8,6 +8,7 @@ import {
   AuthSessionRepositoryPort,
   CreateAuthSessionData,
 } from '../../application/ports/outgoing/auth-session.repository.port';
+import { lockActiveUser } from '../../../common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaAuthSessionRepository implements AuthSessionRepositoryPort {
@@ -28,15 +29,7 @@ export class PrismaAuthSessionRepository implements AuthSessionRepositoryPort {
 
   create(data: CreateAuthSessionData): Promise<AuthSessionModel> {
     return this.prisma.$transaction(async (transaction) => {
-      const users = await transaction.$queryRaw<
-        Array<{ readonly id: string; readonly deletedAt: Date | null }>
-      >`
-        SELECT "id", "deleted_at" AS "deletedAt"
-        FROM "User"
-        WHERE "id" = ${data.userId}
-        FOR UPDATE
-      `;
-      if (users[0] === undefined || users[0].deletedAt !== null) {
+      if (!(await lockActiveUser(transaction, data.userId))) {
         throw new UnauthorizedException(AUTH_ERRORS.INVALID_REFRESH_TOKEN);
       }
       return transaction.authSession.create({ data });

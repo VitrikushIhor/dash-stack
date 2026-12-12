@@ -11,7 +11,7 @@ describe('learningOwnedTopicLibraryApi', () => {
         new Response(
           JSON.stringify({
             data: {
-              learningOwnedTopics: {
+              learningOwnedTopicLibrary: {
                 items: [
                   {
                     topicId: 'topic-1',

@@ -6,6 +6,7 @@ import {
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/delete-learning-topic.command';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import { PrismaLearningTopicDeletionRepository } from '../../infrastructure/persistence/prisma-learning-topic-deletion.repository';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Learning topic deletion');
@@ -67,6 +68,7 @@ describe('Learning topic deletion PostgreSQL', () => {
           id: childTestId,
           ownerUserId: independentOwnerId,
           lineageId: childLineageId,
+          visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
         },
       ],
     });

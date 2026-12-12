@@ -1,5 +1,5 @@
-query LearningOwnedTopics($page: Int!, $pageSize: Int!) {
-  learningOwnedTopics(page: $page, pageSize: $pageSize) {
+query LearningOwnedTopicLibrary($page: Int!, $pageSize: Int!) {
+  learningOwnedTopicLibrary(page: $page, pageSize: $pageSize) {
     items {
       topicId
       title

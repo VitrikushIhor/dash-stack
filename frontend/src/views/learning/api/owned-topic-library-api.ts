@@ -1,39 +1,36 @@
 import { z } from 'zod'
-import type { LearningOwnedTopicLibraryFilters } from '../model/learning-owned-topic-library-search-params'
-import { LearningOwnedTopicsDocument } from './generated/graphql'
+import { CATALOG_PAGING } from '../model/learning-catalog-search-params'
+import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
+import type { LearningOwnedLibraryFilters } from '../model/learning-owned-library-search-params'
+import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
+import { LearningOwnedTopicLibraryDocument } from './generated/graphql'
 import { executeLearningOperation } from './graphql-client'
+import { learningCatalogPageSchema } from './learning-catalog-schema'
 
-const pageSchema = z.object({
-  items: z.array(
-    z.object({
-      topicId: z.string().min(1),
-      title: z.string(),
-      description: z.string(),
-      englishLevel: z.string().nullable(),
-      visibility: z.enum(['PRIVATE', 'UNLISTED', 'PUBLIC']),
-      publishedAt: z.string().datetime().nullable(),
-      updatedAt: z.string().datetime(),
-      pageOpenCount: z
-        .number()
-        .int()
-        .nonnegative()
-        .max(Number.MAX_SAFE_INTEGER),
-    })
-  ),
-  totalCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-  page: z.number().int().positive(),
-  pageSize: z.number().int().positive().max(50),
+const learningOwnedTopicLibraryPageSchema = learningCatalogPageSchema(
+  z.object({
+    topicId: z.string().min(1),
+    title: z.string(),
+    description: z.string(),
+    englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
+    visibility: z.enum(LEARNING_TEST_VISIBILITY),
+    publishedAt: z.string().datetime().nullable(),
+    updatedAt: z.string().datetime(),
+    pageOpenCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  })
+)
+
+const learningOwnedTopicLibraryResponseSchema = z.object({
+  learningOwnedTopicLibrary: learningOwnedTopicLibraryPageSchema,
 })
 
-const responseSchema = z.object({ learningOwnedTopics: pageSchema })
-
 export const learningOwnedTopicLibraryApi = {
-  search: async (filters: LearningOwnedTopicLibraryFilters) => {
+  search: async (filters: LearningOwnedLibraryFilters) => {
     const result = await executeLearningOperation(
-      LearningOwnedTopicsDocument,
-      { page: filters.page, pageSize: 20 },
-      responseSchema
+      LearningOwnedTopicLibraryDocument,
+      { page: filters.page, pageSize: CATALOG_PAGING.PAGE_SIZE },
+      learningOwnedTopicLibraryResponseSchema
     )
-    return result.learningOwnedTopics
+    return result.learningOwnedTopicLibrary
   },
 }
