@@ -193,6 +193,7 @@ describe('PrismaInvitationRepository', () => {
     it('creates membership and marks invitation accepted when no existing membership', async () => {
       const membership = { id: 'mem-1', userId: 'user-1', orgId: 'org-1' };
       const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([{ id: 'locked-user' }]),
         membership: {
           findUnique: jest.fn().mockResolvedValue(null),
           create: jest.fn().mockResolvedValue(membership),
@@ -239,6 +240,7 @@ describe('PrismaInvitationRepository', () => {
     it('returns existing membership without creating new one', async () => {
       const existing = { id: 'mem-existing', userId: 'user-1', orgId: 'org-1' };
       const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([{ id: 'locked-user' }]),
         membership: {
           findUnique: jest.fn().mockResolvedValue(existing),
           create: jest.fn(),
@@ -266,6 +268,7 @@ describe('PrismaInvitationRepository', () => {
 
     it('should_not_create_membership_when_invitation_was_consumed_or_revoked', async () => {
       const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([{ id: 'locked-user' }]),
         membership: { findUnique: jest.fn(), create: jest.fn() },
         invitation: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       };

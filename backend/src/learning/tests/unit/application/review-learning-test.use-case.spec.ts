@@ -1,11 +1,9 @@
-import {
-  ReviewLearningTestUseCase,
-  type ReviewLearningTestInput,
-} from '../../../application/use-cases/review-learning-test.use-case';
+import type { ReviewLearningTestCommand } from '../../../application/commands/review-learning-test.command';
+import { ReviewLearningTestUseCase } from '../../../application/use-cases/review-learning-test.use-case';
 import type { LearningTestModerationReaderPort } from '../../../application/ports/learning-test-moderation-reader.port';
 
 describe('ReviewLearningTestUseCase', () => {
-  const input: ReviewLearningTestInput = {
+  const input: ReviewLearningTestCommand = {
     actorUserId: 'moderator-1',
     testId: 'test-1',
     reason: null,

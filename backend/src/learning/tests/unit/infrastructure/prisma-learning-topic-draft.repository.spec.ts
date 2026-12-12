@@ -1,15 +1,18 @@
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
-import { BadRequestException } from '../../../../common/exceptions/domain.exception';
+import {
+  BadRequestException,
+  NotFoundException,
+} from '../../../../common/exceptions/domain.exception';
 import { PrismaLearningTopicDraftRepository } from '../../../infrastructure/persistence/prisma-learning-topic-draft.repository';
 
 describe('PrismaLearningTopicDraftRepository exercise ordering', () => {
-  function setup(currentExerciseIds: readonly string[]) {
+  function setup(currentExerciseIds: readonly string[], activeUser = true) {
     const exerciseUpdateMany = jest.fn().mockResolvedValue({ count: currentExerciseIds.length });
     const exerciseUpdate = jest.fn().mockResolvedValue({});
     const draftUpdate = jest.fn().mockResolvedValue({ revision: 5 });
     const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: jest.fn().mockResolvedValue(activeUser ? [{ id: 'owner-1' }] : []),
       learningTopic: {
         findUnique: jest.fn().mockResolvedValue({ ownerUserId: 'owner-1', deletedAt: null }),
         update: jest.fn().mockResolvedValue({}),
@@ -41,6 +44,7 @@ describe('PrismaLearningTopicDraftRepository exercise ordering', () => {
       exerciseUpdateMany,
       exerciseUpdate,
       draftUpdate,
+      queryRaw: tx.$queryRaw,
     };
   }
 
@@ -93,5 +97,13 @@ describe('PrismaLearningTopicDraftRepository exercise ordering', () => {
     expect(exerciseUpdateMany).not.toHaveBeenCalled();
     expect(exerciseUpdate).not.toHaveBeenCalled();
     expect(draftUpdate).not.toHaveBeenCalled();
+  });
+
+  it('should_reject_a_deleted_account_before_locking_its_topic', async () => {
+    const { repository, exerciseUpdateMany, queryRaw } = setup(['test-a', 'test-b'], false);
+
+    await expect(repository.saveOwnedDraft(input)).rejects.toBeInstanceOf(NotFoundException);
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(exerciseUpdateMany).not.toHaveBeenCalled();
   });
 });

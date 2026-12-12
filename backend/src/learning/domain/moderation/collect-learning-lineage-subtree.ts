@@ -1,7 +1,7 @@
-export interface LearningLineageParentLink {
+export type LearningLineageParentLink = {
   readonly id: string;
   readonly parentId: string | null;
-}
+};
 
 export function collectLearningLineageSubtree(
   lineages: readonly LearningLineageParentLink[],
@@ -25,5 +25,10 @@ export function collectLearningLineageSubtree(
     subtree.add(lineageId);
     pending.push(...(childrenByParent.get(lineageId) ?? []));
   }
-  return [...subtree].sort();
+  return [...subtree].sort(compareByCodeUnit);
+}
+
+function compareByCodeUnit(left: string, right: string): number {
+  if (left < right) return -1;
+  return left > right ? 1 : 0;
 }

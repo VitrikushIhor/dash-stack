@@ -4,6 +4,7 @@ import {
   ForbiddenException,
 } from '../../../../common/exceptions/domain.exception';
 import { PrismaLearningTestModerationReader } from '../../../infrastructure/persistence/prisma-learning-test-moderation.reader';
+import { persistedContent } from '../../fixtures/persisted-single-choice-test';
 
 interface TransactionDouble {
   $executeRaw: jest.Mock<Promise<number>, []>;
@@ -35,42 +36,22 @@ interface TransactionDouble {
   platformAuditEvent: { create: jest.Mock<Promise<unknown>, [unknown]> };
 }
 
-const document = (text: string) => ({
-  schemaVersion: 1,
-  type: 'doc',
-  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-});
+type StoredTest = NonNullable<Awaited<ReturnType<TransactionDouble['learningTest']['findUnique']>>>;
 
-const publishedVersion = {
-  id: 'version-1',
-  versionNumber: 1,
-  schemaVersion: 1,
-  title: 'Published test',
-  description: 'Reviewable content',
-  groups: [
-    {
-      groupKey: 'group-1',
-      title: 'Group',
-      instruction: document('Choose one'),
-      material: document(''),
-      questions: [
-        {
-          questionKey: 'question-1',
-          kind: 'SINGLE_CHOICE',
-          prompt: document('Which option?'),
-          configuration: {
-            options: [
-              { optionId: 'a', label: document('A') },
-              { optionId: 'b', label: document('B') },
-            ],
-          },
-          solution: { correctOptionId: 'a' },
-          explanation: document('A is correct'),
-        },
-      ],
-    },
-  ],
-};
+const DELETED_AT = new Date('2026-12-01T00:00:00.000Z');
+const publishedVersion = { id: 'version-1', versionNumber: 1, ...persistedContent };
+
+function storedTest(overrides: Partial<StoredTest> = {}): StoredTest {
+  return {
+    visibility: 'PUBLIC',
+    currentVersionId: 'version-1',
+    deletedAt: null,
+    lineageId: 'lineage-1',
+    topicId: null,
+    ownerUserId: 'owner-1',
+    ...overrides,
+  };
+}
 
 describe('PrismaLearningTestModerationReader', () => {
   let transaction: TransactionDouble;
@@ -82,14 +63,7 @@ describe('PrismaLearningTestModerationReader', () => {
       $executeRaw: jest.fn().mockResolvedValue(1),
       platformRoleAssignment: { findUnique: jest.fn().mockResolvedValue({ role: 'MODERATOR' }) },
       learningTest: {
-        findUnique: jest.fn().mockResolvedValue({
-          visibility: 'PUBLIC',
-          currentVersionId: 'version-1',
-          deletedAt: null,
-          lineageId: 'lineage-1',
-          topicId: null,
-          ownerUserId: 'owner-1',
-        }),
+        findUnique: jest.fn().mockResolvedValue(storedTest()),
       },
       learningTestVersion: { findFirst: jest.fn().mockResolvedValue(publishedVersion) },
       learningTestRestriction: { findFirst: jest.fn().mockResolvedValue({ caseId: 'case-1' }) },
@@ -107,6 +81,15 @@ describe('PrismaLearningTestModerationReader', () => {
     reader = new PrismaLearningTestModerationReader(prisma);
   });
 
+  function review(actorUserId = 'moderator-1') {
+    return reader.reviewPublishedTest({
+      actorUserId,
+      testId: 'test-1',
+      reason: null,
+      requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
+    });
+  }
+
   it('should_audit_a_published_public_test_review_and_include_its_blocked_state', async () => {
     const input = {
       actorUserId: 'moderator-1',
@@ -120,7 +103,7 @@ describe('PrismaLearningTestModerationReader', () => {
       versionNumber: 1,
       visibility: 'PUBLIC',
       isRestricted: true,
-      content: { title: 'Published test' },
+      content: { title: persistedContent.title },
     });
     expect(transactionOptions).toEqual({ isolationLevel: 'ReadCommitted' });
     expect(transaction.$executeRaw).toHaveBeenCalledTimes(1);
@@ -139,14 +122,7 @@ describe('PrismaLearningTestModerationReader', () => {
   });
 
   it('should_require_platform_admin_and_a_reason_for_private_published_content', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: 'PRIVATE',
-      currentVersionId: 'version-1',
-      deletedAt: null,
-      lineageId: 'lineage-1',
-      topicId: null,
-      ownerUserId: 'owner-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(storedTest({ visibility: 'PRIVATE' }));
     transaction.platformRoleAssignment.findUnique.mockResolvedValue({ role: 'SENIOR_MODERATOR' });
 
     await expect(
@@ -161,37 +137,16 @@ describe('PrismaLearningTestModerationReader', () => {
   });
 
   it('should_require_a_valid_reason_for_an_admin_private_review', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: 'PRIVATE',
-      currentVersionId: 'version-1',
-      deletedAt: null,
-      lineageId: 'lineage-1',
-      topicId: null,
-      ownerUserId: 'owner-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(storedTest({ visibility: 'PRIVATE' }));
     transaction.platformRoleAssignment.findUnique.mockResolvedValue({ role: 'PLATFORM_ADMIN' });
 
-    await expect(
-      reader.reviewPublishedTest({
-        actorUserId: 'admin-1',
-        testId: 'test-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(review('admin-1')).rejects.toBeInstanceOf(BadRequestException);
     expect(transaction.learningTestVersion.findFirst).not.toHaveBeenCalled();
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
 
   it('should_audit_private_content_only_after_an_admin_reason_is_validated', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: 'PRIVATE',
-      currentVersionId: 'version-1',
-      deletedAt: null,
-      lineageId: 'lineage-1',
-      topicId: null,
-      ownerUserId: 'owner-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(storedTest({ visibility: 'PRIVATE' }));
     transaction.platformRoleAssignment.findUnique.mockResolvedValue({ role: 'PLATFORM_ADMIN' });
 
     await expect(
@@ -201,7 +156,7 @@ describe('PrismaLearningTestModerationReader', () => {
         reason: 'Policy investigation',
         requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
       }),
-    ).resolves.toMatchObject({ visibility: 'PRIVATE', content: { title: 'Published test' } });
+    ).resolves.toMatchObject({ visibility: 'PRIVATE', content: { title: persistedContent.title } });
     expect(transaction.platformAuditEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         reason: 'Policy investigation',
@@ -211,167 +166,76 @@ describe('PrismaLearningTestModerationReader', () => {
   });
 
   it('should_hide_a_deleted_or_unpublished_test_without_audit', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: 'PUBLIC',
-      currentVersionId: null,
-      deletedAt: null,
-      lineageId: 'lineage-1',
-      topicId: null,
-      ownerUserId: 'owner-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(storedTest({ currentVersionId: null }));
 
-    await expect(
-      reader.reviewPublishedTest({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(review()).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(transaction.learningTestVersion.findFirst).not.toHaveBeenCalled();
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
 
   it('should_allow_review_of_deleted_published_content_while_a_case_is_open', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: 'PUBLIC',
-      currentVersionId: 'version-1',
-      deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-      lineageId: 'lineage-1',
-      topicId: null,
-      ownerUserId: 'owner-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(storedTest({ deletedAt: DELETED_AT }));
     transaction.learningTestRestriction.findFirst.mockResolvedValue(null);
     transaction.learningModerationCase.findFirst.mockResolvedValueOnce({
       id: 'case-1',
       openedByUserId: 'another-moderator',
     });
 
-    await expect(
-      reader.reviewPublishedTest({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ testId: 'test-1', content: { title: 'Published test' } });
+    await expect(review()).resolves.toMatchObject({
+      testId: 'test-1',
+      content: { title: persistedContent.title },
+    });
   });
 
   it('should_hide_deleted_published_content_without_an_open_case_or_active_restriction', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: 'PUBLIC',
-      currentVersionId: 'version-1',
-      deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-      lineageId: 'lineage-1',
-      topicId: null,
-      ownerUserId: 'owner-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(storedTest({ deletedAt: DELETED_AT }));
     transaction.learningTestRestriction.findFirst.mockResolvedValue(null);
 
-    await expect(
-      reader.reviewPublishedTest({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(review()).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(transaction.learningTestVersion.findFirst).not.toHaveBeenCalled();
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
 
   it('should_not_expose_topic_embedded_tests_through_the_standalone_review_route', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: null,
-      currentVersionId: 'version-1',
-      deletedAt: null,
-      lineageId: 'lineage-1',
-      topicId: 'topic-1',
-      ownerUserId: 'owner-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(
+      storedTest({ visibility: null, topicId: 'topic-1' }),
+    );
 
-    await expect(
-      reader.reviewPublishedTest({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(review()).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(transaction.learningTestVersion.findFirst).not.toHaveBeenCalled();
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
 
   it('should_deny_the_owner_of_deleted_content_even_when_a_case_is_open', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: 'PUBLIC',
-      currentVersionId: 'version-1',
-      deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-      lineageId: 'lineage-1',
-      topicId: null,
-      ownerUserId: 'moderator-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(
+      storedTest({ deletedAt: DELETED_AT, ownerUserId: 'moderator-1' }),
+    );
     transaction.learningModerationCase.findFirst.mockResolvedValue({
       id: 'case-1',
       openedByUserId: 'another-moderator',
     });
 
-    await expect(
-      reader.reviewPublishedTest({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(review()).rejects.toBeInstanceOf(ForbiddenException);
     expect(transaction.learningTestVersion.findFirst).not.toHaveBeenCalled();
   });
 
   it('should_deny_the_case_opener_from_reviewing_retained_deleted_content', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: 'PUBLIC',
-      currentVersionId: 'version-1',
-      deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-      lineageId: 'lineage-1',
-      topicId: null,
-      ownerUserId: 'owner-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(storedTest({ deletedAt: DELETED_AT }));
     transaction.learningModerationCase.findFirst
       .mockResolvedValueOnce({ id: 'case-2', openedByUserId: 'another-moderator' })
       .mockResolvedValueOnce({ id: 'case-1', openedByUserId: 'moderator-1' });
 
-    await expect(
-      reader.reviewPublishedTest({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(review()).rejects.toBeInstanceOf(ForbiddenException);
     expect(transaction.learningTestVersion.findFirst).not.toHaveBeenCalled();
   });
 
   it('should_check_every_active_restriction_case_for_self_moderation', async () => {
-    transaction.learningTest.findUnique.mockResolvedValue({
-      visibility: 'PUBLIC',
-      currentVersionId: 'version-1',
-      deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-      lineageId: 'lineage-1',
-      topicId: null,
-      ownerUserId: 'owner-1',
-    });
+    transaction.learningTest.findUnique.mockResolvedValue(storedTest({ deletedAt: DELETED_AT }));
     transaction.learningModerationCase.findFirst
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: 'case-1', openedByUserId: 'moderator-1' });
 
-    await expect(
-      reader.reviewPublishedTest({
-        actorUserId: 'moderator-1',
-        testId: 'test-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(review()).rejects.toBeInstanceOf(ForbiddenException);
     expect(transaction.learningModerationCase.findFirst).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({

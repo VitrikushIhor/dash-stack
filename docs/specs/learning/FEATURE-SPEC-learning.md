@@ -1,9 +1,9 @@
 # Learning Tests and Topics — Feature Specification
 
 - Version: v0.8
-- Updated: 2026-10-12
-- Status: Agreed product baseline; implementation details remain open
-- Implementation: Not started
+- Updated: 2026-12-05
+- Status: Agreed product baseline; v1 implementation is in progress
+- Implementation: Standalone single-choice test flow merged in PR #44; remaining v1 scope is tracked in the [implementation plan](IMPLEMENTATION-PLAN-learning.md)
 - Architecture: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
 - Delivery: [Implementation plan](IMPLEMENTATION-PLAN-learning.md)
 - Question contracts: [Author, player, answers and results](QUESTION-CONTRACTS-learning.md)
@@ -57,7 +57,7 @@ Support single choice, multiple choice, text answer, typed gaps, selectable gaps
 
 Questions can be grouped with optional titles, instructions, and shared text. Groups can mix question types; a simple test must not require filling in shared materials. Provide basic formatting (including bold, italic, lists, and links), explanations, learner preview, reorder by drag and drop, and duplication of questions/groups. Provide accessible alternatives to drag-only interaction.
 
-Agreed v1 editor capabilities: topic materials, question prompts, shared group text and explanations support paragraphs, headings, bold, italic, underline, lists, blockquotes, links and authorized images. Choice labels and matching-side labels support text plus bold/italic/underline only, without images, links or complex blocks. Titles, short descriptions and accepted text answers are plain text. Insert gap nodes through a dedicated editor action only in a GAPS question prompt. Tables, video, arbitrary HTML, text colors and font selection are deferred. Document schemas must enforce these field-specific capabilities server-side as well as in the editor.
+Agreed v1 editor capabilities: topic materials, question prompts, shared group text and explanations support paragraphs, headings, bold, italic, underline, lists, blockquotes, links and authorized images. Choice labels and matching-side labels support text plus bold/italic/underline only, without images, links or complex blocks. Titles, short descriptions and accepted text answers are plain text. In schemaVersion 1 documents, inline marks serialize on text nodes as a `marks` array of strict `{ type }` objects, for example `[{ "type": "bold" }]`; each of `bold`, `italic`, and `underline` may appear at most once per text node, and mark order has no meaning. Insert gap nodes through a dedicated editor action only in a GAPS question prompt. Tables, video, arbitrary HTML, text colors and font selection are deferred. Document schemas must enforce these field-specific capabilities server-side as well as in the editor.
 
 In v1, gap nodes may appear inline in ordinary paragraphs or list-item paragraphs within a GAPS prompt, including multiple gaps in one sentence. Exclude gaps from headings, links, image captions and other gaps. Each gap has independent TEXT or SELECT answer configuration. Display numbering is derived from document order; moving a gap preserves its identity and solution. Deleting a gap removes its node, configuration and solution from local editor state together; persist only through explicit Save draft. Existing exactly-one-node/definition/solution validation still applies.
 

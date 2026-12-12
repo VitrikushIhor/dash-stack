@@ -17,6 +17,7 @@ import {
 } from './gaps.types';
 import { TEXT_ANSWER_LIMITS } from './text-answer.types';
 import { CHOICE_LIMITS } from './choice-limits';
+import { GAP_MODE } from '../enums/gap-mode';
 
 export class GapsEvaluator {
   evaluate(question: GapsScoringQuestion, answer: GapsAnswer | undefined): GapsResult {
@@ -72,8 +73,8 @@ function evaluateGap(
   solution: PublishedGapSolution,
   answer: GapAnswer | undefined,
 ): GapResult {
-  if (definition.mode === 'TEXT' && solution.mode === 'TEXT') {
-    const response = answer?.mode === 'TEXT' ? answer.text : '';
+  if (definition.mode === GAP_MODE.TEXT && solution.mode === GAP_MODE.TEXT) {
+    const response = answer?.mode === GAP_MODE.TEXT ? answer.text : '';
     const normalizedResponse = normalizeTextAnswer(response);
     const isCorrect =
       normalizedResponse !== '' &&
@@ -82,7 +83,7 @@ function evaluateGap(
       );
     return {
       gapId: definition.gapId,
-      mode: 'TEXT',
+      mode: GAP_MODE.TEXT,
       text: normalizedResponse === '' ? null : response,
       acceptedAnswers: solution.acceptedAnswers,
       isCorrect,
@@ -91,12 +92,12 @@ function evaluateGap(
     };
   }
 
-  if (definition.mode === 'SELECT' && solution.mode === 'SELECT') {
-    const selectedOptionId = answer?.mode === 'SELECT' ? answer.selectedOptionId : null;
+  if (definition.mode === GAP_MODE.SELECT && solution.mode === GAP_MODE.SELECT) {
+    const selectedOptionId = answer?.mode === GAP_MODE.SELECT ? answer.selectedOptionId : null;
     const isCorrect = selectedOptionId === solution.correctOptionId;
     return {
       gapId: definition.gapId,
-      mode: 'SELECT',
+      mode: GAP_MODE.SELECT,
       selectedOptionId,
       correctOptionId: solution.correctOptionId,
       isCorrect,
@@ -147,7 +148,7 @@ function assertPublishedGapsQuestionIsConsistent(question: GapsScoringQuestion):
 }
 
 function isDefinitionValid(definition: GapsScoringDefinition): boolean {
-  if (definition.mode === 'TEXT') return true;
+  if (definition.mode === GAP_MODE.TEXT) return true;
   const optionIds = definition.optionIds;
   return (
     optionIds.length >= 2 &&
@@ -161,7 +162,7 @@ function isSolutionValid(
   solution: PublishedGapSolution,
   definition: GapsScoringDefinition,
 ): boolean {
-  if (solution.mode === 'TEXT' && definition.mode === 'TEXT') {
+  if (solution.mode === GAP_MODE.TEXT && definition.mode === GAP_MODE.TEXT) {
     const normalizedAnswers = solution.acceptedAnswers.map(normalizeTextAnswer);
     return (
       normalizedAnswers.length > 0 &&
@@ -172,17 +173,17 @@ function isSolutionValid(
   }
 
   return (
-    solution.mode === 'SELECT' &&
-    definition.mode === 'SELECT' &&
+    solution.mode === GAP_MODE.SELECT &&
+    definition.mode === GAP_MODE.SELECT &&
     definition.optionIds.includes(solution.correctOptionId)
   );
 }
 
 function isAnswerValidForDefinition(answer: GapAnswer, definition: GapsScoringDefinition): boolean {
-  if (answer.mode === 'TEXT' && definition.mode === 'TEXT') return true;
+  if (answer.mode === GAP_MODE.TEXT && definition.mode === GAP_MODE.TEXT) return true;
   return (
-    answer.mode === 'SELECT' &&
-    definition.mode === 'SELECT' &&
+    answer.mode === GAP_MODE.SELECT &&
+    definition.mode === GAP_MODE.SELECT &&
     (answer.selectedOptionId === null || definition.optionIds.includes(answer.selectedOptionId))
   );
 }

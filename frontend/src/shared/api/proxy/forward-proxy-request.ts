@@ -4,8 +4,22 @@ import { proxyErrorResponse } from './errors/proxy-errors'
 import { buildProxyResponse } from './proxy-response'
 import { handleUnauthorizedResponse } from './proxy-session'
 import { sendUpstreamRequest } from './proxy-upstream'
-import { isTrustedMutation, normalizePath } from './request/proxy-request'
+import {
+  BODY_LIMITS,
+  isTrustedMutation,
+  normalizePath,
+} from './request/proxy-request'
 import { createProxyRequestContext } from './request/proxy-request-context'
+import { isTopicMediaRead } from './request/topic-media-route'
+
+function responseBodyLimitFor(
+  method: string,
+  path: readonly string[]
+): number | undefined {
+  return isTopicMediaRead(method, path)
+    ? BODY_LIMITS.LEARNING_TOPIC_MEDIA_RESPONSE
+    : undefined
+}
 
 export async function forwardProxyRequestFacade(
   req: NextRequest,
@@ -39,6 +53,7 @@ export async function forwardProxyRequestFacade(
     session.response,
     context.requestId,
     session.cookiesToSet,
-    session.cookiesToDelete
+    session.cookiesToDelete,
+    responseBodyLimitFor(req.method, context.normalizedPath)
   )
 }

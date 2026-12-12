@@ -1,9 +1,14 @@
 import { z } from 'zod'
+import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
 import {
   type LearningTopicDraftContent,
   learningTopicDraftContentSchema,
   learningTopicDraftSchema,
 } from '../model/learning-topic-content.schema'
+import {
+  TOPIC_EXERCISE_REMOVAL_RESULTS,
+  TOPIC_EXERCISE_STATUSES,
+} from '../model/learning-topic-exercise'
 import {
   CopyLearningTestToTopicDocument,
   CreateLearningTopicDocument,
@@ -47,7 +52,7 @@ const removedExerciseSchema = z.object({
   topicId: z.string(),
   testId: z.string(),
   revision: z.number().int(),
-  result: z.enum(['DELETED', 'KEPT_PRIVATE', 'REMOVED_FROM_DRAFT']),
+  result: z.enum(TOPIC_EXERCISE_REMOVAL_RESULTS),
 })
 const restoredExerciseSchema = z.object({
   topicId: z.string(),
@@ -68,7 +73,7 @@ const copySourcesPageSchema = z.object({
       revision: z.number().int().nonnegative(),
       title: z.string(),
       description: z.string(),
-      englishLevel: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).nullable(),
+      englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
       isOwnedByActor: z.boolean(),
     })
   ),
@@ -101,7 +106,7 @@ export const topicAuthoringApi = {
               title: z.string().nullable(),
               draftPosition: z.number().int().nullable(),
               publishedPosition: z.number().int().nullable(),
-              status: z.enum(['AVAILABLE', 'RESTRICTED', 'DELETED']),
+              status: z.enum(TOPIC_EXERCISE_STATUSES),
             })
           ),
         }),

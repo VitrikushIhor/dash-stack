@@ -39,7 +39,9 @@ describe('Blocked learning test deletion PostgreSQL', () => {
       data: [ownerUserId, otherUserId].map((id) => ({ id, email: `${id}@example.test` })),
     });
     await prisma.learningLineage.create({ data: { id: lineageId, rootId: lineageId } });
-    await prisma.learningTest.create({ data: { id: testId, ownerUserId, lineageId } });
+    await prisma.learningTest.create({
+      data: { id: testId, ownerUserId, lineageId, visibility: 'PRIVATE' },
+    });
     await prisma.learningTestDraft.create({ data: { testId, title: 'Private test content' } });
     await prisma.learningTestVersion.create({
       data: { id: versionId, testId, versionNumber: 1, scoringVersion: 1, maxPoints: 1 },

@@ -5,6 +5,7 @@ import {
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
+import { LEARNING_OPERATION_RECEIPT_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
 import { LearningExpiredReceiptCleanupService } from '../../infrastructure/maintenance/learning-expired-receipt-cleanup.service';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Expired receipt cleanup');
@@ -45,6 +46,7 @@ describe('Learning expired receipt cleanup PostgreSQL', () => {
           operationId: id,
           payloadHash: id,
           outcome: { attemptId: id },
+          createdAt: new Date(now.getTime() - LEARNING_OPERATION_RECEIPT_LIFETIME_MS),
           expiresAt: now,
         })),
         {
@@ -54,19 +56,20 @@ describe('Learning expired receipt cleanup PostgreSQL', () => {
           operationId: activeId,
           payloadHash: activeId,
           outcome: { attemptId: activeId },
+          createdAt: new Date(now.getTime() + 1 - LEARNING_OPERATION_RECEIPT_LIFETIME_MS),
           expiresAt: new Date(now.getTime() + 1),
         },
       ],
     });
 
-    await expect(cleanup.hasExpiredReceiptBacklog(now)).resolves.toBe(true);
-    await expect(cleanup.runExpiredReceiptsBatch(now, 1)).resolves.toBe(1);
+    await expect(cleanup.hasExpiredBacklog(now)).resolves.toBe(true);
+    await expect(cleanup.deleteExpiredBatch(now, 1)).resolves.toBe(1);
     expect(await prisma.learningReceipt.count({ where: { id: { in: expiredIds } } })).toBe(1);
-    await expect(cleanup.hasExpiredReceiptBacklog(now)).resolves.toBe(true);
+    await expect(cleanup.hasExpiredBacklog(now)).resolves.toBe(true);
 
-    await expect(cleanup.runExpiredReceiptsBatch(now, 1)).resolves.toBe(1);
-    await expect(cleanup.hasExpiredReceiptBacklog(now)).resolves.toBe(false);
-    await expect(cleanup.runExpiredReceiptsBatch(now, 1)).resolves.toBe(0);
+    await expect(cleanup.deleteExpiredBatch(now, 1)).resolves.toBe(1);
+    await expect(cleanup.hasExpiredBacklog(now)).resolves.toBe(false);
+    await expect(cleanup.deleteExpiredBatch(now, 1)).resolves.toBe(0);
     expect(await prisma.learningReceipt.findUnique({ where: { id: activeId } })).not.toBeNull();
   });
 });

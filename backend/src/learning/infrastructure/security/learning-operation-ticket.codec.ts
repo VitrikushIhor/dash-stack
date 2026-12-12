@@ -2,11 +2,12 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { ConflictException, UnauthorizedException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import type {
-  LearningOperationTicketClaims,
-  LearningOperationTicketScope,
-  LearningOperationTicketVerificationOptions,
-  NewLearningOperationTicket,
+import {
+  LEARNING_OPERATION_NAME,
+  type LearningOperationTicketClaims,
+  type LearningOperationTicketScope,
+  type LearningOperationTicketVerificationOptions,
+  type NewLearningOperationTicket,
 } from '../../application/ports/learning-operation-ticket.port';
 const MAX_TICKET_LIFETIME_MS = 12 * 60 * 60 * 1_000;
 const MAX_TICKET_LENGTH = 4_096;
@@ -17,13 +18,7 @@ const claimsSchema = z
     keyVersion: z.string().min(1).max(32),
     principalKind: z.enum(['USER', 'GUEST']),
     principalId: z.string().min(1).max(256),
-    operationName: z.enum([
-      'OPEN_TEST',
-      'PUBLISH_TEST',
-      'PUBLISH_TOPIC',
-      'CHANGE_TEST_VISIBILITY',
-      'SUBMIT_TEST',
-    ]),
+    operationName: z.enum(LEARNING_OPERATION_NAME),
     resourceId: z.string().min(1).max(256),
     nonce: z.string().min(16).max(128),
     payloadHash: z.string().regex(/^[a-f0-9]{64}$/),

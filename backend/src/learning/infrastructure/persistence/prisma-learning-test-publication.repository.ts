@@ -18,7 +18,8 @@ import {
 } from './learning-authoring-receipt';
 import { parseLearningPublicationReceiptOutcome } from './mappers/learning-receipt.persistence-mapper';
 import { toLearningTestDraftContentFromPersistence } from './mappers/learning-test-content.persistence-mapper';
-import { createLearningTestVersion } from './create-learning-test-version';
+import { createLearningTestVersion, nextVersionNumber } from './create-learning-test-version';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaLearningTestPublicationRepository implements LearningTestPublicationRepositoryPort {
@@ -26,6 +27,10 @@ export class PrismaLearningTestPublicationRepository implements LearningTestPubl
 
   async publishOwnedTest(input: PublishLearningTestInput): Promise<PublishedLearningTest> {
     return this.prisma.$transaction(async (tx) => {
+      if (!(await lockActiveUser(tx, input.actorUserId))) {
+        throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
+      }
+
       const reference = await tx.learningTest.findUnique({
         where: { id: input.testId },
         select: { topicId: true, lineage: { select: { rootId: true } } },
@@ -142,7 +147,7 @@ export class PrismaLearningTestPublicationRepository implements LearningTestPubl
         orderBy: { versionNumber: 'desc' },
         select: { versionNumber: true },
       });
-      const versionNumber = (previousVersion?.versionNumber ?? 0) + 1;
+      const versionNumber = nextVersionNumber(previousVersion);
       const version = await createLearningTestVersion(tx, {
         testId: input.testId,
         versionNumber,

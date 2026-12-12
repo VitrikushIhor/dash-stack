@@ -53,7 +53,9 @@ describe('multiple choice vertical flow', () => {
     const parsedDraft = parseLearningTestDraft(draft());
     const published = publishLearningTestContent(parsedDraft);
 
-    expect(toLearningTestPlayer(published).groups[0]?.questions[0]).toEqual({
+    expect(
+      toLearningTestPlayer(published, 'multiple-choice-flow-seed').groups[0]?.questions[0],
+    ).toEqual({
       questionId: 'question-1',
       kind: QUESTION_TYPE.MULTIPLE_CHOICE,
       prompt: document('Select all future forms.'),

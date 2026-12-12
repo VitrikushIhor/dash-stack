@@ -34,7 +34,7 @@ describe('PrismaLearningTopicPublicationRepository access ordering', () => {
         async (_args: Prisma.LearningTopicFindUniqueArgs) => topicSnapshot,
       );
       const tx = {
-        $queryRaw: jest.fn(),
+        $queryRaw: jest.fn().mockResolvedValue([{ id: 'owner-1' }]),
         learningTopic: { findUnique },
         learningTopicRestriction: {
           findFirst: jest

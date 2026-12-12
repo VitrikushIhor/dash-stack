@@ -225,16 +225,28 @@ describe('Learning platform role management PostgreSQL', () => {
       ],
     });
 
-    const firstPage = await repository.listAuditEvents(actorUserId, 1, null);
+    const firstPage = await repository.listAuditEvents({
+      actorUserId: actorUserId,
+      first: 1,
+      afterCursor: null,
+    });
     expect(firstPage.events.map(({ id }) => id)).toEqual(['audit-tie-z']);
     expect(firstPage.hasNextPage).toBe(true);
     expect(firstPage.events[0]?.actorKey).toBe(`user:${actorUserId}`);
 
-    const secondPage = await repository.listAuditEvents(actorUserId, 1, firstPage.endCursor);
+    const secondPage = await repository.listAuditEvents({
+      actorUserId: actorUserId,
+      first: 1,
+      afterCursor: firstPage.endCursor,
+    });
     expect(secondPage.events.map(({ id }) => id)).toEqual(['audit-tie-a']);
     expect(secondPage.hasNextPage).toBe(true);
 
-    const thirdPage = await repository.listAuditEvents(actorUserId, 1, secondPage.endCursor);
+    const thirdPage = await repository.listAuditEvents({
+      actorUserId: actorUserId,
+      first: 1,
+      afterCursor: secondPage.endCursor,
+    });
     expect(thirdPage.events.map(({ id }) => id)).toEqual(['audit-older']);
     expect(thirdPage.hasNextPage).toBe(false);
   });
@@ -242,8 +254,8 @@ describe('Learning platform role management PostgreSQL', () => {
   it('should_deny_a_non_admin_from_reading_platform_audit_events', async () => {
     const ordinaryUser = await createAccount();
 
-    await expect(repository.listAuditEvents(ordinaryUser, 20, null)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      repository.listAuditEvents({ actorUserId: ordinaryUser, first: 20, afterCursor: null }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

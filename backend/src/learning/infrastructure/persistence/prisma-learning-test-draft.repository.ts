@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import {
   type LearningTestDraftRepositoryPort,
@@ -5,12 +6,14 @@ import {
   type SaveLearningTestDraftInput,
 } from '../../application/ports/learning-test-draft.repository.port';
 import { PrismaService } from 'nestjs-prisma';
+import { toPersistedQuestionConfiguration } from './mappers/learning-question-configuration.persistence-mapper';
 import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaLearningTestDraftRepository implements LearningTestDraftRepositoryPort {
@@ -20,6 +23,10 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
     const { testId, actorUserId, expectedRevision } = input;
 
     return this.prisma.$transaction(async (tx) => {
+      if (!(await lockActiveUser(tx, actorUserId))) {
+        throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
+      }
+
       const reference = await tx.learningTest.findUnique({
         where: { id: testId },
         select: {
@@ -105,29 +112,7 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
       }
 
       if (current.topicId !== null) {
-        const topic = await tx.learningTopic.findUnique({
-          where: { id: current.topicId },
-          select: {
-            ownerUserId: true,
-            deletedAt: true,
-          },
-        });
-
-        if (topic === null || topic.deletedAt !== null || topic.ownerUserId !== actorUserId) {
-          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
-        }
-
-        const topicRestriction = await tx.learningTopicRestriction.findFirst({
-          where: {
-            topicId: current.topicId,
-            liftedAt: null,
-          },
-          select: { caseId: true },
-        });
-
-        if (topicRestriction !== null) {
-          throw new ForbiddenException(LEARNING_ERRORS.TOPIC_IS_RESTRICTED);
-        }
+        await assertOwnedUnrestrictedTopic(tx, current.topicId, actorUserId);
       }
 
       if (current.draft.revision !== expectedRevision) {
@@ -177,15 +162,7 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
           position,
           kind: question.kind,
           prompt: question.prompt,
-          configuration:
-            question.kind === 'SINGLE_CHOICE'
-              ? {
-                  options: question.options.map((option) => ({
-                    optionId: option.optionId,
-                    label: option.label,
-                  })),
-                }
-              : question.configuration,
+          configuration: toPersistedQuestionConfiguration(question),
           solution: question.solution,
           explanation: question.explanation,
         })),
@@ -210,5 +187,26 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
 
       return saved;
     });
+  }
+}
+
+async function assertOwnedUnrestrictedTopic(
+  tx: Prisma.TransactionClient,
+  topicId: string,
+  actorUserId: string,
+): Promise<void> {
+  const topic = await tx.learningTopic.findUnique({
+    where: { id: topicId },
+    select: { ownerUserId: true, deletedAt: true },
+  });
+  if (topic === null || topic.deletedAt !== null || topic.ownerUserId !== actorUserId) {
+    throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
+  }
+  const topicRestriction = await tx.learningTopicRestriction.findFirst({
+    where: { topicId, liftedAt: null },
+    select: { caseId: true },
+  });
+  if (topicRestriction !== null) {
+    throw new ForbiddenException(LEARNING_ERRORS.TOPIC_IS_RESTRICTED);
   }
 }

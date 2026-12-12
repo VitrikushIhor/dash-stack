@@ -1,33 +1,8 @@
-import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
-
-export type PreviewLearningTestLineageImpactInput = {
-  readonly actorUserId: string;
-  readonly testId: string;
-  readonly afterTestId: string | null;
-  readonly first: number;
-  readonly reason: string | null;
-  readonly requestId: string;
-};
-
-export type LearningTestLineageImpactEntry = {
-  readonly testId: string;
-  readonly title: string;
-  readonly authorUserId: string | null;
-  readonly visibility: LearningTestVisibility;
-  readonly isRestricted: boolean;
-};
-
-export type LearningTestLineageImpactPreview = {
-  readonly rootLineageId: string;
-  readonly scopeRevision: number;
-  readonly totalTestCount: number;
-  readonly entries: readonly LearningTestLineageImpactEntry[];
-  readonly hasNextPage: boolean;
-  readonly endCursor: string | null;
-};
+import type { PreviewLearningTestLineageBlockImpactCommand } from '../commands/preview-learning-test-lineage-block-impact.command';
+import type { LearningTestLineageImpactPreview } from '../dto/learning-test-lineage-impact-preview';
 
 export interface LearningTestLineageImpactPreviewReaderPort {
   previewLineageBlockImpact(
-    input: PreviewLearningTestLineageImpactInput,
+    command: PreviewLearningTestLineageBlockImpactCommand,
   ): Promise<LearningTestLineageImpactPreview>;
 }

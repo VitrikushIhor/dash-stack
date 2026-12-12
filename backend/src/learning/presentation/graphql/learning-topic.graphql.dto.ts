@@ -20,14 +20,26 @@ import type { CopiedLearningTestToTopic } from '../../application/ports/learning
 import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
 import type { PublishedLearningTopic } from '../../application/ports/learning-topic-publication.repository.port';
 import type { IssuedLearningOperationTicket } from '../../application/ports/learning-operation-ticket.port';
+import type { ChangedLearningTopicVisibility } from '../../application/ports/learning-topic-visibility.repository.port';
+import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
+import type { OpenedLearningTopic } from '../../application/dto/opened-learning-topic';
+import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
 import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/delete-learning-topic.command';
-import type { DeletedLearningTopic } from '../../application/ports/learning-topic-deletion.port';
+import type { DeletedLearningTopic } from '../../application/dto/deleted-learning-topic';
 import {
   LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
   type RemovedLearningTopicExercise,
   type RestoredLearningTopicExercise,
 } from '../../application/ports/learning-topic-exercise-removal.repository.port';
+import type {
+  LearningTopicCatalogItem,
+  LearningTopicCatalogPage,
+} from '../../application/ports/learning-topic-catalog.reader.port';
+import {
+  LEARNING_TOPIC_CATALOG_LEVEL_FILTER,
+  LEARNING_TOPIC_CATALOG_SORT,
+} from '../../domain/topics/learning-topic-catalog-search';
 
 @ObjectType('LearningTopicAuthoringTicket')
 export class LearningTopicAuthoringTicketGraphqlDto implements IssuedLearningOperationTicket {
@@ -47,8 +59,49 @@ export class PublishedLearningTopicGraphqlDto implements PublishedLearningTopic 
   versionNumber!: number;
 }
 
-export const LearningTestCopySnapshotGraphqlEnum = LEARNING_TEST_COPY_SNAPSHOT;
-registerEnumType(LearningTestCopySnapshotGraphqlEnum, { name: 'LearningTestCopySnapshot' });
+@ObjectType('ChangedLearningTopicVisibility')
+export class ChangedLearningTopicVisibilityGraphqlDto implements ChangedLearningTopicVisibility {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field(() => LearningTestVisibilityGraphqlEnum)
+  visibility!: LearningTestVisibility;
+
+  @Field(() => Int)
+  accessRevision!: number;
+}
+
+@ObjectType('LearningTopicOpeningTicket')
+export class LearningTopicOpeningTicketGraphqlDto implements IssuedLearningOperationTicket {
+  @Field()
+  ticket!: string;
+
+  @Field(() => Float)
+  admissionDeadline!: number;
+}
+
+@ObjectType('LearningTopicExerciseOpeningTicket')
+export class LearningTopicExerciseOpeningTicketGraphqlDto implements IssuedLearningOperationTicket {
+  @Field()
+  ticket!: string;
+
+  @Field(() => Float)
+  admissionDeadline!: number;
+}
+
+@ObjectType('OpenedLearningTopic')
+export class OpenedLearningTopicGraphqlDto implements OpenedLearningTopic {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field(() => Int)
+  versionNumber!: number;
+
+  @Field(() => LearningJsonScalar)
+  content!: OpenedLearningTopic['content'];
+}
+
+registerEnumType(LEARNING_TEST_COPY_SNAPSHOT, { name: 'LearningTestCopySnapshot' });
 registerEnumType(LEARNING_TOPIC_DRAFT_EXERCISE_STATUS, {
   name: 'LearningTopicDraftExerciseStatus',
 });
@@ -59,6 +112,47 @@ registerEnumType(LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT, {
   name: 'LearningTopicExerciseRemovalResult',
 });
 registerEnumType(LEARNING_TOPIC_DELETION_CHOICE, { name: 'LearningTopicDeletionChoice' });
+
+registerEnumType(LEARNING_TOPIC_CATALOG_LEVEL_FILTER, {
+  name: 'LearningTopicCatalogEnglishLevelFilter',
+});
+registerEnumType(LEARNING_TOPIC_CATALOG_SORT, { name: 'LearningTopicCatalogSort' });
+
+@ObjectType('LearningTopicCatalogItem')
+export class LearningTopicCatalogItemGraphqlDto implements LearningTopicCatalogItem {
+  @Field(() => ID)
+  topicId!: string;
+
+  @Field()
+  title!: string;
+
+  @Field()
+  description!: string;
+
+  @Field(() => String, { nullable: true })
+  englishLevel!: LearningTopicCatalogItem['englishLevel'];
+
+  @Field(() => GraphQLISODateTime)
+  publishedAt!: Date;
+
+  @Field(() => Float)
+  pageOpenCount!: number;
+}
+
+@ObjectType('LearningTopicCatalogPage')
+export class LearningTopicCatalogPageGraphqlDto implements LearningTopicCatalogPage {
+  @Field(() => [LearningTopicCatalogItemGraphqlDto])
+  items!: readonly LearningTopicCatalogItemGraphqlDto[];
+
+  @Field(() => Float)
+  totalCount!: number;
+
+  @Field(() => Int)
+  page!: number;
+
+  @Field(() => Int)
+  pageSize!: number;
+}
 
 @ObjectType('CreatedLearningTopic')
 export class CreatedLearningTopicGraphqlDto implements CreatedLearningTopic {
@@ -113,7 +207,7 @@ export class LearningTopicDraftExerciseGraphqlDto implements LearningTopicDraftE
   @Field(() => ID)
   testId!: string;
 
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   title!: string | null;
 
   @Field(() => Int, { nullable: true })

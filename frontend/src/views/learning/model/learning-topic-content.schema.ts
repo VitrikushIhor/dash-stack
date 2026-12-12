@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import { LEARNING_ENGLISH_LEVELS } from './learning-english-level'
+import { TOPIC_EXERCISE_STATUSES } from './learning-topic-exercise'
+
+export const MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS = 50
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -101,13 +105,25 @@ export const learningMaterialDocumentSchema = z
     content: z.array(materialBlockSchema),
   })
   .strict()
+  .superRefine((document, context) => {
+    const imageCount = document.content.filter(
+      (block) => block.type === 'figure'
+    ).length
+    if (imageCount > MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Learning topic materials exceed the image insertion limit',
+        path: ['content'],
+      })
+    }
+  })
 
 export const learningTopicDraftContentSchema = z
   .object({
     schemaVersion: z.literal(1),
     title: z.string(),
     description: z.string(),
-    englishLevel: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).nullable(),
+    englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
     materials: learningMaterialDocumentSchema,
   })
   .strict()
@@ -125,7 +141,7 @@ export const learningTopicDraftSchema = z
           title: z.string().nullable(),
           draftPosition: z.number().int().nonnegative().nullable(),
           publishedPosition: z.number().int().nonnegative().nullable(),
-          status: z.enum(['AVAILABLE', 'RESTRICTED', 'DELETED']),
+          status: z.enum(TOPIC_EXERCISE_STATUSES),
         })
         .strict()
     ),

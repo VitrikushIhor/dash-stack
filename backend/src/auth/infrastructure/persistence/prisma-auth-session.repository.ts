@@ -1,11 +1,14 @@
 import { SESSION_ACTIVITY_INTERVAL_MS } from '../../domain/policies/session-activity.policy';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
+import { UnauthorizedException } from '../../../common/exceptions/domain.exception';
+import { AUTH_ERRORS } from '../../domain/constants/auth-errors';
 import {
   AuthSessionModel,
   AuthSessionRepositoryPort,
   CreateAuthSessionData,
 } from '../../application/ports/outgoing/auth-session.repository.port';
+import { lockActiveUser } from '../../../common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaAuthSessionRepository implements AuthSessionRepositoryPort {
@@ -25,7 +28,12 @@ export class PrismaAuthSessionRepository implements AuthSessionRepositoryPort {
   }
 
   create(data: CreateAuthSessionData): Promise<AuthSessionModel> {
-    return this.prisma.authSession.create({ data });
+    return this.prisma.$transaction(async (transaction) => {
+      if (!(await lockActiveUser(transaction, data.userId))) {
+        throw new UnauthorizedException(AUTH_ERRORS.INVALID_REFRESH_TOKEN);
+      }
+      return transaction.authSession.create({ data });
+    });
   }
 
   findByCredentialHash(credentialHash: string): Promise<AuthSessionModel | null> {

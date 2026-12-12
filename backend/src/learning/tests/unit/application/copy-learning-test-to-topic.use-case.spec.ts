@@ -20,6 +20,7 @@ describe('CopyLearningTestToTopicUseCase', () => {
         testId: 'copy-1',
         revision: 4,
       }),
+      copyPublishedTopicExerciseIntoOwnedTopic: jest.fn(),
     };
     const useCase = new CopyLearningTestToTopicUseCase(repository);
     const command = {
@@ -58,6 +59,7 @@ describe('CopyLearningTestToTopicUseCase', () => {
     async (_caseName, patch, expectedError) => {
       const repository: jest.Mocked<LearningTopicExerciseCopyRepositoryPort> = {
         copyIntoOwnedTopic: jest.fn(),
+        copyPublishedTopicExerciseIntoOwnedTopic: jest.fn(),
       };
       const useCase = new CopyLearningTestToTopicUseCase(repository);
 

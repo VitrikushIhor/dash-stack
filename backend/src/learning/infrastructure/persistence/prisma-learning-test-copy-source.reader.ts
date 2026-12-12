@@ -6,16 +6,23 @@ import { InternalErrorException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
 import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import {
+  LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
+  LEARNING_TEST_COPY_SOURCE_LIMITS,
+  LEARNING_TEST_COPY_SOURCE_SORT,
+} from '../../domain/tests/learning-test-copy-source-search';
 import type {
   LearningTestCopySourceReaderPort,
   LearningTestCopySourceSearch,
   LearningTestCopySourcesPage,
 } from '../../application/ports/learning-test-copy-source.reader.port';
 
-const copySourceRowSchema = z
+// The totals row is always returned; when the page is empty its page columns are null.
+const resultRowSchema = z
   .object({
     test_id: z.string().nullable(),
-    snapshot: z.enum(['DRAFT', 'PUBLISHED']).nullable(),
+    snapshot: z.enum(LEARNING_TEST_COPY_SNAPSHOT).nullable(),
     revision: z.number().int().nullable(),
     title: z.string().nullable(),
     description: z.string().nullable(),
@@ -25,29 +32,58 @@ const copySourceRowSchema = z
   })
   .strict();
 
-const sourceRowsSchema = z.array(copySourceRowSchema);
+const pageRowSchema = z.object({
+  test_id: z.string(),
+  snapshot: z.enum(LEARNING_TEST_COPY_SNAPSHOT),
+  revision: z.number().int(),
+  title: z.string(),
+  description: z.string(),
+  english_level: z.string().nullable(),
+  is_owned_by_actor: z.boolean(),
+});
 
-function searchFilters(input: LearningTestCopySourceSearch) {
-  const search =
-    input.search.length === 0
-      ? Prisma.empty
-      : Prisma.sql`AND (POSITION(LOWER(${input.search}) IN LOWER(source.title)) > 0
-          OR POSITION(LOWER(${input.search}) IN LOWER(source.description)) > 0)`;
-  const englishLevel =
-    input.englishLevel === null
-      ? Prisma.empty
-      : input.englishLevel === 'NONE'
-        ? Prisma.sql`AND source.english_level IS NULL`
-        : Prisma.sql`AND source.english_level = ${input.englishLevel}`;
-  return Prisma.sql`${search} ${englishLevel}`;
+const resultRowsSchema = z.array(resultRowSchema);
+
+type PageRow = z.infer<typeof pageRowSchema>;
+
+function levelFilter(englishLevel: LearningTestCopySourceSearch['englishLevel']): Prisma.Sql {
+  if (englishLevel === null) return Prisma.empty;
+  if (englishLevel === LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER.NONE) {
+    return Prisma.sql`AND source.english_level IS NULL`;
+  }
+  return Prisma.sql`AND source.english_level = ${englishLevel}`;
+}
+
+function textFilter(search: string): Prisma.Sql {
+  if (search.length === 0) return Prisma.empty;
+  return Prisma.sql`AND (POSITION(LOWER(${search}) IN LOWER(source.title)) > 0
+    OR POSITION(LOWER(${search}) IN LOWER(source.description)) > 0)`;
+}
+
+function searchFilters(input: LearningTestCopySourceSearch): Prisma.Sql {
+  return Prisma.sql`${textFilter(input.search)} ${levelFilter(input.englishLevel)}`;
+}
+
+function invalidCopySource(): InternalErrorException {
+  return new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_TEST_COPY_SOURCE);
+}
+
+function toPageRows(rows: readonly z.infer<typeof resultRowSchema>[]): PageRow[] {
+  return rows
+    .filter((row) => row.test_id !== null)
+    .map((row) => {
+      const parsed = pageRowSchema.safeParse(row);
+      if (!parsed.success) throw invalidCopySource();
+      return parsed.data;
+    });
 }
 
 function sortClause(sort: LearningTestCopySourceSearch['sort']): Prisma.Sql {
-  if (sort === 'MOST_VIEWED') {
+  if (sort === LEARNING_TEST_COPY_SOURCE_SORT.MOST_VIEWED) {
     return Prisma.sql`source.page_open_count DESC, source.source_published_at DESC NULLS LAST,
       source.test_created_at DESC, source.test_id ASC, source.snapshot ASC`;
   }
-  if (sort === 'TITLE') {
+  if (sort === LEARNING_TEST_COPY_SOURCE_SORT.TITLE) {
     return Prisma.sql`LOWER(source.title) ASC, source.test_id ASC, source.snapshot ASC`;
   }
   return Prisma.sql`source.source_published_at DESC NULLS LAST, source.test_created_at DESC,
@@ -63,12 +99,12 @@ export class PrismaLearningTestCopySourceReader implements LearningTestCopySourc
   ): Promise<LearningTestCopySourcesPage> {
     const filters = searchFilters(input);
     const orderBy = sortClause(input.sort);
-    const offset = (input.page - 1) * input.pageSize;
+    const offset = (input.page - LEARNING_TEST_COPY_SOURCE_LIMITS.FIRST_PAGE) * input.pageSize;
     const rawRows: unknown = await this.prisma.$queryRaw`
       WITH copy_sources AS (
         SELECT
           test."id" AS test_id,
-          'DRAFT'::text AS snapshot,
+          ${LEARNING_TEST_COPY_SNAPSHOT.DRAFT}::text AS snapshot,
           draft."revision" AS revision,
           draft."title" AS title,
           draft."description" AS description,
@@ -92,7 +128,7 @@ export class PrismaLearningTestCopySourceReader implements LearningTestCopySourc
 
         SELECT
           test."id" AS test_id,
-          'PUBLISHED'::text AS snapshot,
+          ${LEARNING_TEST_COPY_SNAPSHOT.PUBLISHED}::text AS snapshot,
           version."version_number" AS revision,
           version."title" AS title,
           version."description" AS description,
@@ -112,7 +148,7 @@ export class PrismaLearningTestCopySourceReader implements LearningTestCopySourc
             test."owner_user_id" = ${input.actorUserId}
             OR (
               test."owner_user_id" IS NOT NULL
-              AND test."visibility" = 'PUBLIC'
+              AND test."visibility" = ${LEARNING_TEST_VISIBILITY.PUBLIC}
             )
           )
           AND NOT EXISTS (
@@ -149,35 +185,19 @@ export class PrismaLearningTestCopySourceReader implements LearningTestCopySourc
       ) AS page ON TRUE
       ORDER BY page.ordinal NULLS LAST
     `;
-    const parsedRows = sourceRowsSchema.safeParse(rawRows);
-    if (!parsedRows.success) {
-      throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_TEST_COPY_SOURCE);
-    }
+    const parsedRows = resultRowsSchema.safeParse(rawRows);
+    if (!parsedRows.success) throw invalidCopySource();
 
     const totalCount = this.toSafeCount(parsedRows.data[0]?.total_count ?? 0n);
-    const items = parsedRows.data.flatMap((row) => {
-      if (
-        row.test_id === null ||
-        row.snapshot === null ||
-        row.revision === null ||
-        row.title === null ||
-        row.description === null ||
-        row.is_owned_by_actor === null
-      ) {
-        return [];
-      }
-      return [
-        {
-          testId: row.test_id,
-          snapshot: LEARNING_TEST_COPY_SNAPSHOT[row.snapshot],
-          revision: row.revision,
-          title: row.title,
-          description: row.description,
-          englishLevel: this.parseEnglishLevel(row.english_level),
-          isOwnedByActor: row.is_owned_by_actor,
-        },
-      ];
-    });
+    const items = toPageRows(parsedRows.data).map((row) => ({
+      testId: row.test_id,
+      snapshot: row.snapshot,
+      revision: row.revision,
+      title: row.title,
+      description: row.description,
+      englishLevel: this.parseEnglishLevel(row.english_level),
+      isOwnedByActor: row.is_owned_by_actor,
+    }));
 
     return { items, totalCount, page: input.page, pageSize: input.pageSize };
   }
@@ -186,12 +206,12 @@ export class PrismaLearningTestCopySourceReader implements LearningTestCopySourc
     if (value === null) return null;
     const level = LEARNING_ENGLISH_LEVELS.find((candidate) => candidate === value);
     if (level) return level;
-    throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_TEST_COPY_SOURCE);
+    throw invalidCopySource();
   }
 
   private toSafeCount(count: bigint): number {
     if (count > BigInt(Number.MAX_SAFE_INTEGER)) {
-      throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_TEST_COPY_SOURCE);
+      throw invalidCopySource();
     }
     return Number(count);
   }

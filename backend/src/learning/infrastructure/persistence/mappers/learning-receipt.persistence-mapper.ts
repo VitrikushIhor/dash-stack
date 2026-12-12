@@ -4,6 +4,7 @@ import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { LEARNING_TEST_VISIBILITY } from '../../../domain/enums/learning-test-visibility';
 
 const openingSchema = z.object({ openingId: z.string().min(1) }).strict();
+const topicOpeningSchema = z.object({ topicVersionId: z.string().min(1) }).strict();
 const submissionSchema = z.object({ attemptId: z.string().min(1) }).strict();
 const publicationSchema = z
   .object({ testId: z.string().min(1), versionNumber: z.number().int().positive() })
@@ -11,6 +12,13 @@ const publicationSchema = z
 const visibilitySchema = z
   .object({
     testId: z.string().min(1),
+    visibility: z.enum(LEARNING_TEST_VISIBILITY),
+    accessRevision: z.number().int().nonnegative(),
+  })
+  .strict();
+const topicVisibilitySchema = z
+  .object({
+    topicId: z.string().min(1),
     visibility: z.enum(LEARNING_TEST_VISIBILITY),
     accessRevision: z.number().int().nonnegative(),
   })
@@ -24,9 +32,13 @@ function parseReceipt<T>(schema: z.ZodType<T>, input: unknown): T {
 }
 export const parseLearningOpeningReceiptOutcome = (input: unknown) =>
   parseReceipt(openingSchema, input);
+export const parseLearningTopicOpeningReceiptOutcome = (input: unknown) =>
+  parseReceipt(topicOpeningSchema, input);
 export const parseLearningSubmissionReceiptOutcome = (input: unknown) =>
   parseReceipt(submissionSchema, input);
 export const parseLearningPublicationReceiptOutcome = (input: unknown) =>
   parseReceipt(publicationSchema, input);
 export const parseLearningVisibilityReceiptOutcome = (input: unknown) =>
   parseReceipt(visibilitySchema, input);
+export const parseLearningTopicVisibilityReceiptOutcome = (input: unknown) =>
+  parseReceipt(topicVisibilitySchema, input);

@@ -6,12 +6,18 @@ import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';
 
+type MatchingElementFixture = readonly [elementId: string, label: string];
+
 function document(text = '') {
   return {
     schemaVersion: 1,
     type: 'doc',
     content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }],
   };
+}
+
+function matchingElements(elements: readonly MatchingElementFixture[]) {
+  return elements.map(([elementId, label]) => ({ elementId, label: document(label) }));
 }
 
 function matchingDraft() {
@@ -31,18 +37,18 @@ function matchingDraft() {
             kind: QUESTION_TYPE.MATCHING,
             prompt: document(),
             configuration: {
-              left: [
-                { elementId: 'l1', label: document('cat') },
-                { elementId: 'l2', label: document('dog') },
-                { elementId: 'l3', label: document('bird') },
-                { elementId: 'l4', label: document('fish') },
-              ],
-              right: [
-                { elementId: 'r1', label: document('кіт') },
-                { elementId: 'r2', label: document('собака') },
-                { elementId: 'r3', label: document('птах') },
-                { elementId: 'r4', label: document('риба') },
-              ],
+              left: matchingElements([
+                ['l1', 'cat'],
+                ['l2', 'dog'],
+                ['l3', 'bird'],
+                ['l4', 'fish'],
+              ]),
+              right: matchingElements([
+                ['r1', 'кіт'],
+                ['r2', 'собака'],
+                ['r3', 'птах'],
+                ['r4', 'риба'],
+              ]),
             },
             solution: {
               pairs: [
@@ -92,14 +98,31 @@ describe('matching vertical flow', () => {
     expect(question?.kind).toBe(QUESTION_TYPE.MATCHING);
     if (question?.kind !== QUESTION_TYPE.MATCHING) throw new Error('Expected matching question');
     expect(question.configuration.right.map(({ elementId }) => elementId)).toEqual([
-      'r4',
       'r1',
       'r2',
       'r3',
+      'r4',
     ]);
     expect(() => toLearningTestPlayer(published, 'v2:opening-seed-1')).toThrow(
       'Learning presentation version is not supported',
     );
+  });
+
+  it('should_shuffle_matching_questions_independently_when_element_ids_are_reused', () => {
+    const draft = matchingDraft();
+    const firstQuestion = draft.groups[0]!.questions[0]!;
+    draft.groups[0]!.questions.push({ ...firstQuestion, questionId: 'question-2' });
+    const published = publishLearningTestContent(parseLearningTestDraft(draft));
+    const playerContent = toLearningTestPlayer(published, 'opening-seed-1');
+    const firstQuestionPlayer = playerContent.groups[0]!.questions[0]!;
+    const secondQuestionPlayer = playerContent.groups[0]!.questions[1]!;
+
+    const rightIds = (question: typeof firstQuestionPlayer) => {
+      if (question.kind !== QUESTION_TYPE.MATCHING) throw new Error('Expected matching question');
+      return question.configuration.right.map(({ elementId }) => elementId);
+    };
+
+    expect(rightIds(firstQuestionPlayer)).not.toEqual(rightIds(secondQuestionPlayer));
   });
 
   it('should_score_correct_wrong_and_unanswered_left_mappings_independently', () => {

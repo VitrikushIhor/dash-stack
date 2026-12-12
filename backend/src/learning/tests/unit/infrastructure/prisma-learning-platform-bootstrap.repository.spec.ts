@@ -11,7 +11,7 @@ interface TransactionDouble {
     findUnique: jest.Mock<Promise<{ selectedAccountKey: string } | null>, [unknown]>;
     create: jest.Mock<Promise<unknown>, [unknown]>;
   };
-  user: { findFirst: jest.Mock<Promise<{ id: string } | null>, [unknown]> };
+  user: { findUnique: jest.Mock<Promise<{ id: string } | null>, [unknown]> };
   platformRoleAssignment: {
     count: jest.Mock<Promise<number>, [unknown]>;
     findUnique: jest.Mock<Promise<{ userId: string } | null>, [unknown]>;
@@ -31,7 +31,7 @@ describe('PrismaLearningPlatformBootstrapRepository', () => {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({}),
       },
-      user: { findFirst: jest.fn().mockResolvedValue({ id: 'selected-user-id' }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'selected-user-id' }) },
       platformRoleAssignment: {
         count: jest.fn().mockResolvedValue(0),
         findUnique: jest.fn().mockResolvedValue(null),
@@ -81,7 +81,7 @@ describe('PrismaLearningPlatformBootstrapRepository', () => {
       repository.bootstrapFirstPlatformAdmin('selected-user-id', 'Retry operation'),
     ).resolves.toBe('already_bootstrapped');
 
-    expect(transaction.user.findFirst).not.toHaveBeenCalled();
+    expect(transaction.user.findUnique).not.toHaveBeenCalled();
     expect(transaction.platformRoleAssignment.create).not.toHaveBeenCalled();
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
@@ -97,27 +97,15 @@ describe('PrismaLearningPlatformBootstrapRepository', () => {
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
 
-  it('should_reject_a_nonexistent_account_before_any_write', async () => {
-    transaction.user.findFirst.mockResolvedValue(null);
+  it('should_reject_a_nonexistent_or_deleted_account_before_any_write', async () => {
+    transaction.user.findUnique.mockResolvedValue(null);
 
     await expect(
       repository.bootstrapFirstPlatformAdmin('missing-user', 'Initial admin selection'),
     ).rejects.toBeInstanceOf(NotFoundException);
 
-    expect(transaction.platformRoleAssignment.create).not.toHaveBeenCalled();
-    expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
-    expect(transaction.platformBootstrap.create).not.toHaveBeenCalled();
-  });
-
-  it('should_reject_a_deleted_account_before_bootstrapping', async () => {
-    transaction.user.findFirst.mockResolvedValue(null);
-
-    await expect(
-      repository.bootstrapFirstPlatformAdmin('deleted-user-id', 'Initial admin selection'),
-    ).rejects.toBeInstanceOf(NotFoundException);
-
-    expect(transaction.user.findFirst).toHaveBeenCalledWith({
-      where: { id: 'deleted-user-id', deletedAt: null },
+    expect(transaction.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'missing-user', deletedAt: null },
       select: { id: true },
     });
     expect(transaction.platformRoleAssignment.create).not.toHaveBeenCalled();

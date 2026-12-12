@@ -1,50 +1,46 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
+import {
+  assertValidCleanupBatch,
+  assertValidCleanupCutoff,
+  type LearningCleanupBacklogRow,
+  type LearningCleanupTarget,
+  readCleanupBacklog,
+  runBoundedLearningCleanup,
+} from './bounded-learning-cleanup';
 
-export const LEARNING_EXPIRED_OPENING_CLEANUP_BATCH_SIZE = 100;
-const MAX_BATCHES_PER_RUN = 10;
+// An opening that still binds an attempt is kept until the attempt cleanup
+// removes that result.
+function expiredOpeningWithoutAttempt(now: Date): Prisma.Sql {
+  return Prisma.sql`
+    FROM "learning_test_openings" AS opening
+    WHERE opening."expires_at" <= ${now}
+      AND NOT EXISTS (
+        SELECT 1
+        FROM "learning_test_attempts" AS attempt
+        WHERE attempt."opening_id" = opening."id"
+      )
+  `;
+}
 
 @Injectable()
-export class LearningExpiredOpeningCleanupService {
+export class LearningExpiredOpeningCleanupService implements LearningCleanupTarget {
   private readonly logger = new Logger(LearningExpiredOpeningCleanupService.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async run(now: Date): Promise<number> {
-    this.assertValidCutoff(now);
-
-    let deletedTotal = 0;
-    for (let index = 0; index < MAX_BATCHES_PER_RUN; index += 1) {
-      const deleted = await this.runExpiredOpeningsBatch(
-        now,
-        LEARNING_EXPIRED_OPENING_CLEANUP_BATCH_SIZE,
-      );
-      deletedTotal += deleted;
-
-      if (deleted < LEARNING_EXPIRED_OPENING_CLEANUP_BATCH_SIZE) {
-        if (!(await this.hasExpiredOpeningBacklog(now))) return deletedTotal;
-      }
-    }
-
-    if (await this.hasExpiredOpeningBacklog(now)) {
-      throw new Error('Learning expired opening backlog remains after bounded run');
-    }
-    return deletedTotal;
+  run(now: Date): Promise<number> {
+    return runBoundedLearningCleanup(this, now);
   }
 
-  async runExpiredOpeningsBatch(now: Date, limit: number): Promise<number> {
-    this.assertValidBatch(now, limit);
+  async deleteExpiredBatch(now: Date, limit: number): Promise<number> {
+    assertValidCleanupBatch(now, limit);
 
     const deleted = await this.prisma.$executeRaw`
       WITH victims AS (
         SELECT opening."id"
-        FROM "learning_test_openings" AS opening
-        WHERE opening."expires_at" <= ${now}
-          AND NOT EXISTS (
-            SELECT 1
-            FROM "learning_test_attempts" AS attempt
-            WHERE attempt."opening_id" = opening."id"
-          )
+        ${expiredOpeningWithoutAttempt(now)}
         ORDER BY opening."expires_at", opening."id"
         LIMIT ${limit}
         FOR UPDATE OF opening SKIP LOCKED
@@ -60,40 +56,15 @@ export class LearningExpiredOpeningCleanupService {
     return deleted;
   }
 
-  async hasExpiredOpeningBacklog(now: Date): Promise<boolean> {
-    this.assertValidCutoff(now);
+  async hasExpiredBacklog(now: Date): Promise<boolean> {
+    assertValidCleanupCutoff(now);
 
-    const result = await this.prisma.$queryRaw<Array<{ backlog: boolean }>>`
+    const rows = await this.prisma.$queryRaw<LearningCleanupBacklogRow[]>`
       SELECT EXISTS (
         SELECT 1
-        FROM "learning_test_openings" AS opening
-        WHERE opening."expires_at" <= ${now}
-          AND NOT EXISTS (
-            SELECT 1
-            FROM "learning_test_attempts" AS attempt
-            WHERE attempt."opening_id" = opening."id"
-          )
+        ${expiredOpeningWithoutAttempt(now)}
       ) AS "backlog"
     `;
-    const first = result[0];
-    if (!first) throw new Error('Learning expired opening backlog query failed');
-    return first.backlog;
-  }
-
-  private assertValidBatch(now: Date, limit: number): void {
-    this.assertValidCutoff(now);
-    if (
-      !Number.isInteger(limit) ||
-      limit < 1 ||
-      limit > LEARNING_EXPIRED_OPENING_CLEANUP_BATCH_SIZE
-    ) {
-      throw new Error('Invalid Learning opening cleanup batch');
-    }
-  }
-
-  private assertValidCutoff(now: Date): void {
-    if (Number.isNaN(now.getTime()) || now.getTime() > Date.now()) {
-      throw new Error('Invalid Learning opening cleanup batch');
-    }
+    return readCleanupBacklog(rows);
   }
 }

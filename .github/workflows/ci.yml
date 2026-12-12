@@ -196,6 +196,11 @@ jobs:
       - name: Build backend
         run: pnpm --filter backend run build
 
+      # swc emits Object design metadata for nullable unions, which ts-node does not;
+      # build the Learning GraphQL schema from the compiled output to catch that.
+      - name: Check Learning GraphQL schema from build
+        run: pnpm --filter backend run learning:schema:check:dist
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
         with:

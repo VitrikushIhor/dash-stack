@@ -11,6 +11,7 @@ import {
   validateChoiceLabelContentLimits,
   validateLearningQuestionContentLimits,
 } from './validate-learning-question-content-limits';
+import { GAP_MODE } from '../enums/gap-mode';
 
 export function validateGapsPublication(question: GapsDraftContent): void {
   validateLearningQuestionContentLimits(question);
@@ -54,11 +55,11 @@ export function validateGapsPublication(question: GapsDraftContent): void {
     if (solution === undefined || solution.mode !== definition.mode) {
       throw new BadRequestException(LEARNING_ERRORS.INVALID_GAPS_QUESTION_DRAFT);
     }
-    if (definition.mode === 'TEXT' && solution.mode === 'TEXT') {
+    if (definition.mode === GAP_MODE.TEXT && solution.mode === GAP_MODE.TEXT) {
       validateTextGapSolution(solution);
       continue;
     }
-    if (definition.mode === 'SELECT' && solution.mode === 'SELECT') {
+    if (definition.mode === GAP_MODE.SELECT && solution.mode === GAP_MODE.SELECT) {
       validateChoiceLabelContentLimits(definition.options);
       validateSelectGap(definition.options, solution.correctOptionId);
       continue;
@@ -67,7 +68,9 @@ export function validateGapsPublication(question: GapsDraftContent): void {
   }
 }
 
-function validateTextGapSolution(solution: Extract<GapSolution, { mode: 'TEXT' }>): void {
+function validateTextGapSolution(
+  solution: Extract<GapSolution, { mode: typeof GAP_MODE.TEXT }>,
+): void {
   if (
     solution.acceptedAnswers.length === 0 ||
     solution.acceptedAnswers.length > TEXT_ANSWER_LIMITS.MAX_ACCEPTED_ANSWERS

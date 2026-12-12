@@ -1,0 +1,5 @@
+export const LEARNING_TEST_LIBRARY_LIMITS = {
+  FIRST_PAGE: 1,
+  DEFAULT_PAGE_SIZE: 20,
+  MAX_PAGE_SIZE: 50,
+} as const;

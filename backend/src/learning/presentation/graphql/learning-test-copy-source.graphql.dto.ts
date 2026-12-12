@@ -3,36 +3,23 @@ import type {
   LearningTestCopySource,
   LearningTestCopySourcesPage,
 } from '../../application/ports/learning-test-copy-source.reader.port';
-import { LearningTestCopySnapshotGraphqlEnum } from './learning-topic.graphql.dto';
+import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
+import {
+  LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
+  LEARNING_TEST_COPY_SOURCE_SORT,
+} from '../../domain/tests/learning-test-copy-source-search';
 
-export const LearningTestCopySourceEnglishLevelFilterGraphqlEnum = {
-  A1: 'A1',
-  A2: 'A2',
-  B1: 'B1',
-  B2: 'B2',
-  C1: 'C1',
-  C2: 'C2',
-  NONE: 'NONE',
-} as const;
-registerEnumType(LearningTestCopySourceEnglishLevelFilterGraphqlEnum, {
+registerEnumType(LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER, {
   name: 'LearningTestCopySourceEnglishLevelFilter',
 });
-
-export const LearningTestCopySourceSortGraphqlEnum = {
-  NEWEST: 'NEWEST',
-  MOST_VIEWED: 'MOST_VIEWED',
-  TITLE: 'TITLE',
-} as const;
-registerEnumType(LearningTestCopySourceSortGraphqlEnum, {
-  name: 'LearningTestCopySourceSort',
-});
+registerEnumType(LEARNING_TEST_COPY_SOURCE_SORT, { name: 'LearningTestCopySourceSort' });
 
 @ObjectType('LearningTestCopySource')
 export class LearningTestCopySourceGraphqlDto implements LearningTestCopySource {
   @Field(() => ID)
   testId!: string;
 
-  @Field(() => LearningTestCopySnapshotGraphqlEnum)
+  @Field(() => LEARNING_TEST_COPY_SNAPSHOT)
   snapshot!: LearningTestCopySource['snapshot'];
 
   @Field(() => Int)

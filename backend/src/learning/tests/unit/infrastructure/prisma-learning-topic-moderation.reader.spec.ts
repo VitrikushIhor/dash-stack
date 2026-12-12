@@ -5,6 +5,7 @@ import {
   InternalErrorException,
 } from '../../../../common/exceptions/domain.exception';
 import { PrismaLearningTopicModerationReader } from '../../../infrastructure/persistence/prisma-learning-topic-moderation.reader';
+import { persistedContent } from '../../fixtures/persisted-single-choice-test';
 
 interface TransactionDouble {
   $executeRaw: jest.Mock<Promise<number>, []>;
@@ -32,43 +33,24 @@ interface TransactionDouble {
   platformAuditEvent: { create: jest.Mock<Promise<unknown>, [unknown]> };
 }
 
-const document = (text: string) => ({
-  schemaVersion: 1,
-  type: 'doc',
-  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-});
-
+const DELETED_AT = new Date('2026-12-01T00:00:00.000Z');
 const testVersion = {
   id: 'test-version-1',
   testId: 'test-1',
   versionNumber: 2,
-  schemaVersion: 1,
-  title: 'Published exercise',
-  description: '',
-  groups: [
-    {
-      groupKey: 'group-1',
-      title: 'Group',
-      instruction: document('Choose one'),
-      material: document(''),
-      questions: [
-        {
-          questionKey: 'question-1',
-          kind: 'SINGLE_CHOICE',
-          prompt: document('Question'),
-          configuration: {
-            options: [
-              { optionId: 'a', label: document('A') },
-              { optionId: 'b', label: document('B') },
-            ],
-          },
-          solution: { correctOptionId: 'a' },
-          explanation: document('A'),
-        },
-      ],
-    },
-  ],
+  ...persistedContent,
 };
+
+function exerciseTest(overrides: { deletedAt?: Date | null; ownerUserId?: string } = {}) {
+  return {
+    id: 'test-1',
+    lineageId: 'lineage-1',
+    deletedAt: null,
+    ownerUserId: 'owner-1',
+    lineage: { rootId: 'lineage-1' },
+    ...overrides,
+  };
+}
 
 const topicVersion = {
   id: 'topic-version-1',
@@ -110,15 +92,7 @@ describe('PrismaLearningTopicModerationReader', () => {
       learningTopicVersion: { findFirst: jest.fn().mockResolvedValue(topicVersion) },
       learningTestVersion: { findMany: jest.fn().mockResolvedValue([testVersion]) },
       learningTest: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            id: 'test-1',
-            lineageId: 'lineage-1',
-            deletedAt: null,
-            ownerUserId: 'owner-1',
-            lineage: { rootId: 'lineage-1' },
-          },
-        ]),
+        findMany: jest.fn().mockResolvedValue([exerciseTest()]),
       },
       learningTestRestriction: {
         findMany: jest.fn().mockResolvedValue([{ lineageId: 'lineage-1' }]),
@@ -136,15 +110,17 @@ describe('PrismaLearningTopicModerationReader', () => {
     reader = new PrismaLearningTopicModerationReader(prisma);
   });
 
+  function review(actorUserId = 'moderator-1', reason: string | null = null) {
+    return reader.reviewPublishedTopic({
+      actorUserId,
+      topicId: 'topic-1',
+      reason,
+      requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
+    });
+  }
+
   it('should_review_the_published_topic_snapshot_and_its_pinned_exercise_versions', async () => {
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({
+    await expect(review()).resolves.toMatchObject({
       topicId: 'topic-1',
       versionNumber: 4,
       visibility: 'PUBLIC',
@@ -154,7 +130,7 @@ describe('PrismaLearningTopicModerationReader', () => {
           testId: 'test-1',
           versionNumber: 2,
           isRestricted: true,
-          content: { title: 'Published exercise' },
+          content: { title: persistedContent.title },
         },
       ],
     });
@@ -175,14 +151,9 @@ describe('PrismaLearningTopicModerationReader', () => {
       ownerUserId: 'owner-1',
     });
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: 'Policy investigation',
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(review('moderator-1', 'Policy investigation')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
     expect(transaction.learningTopicVersion.findFirst).not.toHaveBeenCalled();
   });
 
@@ -195,14 +166,7 @@ describe('PrismaLearningTopicModerationReader', () => {
     });
     transaction.platformRoleAssignment.findUnique.mockResolvedValue({ role: 'PLATFORM_ADMIN' });
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'admin-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(review('admin-1')).rejects.toBeInstanceOf(BadRequestException);
     expect(transaction.learningTopicVersion.findFirst).not.toHaveBeenCalled();
   });
 
@@ -215,14 +179,10 @@ describe('PrismaLearningTopicModerationReader', () => {
     });
     transaction.platformRoleAssignment.findUnique.mockResolvedValue({ role: 'PLATFORM_ADMIN' });
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'admin-1',
-        topicId: 'topic-1',
-        reason: 'Policy investigation',
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ visibility: 'PRIVATE', content: { title: 'Published topic' } });
+    await expect(review('admin-1', 'Policy investigation')).resolves.toMatchObject({
+      visibility: 'PRIVATE',
+      content: { title: 'Published topic' },
+    });
     expect(transaction.platformAuditEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         action: 'MODERATION_TOPIC_REVIEWED',
@@ -234,14 +194,10 @@ describe('PrismaLearningTopicModerationReader', () => {
   it('should_report_parent_topic_restrictions_without_hiding_published_content', async () => {
     transaction.learningTopicRestriction.findFirst.mockResolvedValue({ caseId: 'topic-case-1' });
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ isRestricted: true, exercises: [{ isRestricted: true }] });
+    await expect(review()).resolves.toMatchObject({
+      isRestricted: true,
+      exercises: [{ isRestricted: true }],
+    });
     expect(transaction.learningTopicVersion.findFirst).toHaveBeenCalledTimes(1);
   });
 
@@ -249,65 +205,36 @@ describe('PrismaLearningTopicModerationReader', () => {
     transaction.learningTopic.findUnique.mockResolvedValue({
       visibility: 'PUBLIC',
       currentVersionId: 'topic-version-1',
-      deletedAt: new Date('2026-12-01T00:00:00.000Z'),
+      deletedAt: DELETED_AT,
       ownerUserId: 'owner-1',
     });
     transaction.learningModerationCase.findFirst
       .mockResolvedValueOnce({ id: 'case-1' })
       .mockResolvedValueOnce(null);
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ topicId: 'topic-1', versionNumber: 4 });
+    await expect(review()).resolves.toMatchObject({ topicId: 'topic-1', versionNumber: 4 });
   });
 
   it('should_deny_the_owner_from_reviewing_retained_deleted_topic_content', async () => {
     transaction.learningTopic.findUnique.mockResolvedValue({
       visibility: 'PUBLIC',
       currentVersionId: 'topic-version-1',
-      deletedAt: new Date('2026-12-01T00:00:00.000Z'),
+      deletedAt: DELETED_AT,
       ownerUserId: 'moderator-1',
     });
     transaction.learningModerationCase.findFirst
       .mockResolvedValueOnce({ id: 'case-1' })
       .mockResolvedValueOnce(null);
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(review()).rejects.toBeInstanceOf(ForbiddenException);
     expect(transaction.learningTopicVersion.findFirst).not.toHaveBeenCalled();
   });
 
   it('should_review_a_deleted_embedded_test_only_while_a_related_restriction_is_active', async () => {
-    transaction.learningTest.findMany.mockResolvedValue([
-      {
-        id: 'test-1',
-        lineageId: 'lineage-1',
-        deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-        ownerUserId: 'owner-1',
-        lineage: { rootId: 'lineage-1' },
-      },
-    ]);
+    transaction.learningTest.findMany.mockResolvedValue([exerciseTest({ deletedAt: DELETED_AT })]);
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({
-      exercises: [{ testId: 'test-1', content: { title: 'Published exercise' } }],
+    await expect(review()).resolves.toMatchObject({
+      exercises: [{ testId: 'test-1', content: { title: persistedContent.title } }],
     });
     expect(transaction.learningTestVersion.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -350,27 +277,12 @@ describe('PrismaLearningTopicModerationReader', () => {
 
   it('should_retain_a_deleted_embedded_test_for_an_active_parent_topic_restriction', async () => {
     transaction.learningTopicRestriction.findFirst.mockResolvedValue({ caseId: 'topic-case-1' });
-    transaction.learningTest.findMany.mockResolvedValue([
-      {
-        id: 'test-1',
-        lineageId: 'lineage-1',
-        deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-        ownerUserId: 'owner-1',
-        lineage: { rootId: 'lineage-1' },
-      },
-    ]);
+    transaction.learningTest.findMany.mockResolvedValue([exerciseTest({ deletedAt: DELETED_AT })]);
     transaction.learningTestRestriction.findMany.mockResolvedValue([]);
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({
+    await expect(review()).resolves.toMatchObject({
       isRestricted: true,
-      exercises: [{ testId: 'test-1', content: { title: 'Published exercise' } }],
+      exercises: [{ testId: 'test-1', content: { title: persistedContent.title } }],
     });
   });
 
@@ -380,25 +292,10 @@ describe('PrismaLearningTopicModerationReader', () => {
       id: 'topic-case-1',
       openedByUserId: 'moderator-1',
     });
-    transaction.learningTest.findMany.mockResolvedValue([
-      {
-        id: 'test-1',
-        lineageId: 'lineage-1',
-        deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-        ownerUserId: 'owner-1',
-        lineage: { rootId: 'lineage-1' },
-      },
-    ]);
+    transaction.learningTest.findMany.mockResolvedValue([exerciseTest({ deletedAt: DELETED_AT })]);
     transaction.learningTestRestriction.findMany.mockResolvedValue([]);
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ exercises: [] });
+    await expect(review()).resolves.toMatchObject({ exercises: [] });
     expect(transaction.learningTestVersion.findMany).not.toHaveBeenCalled();
   });
 
@@ -406,25 +303,10 @@ describe('PrismaLearningTopicModerationReader', () => {
     transaction.learningModerationCase.findFirst
       .mockResolvedValueOnce({ id: 'other-topic-case' })
       .mockResolvedValueOnce({ id: 'actor-topic-case' });
-    transaction.learningTest.findMany.mockResolvedValue([
-      {
-        id: 'test-1',
-        lineageId: 'lineage-1',
-        deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-        ownerUserId: 'owner-1',
-        lineage: { rootId: 'lineage-1' },
-      },
-    ]);
+    transaction.learningTest.findMany.mockResolvedValue([exerciseTest({ deletedAt: DELETED_AT })]);
     transaction.learningTestRestriction.findMany.mockResolvedValue([]);
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ exercises: [] });
+    await expect(review()).resolves.toMatchObject({ exercises: [] });
     expect(transaction.learningModerationCase.findFirst).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
@@ -435,15 +317,7 @@ describe('PrismaLearningTopicModerationReader', () => {
   });
 
   it('should_deny_an_opener_from_reviewing_a_retained_deleted_embedded_test', async () => {
-    transaction.learningTest.findMany.mockResolvedValue([
-      {
-        id: 'test-1',
-        lineageId: 'lineage-1',
-        deletedAt: new Date('2026-12-01T00:00:00.000Z'),
-        ownerUserId: 'owner-1',
-        lineage: { rootId: 'lineage-1' },
-      },
-    ]);
+    transaction.learningTest.findMany.mockResolvedValue([exerciseTest({ deletedAt: DELETED_AT })]);
     transaction.learningModerationCase.findMany.mockResolvedValue([
       {
         state: 'CLOSED',
@@ -453,14 +327,7 @@ describe('PrismaLearningTopicModerationReader', () => {
       },
     ]);
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).resolves.toMatchObject({ exercises: [] });
+    await expect(review()).resolves.toMatchObject({ exercises: [] });
     expect(transaction.learningTestVersion.findMany).not.toHaveBeenCalled();
   });
 
@@ -469,14 +336,7 @@ describe('PrismaLearningTopicModerationReader', () => {
       { ...testVersion, testId: 'different-test' },
     ]);
 
-    await expect(
-      reader.reviewPublishedTopic({
-        actorUserId: 'moderator-1',
-        topicId: 'topic-1',
-        reason: null,
-        requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
-      }),
-    ).rejects.toBeInstanceOf(InternalErrorException);
+    await expect(review()).rejects.toBeInstanceOf(InternalErrorException);
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
 });

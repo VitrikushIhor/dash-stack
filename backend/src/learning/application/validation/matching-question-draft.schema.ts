@@ -52,6 +52,9 @@ export function parseMatchingQuestionDraft(input: unknown): MatchingDraftContent
   if (leftIds === null || rightIds === null) {
     throw new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT);
   }
+  if ([...leftIds].some((elementId) => rightIds.has(elementId))) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT);
+  }
 
   const assignedLeftIds = new Set<string>();
   const assignedRightIds = new Set<string>();

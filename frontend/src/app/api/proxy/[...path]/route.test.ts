@@ -71,6 +71,263 @@ describe('Proxy API Route (/api/proxy/[...path])', () => {
     expect(body).toEqual({ success: true })
   })
 
+  it('forwards topic media tickets only to the topic media route', async () => {
+    setupCookieMock()
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }))
+
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/topics/topic-1/media/asset-1',
+      { headers: { 'x-learning-topic-ticket': 'signed-topic-ticket' } }
+    )
+
+    await GET(req, {
+      params: Promise.resolve({
+        path: ['learning', 'topics', 'topic-1', 'media', 'asset-1'],
+      }),
+    })
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8000/api/learning/topics/topic-1/media/asset-1',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'X-Learning-Topic-Ticket': 'signed-topic-ticket',
+        }),
+      })
+    )
+  })
+
+  it('rejects topic media responses larger than the 5 MiB delivery limit', async () => {
+    setupCookieMock()
+    let streamCancelled = false
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1]))
+          },
+          cancel() {
+            streamCancelled = true
+          },
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Length': String(5 * 1024 * 1024 + 1) },
+        }
+      )
+    )
+
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/topics/topic-1/media/asset-1',
+      { headers: { 'x-learning-topic-ticket': 'signed-topic-ticket' } }
+    )
+    const res = await GET(req, {
+      params: Promise.resolve({
+        path: ['learning', 'topics', 'topic-1', 'media', 'asset-1'],
+      }),
+    })
+
+    expect(res.status).toBe(413)
+    await expect(res.json()).resolves.toMatchObject({
+      code: 'PAYLOAD_TOO_LARGE',
+    })
+    expect(streamCancelled).toBe(true)
+  })
+
+  it('rejects malformed topic media content lengths and cancels their streams', async () => {
+    setupCookieMock()
+    let streamCancelled = false
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1]))
+          },
+          cancel() {
+            streamCancelled = true
+          },
+        }),
+        { status: 200, headers: { 'Content-Length': 'invalid' } }
+      )
+    )
+
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/topics/topic-1/media/asset-1',
+      { headers: { 'x-learning-topic-ticket': 'signed-topic-ticket' } }
+    )
+    const res = await GET(req, {
+      params: Promise.resolve({
+        path: ['learning', 'topics', 'topic-1', 'media', 'asset-1'],
+      }),
+    })
+
+    expect(res.status).toBe(413)
+    await expect(res.json()).resolves.toMatchObject({
+      code: 'PAYLOAD_TOO_LARGE',
+    })
+    expect(streamCancelled).toBe(true)
+  })
+
+  it('bounds topic media responses without a content length', async () => {
+    setupCookieMock()
+    let streamCancelled = false
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(5 * 1024 * 1024))
+            controller.enqueue(new Uint8Array(1))
+          },
+          cancel() {
+            streamCancelled = true
+          },
+        }),
+        { status: 200 }
+      )
+    )
+
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/topics/topic-1/media/asset-1',
+      { headers: { 'x-learning-topic-ticket': 'signed-topic-ticket' } }
+    )
+    const res = await GET(req, {
+      params: Promise.resolve({
+        path: ['learning', 'topics', 'topic-1', 'media', 'asset-1'],
+      }),
+    })
+
+    expect(res.status).toBe(413)
+    await expect(res.json()).resolves.toMatchObject({
+      code: 'PAYLOAD_TOO_LARGE',
+    })
+    expect(streamCancelled).toBe(true)
+  })
+
+  it('keeps the response cap scoped to the exact topic media GET route', async () => {
+    setupCookieMock()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(new Uint8Array([1]), {
+        status: 200,
+        headers: { 'Content-Length': String(5 * 1024 * 1024 + 1) },
+      })
+    )
+
+    const req = new NextRequest('http://localhost:3000/api/proxy/tasks')
+    const res = await GET(req, { params: Promise.resolve({ path: ['tasks'] }) })
+
+    expect(res.status).toBe(200)
+  })
+
+  it('does not apply the topic media response cap to other methods', async () => {
+    setupCookieMock()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(new Uint8Array([1]), {
+        status: 200,
+        headers: { 'Content-Length': String(5 * 1024 * 1024 + 1) },
+      })
+    )
+
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/topics/topic-1/media/asset-1',
+      { method: 'POST', body: '{}' }
+    )
+    const res = await POST(req, {
+      params: Promise.resolve({
+        path: ['learning', 'topics', 'topic-1', 'media', 'asset-1'],
+      }),
+    })
+
+    expect(res.status).toBe(200)
+  })
+
+  it('preserves refreshed auth cookies when a media response exceeds the limit', async () => {
+    setupCookieMock({
+      access_token: 'expired-token',
+      refresh_token: 'valid-refresh',
+    })
+    const oversizedResponse = new Response(new Uint8Array([1]), {
+      status: 200,
+      headers: { 'Content-Length': String(5 * 1024 * 1024 + 1) },
+    })
+    oversizedResponse.headers.append('Set-Cookie', 'media_trace=kept; Path=/')
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(
+        refreshResponse('fresh-access-token', 'fresh-refresh-token')
+      )
+      .mockResolvedValueOnce(oversizedResponse)
+
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/topics/topic-1/media/asset-1',
+      { headers: { 'x-learning-topic-ticket': 'signed-topic-ticket' } }
+    )
+    const res = await GET(req, {
+      params: Promise.resolve({
+        path: ['learning', 'topics', 'topic-1', 'media', 'asset-1'],
+      }),
+    })
+
+    expect(res.status).toBe(413)
+    expect(res.headers.getSetCookie()).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('access_token=fresh-access-token'),
+        expect.stringContaining('refresh_token=fresh-refresh-token'),
+        'media_trace=kept; Path=/',
+      ])
+    )
+  })
+
+  it('accepts topic media responses at the 5 MiB limit', async () => {
+    setupCookieMock()
+    const imageBytes = new Uint8Array(5 * 1024 * 1024)
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(imageBytes, {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      })
+    )
+
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/topics/topic-1/media/asset-1',
+      { headers: { 'x-learning-topic-ticket': 'signed-topic-ticket' } }
+    )
+    const res = await GET(req, {
+      params: Promise.resolve({
+        path: ['learning', 'topics', 'topic-1', 'media', 'asset-1'],
+      }),
+    })
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/png')
+    await expect(res.arrayBuffer()).resolves.toHaveProperty(
+      'byteLength',
+      5 * 1024 * 1024
+    )
+  })
+
+  it('does not forward topic media tickets to other proxy routes', async () => {
+    setupCookieMock()
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+
+    const req = new NextRequest('http://localhost:3000/api/proxy/tasks', {
+      headers: { 'x-learning-topic-ticket': 'must-not-leak' },
+    })
+
+    await GET(req, { params: Promise.resolve({ path: ['tasks'] }) })
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8000/api/tasks',
+      expect.objectContaining({
+        headers: expect.not.objectContaining({
+          'X-Learning-Topic-Ticket': expect.any(String),
+        }),
+      })
+    )
+  })
+
   it('forwards POST request with binary buffer without corrupting data', async () => {
     setupCookieMock({ access_token: 'test-token' })
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
@@ -112,6 +369,67 @@ describe('Proxy API Route (/api/proxy/[...path])', () => {
     )
     expect(res.status).toBe(201)
     expect(body).toEqual({ key: 'img.webp', url: 'http://localhost/img.webp' })
+  })
+
+  it('forwards Learning media uploads with the original multipart boundary', async () => {
+    setupCookieMock({ access_token: 'upload-token' })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json(
+        {
+          id: 'bdf105e9-c77b-45e8-94f9-bd3d50964511',
+          mimeType: 'image/png',
+          byteSize: 5,
+          width: 2,
+          height: 3,
+        },
+        { status: 201 }
+      )
+    )
+    const form = new FormData()
+    form.append('file', new Blob(['image'], { type: 'image/png' }), 'chart.png')
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/media',
+      { method: 'POST', body: form }
+    )
+
+    const response = await POST(req, {
+      params: Promise.resolve({ path: ['learning', 'media'] }),
+    })
+
+    expect(response.status).toBe(201)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8000/api/learning/media',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer upload-token',
+          'Content-Type': expect.stringContaining(
+            'multipart/form-data; boundary='
+          ),
+        }),
+        body: expect.any(ArrayBuffer),
+      })
+    )
+  })
+
+  it('rejects Learning media multipart bodies larger than the upload limit', async () => {
+    setupCookieMock({ access_token: 'upload-token' })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/media',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'multipart/form-data; boundary=test' },
+        body: new Uint8Array(6 * 1024 * 1024 + 1),
+      }
+    )
+
+    const response = await POST(req, {
+      params: Promise.resolve({ path: ['learning', 'media'] }),
+    })
+
+    expect(response.status).toBe(413)
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('rejects an oversized chunked JSON body before forwarding upstream', async () => {

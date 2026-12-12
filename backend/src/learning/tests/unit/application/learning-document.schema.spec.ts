@@ -133,6 +133,47 @@ describe('parseLearningDocument', () => {
     expect(result).toEqual(document);
   });
 
+  it('should_preserve_supported_inline_marks_when_parsing_a_label_document', () => {
+    const input = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'Important',
+              marks: [{ type: 'bold' }, { type: 'italic' }, { type: 'underline' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(parseLearningDocument(input)).toEqual(input);
+  });
+
+  it.each([
+    { marks: [{ type: 'strike' }] },
+    { marks: [{ type: 'bold', level: 2 }] },
+    { marks: [{ type: 'bold' }, { type: 'bold' }] },
+  ])('should_reject_unsupported_or_duplicate_inline_marks', ({ marks }) => {
+    const input = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Label', marks }],
+        },
+      ],
+    };
+
+    expect(() => parseLearningDocument(input)).toThrow(BadRequestException);
+    expect(() => parseLearningDocument(input)).toThrow(LEARNING_ERRORS.INVALID_PARSE_DOCUMENT);
+  });
+
   it('should_accept_the_draft_when_the_document_is_empty', () => {
     const draft = { schemaVersion: 1, type: 'doc', content: [] };
 

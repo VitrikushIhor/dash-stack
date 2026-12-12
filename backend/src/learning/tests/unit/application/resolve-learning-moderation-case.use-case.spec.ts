@@ -1,16 +1,14 @@
 import { BadRequestException } from '../../../../common/exceptions/domain.exception';
 import type {
-  LearningModerationCaseResolverPort,
   ResolveLearningModerationCaseCommand,
-  ResolvedLearningModerationCase,
-} from '../../../application/ports/learning-moderation-case-resolver.port';
-import {
-  ResolveLearningModerationCaseUseCase,
-  type ResolveLearningModerationCaseInput,
-} from '../../../application/use-cases/resolve-learning-moderation-case.use-case';
+  ResolveLearningModerationCaseRequest,
+} from '../../../application/commands/resolve-learning-moderation-case.command';
+import type { ResolvedLearningModerationCase } from '../../../application/dto/resolved-learning-moderation-case';
+import type { LearningModerationCaseResolverPort } from '../../../application/ports/learning-moderation-case-resolver.port';
+import { ResolveLearningModerationCaseUseCase } from '../../../application/use-cases/resolve-learning-moderation-case.use-case';
 
 describe('ResolveLearningModerationCaseUseCase', () => {
-  const command: ResolveLearningModerationCaseInput = {
+  const command: ResolveLearningModerationCaseRequest = {
     actorUserId: 'moderator-2',
     caseId: 'case-1',
     reason: 'Evidence reviewed and restriction no longer applies',

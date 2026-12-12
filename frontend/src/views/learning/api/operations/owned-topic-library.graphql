@@ -1,0 +1,17 @@
+query LearningOwnedTopicLibrary($page: Int!, $pageSize: Int!) {
+  learningOwnedTopicLibrary(page: $page, pageSize: $pageSize) {
+    items {
+      topicId
+      title
+      description
+      englishLevel
+      visibility
+      publishedAt
+      updatedAt
+      pageOpenCount
+    }
+    totalCount
+    page
+    pageSize
+  }
+}

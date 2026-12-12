@@ -1,5 +1,6 @@
+import { LEARNING_CLEANUP_LIMITS } from '../../../infrastructure/maintenance/bounded-learning-cleanup';
 import { LearningExpiredAttemptCleanupService } from '../../../infrastructure/maintenance/learning-expired-attempt-cleanup.service';
-import { createLearningCleanupSqlMocks } from './learning-cleanup-sql-mocks';
+import { createLearningCleanupSqlMocks, renderedCleanupSql } from './learning-cleanup-sql-mocks';
 
 describe('LearningExpiredAttemptCleanupService', () => {
   const { prisma, queryRaw, executeRaw, reset } = createLearningCleanupSqlMocks();
@@ -13,72 +14,39 @@ describe('LearningExpiredAttemptCleanupService', () => {
     executeRaw.mockResolvedValue(2);
     const service = new LearningExpiredAttemptCleanupService(prisma);
 
-    await expect(service.runExpiredAttemptsBatch(now, 25)).resolves.toBe(2);
+    await expect(service.deleteExpiredBatch(now, 25)).resolves.toBe(2);
 
-    const [query, attemptCutoff, openingCutoff, limit] = executeRaw.mock.calls[0] ?? [];
-    expect(query?.join('')).toContain('"expires_at" <=');
-    expect(query?.join('')).toContain('JOIN "learning_test_openings"');
-    expect(query?.join('')).toContain('FOR UPDATE OF attempt SKIP LOCKED');
-    expect(attemptCutoff).toBe(now);
-    expect(openingCutoff).toBe(now);
-    expect(limit).toBe(25);
+    const sql = renderedCleanupSql(executeRaw.mock.calls[0]);
+    expect(sql.sql).toContain('JOIN "learning_test_openings"');
+    expect(sql.sql).toContain('attempt."expires_at" <=');
+    expect(sql.sql).toContain('opening."expires_at" <=');
+    expect(sql.sql).toContain('FOR UPDATE OF attempt SKIP LOCKED');
+    expect(sql.values).toEqual([now, now, 25]);
   });
 
   it('should_probe_only_expired_attempts_whose_openings_are_expired', async () => {
     queryRaw.mockResolvedValue([{ backlog: true }]);
     const service = new LearningExpiredAttemptCleanupService(prisma);
 
-    await expect(service.hasExpiredAttemptBacklog(now)).resolves.toBe(true);
+    await expect(service.hasExpiredBacklog(now)).resolves.toBe(true);
 
-    const [query, attemptCutoff, openingCutoff] = queryRaw.mock.calls[0] ?? [];
-    expect(query?.join('')).toContain('JOIN "learning_test_openings"');
-    expect(attemptCutoff).toBe(now);
-    expect(openingCutoff).toBe(now);
-  });
-
-  it('should_retry_after_a_short_batch_when_locked_expired_attempts_remain', async () => {
-    executeRaw.mockResolvedValue(0);
-    queryRaw.mockResolvedValueOnce([{ backlog: true }]).mockResolvedValueOnce([{ backlog: false }]);
-    const service = new LearningExpiredAttemptCleanupService(prisma);
-
-    await expect(service.run(now)).resolves.toBe(0);
-
-    expect(executeRaw).toHaveBeenCalledTimes(2);
-    expect(queryRaw).toHaveBeenCalledTimes(2);
-  });
-
-  it('should_fail_when_expired_attempts_remain_after_the_bounded_run', async () => {
-    executeRaw.mockResolvedValue(0);
-    queryRaw.mockResolvedValue([{ backlog: true }]);
-    const service = new LearningExpiredAttemptCleanupService(prisma);
-
-    await expect(service.run(now)).rejects.toThrow(
-      'Learning expired attempt backlog remains after bounded run',
-    );
-    expect(executeRaw).toHaveBeenCalledTimes(10);
+    const sql = renderedCleanupSql(queryRaw.mock.calls[0]);
+    expect(sql.sql).toContain('JOIN "learning_test_openings"');
+    expect(sql.values).toEqual([now, now]);
   });
 
   it('should_reject_future_cutoffs_and_unbounded_batches', async () => {
     const service = new LearningExpiredAttemptCleanupService(prisma);
 
+    await expect(service.deleteExpiredBatch(new Date(Date.now() + 60_000), 10)).rejects.toThrow(
+      'Invalid Learning cleanup batch',
+    );
+    await expect(service.deleteExpiredBatch(now, 0)).rejects.toThrow(
+      'Invalid Learning cleanup batch',
+    );
     await expect(
-      service.runExpiredAttemptsBatch(new Date(Date.now() + 60_000), 10),
-    ).rejects.toThrow('Invalid Learning attempt cleanup batch');
-    await expect(service.runExpiredAttemptsBatch(now, 0)).rejects.toThrow(
-      'Invalid Learning attempt cleanup batch',
-    );
-    await expect(service.runExpiredAttemptsBatch(now, 101)).rejects.toThrow(
-      'Invalid Learning attempt cleanup batch',
-    );
+      service.deleteExpiredBatch(now, LEARNING_CLEANUP_LIMITS.BATCH_SIZE + 1),
+    ).rejects.toThrow('Invalid Learning cleanup batch');
     expect(executeRaw).not.toHaveBeenCalled();
-  });
-
-  it('should_fail_when_backlog_probe_returns_no_row', async () => {
-    queryRaw.mockResolvedValue([]);
-    const service = new LearningExpiredAttemptCleanupService(prisma);
-
-    await expect(service.hasExpiredAttemptBacklog(now)).rejects.toThrow(
-      'Learning expired attempt backlog query failed',
-    );
   });
 });

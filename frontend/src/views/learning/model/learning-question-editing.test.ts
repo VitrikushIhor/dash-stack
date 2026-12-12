@@ -36,4 +36,32 @@ describe('removeLearningOption', () => {
       solution: question.solution,
     })
   })
+
+  it('should_clear_only_the_removed_multiple_choice_key_and_keep_other_correct_options', () => {
+    const multipleChoice: LearningQuestion = {
+      questionId: 'question-multiple',
+      kind: 'MULTIPLE_CHOICE',
+      prompt: { schemaVersion: 1, type: 'doc', content: [] },
+      configuration: {
+        options: [
+          ...question.options,
+          {
+            optionId: 'option-3',
+            label: { schemaVersion: 1, type: 'doc', content: [] },
+          },
+        ],
+      },
+      solution: { correctOptionIds: ['option-1', 'option-3'] },
+      explanation: { schemaVersion: 1, type: 'doc', content: [] },
+    }
+    expect(removeLearningOption(multipleChoice, 'option-1')).toMatchObject({
+      configuration: {
+        options: expect.arrayContaining([
+          expect.objectContaining({ optionId: 'option-2' }),
+          expect.objectContaining({ optionId: 'option-3' }),
+        ]),
+      },
+      solution: { correctOptionIds: ['option-3'] },
+    })
+  })
 })

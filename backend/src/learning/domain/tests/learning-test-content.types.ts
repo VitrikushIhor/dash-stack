@@ -12,7 +12,7 @@ import type {
   PublishedMultipleChoiceContent,
 } from '../questions/multiple-choice.types';
 import type { GapsDraftContent, PublishedGapsContent } from '../questions/gaps.types';
-import type { MatchingDraftContent, PublishedMatchingContent } from '../questions/matching.types';
+import type { MatchingDraftContent } from '../questions/matching.types';
 
 export type LearningTestDraftQuestion =
   | SingleChoiceDraftContent
@@ -25,7 +25,7 @@ export type PublishedLearningTestQuestion =
   | PublishedMultipleChoiceContent
   | PublishedTextQuestionContent
   | PublishedGapsContent
-  | PublishedMatchingContent;
+  | MatchingDraftContent;
 
 export type LearningTestDraftContent = {
   readonly schemaVersion: 1;

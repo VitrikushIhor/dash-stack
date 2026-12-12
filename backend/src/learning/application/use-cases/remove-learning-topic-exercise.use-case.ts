@@ -8,33 +8,40 @@ import type {
   LearningTopicExerciseRemovalRepositoryPort,
   RemovedLearningTopicExercise,
 } from '../ports/learning-topic-exercise-removal.repository.port';
+import {
+  isLearningOperationId,
+  isNonNegativeRevision,
+  isValidLearningId,
+} from '../validation/learning-command-fields';
+
+const REMOVAL_CHOICES: readonly string[] = Object.values(LEARNING_TOPIC_EXERCISE_REMOVAL);
+
+function validateRemovalCommand(command: RemoveLearningTopicExerciseCommand): void {
+  if (!command.actorUserId) {
+    throw new BadRequestException(LEARNING_ERRORS.ACTOR_USER_ID_IS_REQUIRED);
+  }
+  if (!isValidLearningId(command.topicId)) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_COPY_TARGET);
+  }
+  if (!isValidLearningId(command.testId)) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_COPY_SOURCE_ID);
+  }
+  if (!isNonNegativeRevision(command.expectedRevision)) {
+    throw new BadRequestException(LEARNING_ERRORS.EXPECTED_REVISION_MUST_BE_NON_NEGATIVE);
+  }
+  if (!REMOVAL_CHOICES.includes(command.choice)) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_TOPIC_EXERCISE_REMOVAL_CHOICE);
+  }
+  if (!isLearningOperationId(command.operationId)) {
+    throw new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_OPERATION_ID);
+  }
+}
 
 export class RemoveLearningTopicExerciseUseCase {
   constructor(private readonly repository: LearningTopicExerciseRemovalRepositoryPort) {}
 
   execute(command: RemoveLearningTopicExerciseCommand): Promise<RemovedLearningTopicExercise> {
-    if (!command.actorUserId) {
-      throw new BadRequestException(LEARNING_ERRORS.ACTOR_USER_ID_IS_REQUIRED);
-    }
-    if (!command.topicId || command.topicId.length > 256) {
-      throw new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_COPY_TARGET);
-    }
-    if (!command.testId || command.testId.length > 256) {
-      throw new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_COPY_SOURCE_ID);
-    }
-    if (!Number.isSafeInteger(command.expectedRevision) || command.expectedRevision < 0) {
-      throw new BadRequestException(LEARNING_ERRORS.EXPECTED_REVISION_MUST_BE_NON_NEGATIVE);
-    }
-    if (!Object.values(LEARNING_TOPIC_EXERCISE_REMOVAL).includes(command.choice)) {
-      throw new BadRequestException(LEARNING_ERRORS.INVALID_TOPIC_EXERCISE_REMOVAL_CHOICE);
-    }
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        command.operationId,
-      )
-    ) {
-      throw new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_OPERATION_ID);
-    }
+    validateRemovalCommand(command);
     return this.repository.removeFromOwnedTopic(command);
   }
 }

@@ -7,6 +7,7 @@ import { QUESTION_TYPE } from '../enums/question-type';
 import {
   MATCHING_LIMITS,
   type MatchingAnswer,
+  type MatchingPair,
   type MatchingPairResult,
   type MatchingResult,
   type MatchingScoringQuestion,
@@ -68,25 +69,52 @@ export class MatchingEvaluator {
 }
 
 function assertPublishedMatchingQuestionIsConsistent(question: MatchingScoringQuestion): void {
-  const leftIds = new Set(question.leftIds);
-  const rightIds = new Set(question.rightIds);
-  const pairLeftIds = new Set(question.pairs.map(({ leftId }) => leftId));
-  const pairRightIds = new Set(question.pairs.map(({ rightId }) => rightId));
-  if (
-    question.kind !== QUESTION_TYPE.MATCHING ||
-    !question.questionId.trim() ||
-    leftIds.size < 2 ||
-    leftIds.size > MATCHING_LIMITS.MAX_PAIRS ||
-    rightIds.size !== leftIds.size ||
-    rightIds.size !== question.rightIds.length ||
-    leftIds.size !== question.leftIds.length ||
-    [...leftIds, ...rightIds].some((id) => !id.trim()) ||
-    question.pairs.length !== leftIds.size ||
-    pairLeftIds.size !== leftIds.size ||
-    pairRightIds.size !== rightIds.size ||
-    [...pairLeftIds].some((id) => !leftIds.has(id)) ||
-    [...pairRightIds].some((id) => !rightIds.has(id))
-  ) {
+  const isConsistent =
+    question.kind === QUESTION_TYPE.MATCHING &&
+    question.questionId.trim().length > 0 &&
+    hasValidSides(question.leftIds, question.rightIds) &&
+    isCompleteBijection(question.pairs, question.leftIds, question.rightIds);
+  if (!isConsistent) {
     throw new InternalErrorException(LEARNING_ERRORS.INCONSISTENT_QUESTION);
   }
+}
+
+function hasValidSides(leftIds: readonly string[], rightIds: readonly string[]): boolean {
+  const pairCount = leftIds.length;
+  return (
+    pairCount >= MATCHING_LIMITS.MIN_PAIRS &&
+    pairCount <= MATCHING_LIMITS.MAX_PAIRS &&
+    rightIds.length === pairCount &&
+    hasUniqueNonEmptyIds([...leftIds, ...rightIds])
+  );
+}
+
+// Every left and every right element appears in exactly one pair.
+function isCompleteBijection(
+  pairs: readonly MatchingPair[],
+  leftIds: readonly string[],
+  rightIds: readonly string[],
+): boolean {
+  return (
+    pairs.length === leftIds.length &&
+    isSameIdSet(
+      pairs.map(({ leftId }) => leftId),
+      leftIds,
+    ) &&
+    isSameIdSet(
+      pairs.map(({ rightId }) => rightId),
+      rightIds,
+    )
+  );
+}
+
+function hasUniqueNonEmptyIds(ids: readonly string[]): boolean {
+  return new Set(ids).size === ids.length && ids.every((id) => id.trim().length > 0);
+}
+
+function isSameIdSet(candidate: readonly string[], expected: readonly string[]): boolean {
+  const expectedIds = new Set(expected);
+  return (
+    new Set(candidate).size === expectedIds.size && candidate.every((id) => expectedIds.has(id))
+  );
 }

@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { InternalErrorException } from '@common/exceptions/domain.exception';
 import { AppModule } from '../../app.module';
+import { LEARNING_ERRORS } from '../domain/constant/learning-errors';
 import {
   LEARNING_ATTEMPT_RETENTION_BATCH_SIZE,
   LearningAttemptRetentionService,
@@ -21,14 +23,14 @@ async function main(): Promise<void> {
     }
 
     if (await service.hasErasedPayloadBacklog()) {
-      throw new Error('Learning attempt retention backlog exceeded bounded run');
+      throw new InternalErrorException(LEARNING_ERRORS.ATTEMPT_RETENTION_BACKLOG_EXCEEDED);
     }
   } finally {
     await app.close();
   }
 }
 
-void main().catch(() => {
-  logger.error('Learning attempt retention failed');
+void main().catch((error: unknown) => {
+  logger.error(error instanceof Error ? error.message : 'Learning attempt retention failed');
   process.exitCode = 1;
 });

@@ -2,6 +2,7 @@ import type { LearningOperationTicketClaims } from '../ports/learning-operation-
 
 export type OpenLearningTestCommand = {
   readonly claims: LearningOperationTicketClaims;
+  readonly topicId?: string;
   readonly actorUserId?: string;
   readonly excludeFromViewCount: boolean;
 };

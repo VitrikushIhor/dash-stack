@@ -1,12 +1,6 @@
-import type {
-  LearningPlatformBootstrapRepositoryPort,
-  LearningPlatformBootstrapResult,
-} from '../ports/learning-platform-bootstrap.repository.port';
-
-export interface BootstrapLearningPlatformAdminCommand {
-  readonly userId: string;
-  readonly reason: string;
-}
+import type { LearningPlatformBootstrapResult } from '../../domain/platform/learning-platform-bootstrap';
+import type { BootstrapLearningPlatformAdminCommand } from '../commands/bootstrap-learning-platform-admin.command';
+import type { LearningPlatformBootstrapRepositoryPort } from '../ports/learning-platform-bootstrap.repository.port';
 
 export class BootstrapLearningPlatformAdminUseCase {
   constructor(private readonly repository: LearningPlatformBootstrapRepositoryPort) {}

@@ -1,206 +1,170 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { addYears } from 'date-fns';
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '../../../common/exceptions/domain.exception';
-import type {
-  LearningTestModerationReaderPort,
-  ReviewedLearningTest,
-  ReviewLearningTestInput,
-} from '../../application/ports/learning-test-moderation-reader.port';
+import { ForbiddenException, NotFoundException } from '../../../common/exceptions/domain.exception';
+import type { ReviewLearningTestCommand } from '../../application/commands/review-learning-test.command';
+import type { ReviewedLearningTest } from '../../application/dto/reviewed-learning-test';
+import type { LearningTestModerationReaderPort } from '../../application/ports/learning-test-moderation-reader.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
-import { isValidModerationReviewReason } from '../../domain/moderation/is-valid-review-reason';
-import { LEARNING_PLATFORM_ROLE_LOCK_KEY } from './learning-platform-role-lock';
-import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
+import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
+import {
+  LEARNING_MODERATION_CASE_SCOPE,
+  LEARNING_MODERATION_CASE_STATE,
+} from '../../domain/moderation/learning-moderation';
+import {
+  assertCanReviewVisibility,
+  isReviewableVisibility,
+  moderationReviewAuditReason,
+} from '../../domain/moderation/learning-moderation-review.policy';
+import { LEARNING_PLATFORM_AUDIT } from '../../domain/platform/learning-platform-audit';
+import {
+  activeTestRestrictionWhere,
+  actorCasesWhere,
+  lineageBlockCaseWhere,
+  topicCaseWhere,
+} from './learning-moderation-case-where';
+import { readModerationRole, writeModerationReviewAudit } from './learning-moderation-review';
+import { lockLearningPlatformRolesForRead } from './learning-platform-role-lock';
 import { toPublishedLearningTestVersionFromPersistence } from './mappers/learning-test-content.persistence-mapper';
+import { learningTestOpeningVersionSelect } from './queries/learning-test-opening.select';
+
+type ReviewableTest = {
+  readonly visibility: LearningTestVisibility;
+  readonly currentVersionId: string;
+  readonly deletedAt: Date | null;
+  readonly lineageId: string;
+  readonly topicId: string | null;
+  readonly ownerUserId: string | null;
+};
+
+// Cases that keep a deleted test's evidence: its open test case, a retained lineage block or topic case.
+function retainingCasesFor(
+  test: ReviewableTest,
+  now: Date,
+): Prisma.LearningModerationCaseWhereInput[] {
+  const openTestCase = {
+    scope: LEARNING_MODERATION_CASE_SCOPE.TEST,
+    rootLineageId: test.lineageId,
+    state: LEARNING_MODERATION_CASE_STATE.OPEN,
+  };
+  const topicCases = test.topicId === null ? [] : [topicCaseWhere(test.topicId, now)];
+  return [openTestCase, lineageBlockCaseWhere(test.lineageId, now), ...topicCases];
+}
 
 export class PrismaLearningTestModerationReader implements LearningTestModerationReaderPort {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async reviewPublishedTest(input: ReviewLearningTestInput): Promise<ReviewedLearningTest> {
+  async reviewPublishedTest(command: ReviewLearningTestCommand): Promise<ReviewedLearningTest> {
     return this.prisma.$transaction(
       async (transaction) => {
-        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${LEARNING_PLATFORM_ROLE_LOCK_KEY}, 0))`;
-        const roleAssignment = await transaction.platformRoleAssignment.findUnique({
-          where: { userId: input.actorUserId },
-          select: { role: true },
-        });
-        const role = roleAssignment?.role;
-        if (role !== 'MODERATOR' && role !== 'SENIOR_MODERATOR' && role !== 'PLATFORM_ADMIN') {
-          throw new ForbiddenException('Learning platform moderation role required');
-        }
-
-        const test = await transaction.learningTest.findUnique({
-          where: { id: input.testId },
-          select: {
-            visibility: true,
-            currentVersionId: true,
-            deletedAt: true,
-            lineageId: true,
-            topicId: true,
-            ownerUserId: true,
-          },
-        });
-        if (test === null || test.currentVersionId === null) {
-          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
-        }
-        const visibility = test.visibility;
-        if (
-          visibility !== LEARNING_TEST_VISIBILITY.PUBLIC &&
-          visibility !== LEARNING_TEST_VISIBILITY.UNLISTED &&
-          visibility !== LEARNING_TEST_VISIBILITY.PRIVATE
-        ) {
-          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
-        }
-        if (visibility === LEARNING_TEST_VISIBILITY.PRIVATE && role !== 'PLATFORM_ADMIN') {
-          throw new ForbiddenException('Platform administrator role required for private content');
-        }
-        if (
-          visibility === LEARNING_TEST_VISIBILITY.PRIVATE &&
-          !isValidModerationReviewReason(input.reason ?? '')
-        ) {
-          throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REASON);
-        }
-        const now = new Date();
+        await lockLearningPlatformRolesForRead(transaction);
+        const role = await readModerationRole(transaction, command.actorUserId);
+        const test = await this.readReviewableTest(transaction, command.testId);
+        assertCanReviewVisibility(test.visibility, role, command.reason);
 
         const restriction = await transaction.learningTestRestriction.findFirst({
           where: { lineageId: test.lineageId, liftedAt: null },
           select: { caseId: true },
         });
-        const retentionCase = await transaction.learningModerationCase.findFirst({
-          where: {
-            OR: [
-              {
-                scope: 'TEST',
-                rootLineageId: test.lineageId,
-                state: 'OPEN',
-              },
-              {
-                scope: 'TEST_LINEAGE',
-                testRestrictions: { some: { lineageId: test.lineageId } },
-                OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
-              },
-              ...(test.topicId === null
-                ? []
-                : [
-                    {
-                      scope: 'TOPIC',
-                      topicId: test.topicId,
-                      OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
-                    },
-                  ]),
-              ...(restriction === null
-                ? []
-                : [{ testRestrictions: { some: { lineageId: test.lineageId, liftedAt: null } } }]),
-            ],
-          },
-          select: { id: true, openedByUserId: true },
-        });
-        if (test.deletedAt !== null && restriction === null && retentionCase === null) {
-          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
-        }
+        const isRestricted = restriction !== null;
         if (test.deletedAt !== null) {
-          const selfModerationCase = await transaction.learningModerationCase.findFirst({
-            where: {
-              openedByUserId: input.actorUserId,
-              OR: [
-                {
-                  scope: 'TEST',
-                  rootLineageId: test.lineageId,
-                  OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
-                },
-                {
-                  scope: 'TEST_LINEAGE',
-                  testRestrictions: { some: { lineageId: test.lineageId } },
-                  OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
-                },
-                {
-                  testRestrictions: { some: { lineageId: test.lineageId, liftedAt: null } },
-                },
-                ...(test.topicId === null
-                  ? []
-                  : [
-                      {
-                        scope: 'TOPIC',
-                        topicId: test.topicId,
-                        OR: [
-                          { state: 'OPEN' },
-                          { state: 'CLOSED', evidenceExpiresAt: { gt: new Date() } },
-                        ],
-                      },
-                      {
-                        topicRestrictions: {
-                          some: { topicId: test.topicId, liftedAt: null },
-                        },
-                      },
-                    ]),
-              ],
-            },
-            select: { id: true },
-          });
-          if (test.ownerUserId === input.actorUserId || selfModerationCase !== null) {
-            throw new ForbiddenException(
-              'Staff cannot review retained content related to their own case',
-            );
-          }
+          await this.assertRetainedForReviewer(transaction, test, isRestricted, command);
         }
+
         const version = await transaction.learningTestVersion.findFirst({
-          where: { id: test.currentVersionId, testId: input.testId },
+          where: { id: test.currentVersionId, testId: command.testId },
           select: { ...learningTestOpeningVersionSelect, versionNumber: true },
         });
         if (version === null) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
         }
-        const persistedVersion = toPublishedLearningTestVersionFromPersistence({
+        const { content } = toPublishedLearningTestVersionFromPersistence({
           id: version.id,
           schemaVersion: version.schemaVersion,
           title: version.title,
           description: version.description,
           groups: version.groups,
         });
-        const privateReviewReason = input.reason;
-        let auditReason = 'PUBLIC_OR_UNLISTED_CONTENT_REVIEW';
-        if (visibility === LEARNING_TEST_VISIBILITY.PRIVATE && privateReviewReason === null) {
-          throw new BadRequestException(LEARNING_ERRORS.INVALID_MODERATION_REVIEW_REASON);
-        }
-        if (visibility === LEARNING_TEST_VISIBILITY.PRIVATE && privateReviewReason !== null) {
-          auditReason = privateReviewReason.trim();
-        }
 
-        const occurredAt = new Date();
-        await transaction.platformAuditEvent.create({
-          data: {
-            actorUserId: input.actorUserId,
-            actorKey: `user:${input.actorUserId}`,
-            action: 'MODERATION_TEST_REVIEWED',
-            targetKind: 'TEST',
-            targetId: input.testId,
-            reason: auditReason,
-            requestId: input.requestId,
-            occurredAt,
-            expiresAt: addYears(occurredAt, 1),
-            details: {
-              versionId: version.id,
-              versionNumber: version.versionNumber,
-              visibility,
-              actorRole: role,
-              isRestricted: restriction !== null,
-            },
+        await writeModerationReviewAudit(transaction, {
+          actorUserId: command.actorUserId,
+          requestId: command.requestId,
+          action: LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_TEST_REVIEWED,
+          targetKind: LEARNING_PLATFORM_AUDIT.TARGET_KIND.TEST,
+          targetId: command.testId,
+          reason: moderationReviewAuditReason(test.visibility, command.reason),
+          details: {
+            versionId: version.id,
+            versionNumber: version.versionNumber,
+            visibility: test.visibility,
+            actorRole: role,
+            isRestricted,
           },
         });
 
         return {
-          testId: input.testId,
+          testId: command.testId,
           versionNumber: version.versionNumber,
-          visibility,
-          isRestricted: restriction !== null,
-          content: persistedVersion.content,
+          visibility: test.visibility,
+          isRestricted,
+          content,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
+  }
+
+  private async readReviewableTest(
+    transaction: Prisma.TransactionClient,
+    testId: string,
+  ): Promise<ReviewableTest> {
+    const test = await transaction.learningTest.findUnique({
+      where: { id: testId },
+      select: {
+        visibility: true,
+        currentVersionId: true,
+        deletedAt: true,
+        lineageId: true,
+        topicId: true,
+        ownerUserId: true,
+      },
+    });
+    if (test?.currentVersionId == null || !isReviewableVisibility(test.visibility)) {
+      throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
+    }
+    return { ...test, visibility: test.visibility, currentVersionId: test.currentVersionId };
+  }
+
+  // Deleted content stays reviewable only while a case or restriction retains it, and never by
+  // its owner or by staff who opened a related case.
+  private async assertRetainedForReviewer(
+    transaction: Prisma.TransactionClient,
+    test: ReviewableTest,
+    isRestricted: boolean,
+    command: ReviewLearningTestCommand,
+  ): Promise<void> {
+    const now = new Date();
+    const retentionCase = await transaction.learningModerationCase.findFirst({
+      where: {
+        OR: [
+          ...retainingCasesFor(test, now),
+          ...(isRestricted ? [activeTestRestrictionWhere(test.lineageId)] : []),
+        ],
+      },
+      select: { id: true, openedByUserId: true },
+    });
+    if (!isRestricted && retentionCase === null) {
+      throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
+    }
+
+    const selfModerationCase = await transaction.learningModerationCase.findFirst({
+      where: actorCasesWhere(
+        command.actorUserId,
+        { lineageIds: test.lineageId, topicIds: test.topicId },
+        now,
+      ),
+      select: { id: true },
+    });
+    if (test.ownerUserId === command.actorUserId || selfModerationCase !== null) {
+      throw new ForbiddenException(LEARNING_ERRORS.SELF_MODERATION_REVIEW);
+    }
   }
 }

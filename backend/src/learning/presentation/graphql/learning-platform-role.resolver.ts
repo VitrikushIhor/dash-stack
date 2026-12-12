@@ -5,12 +5,16 @@ import { createHttpRequestId } from '../../../common/configs/http-log-serializer
 import type { AuthenticatedLearningGraphqlContext } from './learning-graphql-context';
 import { ManageLearningPlatformRoleUseCase } from '../../application/use-cases/manage-learning-platform-role.use-case';
 import {
-  LearningPlatformRoleAssignmentPageGraphqlDto,
   LearningPlatformAuditEventPageGraphqlDto,
-  LearningPlatformRoleGraphqlEnum,
+  LearningPlatformRoleAssignmentPageGraphqlDto,
   ManagedLearningPlatformRoleGraphqlDto,
 } from './learning-platform-role.graphql.dto';
-import type { LearningPlatformRole } from '../../application/ports/learning-platform-role-management.repository.port';
+import { LEARNING_PLATFORM_AUDIT } from '../../domain/platform/learning-platform-audit';
+import {
+  LEARNING_PLATFORM_ROLE,
+  LEARNING_PLATFORM_ROLE_CHANGE,
+  type LearningPlatformRole,
+} from '../../domain/platform/learning-platform-role';
 
 @Resolver()
 export class LearningPlatformRoleResolver {
@@ -19,7 +23,11 @@ export class LearningPlatformRoleResolver {
   @Query(() => LearningPlatformRoleAssignmentPageGraphqlDto)
   @UseGuards(GqlJwtAuthGuard)
   learningPlatformRoleAssignments(
-    @Args('first', { type: () => Int, defaultValue: 50 }) first: number,
+    @Args('first', {
+      type: () => Int,
+      defaultValue: LEARNING_PLATFORM_ROLE_CHANGE.DEFAULT_PAGE_SIZE,
+    })
+    first: number,
     @Args('afterUserId', { type: () => ID, nullable: true, defaultValue: null })
     afterUserId: string | null,
     @Context() context: AuthenticatedLearningGraphqlContext,
@@ -32,7 +40,11 @@ export class LearningPlatformRoleResolver {
   @Query(() => LearningPlatformAuditEventPageGraphqlDto)
   @UseGuards(GqlJwtAuthGuard)
   learningPlatformAuditEvents(
-    @Args('first', { type: () => Int, defaultValue: 50 }) first: number,
+    @Args('first', {
+      type: () => Int,
+      defaultValue: LEARNING_PLATFORM_AUDIT.HISTORY.DEFAULT_PAGE_SIZE,
+    })
+    first: number,
     @Args('after', { type: () => String, nullable: true, defaultValue: null })
     afterCursor: string | null,
     @Context() context: AuthenticatedLearningGraphqlContext,
@@ -46,7 +58,7 @@ export class LearningPlatformRoleResolver {
   @UseGuards(GqlJwtAuthGuard)
   changeLearningPlatformRole(
     @Args('targetUserId', { type: () => ID }) targetUserId: string,
-    @Args('role', { type: () => LearningPlatformRoleGraphqlEnum }) role: LearningPlatformRole,
+    @Args('role', { type: () => LEARNING_PLATFORM_ROLE }) role: LearningPlatformRole,
     @Args('expectedRevision', { type: () => Int, nullable: true, defaultValue: null })
     expectedRevision: number | null,
     @Args('reason') reason: string,

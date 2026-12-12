@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
+import { NotFoundException } from '../../../common/exceptions/domain.exception';
 import {
   UserRepositoryPort,
   UserSummary,
   UserWithPassword,
   CreateUserData,
 } from '../../application/ports/outgoing/user.repository.port';
+import { AUTH_ERRORS } from '../../domain/constants/auth-errors';
+import { lockActiveUser } from '../../../common/persistence/lock-active-user';
 
 const userSummarySelect = {
   id: true,
@@ -25,14 +28,14 @@ export class PrismaUserRepository implements UserRepositoryPort {
 
   findByEmail(email: string): Promise<UserSummary | null> {
     return this.prisma.user.findUnique({
-      where: { email },
+      where: { email, deletedAt: null },
       select: userSummarySelect,
     });
   }
 
   findByEmailWithPassword(email: string): Promise<UserWithPassword | null> {
     return this.prisma.user.findUnique({
-      where: { email },
+      where: { email, deletedAt: null },
       select: {
         ...userSummarySelect,
         password: true,
@@ -42,7 +45,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
 
   findById(id: string): Promise<UserSummary | null> {
     return this.prisma.user.findUnique({
-      where: { id },
+      where: { id, deletedAt: null },
       select: userSummarySelect,
     });
   }
@@ -56,7 +59,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
 
   updateEmailVerified(email: string, date: Date): Promise<UserSummary> {
     return this.prisma.user.update({
-      where: { email },
+      where: { email, deletedAt: null },
       data: { emailVerified: date },
       select: userSummarySelect,
     });
@@ -64,7 +67,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
 
   updatePassword(email: string, hashedPassword: string): Promise<UserSummary> {
     return this.prisma.user.update({
-      where: { email },
+      where: { email, deletedAt: null },
       data: { password: hashedPassword },
       select: userSummarySelect,
     });
@@ -81,17 +84,22 @@ export class PrismaUserRepository implements UserRepositoryPort {
       avatar?: string | null;
     },
   ): Promise<UserSummary> {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        firstName: data.firstName,
-        lastName: data.lastName,
-        dob: data.dob,
-        bio: data.bio,
-        urls: data.urls,
-        avatar: data.avatar,
-      },
-      select: userSummarySelect,
+    return this.prisma.$transaction(async (transaction) => {
+      if (!(await lockActiveUser(transaction, userId))) {
+        throw new NotFoundException(AUTH_ERRORS.ACCOUNT_NOT_FOUND);
+      }
+      return transaction.user.update({
+        where: { id: userId, deletedAt: null },
+        data: {
+          firstName: data.firstName,
+          lastName: data.lastName,
+          dob: data.dob,
+          bio: data.bio,
+          urls: data.urls,
+          avatar: data.avatar,
+        },
+        select: userSummarySelect,
+      });
     });
   }
 }

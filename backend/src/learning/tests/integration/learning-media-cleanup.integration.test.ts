@@ -1,3 +1,4 @@
+import { LEARNING_MEDIA_STATE } from '../../domain/topics/learning-media.types';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from 'nestjs-prisma';
 import {
@@ -73,7 +74,7 @@ describe('Learning media cleanup PostgreSQL adapter', () => {
         byteSize: 200n,
         width: 32,
         height: 32,
-        state: input.state ?? 'READY',
+        state: input.state ?? LEARNING_MEDIA_STATE.READY,
         leaseExpiresAt: input.leaseExpiresAt ?? new Date('2026-12-04T00:00:00.000Z'),
         deletionClaimedAt: input.deletionClaimedAt ?? null,
       },
@@ -107,9 +108,17 @@ describe('Learning media cleanup PostgreSQL adapter', () => {
       }),
     ).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id: expiredAssetId, state: 'DELETING' }),
-        expect.objectContaining({ id: referencedAssetId, state: 'READY', deletionClaimedAt: null }),
-        expect.objectContaining({ id: unexpiredAssetId, state: 'READY', deletionClaimedAt: null }),
+        expect.objectContaining({ id: expiredAssetId, state: LEARNING_MEDIA_STATE.DELETING }),
+        expect.objectContaining({
+          id: referencedAssetId,
+          state: LEARNING_MEDIA_STATE.READY,
+          deletionClaimedAt: null,
+        }),
+        expect.objectContaining({
+          id: unexpiredAssetId,
+          state: LEARNING_MEDIA_STATE.READY,
+          deletionClaimedAt: null,
+        }),
       ]),
     );
   });
@@ -141,7 +150,7 @@ describe('Learning media cleanup PostgreSQL adapter', () => {
     const staleClaimIds = await Promise.all(
       Array.from({ length: 5 }, () =>
         createAsset({
-          state: 'DELETING',
+          state: LEARNING_MEDIA_STATE.DELETING,
           deletionClaimedAt: new Date('2026-12-05T10:00:00.000Z'),
         }),
       ),
@@ -160,7 +169,7 @@ describe('Learning media cleanup PostgreSQL adapter', () => {
 
   it('should_retry_one_stale_claim_in_a_single_item_batch_and_use_fresh_capacity_when_none_are_stale', async () => {
     const staleAssetId = await createAsset({
-      state: 'DELETING',
+      state: LEARNING_MEDIA_STATE.DELETING,
       deletionClaimedAt: new Date('2026-12-05T10:00:00.000Z'),
     });
     const claimedAt = new Date('2026-12-05T12:00:00.000Z');
@@ -177,7 +186,10 @@ describe('Learning media cleanup PostgreSQL adapter', () => {
 
   it('should_delete_only_a_claimed_asset_that_still_has_no_references', async () => {
     const claimedAt = new Date('2026-12-05T12:00:00.000Z');
-    const assetId = await createAsset({ state: 'DELETING', deletionClaimedAt: claimedAt });
+    const assetId = await createAsset({
+      state: LEARNING_MEDIA_STATE.DELETING,
+      deletionClaimedAt: claimedAt,
+    });
 
     await repository.deleteClaimed(assetId, claimedAt);
 
@@ -186,7 +198,10 @@ describe('Learning media cleanup PostgreSQL adapter', () => {
 
   it('should_preserve_a_claimed_asset_if_a_media_use_exists', async () => {
     const claimedAt = new Date('2026-12-05T12:00:00.000Z');
-    const assetId = await createAsset({ state: 'DELETING', deletionClaimedAt: claimedAt });
+    const assetId = await createAsset({
+      state: LEARNING_MEDIA_STATE.DELETING,
+      deletionClaimedAt: claimedAt,
+    });
     const topic = await topicCreation.createOwnedTopic({ actorUserId: ownerId });
     await prisma.learningMediaUse.create({
       data: { assetId, topicDraftId: topic.topicId },
@@ -202,7 +217,7 @@ describe('Learning media cleanup PostgreSQL adapter', () => {
 
   it('should_not_finalize_a_claim_that_another_worker_has_reclaimed', async () => {
     const assetId = await createAsset({
-      state: 'DELETING',
+      state: LEARNING_MEDIA_STATE.DELETING,
       deletionClaimedAt: new Date('2026-12-05T10:00:00.000Z'),
     });
     const reclaimedAt = new Date('2026-12-05T12:00:00.000Z');
@@ -297,7 +312,7 @@ describe('Learning media cleanup PostgreSQL adapter', () => {
         FOR UPDATE
       `;
       const readyAsset = await tx.learningAsset.findFirst({
-        where: { id: assetId, state: 'READY', deletionClaimedAt: null },
+        where: { id: assetId, state: LEARNING_MEDIA_STATE.READY, deletionClaimedAt: null },
         select: { id: true },
       });
       expect(readyAsset).not.toBeNull();

@@ -2,9 +2,8 @@
 
 import { Input } from '@/shared/ui/core/input'
 import { Textarea } from '@/shared/ui/core/textarea'
+import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
 import type { LearningTopicDraftContent } from '../model/learning-topic-content.schema'
-
-const englishLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 
 export function LearningTopicMetadataFields({
   title,
@@ -42,14 +41,14 @@ export function LearningTopicMetadataFields({
         />
       </label>
       <label className='block space-y-1.5 text-sm font-medium'>
-        English level
+        <span>English level</span>
         <select
           className='border-input bg-background h-9 w-full rounded-md border px-3'
           value={englishLevel ?? 'unspecified'}
           onChange={(event) => {
             const value = event.target.value
             onEnglishLevelChange(
-              englishLevels.find((level) => level === value) ?? null
+              LEARNING_ENGLISH_LEVELS.find((level) => level === value) ?? null
             )
           }}
         >

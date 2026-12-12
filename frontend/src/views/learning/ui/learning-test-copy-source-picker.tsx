@@ -30,11 +30,21 @@ import { learningErrorMessage } from '../model/learning-errors'
 type CopySource = Awaited<
   ReturnType<typeof topicAuthoringApi.searchCopySources>
 >['items'][number]
-type LevelFilter = LearningTestCopySourceEnglishLevelFilter | 'ALL'
+type CopySourcesPage = Awaited<
+  ReturnType<typeof topicAuthoringApi.searchCopySources>
+>
+type CopySourcesQuery = ReturnType<typeof useLearningTestCopySources>
 
-const pageSize = 20
+const ALL_LEVELS = 'ALL'
+type LevelFilter = LearningTestCopySourceEnglishLevelFilter | typeof ALL_LEVELS
+
+const FIRST_PAGE = 1
+const PAGE_SIZE = 20
+const SEARCH_DEBOUNCE_MS = 300
+const DEFAULT_SORT: LearningTestCopySourceSort = 'NEWEST'
+
 const levelOptions: readonly { value: LevelFilter; label: string }[] = [
-  { value: 'ALL', label: 'All levels' },
+  { value: ALL_LEVELS, label: 'All levels' },
   { value: 'NONE', label: 'No level' },
   { value: 'A1', label: 'A1' },
   { value: 'A2', label: 'A2' },
@@ -43,18 +53,230 @@ const levelOptions: readonly { value: LevelFilter; label: string }[] = [
   { value: 'C1', label: 'C1' },
   { value: 'C2', label: 'C2' },
 ]
-const sortOptions: readonly LearningTestCopySourceSort[] = [
-  'NEWEST',
-  'MOST_VIEWED',
-  'TITLE',
+const levelValues: readonly string[] = levelOptions.map(
+  (option) => option.value
+)
+const sortOptions: readonly {
+  value: LearningTestCopySourceSort
+  label: string
+}[] = [
+  { value: 'NEWEST', label: 'Newest' },
+  { value: 'MOST_VIEWED', label: 'Most viewed' },
+  { value: 'TITLE', label: 'Title' },
 ]
+const sortValues: readonly string[] = sortOptions.map((option) => option.value)
 
 function isLevelFilter(value: string): value is LevelFilter {
-  return levelOptions.some((option) => option.value === value)
+  return levelValues.includes(value)
 }
 
 function isSort(value: string): value is LearningTestCopySourceSort {
-  return sortOptions.some((option) => option === value)
+  return sortValues.includes(value)
+}
+
+function isSameSource(pending: CopySource | null, source: CopySource): boolean {
+  if (pending?.testId !== source.testId) return false
+  return (
+    pending.snapshot === source.snapshot && pending.revision === source.revision
+  )
+}
+
+function sourceSummary(source: CopySource): string {
+  const owner = source.isOwnedByActor ? 'Your test' : 'Public test'
+  const snapshot =
+    source.snapshot === 'DRAFT' ? 'Current draft' : 'Published version'
+  const level = source.englishLevel ?? 'No level'
+  return `${owner} · ${snapshot} · ${level}`
+}
+
+function totalPagesOf(page: CopySourcesPage | undefined): number {
+  if (!page) return FIRST_PAGE
+  return Math.max(FIRST_PAGE, Math.ceil(page.totalCount / PAGE_SIZE))
+}
+
+function CopySourceItem({
+  source,
+  copyDisabled,
+  showSpinner,
+  onCopy,
+}: {
+  source: CopySource
+  copyDisabled: boolean
+  showSpinner: boolean
+  onCopy: (source: CopySource) => void
+}) {
+  return (
+    <li className='flex flex-wrap items-center justify-between gap-3 p-3'>
+      <div className='min-w-0 flex-1'>
+        <p className='truncate font-medium'>{source.title}</p>
+        <p className='text-muted-foreground mt-1 line-clamp-2 text-sm'>
+          {source.description || 'No description'}
+        </p>
+        <p className='text-muted-foreground mt-1 text-xs'>
+          {sourceSummary(source)}
+        </p>
+      </div>
+      <Button
+        type='button'
+        variant='outline'
+        disabled={copyDisabled}
+        onClick={() => onCopy(source)}
+      >
+        {showSpinner && (
+          <Loader2 className='size-4 animate-spin' aria-hidden='true' />
+        )}
+        Copy to topic
+      </Button>
+    </li>
+  )
+}
+
+function CopySourcesPageView({
+  result,
+  page,
+  setPage,
+  disabled,
+  pendingCopy,
+  isCopying,
+  onCopy,
+}: {
+  result: CopySourcesPage
+  page: number
+  setPage: (update: (current: number) => number) => void
+  disabled: boolean
+  pendingCopy: CopySource | null
+  isCopying: boolean
+  onCopy: (source: CopySource) => void
+}) {
+  const totalPages = totalPagesOf(result)
+  const copyDisabled = [disabled, isCopying, pendingCopy !== null].some(Boolean)
+  return (
+    <>
+      {result.items.length > 0 ? (
+        <ul className='divide-y rounded-md border'>
+          {result.items.map((source) => (
+            <CopySourceItem
+              key={`${source.testId}:${source.snapshot}`}
+              source={source}
+              copyDisabled={copyDisabled}
+              showSpinner={isCopying && isSameSource(pendingCopy, source)}
+              onCopy={onCopy}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className='text-muted-foreground rounded-md border border-dashed p-6 text-center text-sm'>
+          No tests on this page. Go to the previous page or change the filters.
+        </p>
+      )}
+      <div className='flex items-center justify-between gap-3'>
+        <p className='text-muted-foreground text-sm'>
+          {result.totalCount} test{result.totalCount === 1 ? '' : 's'} · Page{' '}
+          {result.page} of {totalPages}
+        </p>
+        <div className='flex gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            disabled={page <= FIRST_PAGE || isCopying}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Previous
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            disabled={page >= totalPages || isCopying}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function CopySourcesResults({
+  query,
+  ...pageProps
+}: Omit<Parameters<typeof CopySourcesPageView>[0], 'result'> & {
+  query: CopySourcesQuery
+}) {
+  if (query.isPending) {
+    return (
+      <output className='text-muted-foreground flex items-center gap-2 py-8 text-sm'>
+        <Loader2 className='size-4 animate-spin' aria-hidden='true' />
+        Searching tests…
+      </output>
+    )
+  }
+  if (query.isError) {
+    return (
+      <section role='alert' className='rounded-md border p-4'>
+        <p className='text-sm'>
+          {learningErrorMessage(
+            query.error,
+            'Tests could not be loaded. Try again.'
+          )}
+        </p>
+        <Button
+          className='mt-3'
+          type='button'
+          variant='outline'
+          onClick={() => query.refetch()}
+        >
+          Retry search
+        </Button>
+      </section>
+    )
+  }
+  if (!query.data) {
+    return (
+      <p className='text-muted-foreground rounded-md border border-dashed p-6 text-center text-sm'>
+        No tests match these filters.
+      </p>
+    )
+  }
+  return <CopySourcesPageView result={query.data} {...pageProps} />
+}
+
+function PendingCopyNotice({
+  pendingCopy,
+  isCopying,
+  disabled,
+  onRetry,
+}: {
+  pendingCopy: CopySource | null
+  isCopying: boolean
+  disabled: boolean
+  onRetry: () => void
+}) {
+  if (!pendingCopy) return null
+  if (isCopying) {
+    return (
+      <output className='text-muted-foreground flex items-center gap-2 text-sm'>
+        <Loader2 className='size-4 animate-spin' aria-hidden='true' />
+        Copying exercise…
+      </output>
+    )
+  }
+  return (
+    <div className='flex items-center justify-between gap-3 rounded-md border p-3'>
+      <output className='text-muted-foreground text-sm'>
+        The previous copy did not receive a response. Retry the same operation
+        to safely check its result.
+      </output>
+      <Button
+        type='button'
+        variant='outline'
+        disabled={disabled}
+        onClick={onRetry}
+      >
+        Retry pending copy
+      </Button>
+    </div>
+  )
 }
 
 export function LearningTestCopySourcePicker({
@@ -75,9 +297,9 @@ export function LearningTestCopySourcePicker({
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [settledSearch, setSettledSearch] = useState('')
-  const [level, setLevel] = useState<LevelFilter>('ALL')
-  const [sort, setSort] = useState<LearningTestCopySourceSort>('NEWEST')
-  const [page, setPage] = useState(1)
+  const [level, setLevel] = useState<LevelFilter>(ALL_LEVELS)
+  const [sort, setSort] = useState<LearningTestCopySourceSort>(DEFAULT_SORT)
+  const [page, setPage] = useState(FIRST_PAGE)
   const previousExerciseCount = useRef(exerciseCount)
   const previousSearch = useRef(search)
 
@@ -91,8 +313,8 @@ export function LearningTestCopySourcePicker({
     previousSearch.current = search
     const timeout = window.setTimeout(() => {
       setSettledSearch(search.trim())
-      setPage(1)
-    }, 300)
+      setPage(FIRST_PAGE)
+    }, SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timeout)
   }, [search])
 
@@ -100,17 +322,13 @@ export function LearningTestCopySourcePicker({
     actorId,
     {
       search: settledSearch,
-      englishLevel: level === 'ALL' ? null : level,
+      englishLevel: level === ALL_LEVELS ? null : level,
       sort,
       page,
-      pageSize,
+      pageSize: PAGE_SIZE,
     },
     open
   )
-  const result = query.data
-  const totalPages = result
-    ? Math.max(1, Math.ceil(result.totalCount / pageSize))
-    : 1
 
   return (
     <div className='flex flex-wrap items-center gap-2'>
@@ -138,7 +356,7 @@ export function LearningTestCopySourcePicker({
                 value={search}
                 onChange={(event) => {
                   setSearch(event.currentTarget.value)
-                  setPage(1)
+                  setPage(FIRST_PAGE)
                 }}
                 placeholder='Title or description'
               />
@@ -150,7 +368,7 @@ export function LearningTestCopySourcePicker({
                 onValueChange={(value) => {
                   if (!isLevelFilter(value)) return
                   setLevel(value)
-                  setPage(1)
+                  setPage(FIRST_PAGE)
                 }}
               >
                 <SelectTrigger aria-label='Filter by English level'>
@@ -172,158 +390,38 @@ export function LearningTestCopySourcePicker({
                 onValueChange={(value) => {
                   if (!isSort(value)) return
                   setSort(value)
-                  setPage(1)
+                  setPage(FIRST_PAGE)
                 }}
               >
                 <SelectTrigger aria-label='Sort tests'>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value='NEWEST'>Newest</SelectItem>
-                  <SelectItem value='MOST_VIEWED'>Most viewed</SelectItem>
-                  <SelectItem value='TITLE'>Title</SelectItem>
+                  {sortOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </label>
           </div>
 
-          {query.isPending ? (
-            <div
-              role='status'
-              className='text-muted-foreground flex items-center gap-2 py-8 text-sm'
-            >
-              <Loader2 className='size-4 animate-spin' aria-hidden='true' />
-              Searching tests…
-            </div>
-          ) : query.isError ? (
-            <section role='alert' className='rounded-md border p-4'>
-              <p className='text-sm'>
-                {learningErrorMessage(
-                  query.error,
-                  'Tests could not be loaded. Try again.'
-                )}
-              </p>
-              <Button
-                className='mt-3'
-                type='button'
-                variant='outline'
-                onClick={() => void query.refetch()}
-              >
-                Retry search
-              </Button>
-            </section>
-          ) : result ? (
-            <>
-              {result.items.length > 0 ? (
-                <ul className='divide-y rounded-md border'>
-                  {result.items.map((source) => {
-                    const isPendingSource =
-                      pendingCopy?.testId === source.testId &&
-                      pendingCopy.snapshot === source.snapshot &&
-                      pendingCopy.revision === source.revision
-                    return (
-                      <li
-                        key={`${source.testId}:${source.snapshot}`}
-                        className='flex flex-wrap items-center justify-between gap-3 p-3'
-                      >
-                        <div className='min-w-0 flex-1'>
-                          <p className='truncate font-medium'>{source.title}</p>
-                          <p className='text-muted-foreground mt-1 line-clamp-2 text-sm'>
-                            {source.description || 'No description'}
-                          </p>
-                          <p className='text-muted-foreground mt-1 text-xs'>
-                            {source.isOwnedByActor
-                              ? 'Your test'
-                              : 'Public test'}
-                            {' · '}
-                            {source.snapshot === 'DRAFT'
-                              ? 'Current draft'
-                              : 'Published version'}
-                            {source.englishLevel
-                              ? ` · ${source.englishLevel}`
-                              : ' · No level'}
-                          </p>
-                        </div>
-                        <Button
-                          type='button'
-                          variant='outline'
-                          disabled={
-                            disabled || isCopying || pendingCopy !== null
-                          }
-                          onClick={() => onCopy(source)}
-                        >
-                          {isPendingSource && isCopying && (
-                            <Loader2
-                              className='size-4 animate-spin'
-                              aria-hidden='true'
-                            />
-                          )}
-                          Copy to topic
-                        </Button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : (
-                <p className='text-muted-foreground rounded-md border border-dashed p-6 text-center text-sm'>
-                  No tests on this page. Go to the previous page or change the
-                  filters.
-                </p>
-              )}
-              <div className='flex items-center justify-between gap-3'>
-                <p className='text-muted-foreground text-sm'>
-                  {result.totalCount} test{result.totalCount === 1 ? '' : 's'} ·
-                  Page {result.page} of {totalPages}
-                </p>
-                <div className='flex gap-2'>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    disabled={page <= 1 || isCopying}
-                    onClick={() => setPage((current) => current - 1)}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    disabled={page >= totalPages || isCopying}
-                    onClick={() => setPage((current) => current + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <p className='text-muted-foreground rounded-md border border-dashed p-6 text-center text-sm'>
-              No tests match these filters.
-            </p>
-          )}
-          {pendingCopy && isCopying ? (
-            <p
-              role='status'
-              className='text-muted-foreground flex items-center gap-2 text-sm'
-            >
-              <Loader2 className='size-4 animate-spin' aria-hidden='true' />
-              Copying exercise…
-            </p>
-          ) : pendingCopy ? (
-            <div className='flex items-center justify-between gap-3 rounded-md border p-3'>
-              <p role='status' className='text-muted-foreground text-sm'>
-                The previous copy did not receive a response. Retry the same
-                operation to safely check its result.
-              </p>
-              <Button
-                type='button'
-                variant='outline'
-                disabled={disabled}
-                onClick={() => onCopy()}
-              >
-                Retry pending copy
-              </Button>
-            </div>
-          ) : null}
+          <CopySourcesResults
+            query={query}
+            page={page}
+            setPage={setPage}
+            disabled={disabled}
+            pendingCopy={pendingCopy}
+            isCopying={isCopying}
+            onCopy={onCopy}
+          />
+          <PendingCopyNotice
+            pendingCopy={pendingCopy}
+            isCopying={isCopying}
+            disabled={disabled}
+            onRetry={() => onCopy()}
+          />
         </DialogContent>
       </Dialog>
     </div>

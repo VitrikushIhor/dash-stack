@@ -38,6 +38,53 @@ describe('parseMatchingQuestionDraft', () => {
     ]);
   });
 
+  it('should_preserve_inline_marks_on_both_matching_sides', () => {
+    const source = draft();
+    const input = {
+      ...source,
+      configuration: {
+        ...source.configuration,
+        left: source.configuration.left.map((element, index) =>
+          index === 0
+            ? {
+                ...element,
+                label: {
+                  ...element.label,
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'text', text: 'cat', marks: [{ type: 'bold' }] }],
+                    },
+                  ],
+                },
+              }
+            : element,
+        ),
+        right: source.configuration.right.map((element, index) =>
+          index === 0
+            ? {
+                ...element,
+                label: {
+                  ...element.label,
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'text', text: 'кіт', marks: [{ type: 'underline' }] }],
+                    },
+                  ],
+                },
+              }
+            : element,
+        ),
+      },
+    };
+
+    const result = parseMatchingQuestionDraft(input);
+
+    expect(result.configuration.left[0]?.label).toEqual(input.configuration.left[0]?.label);
+    expect(result.configuration.right[0]?.label).toEqual(input.configuration.right[0]?.label);
+  });
+
   it('should_reject_duplicate_ids_and_unknown_pair_references', () => {
     const duplicateLeft = draft();
     duplicateLeft.configuration.left[1] = {
@@ -54,6 +101,16 @@ describe('parseMatchingQuestionDraft', () => {
         solution: { pairs: [{ leftId: 'left-a', rightId: 'missing' }] },
       }),
     ).toThrow(new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT));
+  });
+
+  it('should_reject_element_ids_shared_between_matching_sides', () => {
+    const sharedId = draft();
+    sharedId.configuration.right[0]!.elementId = 'left-a';
+    sharedId.solution.pairs[0]!.rightId = 'left-a';
+
+    expect(() => parseMatchingQuestionDraft(sharedId)).toThrow(
+      new BadRequestException(LEARNING_ERRORS.INVALID_MATCHING_QUESTION_DRAFT),
+    );
   });
 
   it('should_reject_reusing_a_right_element_in_the_draft_solution', () => {

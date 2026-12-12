@@ -154,8 +154,32 @@ describe('parseStoredLearningTestPlayerContent', () => {
         ),
       })),
     };
+    const sharedMatchingIds = {
+      ...base,
+      groups: base.groups.map((item) => ({
+        ...item,
+        questions: item.questions.map((itemQuestion) =>
+          itemQuestion.kind !== QUESTION_TYPE.MATCHING
+            ? itemQuestion
+            : {
+                ...itemQuestion,
+                configuration: {
+                  ...itemQuestion.configuration,
+                  right: itemQuestion.configuration.right.map((element, index) =>
+                    index === 0 ? { ...element, elementId: 'l1' } : element,
+                  ),
+                },
+              },
+        ),
+      })),
+    };
 
-    for (const invalid of [duplicateQuestionIds, duplicateLeftIds, mismatchedSides]) {
+    for (const invalid of [
+      duplicateQuestionIds,
+      duplicateLeftIds,
+      mismatchedSides,
+      sharedMatchingIds,
+    ]) {
       expect(() => parseStoredLearningTestPlayerContent(invalid)).toThrow(
         new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LEARNING_ATTEMPT),
       );

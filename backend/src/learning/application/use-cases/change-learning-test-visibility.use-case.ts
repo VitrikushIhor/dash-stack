@@ -1,3 +1,4 @@
+import { LEARNING_OPERATION_NAME } from '../ports/learning-operation-ticket.port';
 import type { LearningAuthoringTicketPort } from '../ports/learning-authoring-ticket.port';
 import { validateLearningAuthoringOperation } from '../validation/learning-authoring-operation';
 import type { ChangeLearningTestVisibilityCommand } from '../commands/change-learning-test-visibility.command';
@@ -16,7 +17,7 @@ export class ChangeLearningTestVisibilityUseCase {
     command: ChangeLearningTestVisibilityCommand,
   ): Promise<ChangedLearningTestVisibility> {
     const operation = {
-      operationName: 'CHANGE_TEST_VISIBILITY',
+      operationName: LEARNING_OPERATION_NAME.CHANGE_TEST_VISIBILITY,
       testId: command.testId,
       revision: command.expectedAccessRevision,
       visibility: command.visibility,

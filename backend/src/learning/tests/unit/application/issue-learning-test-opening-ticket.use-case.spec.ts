@@ -13,6 +13,8 @@ describe('IssueLearningTestOpeningTicketUseCase', () => {
       verify: jest.fn(),
       issueOpeningTicket: jest.fn(),
       verifyOpeningTicket: jest.fn(),
+      issueTopicExerciseOpeningTicket: jest.fn(),
+      verifyTopicExerciseOpeningTicket: jest.fn(),
       deriveCapability: jest.fn(),
       hashCapability: jest.fn(),
     };

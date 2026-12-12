@@ -1,7 +1,7 @@
 import type { LearningDocument } from '../documents/learning-document.types';
 import { QUESTION_TYPE } from '../enums/question-type';
 
-export const MATCHING_LIMITS = { MAX_PAIRS: 20 } as const;
+export const MATCHING_LIMITS = { MIN_PAIRS: 2, MAX_PAIRS: 20 } as const;
 
 export type MatchingElement = {
   readonly elementId: string;
@@ -27,8 +27,6 @@ export type MatchingDraftContent = MatchingContent & {
   readonly solution: { readonly pairs: readonly MatchingPair[] };
   readonly explanation: LearningDocument;
 };
-
-export type PublishedMatchingContent = MatchingDraftContent;
 
 export type MatchingScoringQuestion = {
   readonly questionId: string;

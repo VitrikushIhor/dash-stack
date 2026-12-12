@@ -42,6 +42,9 @@ import { PrismaPasswordResetTransaction } from './infrastructure/persistence/pri
 import { PrismaEmailVerificationTransaction } from './infrastructure/persistence/prisma-email-verification-transaction';
 import { PrismaSignupTransaction } from './infrastructure/persistence/prisma-signup-transaction';
 import { AuthCredentialRetentionService } from './infrastructure/maintenance/auth-credential-retention.service';
+import { AccountDeletionController } from './presentation/controllers/account-deletion.controller';
+import { DeleteAccountUseCase } from './application/use-cases/commands/delete-account.use-case';
+import { PrismaAccountDeletionRepository } from './infrastructure/persistence/prisma-account-deletion.repository';
 
 // Infrastructure — Security
 import { BcryptPasswordHasherAdapter } from './infrastructure/security/bcrypt-password-hasher.adapter';
@@ -84,9 +87,17 @@ import { GqlThrottlerGuard } from './presentation/guards/gql-throttler.guard';
     }),
     EmailModule,
   ],
-  controllers: [AuthController, LinkedAccountsController, SessionsController],
+  controllers: [
+    AuthController,
+    LinkedAccountsController,
+    SessionsController,
+    AccountDeletionController,
+  ],
   providers: [
     ManageSessionsUseCase,
+    DeleteAccountUseCase,
+    PrismaAccountDeletionRepository,
+    { provide: 'AccountDeletionPort', useExisting: PrismaAccountDeletionRepository },
     PrismaSessionManagementRepository,
     { provide: 'SessionManagementPort', useExisting: PrismaSessionManagementRepository },
     LinkOAuthAccountUseCase,

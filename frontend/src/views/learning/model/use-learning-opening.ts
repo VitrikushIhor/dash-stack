@@ -6,6 +6,7 @@ import {
   isLearningOpeningTicketExpired,
   learningErrorMessage,
 } from './learning-errors'
+import { observeLearningOpening } from './observe-learning-opening'
 
 export type OpenedLearningTest = Awaited<
   ReturnType<typeof learningApi.openTest>
@@ -14,7 +15,8 @@ export type OpenedLearningTest = Awaited<
 export function useLearningOpening(
   testId: string,
   enabled: boolean,
-  isActive: () => boolean
+  isActive: () => boolean,
+  topicId?: string
 ) {
   const [opened, setOpened] = useState<OpenedLearningTest | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -26,31 +28,34 @@ export function useLearningOpening(
       requestRef.current = (async () => {
         const ticket =
           ticketRef.current ??
-          (await learningApi.issueOpeningTicket(testId)).ticket
+          (topicId
+            ? await learningApi.issueExerciseOpeningTicket(topicId, testId)
+            : await learningApi.issueOpeningTicket(testId)
+          ).ticket
         ticketRef.current = ticket
-        return learningApi.openTest(testId, ticket)
+        return topicId
+          ? learningApi.openExercise(topicId, testId, ticket)
+          : learningApi.openTest(testId, ticket)
       })()
     }
     return requestRef.current
-  }, [testId])
+  }, [testId, topicId])
 
   useEffect(() => {
     if (!enabled) return
     let mounted = true
-    void begin()
-      .then((response) => {
-        if (mounted && isActive()) {
-          setOpened(response)
-          setError(null)
-        }
-      })
-      .catch((failure: unknown) => {
+    observeLearningOpening(begin(), {
+      isMounted: () => mounted,
+      isActive,
+      onSuccess: (response) => {
+        setOpened(response)
+        setError(null)
+      },
+      onFailure: (failure) => {
         if (isLearningOpeningTicketExpired(failure)) ticketRef.current = null
-        if (mounted && isActive())
-          setError(
-            learningErrorMessage(failure, 'The test could not be opened.')
-          )
-      })
+        setError(learningErrorMessage(failure, 'The test could not be opened.'))
+      },
+    })
     return () => {
       mounted = false
     }

@@ -1,3 +1,5 @@
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { LEARNING_MEDIA_LIMITS } from '../../../domain/topics/learning-media.types';
 import { LearningMediaCleanupService } from '../../../infrastructure/maintenance/learning-media-cleanup.service';
 import type { LearningMediaStoragePort } from '../../../application/ports/learning-media-storage.port';
 import type { LearningMediaCleanupRepositoryPort } from '../../../application/ports/learning-media-cleanup.repository.port';
@@ -84,9 +86,11 @@ describe('LearningMediaCleanupService', () => {
     const service = new LearningMediaCleanupService(repository, storage);
 
     await expect(service.run(new Date(Number.NaN), 50)).rejects.toThrow(
-      'Invalid Learning media cleanup batch',
+      LEARNING_ERRORS.INVALID_MEDIA_CLEANUP_BATCH,
     );
-    await expect(service.run(before, 101)).rejects.toThrow('Invalid Learning media cleanup batch');
+    await expect(
+      service.run(before, LEARNING_MEDIA_LIMITS.MAX_CLEANUP_BATCH_SIZE + 1),
+    ).rejects.toThrow(LEARNING_ERRORS.INVALID_MEDIA_CLEANUP_BATCH);
 
     expect(repository.claimExpiredUnreferenced).not.toHaveBeenCalled();
   });

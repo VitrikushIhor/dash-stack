@@ -4,4 +4,5 @@ export const DOCUMENT_LIMITS = {
   MAX_DEPTH: 12,
   MAX_LIST_DEPTH: 3,
   MAX_LINK_URL_LENGTH: 2_048,
+  MAX_ASSET_ID_LENGTH: 128,
 } as const;
