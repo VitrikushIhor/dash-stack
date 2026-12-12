@@ -67,6 +67,7 @@ import { BlockLearningTestLineageUseCase } from '../../application/use-cases/blo
 import { LearningTestLineageModerationResolver } from '../../presentation/graphql/learning-test-lineage-moderation.resolver';
 import { ResolveLearningModerationCaseUseCase } from '../../application/use-cases/resolve-learning-moderation-case.use-case';
 import { DeleteBlockedLearningTestUseCase } from '../../application/use-cases/delete-blocked-learning-test.use-case';
+import { PurgeLearningContentUseCase } from '../../application/use-cases/purge-learning-content.use-case';
 import { SearchLearningOwnedTopicLibraryUseCase } from '../../application/use-cases/search-learning-owned-topic-library.use-case';
 
 const authenticatedUser: AuthUser = {
@@ -180,6 +181,8 @@ describe('Learning GraphQL operations', () => {
   const deleteBlockedLearningTestExecute: jest.MockedFunction<
     DeleteBlockedLearningTestUseCase['execute']
   > = jest.fn();
+  const purgeLearningContentExecute: jest.MockedFunction<PurgeLearningContentUseCase['execute']> =
+    jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
   > = jest.fn();
@@ -323,6 +326,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: DeleteBlockedLearningTestUseCase,
           useValue: { execute: deleteBlockedLearningTestExecute },
+        },
+        {
+          provide: PurgeLearningContentUseCase,
+          useValue: { execute: purgeLearningContentExecute },
         },
       ],
     }).compile();
@@ -727,6 +734,48 @@ describe('Learning GraphQL operations', () => {
     expect(response.status).toBe(200);
     expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
     expect(resolveLearningModerationCaseExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_forward_an_authenticated_confirmed_content_purge', async () => {
+    purgeLearningContentExecute.mockResolvedValue({
+      targetKind: 'TOPIC',
+      targetId: 'topic-1',
+      purgedAt: new Date('2026-12-12T12:00:00.000Z'),
+      purgedTestCount: 2,
+      deletedAttemptCount: 5,
+    });
+
+    const response = await execute(
+      'mutation($reason: String!, $idempotencyKey: String!) { purgeLearningContent(targetKind: "TOPIC", targetId: "topic-1", reason: $reason, confirmation: "CONFIRM_LEARNING_CONTENT_PERMANENT_DELETION", idempotencyKey: $idempotencyKey) { targetKind targetId purgedTestCount deletedAttemptCount } }',
+      {
+        reason: 'Illegal content confirmed by legal review',
+        idempotencyKey: '0f8c6a8e-34b4-4b5e-9d3f-7f1f1d1c2b3a',
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('"deletedAttemptCount":5');
+    expect(purgeLearningContentExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      targetKind: 'TOPIC',
+      targetId: 'topic-1',
+      reason: 'Illegal content confirmed by legal review',
+      confirmation: 'CONFIRM_LEARNING_CONTENT_PERMANENT_DELETION',
+      idempotencyKey: '0f8c6a8e-34b4-4b5e-9d3f-7f1f1d1c2b3a',
+      requestId: expect.any(String),
+    });
+  });
+
+  it('should_require_authentication_before_purging_content', async () => {
+    const response = await execute(
+      'mutation { purgeLearningContent(targetKind: "TEST", targetId: "test-1", reason: "Illegal content confirmed by legal review", confirmation: "CONFIRM_LEARNING_CONTENT_PERMANENT_DELETION", idempotencyKey: "0f8c6a8e-34b4-4b5e-9d3f-7f1f1d1c2b3a") { targetId } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(purgeLearningContentExecute).not.toHaveBeenCalled();
   });
 
   it('should_create_a_test_using_the_authenticated_user_from_context', async () => {

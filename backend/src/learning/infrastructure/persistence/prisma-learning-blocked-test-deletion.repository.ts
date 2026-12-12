@@ -11,10 +11,7 @@ import type { DeleteBlockedLearningTestCommand } from '../../application/command
 import type { DeletedBlockedLearningTest } from '../../application/dto/deleted-blocked-learning-test';
 import type { BlockedLearningTestDeletionPort } from '../../application/ports/blocked-learning-test-deletion.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import {
-  removeTopicDraftMembership,
-  topicDraftMembership,
-} from './learning-topic-draft-membership';
+import { detachTestFromTopicDraft } from './learning-topic-draft-membership';
 import {
   recordUserOperation,
   replayUserOperation,
@@ -86,7 +83,7 @@ async function deleteWithinTransaction(
   const topic = await readOwnedTopic(tx, test.topicId, input.actorUserId);
   await assertRestricted(tx, test);
   await assertNotPublishedInTopic(tx, topic, test.id);
-  if (test.topicId !== null) await detachFromTopicDraft(tx, test.topicId, test.id);
+  if (test.topicId !== null) await detachTestFromTopicDraft(tx, test.topicId, test.id);
 
   const deletedAt = new Date();
   await tx.learningTest.update({
@@ -185,21 +182,4 @@ async function assertNotPublishedInTopic(
   if (published !== null) {
     throw new ConflictException(LEARNING_ERRORS.TOPIC_EXERCISE_PUBLICATION_STATE_CHANGED);
   }
-}
-
-async function detachFromTopicDraft(
-  tx: TransactionClient,
-  topicId: string,
-  testId: string,
-): Promise<void> {
-  const membership = await tx.learningTopicDraftExercise.findUnique({
-    where: topicDraftMembership(topicId, testId),
-    select: { position: true },
-  });
-  if (membership === null) return;
-  await removeTopicDraftMembership(tx, topicId, testId);
-  await tx.learningTopicDraft.update({
-    where: { topicId },
-    data: { revision: { increment: 1 } },
-  });
 }

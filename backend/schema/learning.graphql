@@ -443,6 +443,13 @@ type Mutation {
     ticket: String!
     topicId: ID!
   ): PublishedLearningTopic!
+  purgeLearningContent(
+    confirmation: String!
+    idempotencyKey: String!
+    reason: String!
+    targetId: ID!
+    targetKind: String!
+  ): PurgedLearningContent!
   removeLearningTopicExercise(
     choice: LearningTopicExerciseRemovalChoice!
     expectedRevision: Int!
@@ -510,6 +517,14 @@ type PublishedLearningTest {
 type PublishedLearningTopic {
   topicId: ID!
   versionNumber: Int!
+}
+
+type PurgedLearningContent {
+  deletedAttemptCount: Int!
+  purgedAt: DateTime!
+  purgedTestCount: Int!
+  targetId: ID!
+  targetKind: String!
 }
 
 type Query {

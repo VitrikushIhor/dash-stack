@@ -234,4 +234,16 @@ export const LEARNING_ERRORS = {
     'Idempotency key was already used for a different operation',
   SELF_MODERATION_TOPIC_REVIEW:
     'Staff cannot review retained topic content related to their own case',
+  INVALID_CONTENT_PURGE_REQUEST: 'Invalid permanent deletion request',
+  PLATFORM_ADMIN_ROLE_REQUIRED_FOR_PURGE:
+    'Platform administrator role required to permanently delete learning content',
+  SELF_OWNED_CONTENT_PURGE: 'Staff cannot permanently delete their own content',
+  CONTENT_PURGE_UNDER_MODERATION:
+    'Content with an open moderation case or active restriction cannot be permanently deleted',
+  CONTENT_PURGE_RETAINED_AS_EVIDENCE:
+    'Content retained as moderation evidence cannot be permanently deleted yet',
+  CONTENT_PURGE_PINNED_IN_TOPIC:
+    'Test is part of the current version of a live topic; remove it from the topic first',
+  CONTENT_PURGE_IDEMPOTENCY_KEY_REUSED:
+    'Idempotency key was already used for a different operation',
 } as const;
