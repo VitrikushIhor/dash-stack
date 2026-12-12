@@ -1,9 +1,9 @@
 # ADR-0011: Generate Learning GraphQL operation contracts
 
-- Status: Accepted
+- Status: Accepted (file locations superseded by ADR-0012)
 - Date: 2026-11-11
 - Scope: Learning frontend GraphQL API and development tooling
-- Related: [Learning architecture](0010-learning-tests-and-topics.md)
+- Related: [Learning architecture](0010-learning-tests-and-topics.md), [FSD decomposition](0012-learning-frontend-fsd-decomposition.md)
 
 ## Context
 
@@ -13,7 +13,7 @@ The Learning frontend sent handwritten operation strings and selected response f
 
 Export a sorted SDL artifact at `backend/schema/learning.graphql` using Nest's `GraphQLSchemaFactory` with the real Learning resolver and scalar classes. The exporter creates only `GraphQLSchemaBuilderModule`; it does not start the application, access a database, require session secrets or enable production introspection. Extend its resolver list when adding another Learning resolver.
 
-Keep readable operations in `frontend/src/views/learning/api/operations/*.graphql`. Use GraphQL Code Generator to validate them against the artifact and generate operation variables, results and typed string documents in the same slice's API segment. Import the generated documents directly; do not ship a query registry or GraphQL AST parser to the browser. Keep the existing fetch transport, same-origin proxy, cookie refresh, timeout, TanStack Query and explicit original-ticket retry behavior.
+Keep readable operations in `frontend/src/shared/api/learning-graphql/operations/*.graphql`. Use GraphQL Code Generator to validate them against the artifact and generate operation variables, results and typed string documents in `frontend/src/shared/api/learning-graphql/generated/graphql.ts`. Import the generated documents directly; do not ship a query registry or GraphQL AST parser to the browser. Keep the existing fetch transport, same-origin proxy, cookie refresh, timeout, TanStack Query and explicit original-ticket retry behavior.
 
 The transport infers variable types from the document, validates the GraphQL envelope and complete operation data, and returns the Zod-validated result. It rejects partial data with GraphQL errors without automatically retrying mutations. API adapters explicitly select their result field. Map `LearningJSON` input/output to `unknown` and validate its content with the existing Zod schemas; generated types do not replace runtime validation.
 
