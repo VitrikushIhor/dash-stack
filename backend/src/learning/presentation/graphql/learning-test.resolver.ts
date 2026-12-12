@@ -38,12 +38,20 @@ import type {
 import { shouldExcludeFromLearningViewCount } from './learning-view-count-exclusion';
 import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/search-learning-test-catalog.use-case';
 import {
-  LearningTestCatalogEnglishLevelFilterGraphqlEnum,
-  LearningTestCatalogPageGraphqlDto,
-  LearningTestCatalogSortGraphqlEnum,
-} from './learning-test-catalog.graphql.dto';
+  LEARNING_TEST_CATALOG_LEVEL_FILTER,
+  LEARNING_TEST_CATALOG_LIMITS,
+  LEARNING_TEST_CATALOG_SORT,
+} from '../../domain/tests/learning-test-catalog-search';
+import { LearningTestCatalogPageGraphqlDto } from './learning-test-catalog.graphql.dto';
+
 import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/search-learning-owned-test-library.use-case';
+import { LEARNING_TEST_LIBRARY_LIMITS } from '../../domain/tests/learning-test-library';
 import { LearningOwnedTestLibraryPageGraphqlDto } from './learning-owned-test-library.graphql.dto';
+
+const TEST_CATALOG_SEARCHES_PER_WINDOW = 30;
+const TEST_LIBRARY_SEARCHES_PER_WINDOW = 30;
+const TEST_LIBRARY_SEARCH_WINDOW_MS = 60_000;
+const TEST_CATALOG_SEARCH_WINDOW_MS = 60_000;
 
 @Resolver()
 export class LearningTestResolver {
@@ -65,10 +73,21 @@ export class LearningTestResolver {
 
   @Query(() => LearningOwnedTestLibraryPageGraphqlDto)
   @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
-  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  @Throttle({
+    default: {
+      limit: TEST_LIBRARY_SEARCHES_PER_WINDOW,
+      ttl: TEST_LIBRARY_SEARCH_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
   learningOwnedTestLibrary(
-    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
-    @Args('pageSize', { type: () => Int, defaultValue: 20 }) pageSize: number,
+    @Args('page', { type: () => Int, defaultValue: LEARNING_TEST_LIBRARY_LIMITS.FIRST_PAGE })
+    page: number,
+    @Args('pageSize', {
+      type: () => Int,
+      defaultValue: LEARNING_TEST_LIBRARY_LIMITS.DEFAULT_PAGE_SIZE,
+    })
+    pageSize: number,
     @Context() context: AuthenticatedLearningGraphqlContext,
   ): ReturnType<SearchLearningOwnedTestLibraryUseCase['execute']> {
     return this.searchLearningOwnedTestLibraryUseCase.execute({
@@ -80,21 +99,32 @@ export class LearningTestResolver {
 
   @Query(() => LearningTestCatalogPageGraphqlDto)
   @UseGuards(GqlThrottlerGuard)
-  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: getLearningRequestTracker } })
+  @Throttle({
+    default: {
+      limit: TEST_CATALOG_SEARCHES_PER_WINDOW,
+      ttl: TEST_CATALOG_SEARCH_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
   learningTestCatalog(
     @Args('search', { type: () => String, defaultValue: '' }) search: string,
     @Args('englishLevel', {
-      type: () => LearningTestCatalogEnglishLevelFilterGraphqlEnum,
+      type: () => LEARNING_TEST_CATALOG_LEVEL_FILTER,
       nullable: true,
     })
     englishLevel: string | undefined,
     @Args('sort', {
-      type: () => LearningTestCatalogSortGraphqlEnum,
-      defaultValue: 'NEWEST',
+      type: () => LEARNING_TEST_CATALOG_SORT,
+      defaultValue: LEARNING_TEST_CATALOG_SORT.NEWEST,
     })
     sort: string,
-    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
-    @Args('pageSize', { type: () => Int, defaultValue: 20 }) pageSize: number,
+    @Args('page', { type: () => Int, defaultValue: LEARNING_TEST_CATALOG_LIMITS.FIRST_PAGE })
+    page: number,
+    @Args('pageSize', {
+      type: () => Int,
+      defaultValue: LEARNING_TEST_CATALOG_LIMITS.DEFAULT_PAGE_SIZE,
+    })
+    pageSize: number,
   ): ReturnType<SearchLearningTestCatalogUseCase['execute']> {
     return this.searchLearningTestCatalogUseCase.execute({
       search,

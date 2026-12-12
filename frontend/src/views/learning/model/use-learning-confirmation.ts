@@ -6,11 +6,13 @@ import { useLearningPageLifetime } from './use-learning-page-lifetime'
 
 const actions = [
   'publish',
+  'publish-topic',
   'visibility',
   'reload-draft',
   'remove-group',
   'remove-question',
   'change-question-type',
+  'remove-exercise',
   'restart',
   'clear-answers',
   'latest-result',

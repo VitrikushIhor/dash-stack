@@ -50,6 +50,8 @@ const topicContent = {
   },
 } as const;
 
+const RECEIPT_LIFETIME_MS = 12 * 60 * 60 * 1_000;
+
 describe('Learning topic opening PostgreSQL', () => {
   let database: IsolatedPostgres;
   let prisma: PrismaService;
@@ -567,6 +569,7 @@ describe('Learning topic opening PostgreSQL', () => {
       data: { liftedAt: new Date() },
     });
 
+    const receiptExpiredAt = Date.now() - 1;
     await prisma.learningReceipt.update({
       where: {
         principalKey_operationName_operationId: {
@@ -575,7 +578,10 @@ describe('Learning topic opening PostgreSQL', () => {
           operationId: claims.nonce,
         },
       },
-      data: { expiresAt: new Date(Date.now() - 1) },
+      data: {
+        createdAt: new Date(receiptExpiredAt - RECEIPT_LIFETIME_MS),
+        expiresAt: new Date(receiptExpiredAt),
+      },
     });
     await expect(
       mediaRepository.findReadableInOpenedTopic({ topicId, assetId, claims }),

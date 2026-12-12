@@ -3,12 +3,17 @@ import { z } from 'zod';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { LEARNING_ENGLISH_LEVELS } from '../../../domain/enums/learning-english-level';
 import type { OpenedLearningTopic } from '../../../application/dto/opened-learning-topic';
+import {
+  LEARNING_TOPIC_PLAYER_EXERCISE_STATUS,
+  type LearningTopicPlayerExercise,
+} from '../../../application/dto/learning-topic-player-content';
+import { LEARNING_TOPIC_DRAFT_SCHEMA_VERSION } from '../../../domain/topics/learning-topic-schema-version';
 import { parseLearningMaterialDocument } from '../../../application/validation/learning-material-document.schema';
 
 const topicVersionSchema = z
   .object({
     id: z.string().min(1),
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal(LEARNING_TOPIC_DRAFT_SCHEMA_VERSION),
     versionNumber: z.number().int().positive(),
     title: z.string(),
     description: z.string(),
@@ -50,6 +55,42 @@ function parseEnglishLevel(value: string | null): (typeof LEARNING_ENGLISH_LEVEL
   return level;
 }
 
+type StoredTopicExercise = z.infer<typeof topicVersionSchema>['exercises'][number];
+
+// An exercise that left the topic, was deleted or belongs to a restricted lineage keeps its
+// slot but exposes no metadata.
+function isHiddenExercise(testVersion: StoredTopicExercise['testVersion'], topicId: string) {
+  const { test } = testVersion;
+  if (test.deletedAt !== null || test.topicId !== topicId) return true;
+  return test.lineage.restrictions.length > 0;
+}
+
+function toPlayerExercise(
+  { testId, position, testVersion }: StoredTopicExercise,
+  topicId: string,
+): LearningTopicPlayerExercise {
+  if (isHiddenExercise(testVersion, topicId)) {
+    return {
+      testId,
+      position,
+      status: LEARNING_TOPIC_PLAYER_EXERCISE_STATUS.RESTRICTED,
+      title: null,
+      description: null,
+      englishLevel: null,
+      versionNumber: null,
+    };
+  }
+  return {
+    testId,
+    position,
+    status: LEARNING_TOPIC_PLAYER_EXERCISE_STATUS.AVAILABLE,
+    title: testVersion.title,
+    description: testVersion.description,
+    englishLevel: parseEnglishLevel(testVersion.englishLevel),
+    versionNumber: testVersion.versionNumber,
+  };
+}
+
 export function toOpenedLearningTopicFromPersistence(
   topicId: string,
   input: unknown,
@@ -64,26 +105,12 @@ export function toOpenedLearningTopicFromPersistence(
       topicId,
       versionNumber: parsed.data.versionNumber,
       content: {
-        schemaVersion: 1,
+        schemaVersion: LEARNING_TOPIC_DRAFT_SCHEMA_VERSION,
         title: parsed.data.title,
         description: parsed.data.description,
         englishLevel: parseEnglishLevel(parsed.data.englishLevel),
         materials: parseLearningMaterialDocument(parsed.data.materials),
-        exercises: parsed.data.exercises.map(({ testId, position, testVersion }) => {
-          const restricted =
-            testVersion.test.deletedAt !== null ||
-            testVersion.test.topicId !== topicId ||
-            testVersion.test.lineage.restrictions.length > 0;
-          return {
-            testId,
-            position,
-            status: restricted ? 'RESTRICTED' : 'AVAILABLE',
-            title: restricted ? null : testVersion.title,
-            description: restricted ? null : testVersion.description,
-            englishLevel: restricted ? null : parseEnglishLevel(testVersion.englishLevel),
-            versionNumber: restricted ? null : testVersion.versionNumber,
-          };
-        }),
+        exercises: parsed.data.exercises.map((exercise) => toPlayerExercise(exercise, topicId)),
       },
     };
   } catch (error: unknown) {

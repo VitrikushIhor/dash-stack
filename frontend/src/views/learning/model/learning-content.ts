@@ -1,9 +1,16 @@
-import type {
-  LearningDocument,
-  LearningDraft,
-  LearningGroup,
-  LearningQuestion,
+import {
+  type GapLearningDocument,
+  type GapPromptParagraph,
+  type LearningDocument,
+  type LearningDraft,
+  type LearningGroup,
+  type LearningQuestion,
+  gapIdsFromDocument,
+  gapPromptParagraphs,
 } from './learning-content.schema'
+import { GAP_MODE, QUESTION_KIND } from './learning-question-constants'
+
+type GapPromptInlineNode = GapPromptParagraph['content'][number]
 
 export type {
   LearningDraft,
@@ -12,30 +19,21 @@ export type {
   LearningPlayerContent,
   LearningResult,
   LearningDocument,
+  LearningInlineMark,
+  LearningTextNode,
+  GapPromptParagraph,
 } from './learning-content.schema'
+export { gapIdsFromDocument } from './learning-content.schema'
+export type { LearningAnswerValue } from './learning-text-answer'
 
-export type LearningGapsQuestion = Extract<LearningQuestion, { kind: 'GAPS' }>
-export type LearningMatchingQuestion = Extract<
-  LearningQuestion,
-  { kind: 'MATCHING' }
->
-type GapPromptParagraph = Extract<
-  LearningGapsQuestion['prompt']['content'][number],
-  { type: 'paragraph' }
->
-export type LearningGapPromptNode = GapPromptParagraph['content'][number]
-export type LearningGapPromptLocation =
-  | { kind: 'paragraph'; blockIndex: number }
-  | {
-      kind: 'list-item-paragraph'
-      blockIndex: number
-      listItemIndex: number
-      paragraphIndex: number
-    }
+const GAP_PLACEHOLDER = '[Gap]'
+const GAP_MARKER_PATTERN = /\[Gap (\d+)\]/gu
+const BULLET_MARKER = '- '
+const LIST_MARKER_PATTERN = /^(?:- |(\d+)\. )/u
+const LIST_CONTINUATION_INDENT = '  '
 
-type LearningGapPromptParagraph = {
-  location: LearningGapPromptLocation
-  content: LearningGapPromptNode[]
+function gapMarker(gapNumber: number | string): string {
+  return `[Gap ${gapNumber}]`
 }
 
 const emptyDocument = () => ({
@@ -43,6 +41,14 @@ const emptyDocument = () => ({
   type: 'doc' as const,
   content: [],
 })
+
+export function createEmptyOption() {
+  return { optionId: crypto.randomUUID(), label: emptyDocument() }
+}
+
+export function createEmptyOptions() {
+  return [createEmptyOption(), createEmptyOption()]
+}
 
 export function documentFromText(value: string) {
   return {
@@ -59,172 +65,364 @@ export function documentFromText(value: string) {
   }
 }
 
-export function textFromDocument(document: LearningDocument): string {
-  return document.content
-    .map((paragraph) => paragraph.content.map((node) => node.text).join(''))
-    .join('\n')
-}
-
-export function textFromGapPrompt(
-  prompt: LearningGapsQuestion['prompt']
+export function textFromDocument(
+  document: LearningDocument | GapLearningDocument
 ): string {
-  return getGapPromptParagraphs(prompt)
-    .map(({ content }) =>
-      content
-        .flatMap((node) => (node.type === 'text' ? [node.text] : []))
+  return gapPromptParagraphs(document)
+    .map((paragraph) =>
+      paragraph.content
+        .map((node) => (node.type === 'text' ? node.text : GAP_PLACEHOLDER))
         .join('')
     )
     .join('\n')
 }
 
-export function getGapPromptParagraphs(
-  prompt: LearningGapsQuestion['prompt']
-): LearningGapPromptParagraph[] {
-  const paragraphs: LearningGapPromptParagraph[] = []
-  prompt.content.forEach((block, blockIndex) => {
-    if (block.type === 'paragraph') {
-      paragraphs.push({
-        location: { kind: 'paragraph', blockIndex },
-        content: block.content,
-      })
-      return
-    }
-    block.content.forEach((item, listItemIndex) => {
-      item.content.forEach((paragraph, paragraphIndex) => {
-        paragraphs.push({
-          location: {
-            kind: 'list-item-paragraph',
-            blockIndex,
-            listItemIndex,
-            paragraphIndex,
-          },
-          content: paragraph.content,
-        })
-      })
-    })
-  })
-  return paragraphs
+export function visibleTextFromDocument(
+  document: LearningDocument | GapLearningDocument
+): string {
+  return gapPromptParagraphs(document)
+    .map((paragraph) =>
+      paragraph.content
+        .map((node) => (node.type === 'text' ? node.text : ''))
+        .join('')
+    )
+    .join('\n')
 }
 
-export function updateGapPromptParagraph(
-  prompt: LearningGapsQuestion['prompt'],
-  location: LearningGapPromptLocation,
-  update: (content: LearningGapPromptNode[]) => LearningGapPromptNode[]
-): LearningGapsQuestion['prompt'] {
-  const content = [...prompt.content]
-  const block = content[location.blockIndex]
-  if (!block) throw new Error('Cannot update a missing gap prompt paragraph.')
-  if (location.kind === 'paragraph') {
-    if (block.type !== 'paragraph')
-      throw new Error('Gap prompt paragraph location does not match its block.')
-    content[location.blockIndex] = {
-      ...block,
-      content: update(block.content),
-    }
-    return { ...prompt, content }
-  }
-  if (block.type === 'paragraph')
-    throw new Error('Gap prompt list location does not match its block.')
-  const listItems = [...block.content]
-  const item = listItems[location.listItemIndex]
-  const paragraph = item?.content[location.paragraphIndex]
-  if (!item || !paragraph)
-    throw new Error('Cannot update a missing gap prompt list paragraph.')
-  const paragraphs = [...item.content]
-  paragraphs[location.paragraphIndex] = {
-    ...paragraph,
-    content: update(paragraph.content),
-  }
-  listItems[location.listItemIndex] = { ...item, content: paragraphs }
-  content[location.blockIndex] = { ...block, content: listItems }
-  return { ...prompt, content }
-}
-
-export function removeGapPromptParagraph(
-  prompt: LearningGapsQuestion['prompt'],
-  location: LearningGapPromptLocation
-): LearningGapsQuestion['prompt'] {
-  const content = [...prompt.content]
-  const block = content[location.blockIndex]
-  if (!block) throw new Error('Cannot remove a missing gap prompt paragraph.')
-  if (location.kind === 'paragraph') {
-    if (block.type !== 'paragraph')
-      throw new Error('Gap prompt paragraph location does not match its block.')
-    content.splice(location.blockIndex, 1)
-    return { ...prompt, content }
-  }
-  if (block.type === 'paragraph')
-    throw new Error('Gap prompt list location does not match its block.')
-  const listItems = [...block.content]
-  const item = listItems[location.listItemIndex]
-  if (!item?.content[location.paragraphIndex])
-    throw new Error('Cannot remove a missing gap prompt list paragraph.')
-  const paragraphs = item.content.filter(
-    (_, index) => index !== location.paragraphIndex
+export function renderGapPrompt(document: GapLearningDocument): string {
+  const gapNumbers = new Map(
+    gapIdsFromDocument(document).map((id, index) => [id, index + 1])
   )
-  if (paragraphs.length === 0) listItems.splice(location.listItemIndex, 1)
-  else listItems[location.listItemIndex] = { ...item, content: paragraphs }
-  if (listItems.length === 0) content.splice(location.blockIndex, 1)
-  else content[location.blockIndex] = { ...block, content: listItems }
-  return { ...prompt, content }
-}
-
-function mapGapPromptNodes(
-  prompt: LearningGapsQuestion['prompt'],
-  update: (node: LearningGapPromptNode) => LearningGapPromptNode
-): LearningGapsQuestion['prompt'] {
-  return {
-    ...structuredClone(prompt),
-    content: prompt.content.map((block) =>
+  return document.content
+    .flatMap((block) =>
       block.type === 'paragraph'
-        ? { ...block, content: block.content.map(update) }
-        : {
-            ...block,
-            content: block.content.map((item) => ({
-              ...item,
-              content: item.content.map((paragraph) => ({
-                ...paragraph,
-                content: paragraph.content.map(update),
-              })),
-            })),
-          }
-    ),
+        ? [renderGapParagraph(block, gapNumbers)]
+        : block.content.flatMap((item, index) =>
+            item.content.map(
+              (paragraph, paragraphIndex) =>
+                `${listParagraphPrefix(block.type, index, paragraphIndex)}${renderGapParagraph(paragraph, gapNumbers)}`
+            )
+          )
+    )
+    .join('\n')
+}
+
+function renderGapParagraph(
+  paragraph: GapPromptParagraph,
+  gapNumbers: ReadonlyMap<string, number>
+): string {
+  return paragraph.content
+    .map((node) =>
+      node.type === 'text'
+        ? node.text
+        : gapMarker(gapNumbers.get(node.gapId) ?? '')
+    )
+    .join('')
+}
+
+type GapPromptBlock = GapLearningDocument['content'][number]
+type GapPromptList = Exclude<GapPromptBlock, { type: 'paragraph' }>
+
+export function parseGapPrompt(
+  value: string,
+  previous: GapLearningDocument,
+  addedGapId?: string
+): GapLearningDocument {
+  const existingGapIds = gapIdsFromDocument(previous)
+  // Each marker number claims its gap once; a repeated marker stays text.
+  const unclaimedGapIds = new Map(
+    existingGapIds.map((id, index) => [index + 1, id])
+  )
+  if (addedGapId) unclaimedGapIds.set(existingGapIds.length + 1, addedGapId)
+  const lines = value.length === 0 ? [] : value.split(/\r?\n/u)
+  const content = lines.reduce<GapPromptBlock[]>(
+    (blocks, line) => appendPromptLine(blocks, line, unclaimedGapIds),
+    []
+  )
+  return { schemaVersion: 1, type: 'doc', content }
+}
+
+function appendPromptLine(
+  blocks: GapPromptBlock[],
+  line: string,
+  unclaimedGapIds: Map<number, string>
+): GapPromptBlock[] {
+  const parse = (text: string) => ({
+    type: 'paragraph' as const,
+    content: parseGapPromptLine(text, unclaimedGapIds),
+  })
+  const previousBlock = blocks.at(-1)
+  const isContinuation =
+    line.startsWith(LIST_CONTINUATION_INDENT) &&
+    previousBlock !== undefined &&
+    previousBlock.type !== 'paragraph' &&
+    previousBlock.content.length > 0
+  if (isContinuation)
+    return [
+      ...blocks.slice(0, -1),
+      appendToLastItem(
+        previousBlock,
+        parse(line.slice(LIST_CONTINUATION_INDENT.length))
+      ),
+    ]
+  const listMarker = LIST_MARKER_PATTERN.exec(line)
+  if (!listMarker) return [...blocks, parse(line)]
+  const type = line.startsWith(BULLET_MARKER) ? 'bulletList' : 'orderedList'
+  const item = {
+    type: 'listItem' as const,
+    content: [parse(line.slice(listMarker[0].length))],
+  }
+  if (previousBlock?.type === type)
+    return [
+      ...blocks.slice(0, -1),
+      { ...previousBlock, content: [...previousBlock.content, item] },
+    ]
+  return [...blocks, { type, content: [item] }]
+}
+
+function appendToLastItem(
+  list: GapPromptList,
+  paragraph: GapPromptParagraph
+): GapPromptList {
+  const lastItem = list.content.at(-1)
+  if (!lastItem) return list
+  return {
+    ...list,
+    content: [
+      ...list.content.slice(0, -1),
+      { ...lastItem, content: [...lastItem.content, paragraph] },
+    ],
   }
 }
 
-function createEmptyGapsQuestion(): LearningGapsQuestion {
+function parseGapPromptLine(
+  line: string,
+  unclaimedGapIds: Map<number, string>
+): GapPromptInlineNode[] {
+  const nodes: GapPromptInlineNode[] = []
+  let lastIndex = 0
+  for (const match of line.matchAll(GAP_MARKER_PATTERN)) {
+    const index = match.index
+    const marker = match[0]
+    const gapNumber = Number(match[1])
+    const gapId = unclaimedGapIds.get(gapNumber)
+    if (gapId === undefined) continue
+    unclaimedGapIds.delete(gapNumber)
+    if (index > lastIndex)
+      nodes.push({ type: 'text', text: line.slice(lastIndex, index) })
+    nodes.push({ type: 'gap', gapId })
+    lastIndex = index + marker.length
+  }
+  if (lastIndex < line.length)
+    nodes.push({ type: 'text', text: line.slice(lastIndex) })
+  return nodes
+}
+
+export function stripGapNodes(document: GapLearningDocument): LearningDocument {
   return {
-    questionId: crypto.randomUUID(),
-    kind: 'GAPS',
-    prompt: { ...emptyDocument(), content: [] },
-    configuration: { gaps: [] },
-    solution: { gaps: [] },
-    explanation: emptyDocument(),
+    schemaVersion: 1,
+    type: 'doc',
+    content: document.content.flatMap((block) => {
+      if (block.type === 'paragraph') return [stripGapParagraph(block)]
+      return block.content.flatMap((item, itemIndex) =>
+        item.content.map((paragraph, paragraphIndex) =>
+          stripGapParagraph(
+            paragraph,
+            listParagraphPrefix(block.type, itemIndex, paragraphIndex)
+          )
+        )
+      )
+    }),
   }
 }
 
-function createEmptyMatchingQuestion(): LearningMatchingQuestion {
-  return {
-    questionId: crypto.randomUUID(),
-    kind: 'MATCHING',
-    prompt: emptyDocument(),
-    configuration: { left: [], right: [] },
-    solution: { pairs: [] },
-    explanation: emptyDocument(),
+function listParagraphPrefix(
+  listType: GapPromptList['type'],
+  itemIndex: number,
+  paragraphIndex: number
+): string {
+  if (paragraphIndex > 0) return LIST_CONTINUATION_INDENT
+  return listType === 'bulletList' ? BULLET_MARKER : `${itemIndex + 1}. `
+}
+
+function stripGapParagraph(
+  paragraph: GapPromptParagraph,
+  prefix = ''
+): LearningDocument['content'][number] {
+  const content = paragraph.content.flatMap((node) =>
+    node.type === 'text' ? [{ type: 'text' as const, text: node.text }] : []
+  )
+  const firstNode = content[0]
+  if (prefix) {
+    if (firstNode)
+      content[0] = { ...firstNode, text: `${prefix}${firstNode.text}` }
+    else content.push({ type: 'text', text: prefix })
   }
+  return {
+    type: 'paragraph',
+    content,
+  }
+}
+
+type TextEdit = {
+  readonly start: number
+  readonly previousEnd: number
+  readonly inserted: string
+}
+
+function commonPrefixLength(a: string, b: string, limit: number): number {
+  let length = 0
+  while (length < limit && a[length] === b[length]) length += 1
+  return length
+}
+
+function commonSuffixLength(a: string, b: string, limit: number): number {
+  let length = 0
+  while (
+    length < limit &&
+    a[a.length - 1 - length] === b[b.length - 1 - length]
+  )
+    length += 1
+  return length
+}
+
+/**
+ * Finds the replaced range. The caret position after the edit disambiguates
+ * repeated characters, e.g. typing `[` right before `[Gap 1]`.
+ */
+function diffEdit(previous: string, next: string, cursor: number): TextEdit {
+  const caretSuffix = next.length - cursor
+  const caretSuffixMatches =
+    caretSuffix >= 0 &&
+    caretSuffix <= previous.length &&
+    previous.endsWith(next.slice(cursor))
+  const shorterLength = Math.min(previous.length, next.length)
+  const suffix = caretSuffixMatches
+    ? caretSuffix
+    : commonSuffixLength(previous, next, shorterLength)
+  const start = commonPrefixLength(previous, next, shorterLength - suffix)
+  return {
+    start,
+    previousEnd: previous.length - suffix,
+    inserted: next.slice(start, next.length - suffix),
+  }
+}
+
+/**
+ * Treats `[Gap N]` markers as atomic: an edit that changes part of a marker
+ * removes the whole marker, so the remaining markers keep their gap settings.
+ */
+export function applyGapPromptEdit(
+  previous: string,
+  next: string,
+  cursor = next.length
+): { readonly value: string; readonly cursor: number } {
+  const edit = diffEdit(previous, next, cursor)
+  let start = edit.start
+  let end = edit.previousEnd
+  for (const match of previous.matchAll(GAP_MARKER_PATTERN)) {
+    const markerStart = match.index
+    const markerEnd = markerStart + match[0].length
+    const overlapsMarker =
+      edit.start < markerEnd && edit.previousEnd > markerStart
+    if (!overlapsMarker) continue
+    start = Math.min(start, markerStart)
+    end = Math.max(end, markerEnd)
+  }
+  return {
+    value: `${previous.slice(0, start)}${edit.inserted}${previous.slice(end)}`,
+    cursor: start + edit.inserted.length,
+  }
+}
+
+export function insertGapPlaceholder(
+  value: string,
+  selectionStart: number,
+  selectionEnd: number,
+  gapNumber: number
+): { readonly value: string; readonly cursor: number } {
+  const marker = gapMarker(gapNumber)
+  const next = `${value.slice(0, selectionStart)}${marker}${value.slice(selectionEnd)}`
+  return { value: next, cursor: selectionStart + marker.length }
 }
 
 export function createEmptyQuestion(): LearningQuestion {
   const firstOptionId = crypto.randomUUID()
   return {
     questionId: crypto.randomUUID(),
-    kind: 'SINGLE_CHOICE',
+    kind: QUESTION_KIND.SINGLE_CHOICE,
     prompt: emptyDocument(),
     options: [
       { optionId: firstOptionId, label: emptyDocument() },
       { optionId: crypto.randomUUID(), label: emptyDocument() },
     ],
     solution: { correctOptionId: null },
+    explanation: emptyDocument(),
+  }
+}
+
+export function createEmptyTextQuestion(): Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.TEXT }
+> {
+  return {
+    questionId: crypto.randomUUID(),
+    kind: QUESTION_KIND.TEXT,
+    prompt: emptyDocument(),
+    configuration: {},
+    solution: { acceptedAnswers: [''] },
+    explanation: emptyDocument(),
+  }
+}
+
+export function createEmptyMultipleChoiceQuestion(): LearningQuestion {
+  return {
+    questionId: crypto.randomUUID(),
+    kind: QUESTION_KIND.MULTIPLE_CHOICE,
+    prompt: emptyDocument(),
+    configuration: { options: createEmptyOptions() },
+    solution: { correctOptionIds: [] },
+    explanation: emptyDocument(),
+  }
+}
+
+export function createEmptyGapsQuestion(): Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.GAPS }
+> {
+  return {
+    questionId: crypto.randomUUID(),
+    kind: QUESTION_KIND.GAPS,
+    prompt: emptyDocument(),
+    configuration: { gaps: [] },
+    solution: { gaps: [] },
+    explanation: emptyDocument(),
+  }
+}
+
+type MatchingQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.MATCHING }
+>
+
+export function createEmptyMatchingElement() {
+  return { elementId: crypto.randomUUID(), label: emptyDocument() }
+}
+
+export function createEmptyMatchingConfiguration(): MatchingQuestion['configuration'] {
+  return {
+    left: [createEmptyMatchingElement(), createEmptyMatchingElement()],
+    right: [createEmptyMatchingElement(), createEmptyMatchingElement()],
+  }
+}
+
+export function createEmptyMatchingQuestion(): MatchingQuestion {
+  return {
+    questionId: crypto.randomUUID(),
+    kind: QUESTION_KIND.MATCHING,
+    prompt: emptyDocument(),
+    configuration: createEmptyMatchingConfiguration(),
+    solution: { pairs: [] },
     explanation: emptyDocument(),
   }
 }
@@ -251,151 +449,49 @@ export function createEmptyDraft(): LearningDraft {
 export function duplicateQuestion(
   question: LearningQuestion
 ): LearningQuestion {
-  if (question.kind === 'MATCHING') {
-    const leftIds = new Map(
-      question.configuration.left.map(
-        ({ elementId }) => [elementId, crypto.randomUUID()] as const
-      )
-    )
-    const rightIds = new Map(
-      question.configuration.right.map(
-        ({ elementId }) => [elementId, crypto.randomUUID()] as const
+  if (question.kind === QUESTION_KIND.TEXT) {
+    return { ...structuredClone(question), questionId: crypto.randomUUID() }
+  }
+  if (question.kind === QUESTION_KIND.MULTIPLE_CHOICE) {
+    const optionIds = new Map(
+      question.configuration.options.map(
+        (option) => [option.optionId, crypto.randomUUID()] as const
       )
     )
     return {
       ...structuredClone(question),
       questionId: crypto.randomUUID(),
       configuration: {
-        left: question.configuration.left.map((element) => ({
-          ...structuredClone(element),
-          elementId: leftIds.get(element.elementId) ?? crypto.randomUUID(),
-        })),
-        right: question.configuration.right.map((element) => ({
-          ...structuredClone(element),
-          elementId: rightIds.get(element.elementId) ?? crypto.randomUUID(),
+        options: question.configuration.options.map((option) => ({
+          ...structuredClone(option),
+          optionId: optionIds.get(option.optionId) ?? crypto.randomUUID(),
         })),
       },
-      solution: {
-        pairs: question.solution.pairs.map((pair) => {
-          const leftId = leftIds.get(pair.leftId)
-          const rightId = rightIds.get(pair.rightId)
-          if (!leftId || !rightId)
-            throw new Error(
-              'Cannot duplicate a matching question with unknown element IDs.'
-            )
-          return { leftId, rightId }
-        }),
-      },
-    }
-  }
-  if (question.kind === 'GAPS') {
-    const gapIds = new Map(
-      question.configuration.gaps.map(
-        ({ gapId }) => [gapId, crypto.randomUUID()] as const
-      )
-    )
-    const optionIdsByGapId = new Map<string, Map<string, string>>()
-    for (const gap of question.configuration.gaps) {
-      if (gap.mode === 'SELECT') {
-        optionIdsByGapId.set(
-          gap.gapId,
-          new Map(
-            gap.options.map(
-              ({ optionId }) => [optionId, crypto.randomUUID()] as const
-            )
-          )
-        )
-      }
-    }
-    const remapGapId = (gapId: string): string => {
-      const mappedId = gapIds.get(gapId)
-      if (!mappedId)
-        throw new Error('Cannot duplicate a gap question with unknown gap IDs.')
-      return mappedId
-    }
-    const remapOptionId = (gapId: string, optionId: string): string => {
-      const mappedId = optionIdsByGapId.get(gapId)?.get(optionId)
-      if (!mappedId)
-        throw new Error(
-          'Cannot duplicate a gap question with unknown option IDs.'
-        )
-      return mappedId
-    }
-    const mapNode = (node: LearningGapPromptNode): LearningGapPromptNode =>
-      node.type === 'gap'
-        ? { ...node, gapId: remapGapId(node.gapId) }
-        : structuredClone(node)
-    return {
-      ...structuredClone(question),
-      questionId: crypto.randomUUID(),
-      prompt: mapGapPromptNodes(question.prompt, mapNode),
-      configuration: {
-        gaps: question.configuration.gaps.map((gap) =>
-          gap.mode === 'TEXT'
-            ? { ...gap, gapId: remapGapId(gap.gapId) }
-            : {
-                ...gap,
-                gapId: remapGapId(gap.gapId),
-                options: gap.options.map((option) => ({
-                  ...structuredClone(option),
-                  optionId: remapOptionId(gap.gapId, option.optionId),
-                })),
-              }
-        ),
-      },
-      solution: {
-        gaps: question.solution.gaps.map((solution) =>
-          solution.mode === 'TEXT'
-            ? {
-                ...structuredClone(solution),
-                gapId: remapGapId(solution.gapId),
-              }
-            : {
-                ...solution,
-                gapId: remapGapId(solution.gapId),
-                correctOptionId: solution.correctOptionId
-                  ? remapOptionId(solution.gapId, solution.correctOptionId)
-                  : null,
-              }
-        ),
-      },
-    }
-  }
-  if (question.kind === 'TEXT') {
-    return {
-      ...structuredClone(question),
-      questionId: crypto.randomUUID(),
-    }
-  }
-  const options =
-    question.kind === 'SINGLE_CHOICE'
-      ? question.options
-      : question.configuration.options
-  const optionIds = new Map(
-    options.map((option) => [option.optionId, crypto.randomUUID()] as const)
-  )
-  const duplicatedOptions = options.map((option) => ({
-    ...structuredClone(option),
-    optionId: optionIds.get(option.optionId) ?? crypto.randomUUID(),
-  }))
-  if (question.kind === 'MULTIPLE_CHOICE') {
-    return {
-      ...structuredClone(question),
-      questionId: crypto.randomUUID(),
-      configuration: { options: duplicatedOptions },
       solution: {
         correctOptionIds: question.solution.correctOptionIds.flatMap((id) => {
-          const mappedId = optionIds.get(id)
-          return mappedId ? [mappedId] : []
+          const duplicateId = optionIds.get(id)
+          return duplicateId ? [duplicateId] : []
         }),
       },
     }
   }
+  if (question.kind === QUESTION_KIND.GAPS)
+    return duplicateGapsQuestion(question)
+  if (question.kind === QUESTION_KIND.MATCHING)
+    return duplicateMatchingQuestion(question)
+  const optionIds = new Map(
+    question.options.map(
+      (option) => [option.optionId, crypto.randomUUID()] as const
+    )
+  )
   const correctOptionId = question.solution.correctOptionId
   return {
     ...structuredClone(question),
     questionId: crypto.randomUUID(),
-    options: duplicatedOptions,
+    options: question.options.map((option) => ({
+      ...structuredClone(option),
+      optionId: optionIds.get(option.optionId) ?? crypto.randomUUID(),
+    })),
     solution: {
       correctOptionId: correctOptionId
         ? (optionIds.get(correctOptionId) ?? null)
@@ -404,136 +500,145 @@ export function duplicateQuestion(
   }
 }
 
-export function changeQuestionKind(
-  question: LearningQuestion,
-  kind: LearningQuestion['kind']
-): LearningQuestion {
-  if (question.kind === kind) return question
-  if (kind === 'MATCHING') {
-    const prompt =
-      question.kind === 'GAPS'
-        ? documentFromText(textFromGapPrompt(question.prompt))
-        : structuredClone(question.prompt)
-    return {
-      ...createEmptyMatchingQuestion(),
-      questionId: question.questionId,
-      prompt,
-      explanation: question.explanation,
-    }
-  }
-  if (question.kind === 'MATCHING') {
-    return changeQuestionKind(
-      {
-        questionId: question.questionId,
-        kind: 'TEXT',
-        prompt: question.prompt,
-        configuration: {},
-        solution: { acceptedAnswers: [''] },
-        explanation: question.explanation,
-      },
-      kind
+type GapsQuestion = Extract<
+  LearningQuestion,
+  { kind: typeof QUESTION_KIND.GAPS }
+>
+type GapDefinition = GapsQuestion['configuration']['gaps'][number]
+type GapSolution = GapsQuestion['solution']['gaps'][number]
+
+function gapOptionKey(gapId: string, optionId: string): string {
+  return JSON.stringify([gapId, optionId])
+}
+
+function duplicateGapsQuestion(question: GapsQuestion): GapsQuestion {
+  const gapIds = new Map(
+    question.configuration.gaps.map(
+      ({ gapId }) => [gapId, crypto.randomUUID()] as const
     )
+  )
+  const optionIds = new Map(
+    question.configuration.gaps.flatMap((gap) =>
+      gap.mode === GAP_MODE.SELECT
+        ? gap.options.map(
+            ({ optionId }) =>
+              [gapOptionKey(gap.gapId, optionId), crypto.randomUUID()] as const
+          )
+        : []
+    )
+  )
+  const newGapId = (gapId: string) => gapIds.get(gapId) ?? crypto.randomUUID()
+  return {
+    ...structuredClone(question),
+    questionId: crypto.randomUUID(),
+    prompt: {
+      ...structuredClone(question.prompt),
+      content: question.prompt.content.map((block) =>
+        block.type === 'paragraph'
+          ? remapGapParagraph(block, gapIds)
+          : {
+              ...block,
+              content: block.content.map((item) => ({
+                ...item,
+                content: item.content.map((paragraph) =>
+                  remapGapParagraph(paragraph, gapIds)
+                ),
+              })),
+            }
+      ),
+    },
+    configuration: {
+      gaps: question.configuration.gaps.map((gap) =>
+        duplicateGapDefinition(gap, newGapId(gap.gapId), optionIds)
+      ),
+    },
+    solution: {
+      gaps: question.solution.gaps.map((solution) =>
+        duplicateGapSolution(solution, newGapId(solution.gapId), optionIds)
+      ),
+    },
   }
-  if (kind === 'GAPS') {
-    const prompt =
-      question.kind === 'GAPS'
-        ? structuredClone(question.prompt)
-        : {
-            ...emptyDocument(),
-            content: question.prompt.content.map((paragraph) => ({
-              type: 'paragraph' as const,
-              content: paragraph.content.map((node) => structuredClone(node)),
-            })),
-          }
-    return {
-      ...createEmptyGapsQuestion(),
-      questionId: question.questionId,
-      prompt,
-      explanation: question.explanation,
-    }
+}
+
+function duplicateGapDefinition(
+  gap: GapDefinition,
+  gapId: string,
+  optionIds: ReadonlyMap<string, string>
+): GapDefinition {
+  if (gap.mode === GAP_MODE.TEXT) return { ...structuredClone(gap), gapId }
+  return {
+    ...structuredClone(gap),
+    gapId,
+    options: gap.options.map((option) => ({
+      ...structuredClone(option),
+      optionId:
+        optionIds.get(gapOptionKey(gap.gapId, option.optionId)) ??
+        crypto.randomUUID(),
+    })),
   }
-  if (question.kind === 'GAPS') {
-    const prompt = {
-      ...emptyDocument(),
-      content: getGapPromptParagraphs(question.prompt).map(({ content }) => ({
-        type: 'paragraph' as const,
-        content: content.flatMap((node) =>
-          node.type === 'text' ? [node] : []
-        ),
-      })),
-    }
-    const plainQuestion = {
-      ...question,
-      prompt,
-      kind: 'TEXT' as const,
-      configuration: {} as const,
-      solution: { acceptedAnswers: [''] },
-    }
-    return changeQuestionKind(plainQuestion, kind)
+}
+
+function duplicateGapSolution(
+  solution: GapSolution,
+  gapId: string,
+  optionIds: ReadonlyMap<string, string>
+): GapSolution {
+  if (solution.mode === GAP_MODE.TEXT)
+    return { ...structuredClone(solution), gapId }
+  const { correctOptionId } = solution
+  return {
+    ...structuredClone(solution),
+    gapId,
+    correctOptionId:
+      correctOptionId === null
+        ? null
+        : (optionIds.get(gapOptionKey(solution.gapId, correctOptionId)) ??
+          null),
   }
-  if (question.kind === 'TEXT' && kind !== 'TEXT') {
-    const options = [
-      { optionId: crypto.randomUUID(), label: emptyDocument() },
-      { optionId: crypto.randomUUID(), label: emptyDocument() },
-    ]
-    return kind === 'SINGLE_CHOICE'
-      ? {
-          questionId: question.questionId,
-          kind,
-          prompt: question.prompt,
-          options,
-          solution: { correctOptionId: null },
-          explanation: question.explanation,
-        }
-      : {
-          questionId: question.questionId,
-          kind,
-          prompt: question.prompt,
-          configuration: { options },
-          solution: { correctOptionIds: [] },
-          explanation: question.explanation,
-        }
+}
+
+function duplicateMatchingQuestion(
+  question: MatchingQuestion
+): MatchingQuestion {
+  const newIds = new Map(
+    [...question.configuration.left, ...question.configuration.right].map(
+      ({ elementId }) => [elementId, crypto.randomUUID()] as const
+    )
+  )
+  const remap = (elements: MatchingQuestion['configuration']['left']) =>
+    elements.map((element) => ({
+      ...structuredClone(element),
+      elementId: newIds.get(element.elementId) ?? crypto.randomUUID(),
+    }))
+  return {
+    ...structuredClone(question),
+    questionId: crypto.randomUUID(),
+    configuration: {
+      left: remap(question.configuration.left),
+      right: remap(question.configuration.right),
+    },
+    solution: {
+      pairs: question.solution.pairs.flatMap((pair) => {
+        const leftId = newIds.get(pair.leftId)
+        const rightId = newIds.get(pair.rightId)
+        return leftId && rightId ? [{ leftId, rightId }] : []
+      }),
+    },
   }
-  if (question.kind !== 'TEXT' && kind === 'TEXT') {
-    return {
-      questionId: question.questionId,
-      kind,
-      prompt: question.prompt,
-      configuration: {},
-      solution: { acceptedAnswers: [''] },
-      explanation: question.explanation,
-    }
+}
+
+function remapGapParagraph(
+  paragraph: GapPromptParagraph,
+  gapIds: ReadonlyMap<string, string>
+): GapPromptParagraph {
+  return {
+    ...paragraph,
+    content: paragraph.content.map((node) =>
+      node.type === 'gap'
+        ? { ...node, gapId: gapIds.get(node.gapId) ?? crypto.randomUUID() }
+        : node
+    ),
   }
-  if (question.kind === 'SINGLE_CHOICE' && kind === 'MULTIPLE_CHOICE') {
-    return {
-      questionId: question.questionId,
-      kind,
-      prompt: question.prompt,
-      configuration: { options: question.options },
-      solution: {
-        correctOptionIds: question.solution.correctOptionId
-          ? [question.solution.correctOptionId]
-          : [],
-      },
-      explanation: question.explanation,
-    }
-  }
-  if (question.kind === 'MULTIPLE_CHOICE' && kind === 'SINGLE_CHOICE') {
-    return {
-      questionId: question.questionId,
-      kind,
-      prompt: question.prompt,
-      options: question.configuration.options,
-      solution: {
-        correctOptionId:
-          question.configuration.options.find((option) =>
-            question.solution.correctOptionIds.includes(option.optionId)
-          )?.optionId ?? null,
-      },
-      explanation: question.explanation,
-    }
-  }
-  return question
 }
 
 export function duplicateGroup(group: LearningGroup): LearningGroup {

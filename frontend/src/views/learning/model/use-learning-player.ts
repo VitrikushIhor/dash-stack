@@ -3,13 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
-import type { LearningResult } from './learning-content'
-import {
-  readMatchingAnswerValues,
-  updateMatchingAnswer,
-} from './learning-matching-answer'
+import type { LearningAnswerValue, LearningResult } from './learning-content'
 import { buildLearningTestResultHref } from './learning-result-route'
-import type { LearningAnswerValue } from './learning-text-answer'
 import { useLatestLearningResult } from './use-latest-learning-result'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import { useLearningExpiry } from './use-learning-expiry'
@@ -144,83 +139,16 @@ export function useLearningPlayer(
     submit: () => {
       if (!result) void submission.submit(answers)
     },
-    chooseAnswer: (
-      questionId: string,
-      optionId: string,
-      kind: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE'
-    ) => {
-      if (!submission.canEdit() || result || deadlineReached) return
-      setAnswers((current) => {
-        if (kind === 'SINGLE_CHOICE')
-          return { ...current, [questionId]: optionId }
-
-        const selected = current[questionId]
-        const selectedOptionIds = Array.isArray(selected) ? selected : []
-        const nextOptionIds = selectedOptionIds.includes(optionId)
-          ? selectedOptionIds.filter((selectedId) => selectedId !== optionId)
-          : [...selectedOptionIds, optionId]
-        if (nextOptionIds.length === 0) {
-          return Object.fromEntries(
-            Object.entries(current).filter(
-              ([currentQuestionId]) => currentQuestionId !== questionId
-            )
-          )
-        }
-        return { ...current, [questionId]: nextOptionIds }
-      })
-    },
-    chooseTextAnswer: (questionId: string, value: string) => {
-      if (!submission.canEdit() || result || deadlineReached) return
-      setAnswers((current) => {
-        if (value.length > 0) return { ...current, [questionId]: value }
-        return Object.fromEntries(
-          Object.entries(current).filter(
-            ([currentQuestionId]) => currentQuestionId !== questionId
-          )
-        )
-      })
-    },
-    chooseGapAnswer: (questionId: string, gapId: string, value: string) => {
-      if (!submission.canEdit() || result || deadlineReached) return
-      setAnswers((current) => {
-        const previous = current[questionId]
-        const gapAnswers =
-          typeof previous === 'object' &&
-          previous !== null &&
-          !Array.isArray(previous)
-            ? previous
-            : {}
-        const nextGapAnswers = { ...gapAnswers }
-        if (value.length === 0) delete nextGapAnswers[gapId]
-        else nextGapAnswers[gapId] = value
-        if (Object.keys(nextGapAnswers).length === 0) {
-          return Object.fromEntries(
-            Object.entries(current).filter(
-              ([currentQuestionId]) => currentQuestionId !== questionId
-            )
-          )
-        }
-        return { ...current, [questionId]: nextGapAnswers }
-      })
-    },
-    chooseMatchingAnswer: (
-      questionId: string,
-      leftId: string,
-      rightId: string | null
-    ) => {
-      if (!submission.canEdit() || result || deadlineReached) return
-      setAnswers((current) => {
-        const previous = readMatchingAnswerValues(current, questionId)
-        const next = updateMatchingAnswer(previous, leftId, rightId)
-        if (Object.keys(next).length === 0) {
-          return Object.fromEntries(
-            Object.entries(current).filter(
-              ([currentQuestionId]) => currentQuestionId !== questionId
-            )
-          )
-        }
-        return { ...current, [questionId]: next }
-      })
+    chooseAnswer: (questionId: string, answer: LearningAnswerValue) => {
+      if (submission.canEdit() && !result && !deadlineReached)
+        setAnswers((current) => {
+          if (answer === '' || (Array.isArray(answer) && answer.length === 0)) {
+            const remaining = { ...current }
+            delete remaining[questionId]
+            return remaining
+          }
+          return { ...current, [questionId]: answer }
+        })
     },
     startAgain,
     clearAnswers,

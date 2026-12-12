@@ -11,26 +11,15 @@ import type {
   LearningTestCatalogItem,
   LearningTestCatalogPage,
 } from '../../application/ports/learning-test-catalog.reader.port';
+import {
+  LEARNING_TEST_CATALOG_LEVEL_FILTER,
+  LEARNING_TEST_CATALOG_SORT,
+} from '../../domain/tests/learning-test-catalog-search';
 
-export const LearningTestCatalogEnglishLevelFilterGraphqlEnum = {
-  A1: 'A1',
-  A2: 'A2',
-  B1: 'B1',
-  B2: 'B2',
-  C1: 'C1',
-  C2: 'C2',
-  NONE: 'NONE',
-} as const;
-registerEnumType(LearningTestCatalogEnglishLevelFilterGraphqlEnum, {
+registerEnumType(LEARNING_TEST_CATALOG_LEVEL_FILTER, {
   name: 'LearningTestCatalogEnglishLevelFilter',
 });
-
-export const LearningTestCatalogSortGraphqlEnum = {
-  NEWEST: 'NEWEST',
-  MOST_VIEWED: 'MOST_VIEWED',
-  TITLE: 'TITLE',
-} as const;
-registerEnumType(LearningTestCatalogSortGraphqlEnum, { name: 'LearningTestCatalogSort' });
+registerEnumType(LEARNING_TEST_CATALOG_SORT, { name: 'LearningTestCatalogSort' });
 
 @ObjectType('LearningTestCatalogItem')
 export class LearningTestCatalogItemGraphqlDto implements LearningTestCatalogItem {

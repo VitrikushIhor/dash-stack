@@ -21,6 +21,7 @@ const draftSchema = z.object({
   testId: z.string(),
   revision: z.number().int(),
   accessRevision: z.number().int(),
+  topicId: z.string().nullable(),
   content: z.unknown(),
 })
 const publishedSchema = z.object({

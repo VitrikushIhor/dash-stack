@@ -28,6 +28,9 @@ export type LearningTopicCatalogEnglishLevelFilter =
 
 export type LearningTopicCatalogSort = 'MOST_VIEWED' | 'NEWEST' | 'TITLE'
 
+export type LearningTopicDraftExerciseStatus =
+  'AVAILABLE' | 'DELETED' | 'RESTRICTED'
+
 export type LearningTopicExerciseRemovalChoice = 'DELETE' | 'KEEP_PRIVATE'
 
 export type LearningTopicExerciseRemovalResult =
@@ -50,6 +53,7 @@ export type LearningTestDraftQuery = {
     testId: string
     revision: number
     accessRevision: number
+    topicId: string | null
     content: unknown
   }
 }
@@ -238,31 +242,6 @@ export type LearningTestCatalogQuery = {
   }
 }
 
-export type LearningTestCopySourcesQueryVariables = Exact<{
-  search: string
-  englishLevel?: LearningTestCopySourceEnglishLevelFilter | null | undefined
-  sort: LearningTestCopySourceSort
-  page: number
-  pageSize: number
-}>
-
-export type LearningTestCopySourcesQuery = {
-  learningTestCopySources: {
-    totalCount: number
-    page: number
-    pageSize: number
-    items: Array<{
-      testId: string
-      snapshot: LearningTestCopySnapshot
-      revision: number
-      title: string
-      description: string
-      englishLevel: string | null
-      isOwnedByActor: boolean
-    }>
-  }
-}
-
 export type CreateLearningTopicMutationVariables = Exact<{
   operationId: string
 }>
@@ -286,8 +265,20 @@ export type LearningTopicDraftQuery = {
       title: string | null
       draftPosition: number | null
       publishedPosition: number | null
+      status: LearningTopicDraftExerciseStatus
     }>
   }
+}
+
+export type SaveLearningTopicDraftMutationVariables = Exact<{
+  topicId: string
+  expectedRevision: number
+  content: unknown
+  exerciseOrder: Array<string> | string
+}>
+
+export type SaveLearningTopicDraftMutation = {
+  saveLearningTopicDraft: { topicId: string; revision: number }
 }
 
 export type CopyLearningTestToTopicMutationVariables = Exact<{
@@ -301,6 +292,28 @@ export type CopyLearningTestToTopicMutationVariables = Exact<{
 
 export type CopyLearningTestToTopicMutation = {
   copyLearningTestToTopic: { topicId: string; testId: string; revision: number }
+}
+
+export type IssueLearningTopicPublicationTicketMutationVariables = Exact<{
+  topicId: string
+  expectedRevision: number
+}>
+
+export type IssueLearningTopicPublicationTicketMutation = {
+  issueLearningTopicPublicationTicket: {
+    ticket: string
+    admissionDeadline: number
+  }
+}
+
+export type PublishLearningTopicMutationVariables = Exact<{
+  topicId: string
+  expectedRevision: number
+  ticket: string
+}>
+
+export type PublishLearningTopicMutation = {
+  publishLearningTopic: { topicId: string; versionNumber: number }
 }
 
 export type RemoveLearningTopicExerciseMutationVariables = Exact<{
@@ -317,6 +330,46 @@ export type RemoveLearningTopicExerciseMutation = {
     testId: string
     revision: number
     result: LearningTopicExerciseRemovalResult
+  }
+}
+
+export type RestoreLearningTopicExerciseMutationVariables = Exact<{
+  topicId: string
+  testId: string
+  expectedRevision: number
+  operationId: string
+}>
+
+export type RestoreLearningTopicExerciseMutation = {
+  restoreLearningTopicExercise: {
+    topicId: string
+    testId: string
+    revision: number
+  }
+}
+
+export type LearningTestCopySourcesQueryVariables = Exact<{
+  search: string
+  englishLevel?: LearningTestCopySourceEnglishLevelFilter | null | undefined
+  sort: LearningTestCopySourceSort
+  page: number
+  pageSize: number
+}>
+
+export type LearningTestCopySourcesQuery = {
+  learningTestCopySources: {
+    totalCount: number
+    page: number
+    pageSize: number
+    items: Array<{
+      testId: string
+      snapshot: LearningTestCopySnapshot
+      revision: number
+      title: string
+      description: string
+      englishLevel: string | null
+      isOwnedByActor: boolean
+    }>
   }
 }
 
@@ -430,6 +483,7 @@ export const LearningTestDraftDocument = new TypedDocumentString(`
     testId
     revision
     accessRevision
+    topicId
     content
   }
 }
@@ -648,6 +702,138 @@ export const LearningTestCatalogDocument = new TypedDocumentString(`
   LearningTestCatalogQuery,
   LearningTestCatalogQueryVariables
 >
+export const CreateLearningTopicDocument = new TypedDocumentString(`
+    mutation CreateLearningTopic($operationId: String!) {
+  createLearningTopic(operationId: $operationId) {
+    topicId
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  CreateLearningTopicMutation,
+  CreateLearningTopicMutationVariables
+>
+export const LearningTopicDraftDocument = new TypedDocumentString(`
+    query LearningTopicDraft($topicId: ID!) {
+  learningTopicDraft(topicId: $topicId) {
+    topicId
+    revision
+    accessRevision
+    content
+    exercises {
+      testId
+      title
+      draftPosition
+      publishedPosition
+      status
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningTopicDraftQuery,
+  LearningTopicDraftQueryVariables
+>
+export const SaveLearningTopicDraftDocument = new TypedDocumentString(`
+    mutation SaveLearningTopicDraft($topicId: ID!, $expectedRevision: Int!, $content: LearningJSON!, $exerciseOrder: [ID!]!) {
+  saveLearningTopicDraft(
+    topicId: $topicId
+    expectedRevision: $expectedRevision
+    content: $content
+    exerciseOrder: $exerciseOrder
+  ) {
+    topicId
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  SaveLearningTopicDraftMutation,
+  SaveLearningTopicDraftMutationVariables
+>
+export const CopyLearningTestToTopicDocument = new TypedDocumentString(`
+    mutation CopyLearningTestToTopic($topicId: ID!, $sourceTestId: ID!, $sourceSnapshot: LearningTestCopySnapshot!, $expectedSourceRevision: Int!, $expectedTopicRevision: Int!, $operationId: String!) {
+  copyLearningTestToTopic(
+    topicId: $topicId
+    sourceTestId: $sourceTestId
+    sourceSnapshot: $sourceSnapshot
+    expectedSourceRevision: $expectedSourceRevision
+    expectedTopicRevision: $expectedTopicRevision
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  CopyLearningTestToTopicMutation,
+  CopyLearningTestToTopicMutationVariables
+>
+export const IssueLearningTopicPublicationTicketDocument =
+  new TypedDocumentString(`
+    mutation IssueLearningTopicPublicationTicket($topicId: ID!, $expectedRevision: Int!) {
+  issueLearningTopicPublicationTicket(
+    topicId: $topicId
+    expectedRevision: $expectedRevision
+  ) {
+    ticket
+    admissionDeadline
+  }
+}
+    `) as unknown as TypedDocumentString<
+    IssueLearningTopicPublicationTicketMutation,
+    IssueLearningTopicPublicationTicketMutationVariables
+  >
+export const PublishLearningTopicDocument = new TypedDocumentString(`
+    mutation PublishLearningTopic($topicId: ID!, $expectedRevision: Int!, $ticket: String!) {
+  publishLearningTopic(
+    topicId: $topicId
+    expectedRevision: $expectedRevision
+    ticket: $ticket
+  ) {
+    topicId
+    versionNumber
+  }
+}
+    `) as unknown as TypedDocumentString<
+  PublishLearningTopicMutation,
+  PublishLearningTopicMutationVariables
+>
+export const RemoveLearningTopicExerciseDocument = new TypedDocumentString(`
+    mutation RemoveLearningTopicExercise($topicId: ID!, $testId: ID!, $expectedRevision: Int!, $choice: LearningTopicExerciseRemovalChoice!, $operationId: String!) {
+  removeLearningTopicExercise(
+    topicId: $topicId
+    testId: $testId
+    expectedRevision: $expectedRevision
+    choice: $choice
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+    result
+  }
+}
+    `) as unknown as TypedDocumentString<
+  RemoveLearningTopicExerciseMutation,
+  RemoveLearningTopicExerciseMutationVariables
+>
+export const RestoreLearningTopicExerciseDocument = new TypedDocumentString(`
+    mutation RestoreLearningTopicExercise($topicId: ID!, $testId: ID!, $expectedRevision: Int!, $operationId: String!) {
+  restoreLearningTopicExercise(
+    topicId: $topicId
+    testId: $testId
+    expectedRevision: $expectedRevision
+    operationId: $operationId
+  ) {
+    topicId
+    testId
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  RestoreLearningTopicExerciseMutation,
+  RestoreLearningTopicExerciseMutationVariables
+>
 export const LearningTestCopySourcesDocument = new TypedDocumentString(`
     query LearningTestCopySources($search: String!, $englishLevel: LearningTestCopySourceEnglishLevelFilter, $sort: LearningTestCopySourceSort!, $page: Int!, $pageSize: Int!) {
   learningTestCopySources(
@@ -674,74 +860,6 @@ export const LearningTestCopySourcesDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   LearningTestCopySourcesQuery,
   LearningTestCopySourcesQueryVariables
->
-export const CreateLearningTopicDocument = new TypedDocumentString(`
-    mutation CreateLearningTopic($operationId: String!) {
-  createLearningTopic(operationId: $operationId) {
-    topicId
-    revision
-  }
-}
-    `) as unknown as TypedDocumentString<
-  CreateLearningTopicMutation,
-  CreateLearningTopicMutationVariables
->
-export const LearningTopicDraftDocument = new TypedDocumentString(`
-    query LearningTopicDraft($topicId: ID!) {
-  learningTopicDraft(topicId: $topicId) {
-    topicId
-    revision
-    accessRevision
-    content
-    exercises {
-      testId
-      title
-      draftPosition
-      publishedPosition
-    }
-  }
-}
-    `) as unknown as TypedDocumentString<
-  LearningTopicDraftQuery,
-  LearningTopicDraftQueryVariables
->
-export const CopyLearningTestToTopicDocument = new TypedDocumentString(`
-    mutation CopyLearningTestToTopic($topicId: ID!, $sourceTestId: ID!, $sourceSnapshot: LearningTestCopySnapshot!, $expectedSourceRevision: Int!, $expectedTopicRevision: Int!, $operationId: String!) {
-  copyLearningTestToTopic(
-    topicId: $topicId
-    sourceTestId: $sourceTestId
-    sourceSnapshot: $sourceSnapshot
-    expectedSourceRevision: $expectedSourceRevision
-    expectedTopicRevision: $expectedTopicRevision
-    operationId: $operationId
-  ) {
-    topicId
-    testId
-    revision
-  }
-}
-    `) as unknown as TypedDocumentString<
-  CopyLearningTestToTopicMutation,
-  CopyLearningTestToTopicMutationVariables
->
-export const RemoveLearningTopicExerciseDocument = new TypedDocumentString(`
-    mutation RemoveLearningTopicExercise($topicId: ID!, $testId: ID!, $expectedRevision: Int!, $choice: LearningTopicExerciseRemovalChoice!, $operationId: String!) {
-  removeLearningTopicExercise(
-    topicId: $topicId
-    testId: $testId
-    expectedRevision: $expectedRevision
-    choice: $choice
-    operationId: $operationId
-  ) {
-    topicId
-    testId
-    revision
-    result
-  }
-}
-    `) as unknown as TypedDocumentString<
-  RemoveLearningTopicExerciseMutation,
-  RemoveLearningTopicExerciseMutationVariables
 >
 export const LearningTopicCatalogDocument = new TypedDocumentString(`
     query LearningTopicCatalog($search: String!, $englishLevel: LearningTopicCatalogEnglishLevelFilter, $sort: LearningTopicCatalogSort!, $page: Int!, $pageSize: Int!) {

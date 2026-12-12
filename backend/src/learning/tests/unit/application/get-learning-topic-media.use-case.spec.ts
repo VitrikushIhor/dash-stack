@@ -1,4 +1,7 @@
-import { NotFoundException } from '../../../../common/exceptions/domain.exception';
+import {
+  InternalErrorException,
+  NotFoundException,
+} from '../../../../common/exceptions/domain.exception';
 import type { LearningOperationTicketClaims } from '../../../application/ports/learning-operation-ticket.port';
 import type { LearningMediaStoragePort } from '../../../application/ports/learning-media-storage.port';
 import type { LearningTopicOpeningTicketPort } from '../../../application/ports/learning-topic-opening-ticket.port';
@@ -94,8 +97,6 @@ describe('GetLearningTopicMediaUseCase', () => {
       height: 2,
     });
 
-    await expect(useCase.execute(input)).rejects.toThrow(
-      'Stored Learning image size does not match its asset record',
-    );
+    await expect(useCase.execute(input)).rejects.toThrow(InternalErrorException);
   });
 });
