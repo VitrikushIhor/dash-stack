@@ -381,6 +381,12 @@ type Mutation {
     testId: ID!
     topicId: ID!
   ): RemovedLearningTopicExercise!
+  resolveLearningModerationCase(
+    caseId: ID!
+    confirmation: String!
+    idempotencyKey: String!
+    reason: String!
+  ): ResolvedLearningModerationCase!
   restoreLearningTopicExercise(
     expectedRevision: Int!
     operationId: String!
@@ -481,6 +487,15 @@ type RemovedLearningTopicExercise {
   revision: Int!
   testId: ID!
   topicId: ID!
+}
+
+type ResolvedLearningModerationCase {
+  caseId: ID!
+  closedAt: DateTime!
+  evidenceExpiresAt: DateTime!
+  liftedTestRestrictionCount: Int!
+  liftedTopicRestrictionCount: Int!
+  state: String!
 }
 
 type RestoredLearningTopicExercise {

@@ -64,6 +64,7 @@ import { LearningTopicModerationResolver } from '../../presentation/graphql/lear
 import { PreviewLearningTestLineageBlockImpactUseCase } from '../../application/use-cases/preview-learning-test-lineage-block-impact.use-case';
 import { BlockLearningTestLineageUseCase } from '../../application/use-cases/block-learning-test-lineage.use-case';
 import { LearningTestLineageModerationResolver } from '../../presentation/graphql/learning-test-lineage-moderation.resolver';
+import { ResolveLearningModerationCaseUseCase } from '../../application/use-cases/resolve-learning-moderation-case.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -161,6 +162,9 @@ describe('Learning GraphQL operations', () => {
   > = jest.fn();
   const blockLearningTestLineageExecute: jest.MockedFunction<
     BlockLearningTestLineageUseCase['execute']
+  > = jest.fn();
+  const resolveLearningModerationCaseExecute: jest.MockedFunction<
+    ResolveLearningModerationCaseUseCase['execute']
   > = jest.fn();
   const authoringTicketExecute: jest.MockedFunction<
     IssueLearningAuthoringTicketUseCase['execute']
@@ -288,6 +292,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: BlockLearningTestLineageUseCase,
           useValue: { execute: blockLearningTestLineageExecute },
+        },
+        {
+          provide: ResolveLearningModerationCaseUseCase,
+          useValue: { execute: resolveLearningModerationCaseExecute },
         },
       ],
     }).compile();
@@ -648,6 +656,48 @@ describe('Learning GraphQL operations', () => {
     expect(response.status).toBe(200);
     expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
     expect(blockLearningTestLineageExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_forward_an_authenticated_confirmed_moderation_case_resolution', async () => {
+    resolveLearningModerationCaseExecute.mockResolvedValue({
+      caseId: 'case-1',
+      state: 'CLOSED',
+      closedAt: new Date('2026-12-08T12:00:00.000Z'),
+      evidenceExpiresAt: new Date('2027-01-07T12:00:00.000Z'),
+      liftedTestRestrictionCount: 2,
+      liftedTopicRestrictionCount: 1,
+    });
+
+    const response = await execute(
+      'mutation($reason: String!, $idempotencyKey: String!) { resolveLearningModerationCase(caseId: "case-1", reason: $reason, confirmation: "CONFIRM_LEARNING_MODERATION_CASE_RESOLUTION", idempotencyKey: $idempotencyKey) { caseId state liftedTestRestrictionCount liftedTopicRestrictionCount } }',
+      {
+        reason: 'Evidence reviewed and restriction no longer applies',
+        idempotencyKey: 'f9bd4ccf-f33c-46dc-b9b0-143224d9d4d5',
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('"state":"CLOSED"');
+    expect(resolveLearningModerationCaseExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      caseId: 'case-1',
+      reason: 'Evidence reviewed and restriction no longer applies',
+      confirmation: 'CONFIRM_LEARNING_MODERATION_CASE_RESOLUTION',
+      idempotencyKey: 'f9bd4ccf-f33c-46dc-b9b0-143224d9d4d5',
+      requestId: expect.any(String),
+    });
+  });
+
+  it('should_require_authentication_before_resolving_a_moderation_case', async () => {
+    const response = await execute(
+      'mutation { resolveLearningModerationCase(caseId: "case-1", reason: "Evidence reviewed and restriction no longer applies", confirmation: "CONFIRM_LEARNING_MODERATION_CASE_RESOLUTION", idempotencyKey: "f9bd4ccf-f33c-46dc-b9b0-143224d9d4d5") { caseId } }',
+      undefined,
+      false,
+    );
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
+    expect(resolveLearningModerationCaseExecute).not.toHaveBeenCalled();
   });
 
   it('should_create_a_test_using_the_authenticated_user_from_context', async () => {

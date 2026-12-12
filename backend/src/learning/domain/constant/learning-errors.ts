@@ -206,6 +206,16 @@ export const LEARNING_ERRORS = {
   LINEAGE_BLOCK_SCOPE_CHANGED: 'Lineage changed; refresh the impact preview before blocking',
   LINEAGE_BLOCK_MEMBERSHIP_CHANGED: 'Lineage membership changed; refresh the impact preview',
   INVALID_STORED_LINEAGE_MEMBERSHIP: 'Test lineage membership is inconsistent',
+  INVALID_MODERATION_CASE_RESOLUTION: 'Invalid moderation case resolution request',
+  SENIOR_MODERATION_ROLE_REQUIRED_FOR_RESOLUTION:
+    'Senior moderator role required to resolve a moderation case',
+  MODERATION_CASE_NOT_FOUND: 'Learning moderation case not found',
+  MODERATION_CASE_NOT_OPEN: 'Only open moderation cases can be resolved',
+  MODERATION_CASE_SCOPE_UNRESOLVABLE: 'Moderation case scope cannot be resolved',
+  SELF_OPENED_CASE_RESOLUTION: 'Staff cannot resolve a moderation case they opened',
+  SELF_OWNED_CASE_RESOLUTION: 'Staff cannot resolve a case concerning their own content',
+  MODERATION_CASE_IDEMPOTENCY_KEY_REUSED:
+    'Idempotency key was already used for a different operation',
   SELF_MODERATION_TOPIC_REVIEW:
     'Staff cannot review retained topic content related to their own case',
 } as const;

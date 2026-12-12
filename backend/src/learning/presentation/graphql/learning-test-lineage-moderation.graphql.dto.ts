@@ -4,6 +4,8 @@ import type {
   LearningTestLineageImpactPreview,
 } from '../../application/dto/learning-test-lineage-impact-preview';
 import type { BlockedLearningTestLineage } from '../../application/dto/blocked-learning-test-lineage';
+import type { ResolvedLearningModerationCase } from '../../application/dto/resolved-learning-moderation-case';
+import type { LEARNING_MODERATION_CASE_STATE } from '../../domain/moderation/learning-moderation';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 
@@ -69,4 +71,25 @@ export class BlockedLearningTestLineageGraphqlDto implements BlockedLearningTest
 
   @Field(() => Int)
   affectedTestCount!: number;
+}
+
+@ObjectType('ResolvedLearningModerationCase')
+export class ResolvedLearningModerationCaseGraphqlDto implements ResolvedLearningModerationCase {
+  @Field(() => ID)
+  caseId!: string;
+
+  @Field(() => String)
+  state!: typeof LEARNING_MODERATION_CASE_STATE.CLOSED;
+
+  @Field()
+  closedAt!: Date;
+
+  @Field()
+  evidenceExpiresAt!: Date;
+
+  @Field(() => Int)
+  liftedTestRestrictionCount!: number;
+
+  @Field(() => Int)
+  liftedTopicRestrictionCount!: number;
 }

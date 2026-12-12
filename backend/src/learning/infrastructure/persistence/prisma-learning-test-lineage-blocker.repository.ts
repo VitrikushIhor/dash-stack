@@ -23,22 +23,19 @@ import { readLineageSubtree } from './learning-lineage-subtree';
 import { orderIdsForLocking } from './learning-lock-order';
 import { actorCasesWhere } from './learning-moderation-case-where';
 import { readSeniorModerationRole, writeModerationReviewAudit } from './learning-moderation-review';
+import {
+  findIdempotentAuditEvent,
+  inBatches,
+  isCountAtLeast,
+  isJsonObject,
+  isNonEmptyString,
+  isSameAuditedOperation,
+  lockTopicsForUpdate,
+  type IdempotentAuditEvent,
+} from './learning-moderation-write';
 import { lockLearningPlatformRoles } from './learning-platform-role-lock';
 
 type Transaction = Prisma.TransactionClient;
-
-const WRITE_BATCH_SIZE = 500;
-
-const BLOCK_AUDIT_SELECT = {
-  actorUserId: true,
-  action: true,
-  targetKind: true,
-  targetId: true,
-  reason: true,
-  details: true,
-} satisfies Prisma.PlatformAuditEventSelect;
-
-type BlockAuditEvent = Prisma.PlatformAuditEventGetPayload<{ select: typeof BLOCK_AUDIT_SELECT }>;
 
 type SubtreeTest = {
   readonly lineageId: string;
@@ -54,33 +51,21 @@ type BlockScope = {
   readonly tests: readonly SubtreeTest[];
 };
 
-function isJsonObject(value: Prisma.JsonValue): value is Prisma.JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isNonEmptyString(value: Prisma.JsonValue | undefined): value is string {
-  return typeof value === 'string' && value.length > 0;
-}
-
-function isCountAtLeast(value: Prisma.JsonValue | undefined, minimum: number): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum;
-}
-
 function isSameBlockOperation(
-  event: BlockAuditEvent,
+  event: IdempotentAuditEvent,
   command: BlockLearningTestLineageCommand,
 ): boolean {
-  return [
-    event.action === LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_LINEAGE_BLOCKED,
-    event.actorUserId === command.actorUserId,
-    event.targetKind === LEARNING_PLATFORM_AUDIT.TARGET_KIND.TEST_LINEAGE,
-    event.reason === command.reason,
-  ].every(Boolean);
+  return isSameAuditedOperation(event, {
+    action: LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_LINEAGE_BLOCKED,
+    actorUserId: command.actorUserId,
+    targetKind: LEARNING_PLATFORM_AUDIT.TARGET_KIND.TEST_LINEAGE,
+    reason: command.reason,
+  });
 }
 
 function readRecordedBlock(
   details: Prisma.JsonObject,
-  event: BlockAuditEvent,
+  event: IdempotentAuditEvent,
   command: BlockLearningTestLineageCommand,
 ): BlockedLearningTestLineage | null {
   const { caseId, rootLineageId, scopeRevision, affectedTestCount } = details;
@@ -99,7 +84,7 @@ function readRecordedBlock(
 
 // A reused idempotency key replays the recorded result only for the identical block request.
 function replayedBlock(
-  event: BlockAuditEvent,
+  event: IdempotentAuditEvent,
   command: BlockLearningTestLineageCommand,
 ): BlockedLearningTestLineage {
   const recorded =
@@ -127,13 +112,11 @@ export class PrismaLearningTestLineageBlocker implements LearningTestLineageBloc
           command.actorUserId,
           LEARNING_ERRORS.SENIOR_MODERATION_ROLE_REQUIRED_FOR_BLOCK,
         );
-        const previousEvent = await transaction.platformAuditEvent.findFirst({
-          where: {
-            action: LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_LINEAGE_BLOCKED,
-            details: { path: ['idempotencyKey'], equals: command.idempotencyKey },
-          },
-          select: BLOCK_AUDIT_SELECT,
-        });
+        const previousEvent = await findIdempotentAuditEvent(
+          transaction,
+          LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_LINEAGE_BLOCKED,
+          command.idempotencyKey,
+        );
         if (previousEvent !== null) return replayedBlock(previousEvent, command);
 
         const scope = await lockBlockScope(transaction, command);
@@ -217,19 +200,6 @@ async function lockTreeRoot(transaction: Transaction, rootLineageId: string): Pr
   `;
   if (root === undefined) throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
   return root.treeRevision;
-}
-
-async function lockTopicsForUpdate(transaction: Transaction, topicIds: string[]): Promise<void> {
-  for (let start = 0; start < topicIds.length; start += WRITE_BATCH_SIZE) {
-    const batch = topicIds.slice(start, start + WRITE_BATCH_SIZE);
-    await transaction.$queryRaw<Array<{ id: string }>>`
-      SELECT "id"
-      FROM "learning_topics"
-      WHERE "id" IN (${Prisma.join(batch)})
-      ORDER BY "id" ASC
-      FOR UPDATE
-    `;
-  }
 }
 
 // Every lineage in the subtree holds exactly one test.
@@ -326,10 +296,8 @@ async function openLineageBlockCase(
     lineageId,
     appliedAt: now,
   }));
-  for (let start = 0; start < restrictions.length; start += WRITE_BATCH_SIZE) {
-    await transaction.learningTestRestriction.createMany({
-      data: restrictions.slice(start, start + WRITE_BATCH_SIZE),
-    });
+  for (const batch of inBatches(restrictions)) {
+    await transaction.learningTestRestriction.createMany({ data: batch });
   }
   return openedCase.id;
 }
