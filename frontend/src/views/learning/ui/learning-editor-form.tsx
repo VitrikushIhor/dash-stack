@@ -4,19 +4,13 @@ import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/core/select'
 import { useLearningConfirmation } from '../model/use-learning-confirmation'
 import type { LearningDraftView } from '../model/use-learning-draft-state'
 import { useLearningEditor } from '../model/use-learning-editor'
 import { LearningConfirmationDialog } from './learning-confirmation-dialog'
 import { LearningGroupsEditor } from './learning-groups-editor'
 import { LearningMetadataFields } from './learning-metadata-fields'
+import { LearningVisibilityControl } from './learning-visibility-control'
 
 export function LearningEditorForm({
   testId,
@@ -181,43 +175,15 @@ export function LearningEditorForm({
             </p>
           </div>
           <div className='flex flex-wrap items-center gap-3'>
-            <Select
-              disabled={hasPendingVisibility || isReloadingLatest}
-              value={visibility}
-              onValueChange={(value) => {
-                if (
-                  value === 'PRIVATE' ||
-                  value === 'UNLISTED' ||
-                  value === 'PUBLIC'
-                )
-                  setVisibility(value)
-              }}
-            >
-              <SelectTrigger aria-label='Set visibility'>
-                <SelectValue placeholder='Set visibility' />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='PRIVATE'>Private</SelectItem>
-                <SelectItem value='UNLISTED'>Unlisted</SelectItem>
-                <SelectItem value='PUBLIC'>Public</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={!canChangeVisibility}
-              onClick={() => void changeVisibility()}
-              aria-busy={isChangingVisibility}
-            >
-              {isChangingVisibility && (
-                <Loader2 className='size-4 animate-spin' aria-hidden='true' />
-              )}
-              {isChangingVisibility
-                ? 'Changing…'
-                : hasPendingVisibility
-                  ? 'Retry visibility change'
-                  : 'Change visibility'}
-            </Button>
+            <LearningVisibilityControl
+              visibility={visibility}
+              onVisibilityChange={setVisibility}
+              selectDisabled={hasPendingVisibility || isReloadingLatest}
+              canChangeVisibility={canChangeVisibility}
+              isChangingVisibility={isChangingVisibility}
+              hasPendingVisibility={hasPendingVisibility}
+              onChangeVisibility={() => void changeVisibility()}
+            />
             <Button
               type='button'
               disabled={!canPublish}

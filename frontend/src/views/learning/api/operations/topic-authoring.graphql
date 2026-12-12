@@ -60,6 +60,39 @@ mutation CopyLearningTestToTopic(
   }
 }
 
+mutation IssueLearningTopicVisibilityTicket(
+  $topicId: ID!
+  $expectedAccessRevision: Int!
+  $visibility: LearningTestVisibility!
+) {
+  issueLearningTopicVisibilityTicket(
+    topicId: $topicId
+    expectedAccessRevision: $expectedAccessRevision
+    visibility: $visibility
+  ) {
+    ticket
+    admissionDeadline
+  }
+}
+
+mutation ChangeLearningTopicVisibility(
+  $topicId: ID!
+  $expectedAccessRevision: Int!
+  $visibility: LearningTestVisibility!
+  $ticket: String!
+) {
+  changeLearningTopicVisibility(
+    topicId: $topicId
+    expectedAccessRevision: $expectedAccessRevision
+    visibility: $visibility
+    ticket: $ticket
+  ) {
+    topicId
+    visibility
+    accessRevision
+  }
+}
+
 mutation IssueLearningTopicPublicationTicket(
   $topicId: ID!
   $expectedRevision: Int!

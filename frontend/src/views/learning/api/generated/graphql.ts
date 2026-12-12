@@ -320,6 +320,34 @@ export type CopyLearningTestToTopicMutation = {
   copyLearningTestToTopic: { topicId: string; testId: string; revision: number }
 }
 
+export type IssueLearningTopicVisibilityTicketMutationVariables = Exact<{
+  topicId: string
+  expectedAccessRevision: number
+  visibility: LearningTestVisibility
+}>
+
+export type IssueLearningTopicVisibilityTicketMutation = {
+  issueLearningTopicVisibilityTicket: {
+    ticket: string
+    admissionDeadline: number
+  }
+}
+
+export type ChangeLearningTopicVisibilityMutationVariables = Exact<{
+  topicId: string
+  expectedAccessRevision: number
+  visibility: LearningTestVisibility
+  ticket: string
+}>
+
+export type ChangeLearningTopicVisibilityMutation = {
+  changeLearningTopicVisibility: {
+    topicId: string
+    visibility: LearningTestVisibility
+    accessRevision: number
+  }
+}
+
 export type IssueLearningTopicPublicationTicketMutationVariables = Exact<{
   topicId: string
   expectedRevision: number
@@ -836,6 +864,39 @@ export const CopyLearningTestToTopicDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   CopyLearningTestToTopicMutation,
   CopyLearningTestToTopicMutationVariables
+>
+export const IssueLearningTopicVisibilityTicketDocument =
+  new TypedDocumentString(`
+    mutation IssueLearningTopicVisibilityTicket($topicId: ID!, $expectedAccessRevision: Int!, $visibility: LearningTestVisibility!) {
+  issueLearningTopicVisibilityTicket(
+    topicId: $topicId
+    expectedAccessRevision: $expectedAccessRevision
+    visibility: $visibility
+  ) {
+    ticket
+    admissionDeadline
+  }
+}
+    `) as unknown as TypedDocumentString<
+    IssueLearningTopicVisibilityTicketMutation,
+    IssueLearningTopicVisibilityTicketMutationVariables
+  >
+export const ChangeLearningTopicVisibilityDocument = new TypedDocumentString(`
+    mutation ChangeLearningTopicVisibility($topicId: ID!, $expectedAccessRevision: Int!, $visibility: LearningTestVisibility!, $ticket: String!) {
+  changeLearningTopicVisibility(
+    topicId: $topicId
+    expectedAccessRevision: $expectedAccessRevision
+    visibility: $visibility
+    ticket: $ticket
+  ) {
+    topicId
+    visibility
+    accessRevision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  ChangeLearningTopicVisibilityMutation,
+  ChangeLearningTopicVisibilityMutationVariables
 >
 export const IssueLearningTopicPublicationTicketDocument =
   new TypedDocumentString(`

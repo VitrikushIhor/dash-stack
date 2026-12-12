@@ -90,6 +90,95 @@ describe('LearningTopicEditorForm', () => {
     routerPush.mockReset()
   })
 
+  describe('visibility', () => {
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+        configurable: true,
+        value: vi.fn(),
+      })
+    })
+
+    async function requestPublicVisibility() {
+      fireEvent.click(screen.getByRole('combobox', { name: 'Set visibility' }))
+      fireEvent.click(await screen.findByRole('option', { name: 'Public' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Change visibility' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    }
+
+    it('should_change_topic_visibility_after_confirmation_with_the_access_revision', async () => {
+      const issueTicket = vi
+        .spyOn(topicAuthoringApi, 'issueVisibilityTicket')
+        .mockResolvedValue({ ticket: 'ticket-1', admissionDeadline: 1 })
+      const changeVisibility = vi
+        .spyOn(topicAuthoringApi, 'changeVisibility')
+        .mockResolvedValue({
+          topicId: 'topic-1',
+          visibility: 'PUBLIC',
+          accessRevision: 2,
+        })
+      renderEditor()
+
+      await requestPublicVisibility()
+
+      await waitFor(() =>
+        expect(changeVisibility).toHaveBeenCalledWith(
+          'topic-1',
+          1,
+          'PUBLIC',
+          'ticket-1'
+        )
+      )
+      expect(issueTicket).toHaveBeenCalledWith('topic-1', 1, 'PUBLIC')
+      expect(
+        await screen.findByRole('button', { name: 'Change visibility' })
+      ).toBeDisabled()
+    })
+
+    it('should_retry_a_failed_change_with_the_same_ticket', async () => {
+      const issueTicket = vi
+        .spyOn(topicAuthoringApi, 'issueVisibilityTicket')
+        .mockResolvedValue({ ticket: 'ticket-1', admissionDeadline: 1 })
+      const changeVisibility = vi
+        .spyOn(topicAuthoringApi, 'changeVisibility')
+        .mockRejectedValueOnce(new LearningApiError('Offline', 'NETWORK_ERROR'))
+        .mockResolvedValueOnce({
+          topicId: 'topic-1',
+          visibility: 'PUBLIC',
+          accessRevision: 2,
+        })
+      renderEditor()
+
+      await requestPublicVisibility()
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Retry visibility change' })
+      )
+
+      await waitFor(() => expect(changeVisibility).toHaveBeenCalledTimes(2))
+      expect(changeVisibility).toHaveBeenLastCalledWith(
+        'topic-1',
+        1,
+        'PUBLIC',
+        'ticket-1'
+      )
+      expect(issueTicket).toHaveBeenCalledOnce()
+    })
+
+    it('should_reload_the_access_revision_after_a_conflict', async () => {
+      vi.spyOn(topicAuthoringApi, 'issueVisibilityTicket').mockRejectedValue(
+        new LearningApiError('Topic access changed', 'CONFLICT')
+      )
+      const loadLatest = vi.fn(async () => ({
+        ...initialDraft,
+        accessRevision: 3,
+      }))
+      renderEditor({ loadLatest })
+
+      await requestPublicVisibility()
+
+      await waitFor(() => expect(loadLatest).toHaveBeenCalledOnce())
+    })
+  })
+
   it('should_confirm_topic_deletion_choice_and_explain_independent_copies', async () => {
     const deleteTopic = vi
       .spyOn(topicAuthoringApi, 'deleteTopic')
