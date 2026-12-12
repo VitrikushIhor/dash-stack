@@ -172,4 +172,9 @@ export const LEARNING_ERRORS = {
   TEST_COPY_SOURCE_SORT_INVALID: 'Sort order is invalid',
   TEST_COPY_SOURCE_SEARCH_INVALID: 'Search text is invalid',
   INVALID_STORED_TEST_COPY_SOURCE: 'Invalid stored test copy source',
+  PLATFORM_BOOTSTRAP_COMPLETE: 'The first platform administrator bootstrap is complete',
+  PLATFORM_BOOTSTRAP_ACCOUNT_NOT_FOUND: 'Selected platform administrator account not found',
+  PLATFORM_ADMIN_EXISTS_BEFORE_BOOTSTRAP:
+    'A platform administrator already exists before bootstrap',
+  PLATFORM_BOOTSTRAP_ACCOUNT_HAS_ROLE: 'Selected account already has a platform role assignment',
 } as const;

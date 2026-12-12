@@ -1,0 +1,6 @@
+export const LEARNING_PLATFORM_AUDIT = {
+  RETENTION_YEARS: 1,
+  TARGET_KIND: { USER: 'USER' },
+  ACTION: { PLATFORM_ADMIN_BOOTSTRAPPED: 'PLATFORM_ADMIN_BOOTSTRAPPED' },
+  SYSTEM_ACTOR: { BOOTSTRAP: 'system:learning-platform-bootstrap' },
+} as const;
