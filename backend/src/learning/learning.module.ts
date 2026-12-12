@@ -57,6 +57,8 @@ import { OpenLearningTopicUseCase } from './application/use-cases/open-learning-
 import { IssueLearningTopicExerciseOpeningTicketUseCase } from './application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
 import { PrismaLearningTopicCatalogReader } from './infrastructure/persistence/prisma-learning-topic-catalog.reader';
 import { SearchLearningTopicCatalogUseCase } from './application/use-cases/search-learning-topic-catalog.use-case';
+import { PrismaLearningTestCatalogReader } from './infrastructure/persistence/prisma-learning-test-catalog.reader';
+import { SearchLearningTestCatalogUseCase } from './application/use-cases/search-learning-test-catalog.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -72,6 +74,7 @@ import { SearchLearningTopicCatalogUseCase } from './application/use-cases/searc
     PrismaLearningTopicVisibilityRepository,
     PrismaLearningTopicOpeningRepository,
     PrismaLearningTopicCatalogReader,
+    PrismaLearningTestCatalogReader,
     PrismaLearningTestCopySourceReader,
     PrismaLearningMediaRepository,
     PrismaLearningMediaCleanupRepository,
@@ -228,6 +231,12 @@ import { SearchLearningTopicCatalogUseCase } from './application/use-cases/searc
       useFactory: (reader: PrismaLearningTopicCatalogReader) =>
         new SearchLearningTopicCatalogUseCase(reader),
       inject: [PrismaLearningTopicCatalogReader],
+    },
+    {
+      provide: SearchLearningTestCatalogUseCase,
+      useFactory: (reader: PrismaLearningTestCatalogReader) =>
+        new SearchLearningTestCatalogUseCase(reader),
+      inject: [PrismaLearningTestCatalogReader],
     },
     {
       provide: CreateLearningTestUseCase,
