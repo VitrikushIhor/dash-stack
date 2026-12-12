@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from 'nestjs-prisma';
+import { ensureActiveUserLocked } from '../../../common/persistence/lock-active-user';
 import { OrgRole } from '../../../organization/domain/enums/org-role.enum';
 import {
   InvitationRepositoryPort,
@@ -76,6 +77,7 @@ export class PrismaInvitationRepository implements InvitationRepositoryPort {
     role: OrgRole,
   ): Promise<unknown> {
     return this.prisma.$transaction(async (tx) => {
+      await ensureActiveUserLocked(tx, userId);
       const now = new Date();
       const consumed = await tx.invitation.updateMany({
         where: {

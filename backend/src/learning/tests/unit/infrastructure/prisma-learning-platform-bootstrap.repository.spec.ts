@@ -97,13 +97,17 @@ describe('PrismaLearningPlatformBootstrapRepository', () => {
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
   });
 
-  it('should_reject_a_nonexistent_account_before_any_write', async () => {
+  it('should_reject_a_nonexistent_or_deleted_account_before_any_write', async () => {
     transaction.user.findUnique.mockResolvedValue(null);
 
     await expect(
       repository.bootstrapFirstPlatformAdmin('missing-user', 'Initial admin selection'),
     ).rejects.toBeInstanceOf(NotFoundException);
 
+    expect(transaction.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'missing-user', deletedAt: null },
+      select: { id: true },
+    });
     expect(transaction.platformRoleAssignment.create).not.toHaveBeenCalled();
     expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
     expect(transaction.platformBootstrap.create).not.toHaveBeenCalled();

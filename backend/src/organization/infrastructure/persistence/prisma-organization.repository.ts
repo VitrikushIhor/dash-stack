@@ -2,6 +2,7 @@ import { OrganizationReadModel } from '../../application/read-models/organizatio
 import { TenantContextReadModel } from '../../application/read-models/tenant-context.read-model';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
+import { ensureActiveUserLocked } from '../../../common/persistence/lock-active-user';
 import { PrismaOrganizationMapper } from './prisma-organization.mapper';
 import { PrismaOrgRoleMapper } from './mappers/org-role.mapper';
 import {
@@ -24,30 +25,33 @@ export class PrismaOrganizationRepository implements OrganizationRepositoryPort 
     uniqueSlug: string,
     data: CreateOrganizationData,
   ): Promise<OrganizationReadModel> {
-    const rawOrg = await this.prisma.organization.create({
-      data: {
-        ...data,
-        slug: uniqueSlug,
-        memberships: {
-          create: {
-            userId,
-            role: 'OWNER',
+    const rawOrg = await this.prisma.$transaction(async (tx) => {
+      await ensureActiveUserLocked(tx, userId);
+      return tx.organization.create({
+        data: {
+          ...data,
+          slug: uniqueSlug,
+          memberships: {
+            create: {
+              userId,
+              role: 'OWNER',
+            },
+          },
+          labels: {
+            create: [
+              { name: 'Internal', color: 'orange' },
+              { name: 'Marketing', color: 'lime' },
+              { name: 'Bug', color: 'red' },
+              { name: 'Feature', color: 'blue' },
+              { name: 'Documentation', color: 'purple' },
+              { name: 'Design', color: 'pink' },
+            ],
           },
         },
-        labels: {
-          create: [
-            { name: 'Internal', color: 'orange' },
-            { name: 'Marketing', color: 'lime' },
-            { name: 'Bug', color: 'red' },
-            { name: 'Feature', color: 'blue' },
-            { name: 'Documentation', color: 'purple' },
-            { name: 'Design', color: 'pink' },
-          ],
+        include: {
+          _count: { select: this.countSelect },
         },
-      },
-      include: {
-        _count: { select: this.countSelect },
-      },
+      });
     });
 
     return PrismaOrganizationMapper.toReadModel(rawOrg);

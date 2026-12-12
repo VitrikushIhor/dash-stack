@@ -18,6 +18,7 @@ describe('UploadLearningMediaUseCase', () => {
       createUploading: jest.fn().mockResolvedValue(undefined),
       markReady: jest.fn().mockResolvedValue(undefined),
       findReadableOwned: jest.fn(),
+      findReadableForModeration: jest.fn(),
     };
     const storage: jest.Mocked<LearningMediaStoragePort> = {
       write: jest.fn().mockResolvedValue(undefined),
@@ -81,6 +82,17 @@ describe('UploadLearningMediaUseCase', () => {
 
     expect(repository.createUploading).toHaveBeenCalledTimes(1);
     expect(repository.markReady).not.toHaveBeenCalled();
+    expect(storage.delete).toHaveBeenCalledWith('files/learning/asset-uuid.webp');
+  });
+
+  it('should_discard_stored_bytes_when_the_asset_cannot_be_marked_ready', async () => {
+    const { repository, storage, useCase } = dependencies();
+    repository.markReady.mockRejectedValue(new Error('state changed'));
+    storage.delete.mockRejectedValue(new Error('delete failed'));
+
+    await expect(useCase.execute(command)).rejects.toThrow('state changed');
+
+    expect(storage.delete).toHaveBeenCalledWith('files/learning/asset-uuid.webp');
   });
 
   it('should_not_create_an_asset_when_image_processing_rejects_the_input', async () => {
