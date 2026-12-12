@@ -10,13 +10,8 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn<(href: string) => void>(),
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
-vi.mock('@/entities/user', () => ({
-  AUTH_STATE_STATUS: {
-    LOADING: 'loading',
-    GUEST: 'guest',
-    AUTHENTICATED: 'authenticated',
-    ERROR: 'error',
-  },
+vi.mock('@/entities/user', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/user')>()),
   useCurrentUserState: () => ({ authState: mocks.authState, refetch: vi.fn() }),
 }))
 vi.mock('@/entities/learning', async (importOriginal) => ({
