@@ -1,83 +1,99 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { addDays, addYears } from 'date-fns';
+import { addDays } from 'date-fns';
 import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '../../../common/exceptions/domain.exception';
-import type {
-  LearningModerationCaseResolverPort,
-  ResolveLearningModerationCaseCommand,
-  ResolvedLearningModerationCase,
-} from '../../application/ports/learning-moderation-case-resolver.port';
-import { LEARNING_PLATFORM_ROLE_LOCK_KEY } from './learning-platform-role-lock';
+import type { ResolveLearningModerationCaseCommand } from '../../application/commands/resolve-learning-moderation-case.command';
+import type { ResolvedLearningModerationCase } from '../../application/dto/resolved-learning-moderation-case';
+import type { LearningModerationCaseResolverPort } from '../../application/ports/learning-moderation-case-resolver.port';
+import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import {
+  isLearningModerationCaseScope,
+  LEARNING_MODERATION_CASE_SCOPE,
+  LEARNING_MODERATION_CASE_STATE,
+  LEARNING_MODERATION_REVIEW,
+} from '../../domain/moderation/learning-moderation';
+import { LEARNING_PLATFORM_AUDIT } from '../../domain/platform/learning-platform-audit';
+import type { LearningPlatformRole } from '../../domain/platform/learning-platform-role';
+import { orderIdsForLocking } from './learning-lock-order';
+import { readSeniorModerationRole, writeModerationReviewAudit } from './learning-moderation-review';
+import {
+  findIdempotentAuditEvent,
+  findInBatches,
+  isCountAtLeast,
+  isJsonObject,
+  isSameAuditedOperation,
+  lockLineageRootsForUpdate,
+  lockTopicsForUpdate,
+  parseRecordedDate,
+  type IdempotentAuditEvent,
+} from './learning-moderation-write';
+import { lockLearningPlatformRoles } from './learning-platform-role-lock';
 
-const resolveAction = 'LEARNING_MODERATION_CASE_RESOLVED';
-const retentionDays = 30;
-const lockBatchSize = 500;
+type Transaction = Prisma.TransactionClient;
 
-type ResolveAuditEvent = {
-  readonly actorUserId: string | null;
-  readonly action: string;
-  readonly targetKind: string;
-  readonly targetId: string;
-  readonly reason: string;
-  readonly details: Prisma.JsonValue;
-};
+const OPEN_CASE_SELECT = {
+  id: true,
+  scope: true,
+  rootLineageId: true,
+  topicId: true,
+  openedByUserId: true,
+  state: true,
+  testRestrictions: { where: { liftedAt: null }, select: { lineageId: true } },
+  topicRestrictions: { where: { liftedAt: null }, select: { topicId: true } },
+} satisfies Prisma.LearningModerationCaseSelect;
 
-function chunks<T>(values: readonly T[], size: number): T[][] {
-  const result: T[][] = [];
-  for (let index = 0; index < values.length; index += size) {
-    result.push(values.slice(index, index + size));
-  }
-  return result;
-}
+type OpenCase = Prisma.LearningModerationCaseGetPayload<{ select: typeof OPEN_CASE_SELECT }>;
 
-function parseReplay(
-  event: ResolveAuditEvent,
+type ContentOwner = { readonly ownerUserId: string | null };
+
+function readRecordedResolution(
+  details: Prisma.JsonObject,
   command: ResolveLearningModerationCaseCommand,
-): ResolvedLearningModerationCase {
-  const details = event.details;
-  if (
-    event.action !== resolveAction ||
-    event.actorUserId !== command.actorUserId ||
-    event.targetKind !== 'LEARNING_MODERATION_CASE' ||
-    event.targetId !== command.caseId ||
-    event.reason !== command.reason ||
-    typeof details !== 'object' ||
-    details === null ||
-    Array.isArray(details)
-  ) {
-    throw new ConflictException('Idempotency key was already used for a different operation');
-  }
-  const record = details as Record<string, Prisma.JsonValue>;
-  if (
-    record.caseId !== command.caseId ||
-    record.idempotencyKey !== command.idempotencyKey ||
-    typeof record.closedAt !== 'string' ||
-    typeof record.evidenceExpiresAt !== 'string' ||
-    typeof record.liftedTestRestrictionCount !== 'number' ||
-    !Number.isSafeInteger(record.liftedTestRestrictionCount) ||
-    record.liftedTestRestrictionCount < 0 ||
-    typeof record.liftedTopicRestrictionCount !== 'number' ||
-    !Number.isSafeInteger(record.liftedTopicRestrictionCount) ||
-    record.liftedTopicRestrictionCount < 0
-  ) {
-    throw new ConflictException('Idempotency key was already used for a different operation');
-  }
-  const closedAt = new Date(record.closedAt);
-  const evidenceExpiresAt = new Date(record.evidenceExpiresAt);
-  if (Number.isNaN(closedAt.getTime()) || Number.isNaN(evidenceExpiresAt.getTime())) {
-    throw new ConflictException('Idempotency key was already used for a different operation');
-  }
+): ResolvedLearningModerationCase | null {
+  const { liftedTestRestrictionCount, liftedTopicRestrictionCount } = details;
+  const closedAt = parseRecordedDate(details.closedAt);
+  const evidenceExpiresAt = parseRecordedDate(details.evidenceExpiresAt);
+  const matchesRequest = [
+    details.caseId === command.caseId,
+    details.idempotencyKey === command.idempotencyKey,
+  ].every(Boolean);
+  if (!matchesRequest || closedAt === null || evidenceExpiresAt === null) return null;
+  if (!isCountAtLeast(liftedTestRestrictionCount, 0)) return null;
+  if (!isCountAtLeast(liftedTopicRestrictionCount, 0)) return null;
   return {
     caseId: command.caseId,
-    state: 'CLOSED',
+    state: LEARNING_MODERATION_CASE_STATE.CLOSED,
     closedAt,
     evidenceExpiresAt,
-    liftedTestRestrictionCount: record.liftedTestRestrictionCount,
-    liftedTopicRestrictionCount: record.liftedTopicRestrictionCount,
+    liftedTestRestrictionCount,
+    liftedTopicRestrictionCount,
   };
+}
+
+// A reused idempotency key replays the recorded result only for the identical resolution.
+function replayedResolution(
+  event: IdempotentAuditEvent,
+  command: ResolveLearningModerationCaseCommand,
+): ResolvedLearningModerationCase {
+  const isSameOperation =
+    event.targetId === command.caseId &&
+    isSameAuditedOperation(event, {
+      action: LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_CASE_RESOLVED,
+      actorUserId: command.actorUserId,
+      targetKind: LEARNING_PLATFORM_AUDIT.TARGET_KIND.MODERATION_CASE,
+      reason: command.reason,
+    });
+  const recorded =
+    isSameOperation && isJsonObject(event.details)
+      ? readRecordedResolution(event.details, command)
+      : null;
+  if (recorded === null) {
+    throw new ConflictException(LEARNING_ERRORS.MODERATION_CASE_IDEMPOTENCY_KEY_REUSED);
+  }
+  return recorded;
 }
 
 export class PrismaLearningModerationCaseResolverRepository implements LearningModerationCaseResolverPort {
@@ -88,213 +104,159 @@ export class PrismaLearningModerationCaseResolverRepository implements LearningM
   ): Promise<ResolvedLearningModerationCase> {
     return this.prisma.$transaction(
       async (transaction) => {
-        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${LEARNING_PLATFORM_ROLE_LOCK_KEY}, 0))`;
-        const assignment = await transaction.platformRoleAssignment.findUnique({
-          where: { userId: command.actorUserId },
-          select: { role: true },
-        });
-        if (assignment?.role !== 'SENIOR_MODERATOR' && assignment?.role !== 'PLATFORM_ADMIN') {
-          throw new ForbiddenException(
-            'Senior moderator role required to resolve a moderation case',
-          );
-        }
+        // Exclusive, so concurrent requests with one idempotency key replay instead of racing.
+        await lockLearningPlatformRoles(transaction);
+        const role = await readSeniorModerationRole(
+          transaction,
+          command.actorUserId,
+          LEARNING_ERRORS.SENIOR_MODERATION_ROLE_REQUIRED_FOR_RESOLUTION,
+        );
+        const previousEvent = await findIdempotentAuditEvent(
+          transaction,
+          LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_CASE_RESOLVED,
+          command.idempotencyKey,
+        );
+        if (previousEvent !== null) return replayedResolution(previousEvent, command);
 
-        const previousEvent = await transaction.platformAuditEvent.findFirst({
-          where: {
-            action: resolveAction,
-            details: { path: ['idempotencyKey'], equals: command.idempotencyKey },
-          },
-          select: {
-            actorUserId: true,
-            action: true,
-            targetKind: true,
-            targetId: true,
-            reason: true,
-            details: true,
-          },
-        });
-        if (previousEvent !== null) return parseReplay(previousEvent, command);
-
-        const lockedCase = await transaction.$queryRaw<Array<{ id: string }>>`
-          SELECT "id"
-          FROM "learning_moderation_cases"
-          WHERE "id" = ${command.caseId}
-          FOR UPDATE
-        `;
-        if (lockedCase.length === 0)
-          throw new NotFoundException('Learning moderation case not found');
-
-        const moderationCase = await transaction.learningModerationCase.findUnique({
-          where: { id: command.caseId },
-          select: {
-            id: true,
-            scope: true,
-            rootLineageId: true,
-            topicId: true,
-            openedByUserId: true,
-            state: true,
-            testRestrictions: {
-              where: { liftedAt: null },
-              select: { lineageId: true },
-            },
-            topicRestrictions: {
-              where: { liftedAt: null },
-              select: { topicId: true },
-            },
-          },
-        });
-        if (moderationCase === null)
-          throw new NotFoundException('Learning moderation case not found');
-        if (moderationCase.state !== 'OPEN') {
-          throw new ConflictException('Only open moderation cases can be resolved');
+        const moderationCase = await lockOpenCase(transaction, command);
+        const owners = await lockCaseContent(transaction, moderationCase);
+        if (owners.some(({ ownerUserId }) => ownerUserId === command.actorUserId)) {
+          throw new ForbiddenException(LEARNING_ERRORS.SELF_OWNED_CASE_RESOLUTION);
         }
-        if (!['TEST', 'TEST_LINEAGE', 'TOPIC'].includes(moderationCase.scope)) {
-          throw new ConflictException('Moderation case scope cannot be resolved');
-        }
-        if (moderationCase.openedByUserId === command.actorUserId) {
-          throw new ForbiddenException('Staff cannot resolve a moderation case they opened');
-        }
-
-        const lineageIds = [
-          ...new Set([
-            ...moderationCase.testRestrictions.map(({ lineageId }) => lineageId),
-            ...(moderationCase.scope === 'TEST' && moderationCase.rootLineageId !== null
-              ? [moderationCase.rootLineageId]
-              : []),
-          ]),
-        ].sort();
-        const lineages =
-          lineageIds.length === 0
-            ? []
-            : await Promise.all(
-                chunks(lineageIds, lockBatchSize).map((lineageBatch) =>
-                  transaction.learningLineage.findMany({
-                    where: { id: { in: lineageBatch } },
-                    select: { id: true, rootId: true },
-                  }),
-                ),
-              ).then((batches) => batches.flat());
-        const rootIds = [...new Set(lineages.map(({ rootId }) => rootId))].sort();
-        for (const rootBatch of chunks(rootIds, lockBatchSize)) {
-          await transaction.$queryRaw<Array<{ id: string }>>`
-            SELECT "id"
-            FROM "learning_test_lineage"
-            WHERE "id" IN (${Prisma.join(rootBatch)})
-            ORDER BY "id" ASC
-            FOR UPDATE
-          `;
-        }
-
-        const scopedTests = await Promise.all(
-          chunks(lineageIds, lockBatchSize).map((lineageBatch) =>
-            transaction.learningTest.findMany({
-              where: { lineageId: { in: lineageBatch } },
-              select: { ownerUserId: true, topicId: true },
-            }),
-          ),
-        ).then((batches) => batches.flat());
-        const topicIds = [
-          ...new Set([
-            ...moderationCase.topicRestrictions.map(({ topicId }) => topicId),
-            ...(moderationCase.topicId === null ? [] : [moderationCase.topicId]),
-            ...scopedTests.flatMap(({ topicId }) => (topicId === null ? [] : [topicId])),
-          ]),
-        ].sort();
-        for (const topicBatch of chunks(topicIds, lockBatchSize)) {
-          await transaction.$queryRaw<Array<{ id: string }>>`
-            SELECT "id"
-            FROM "learning_topics"
-            WHERE "id" IN (${Prisma.join(topicBatch)})
-            ORDER BY "id" ASC
-            FOR UPDATE
-          `;
-        }
-
-        const topicScopedTests =
-          moderationCase.scope !== 'TOPIC' || topicIds.length === 0
-            ? []
-            : await Promise.all(
-                chunks(topicIds, lockBatchSize).map((topicBatch) =>
-                  transaction.learningTest.findMany({
-                    where: { topicId: { in: topicBatch } },
-                    select: { ownerUserId: true },
-                  }),
-                ),
-              ).then((batches) => batches.flat());
-        const [topicOwners, directlyTargetedTests] = await Promise.all([
-          topicIds.length === 0
-            ? Promise.resolve([])
-            : Promise.all(
-                chunks(topicIds, lockBatchSize).map((topicBatch) =>
-                  transaction.learningTopic.findMany({
-                    where: { id: { in: topicBatch } },
-                    select: { ownerUserId: true },
-                  }),
-                ),
-              ).then((batches) => batches.flat()),
-          moderationCase.scope === 'TEST' && moderationCase.rootLineageId !== null
-            ? transaction.learningTest.findMany({
-                where: { lineageId: moderationCase.rootLineageId },
-                select: { ownerUserId: true },
-              })
-            : Promise.resolve([]),
-        ]);
-        if (
-          topicOwners.some(({ ownerUserId }) => ownerUserId === command.actorUserId) ||
-          scopedTests.some(({ ownerUserId }) => ownerUserId === command.actorUserId) ||
-          topicScopedTests.some(({ ownerUserId }) => ownerUserId === command.actorUserId) ||
-          directlyTargetedTests.some(({ ownerUserId }) => ownerUserId === command.actorUserId)
-        ) {
-          throw new ForbiddenException('Staff cannot resolve a case concerning their own content');
-        }
-
-        const now = new Date();
-        const evidenceExpiresAt = addDays(now, retentionDays);
-        const testLift = await transaction.learningTestRestriction.updateMany({
-          where: { caseId: command.caseId, liftedAt: null },
-          data: { liftedAt: now, liftedByUserId: command.actorUserId, liftReason: command.reason },
-        });
-        const topicLift = await transaction.learningTopicRestriction.updateMany({
-          where: { caseId: command.caseId, liftedAt: null },
-          data: { liftedAt: now, liftedByUserId: command.actorUserId, liftReason: command.reason },
-        });
-        await transaction.learningModerationCase.update({
-          where: { id: command.caseId },
-          data: { state: 'CLOSED', closedAt: now, evidenceExpiresAt },
-        });
-        const result: ResolvedLearningModerationCase = {
-          caseId: command.caseId,
-          state: 'CLOSED',
-          closedAt: now,
-          evidenceExpiresAt,
-          liftedTestRestrictionCount: testLift.count,
-          liftedTopicRestrictionCount: topicLift.count,
-        };
-        await transaction.platformAuditEvent.create({
-          data: {
-            actorUserId: command.actorUserId,
-            actorKey: `user:${command.actorUserId}`,
-            action: resolveAction,
-            targetKind: 'LEARNING_MODERATION_CASE',
-            targetId: command.caseId,
-            reason: command.reason,
-            requestId: command.requestId,
-            occurredAt: now,
-            expiresAt: addYears(now, 1),
-            details: {
-              caseId: result.caseId,
-              idempotencyKey: command.idempotencyKey,
-              closedAt: now.toISOString(),
-              evidenceExpiresAt: evidenceExpiresAt.toISOString(),
-              liftedTestRestrictionCount: result.liftedTestRestrictionCount,
-              liftedTopicRestrictionCount: result.liftedTopicRestrictionCount,
-              actorRole: assignment.role,
-            } satisfies Prisma.InputJsonObject,
-          },
-        });
-        return result;
+        return closeCase(transaction, command, role);
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
   }
+}
+
+async function lockOpenCase(
+  transaction: Transaction,
+  command: ResolveLearningModerationCaseCommand,
+): Promise<OpenCase> {
+  const lockedCases = await transaction.$queryRaw<Array<{ id: string }>>`
+    SELECT "id"
+    FROM "learning_moderation_cases"
+    WHERE "id" = ${command.caseId}
+    FOR UPDATE
+  `;
+  const moderationCase =
+    lockedCases.length === 0
+      ? null
+      : await transaction.learningModerationCase.findUnique({
+          where: { id: command.caseId },
+          select: OPEN_CASE_SELECT,
+        });
+  if (moderationCase === null) {
+    throw new NotFoundException(LEARNING_ERRORS.MODERATION_CASE_NOT_FOUND);
+  }
+  if (moderationCase.state !== LEARNING_MODERATION_CASE_STATE.OPEN) {
+    throw new ConflictException(LEARNING_ERRORS.MODERATION_CASE_NOT_OPEN);
+  }
+  if (!isLearningModerationCaseScope(moderationCase.scope)) {
+    throw new ConflictException(LEARNING_ERRORS.MODERATION_CASE_SCOPE_UNRESOLVABLE);
+  }
+  if (moderationCase.openedByUserId === command.actorUserId) {
+    throw new ForbiddenException(LEARNING_ERRORS.SELF_OPENED_CASE_RESOLUTION);
+  }
+  return moderationCase;
+}
+
+function caseLineageIds(moderationCase: OpenCase): string[] {
+  const restricted = moderationCase.testRestrictions.map(({ lineageId }) => lineageId);
+  const isTestCase = moderationCase.scope === LEARNING_MODERATION_CASE_SCOPE.TEST;
+  const target = isTestCase ? (moderationCase.rootLineageId ?? []) : [];
+  return orderIdsForLocking(restricted.concat(target));
+}
+
+// Lock order: lineage tree roots, then topics; returns the owners of everything the case covers.
+async function lockCaseContent(
+  transaction: Transaction,
+  moderationCase: OpenCase,
+): Promise<ContentOwner[]> {
+  const lineageIds = caseLineageIds(moderationCase);
+  const lineages = await findInBatches(lineageIds, (batch) =>
+    transaction.learningLineage.findMany({
+      where: { id: { in: batch } },
+      select: { rootId: true },
+    }),
+  );
+  await lockLineageRootsForUpdate(
+    transaction,
+    orderIdsForLocking(lineages.map(({ rootId }) => rootId)),
+  );
+  const lineageTests = await findInBatches(lineageIds, (batch) =>
+    transaction.learningTest.findMany({
+      where: { lineageId: { in: batch } },
+      select: { ownerUserId: true, topicId: true },
+    }),
+  );
+  const topicIds = orderIdsForLocking([
+    ...moderationCase.topicRestrictions.map(({ topicId }) => topicId),
+    ...(moderationCase.topicId ?? []),
+    ...lineageTests.flatMap(({ topicId }) => topicId ?? []),
+  ]);
+  await lockTopicsForUpdate(transaction, topicIds);
+  const [topics, topicTests] = await Promise.all([
+    findInBatches(topicIds, (batch) =>
+      transaction.learningTopic.findMany({
+        where: { id: { in: batch } },
+        select: { ownerUserId: true },
+      }),
+    ),
+    moderationCase.scope === LEARNING_MODERATION_CASE_SCOPE.TOPIC
+      ? findInBatches(topicIds, (batch) =>
+          transaction.learningTest.findMany({
+            where: { topicId: { in: batch } },
+            select: { ownerUserId: true },
+          }),
+        )
+      : Promise.resolve([]),
+  ]);
+  return [...lineageTests, ...topics, ...topicTests];
+}
+
+async function closeCase(
+  transaction: Transaction,
+  command: ResolveLearningModerationCaseCommand,
+  role: LearningPlatformRole,
+): Promise<ResolvedLearningModerationCase> {
+  const closedAt = new Date();
+  const evidenceExpiresAt = addDays(closedAt, LEARNING_MODERATION_REVIEW.EVIDENCE_RETENTION_DAYS);
+  const lift = {
+    where: { caseId: command.caseId, liftedAt: null },
+    data: { liftedAt: closedAt, liftedByUserId: command.actorUserId, liftReason: command.reason },
+  };
+  const testLift = await transaction.learningTestRestriction.updateMany(lift);
+  const topicLift = await transaction.learningTopicRestriction.updateMany(lift);
+  await transaction.learningModerationCase.update({
+    where: { id: command.caseId },
+    data: { state: LEARNING_MODERATION_CASE_STATE.CLOSED, closedAt, evidenceExpiresAt },
+  });
+  const result: ResolvedLearningModerationCase = {
+    caseId: command.caseId,
+    state: LEARNING_MODERATION_CASE_STATE.CLOSED,
+    closedAt,
+    evidenceExpiresAt,
+    liftedTestRestrictionCount: testLift.count,
+    liftedTopicRestrictionCount: topicLift.count,
+  };
+  await writeModerationReviewAudit(transaction, {
+    actorUserId: command.actorUserId,
+    requestId: command.requestId,
+    action: LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_CASE_RESOLVED,
+    targetKind: LEARNING_PLATFORM_AUDIT.TARGET_KIND.MODERATION_CASE,
+    targetId: command.caseId,
+    reason: command.reason,
+    details: {
+      caseId: result.caseId,
+      idempotencyKey: command.idempotencyKey,
+      closedAt: closedAt.toISOString(),
+      evidenceExpiresAt: evidenceExpiresAt.toISOString(),
+      liftedTestRestrictionCount: result.liftedTestRestrictionCount,
+      liftedTopicRestrictionCount: result.liftedTopicRestrictionCount,
+      actorRole: role,
+    },
+  });
+  return result;
 }

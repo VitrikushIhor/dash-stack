@@ -6,111 +6,131 @@ import {
   InternalErrorException,
   NotFoundException,
 } from '../../../common/exceptions/domain.exception';
+import type {
+  ListLearningPlatformRoleAssignmentsCommand,
+  ManageLearningPlatformRoleCommand,
+  RevokeLearningPlatformRoleCommand,
+} from '../../application/commands/manage-learning-platform-role.command';
+import type {
+  LearningPlatformRoleAssignmentPage,
+  ManagedLearningPlatformRole,
+} from '../../application/dto/learning-platform-role';
+import type { LearningPlatformRoleManagementRepositoryPort } from '../../application/ports/learning-platform-role-management.repository.port';
+import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import {
-  LEARNING_PLATFORM_ROLES,
+  LEARNING_PLATFORM_AUDIT,
+  learningPlatformUserActorKey,
+  type LearningPlatformAuditAction,
+} from '../../domain/platform/learning-platform-audit';
+import {
+  LEARNING_PLATFORM_ROLE,
+  LEARNING_PLATFORM_ROLE_CHANGE,
+  isLearningPlatformRole,
   type LearningPlatformRole,
-  type LearningPlatformRoleAssignmentPage,
-  type LearningPlatformRoleManagementRepositoryPort,
-  type ManageLearningPlatformRoleCommand,
-  type ManagedLearningPlatformRole,
-  type RevokeLearningPlatformRoleCommand,
-} from '../../application/ports/learning-platform-role-management.repository.port';
-import { LEARNING_PLATFORM_ROLE_LOCK_KEY } from './learning-platform-role-lock';
+} from '../../domain/platform/learning-platform-role';
+import {
+  assertAnotherPlatformAdminExists,
+  lockLearningPlatformRoles,
+} from './learning-platform-role-lock';
 
-const ROLE_CHANGED_ACTIONS = [
-  'PLATFORM_ROLE_ASSIGNED',
-  'PLATFORM_ROLE_CHANGED',
-  'PLATFORM_ROLE_UNCHANGED',
-  'PLATFORM_ROLE_REVOKED',
-] as const;
+const { ACTION } = LEARNING_PLATFORM_AUDIT;
+const CHANGE_ACTIONS: readonly string[] = [
+  ACTION.PLATFORM_ROLE_ASSIGNED,
+  ACTION.PLATFORM_ROLE_CHANGED,
+  ACTION.PLATFORM_ROLE_UNCHANGED,
+];
+const REVOKE_ACTIONS: readonly string[] = [ACTION.PLATFORM_ROLE_REVOKED];
+const ROLE_OPERATION_ACTIONS = [...CHANGE_ACTIONS, ...REVOKE_ACTIONS];
 
-function isLearningPlatformRole(value: string): value is LearningPlatformRole {
-  return LEARNING_PLATFORM_ROLES.some((role) => role === value);
-}
+type RoleOperationCommand = ManageLearningPlatformRoleCommand | RevokeLearningPlatformRoleCommand;
 
-interface RoleAuditResult {
-  readonly role: LearningPlatformRole | null;
-  readonly revision: number | null;
-  readonly changed: boolean;
-}
+type RoleAssignment = { readonly role: string; readonly revision: number };
 
-interface RoleAuditEvent {
+type RoleAuditEvent = {
   readonly actorUserId: string | null;
   readonly action: string;
   readonly targetKind: string;
   readonly targetId: string;
   readonly reason: string;
   readonly details: unknown;
+};
+
+function requestedRoleOf(command: RoleOperationCommand): LearningPlatformRole | null {
+  return 'role' in command ? command.role : null;
 }
 
-function isRoleAuditResult(value: unknown): value is RoleAuditResult {
-  if (typeof value !== 'object' || value === null) return false;
-  const record = value as Record<string, unknown>;
-  const validRole =
-    record.role === null ||
-    record.role === 'MODERATOR' ||
-    record.role === 'SENIOR_MODERATOR' ||
-    record.role === 'PLATFORM_ADMIN';
-  return (
-    validRole &&
-    (record.revision === null ||
-      (typeof record.revision === 'number' && Number.isInteger(record.revision))) &&
-    typeof record.changed === 'boolean'
-  );
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
-function resultFromEvent(
+function isRoleAuditResult(value: unknown): value is ManagedLearningPlatformRole {
+  if (!isRecord(value)) return false;
+  return [
+    value.role === null || isLearningPlatformRole(value.role),
+    value.revision === null || Number.isInteger(value.revision),
+    typeof value.changed === 'boolean',
+  ].every(Boolean);
+}
+
+function isSameOperation(event: RoleAuditEvent, command: RoleOperationCommand): boolean {
+  const acceptedActions = 'role' in command ? CHANGE_ACTIONS : REVOKE_ACTIONS;
+  return [
+    acceptedActions.includes(event.action),
+    event.actorUserId === command.actorUserId,
+    event.targetKind === LEARNING_PLATFORM_AUDIT.TARGET_KIND.USER,
+    event.targetId === command.targetUserId,
+    event.reason === command.reason,
+  ].every(Boolean);
+}
+
+// A reused idempotency key replays the recorded result only for the identical operation.
+function replayedResult(
   event: RoleAuditEvent,
-  command: ManageLearningPlatformRoleCommand | RevokeLearningPlatformRoleCommand,
-  expectedAction: string,
-): RoleAuditResult {
-  const validAction =
-    expectedAction === 'PLATFORM_ROLE_REVOKED'
-      ? event.action === expectedAction
-      : event.action === 'PLATFORM_ROLE_ASSIGNED' ||
-        event.action === 'PLATFORM_ROLE_CHANGED' ||
-        event.action === 'PLATFORM_ROLE_UNCHANGED';
-  if (
-    !validAction ||
-    event.actorUserId !== command.actorUserId ||
-    event.targetKind !== 'USER' ||
-    event.targetId !== command.targetUserId ||
-    event.reason !== command.reason
-  ) {
-    throw new ConflictException(
-      'Idempotency key was already used for a different platform role operation',
-    );
+  command: RoleOperationCommand,
+): ManagedLearningPlatformRole {
+  if (!isSameOperation(event, command)) {
+    throw new ConflictException(LEARNING_ERRORS.PLATFORM_ROLE_IDEMPOTENCY_KEY_REUSED);
   }
   const details = event.details;
-  if (typeof details !== 'object' || details === null) {
-    throw new ConflictException('Previously recorded platform role operation is invalid');
+  if (!isRecord(details)) {
+    throw new ConflictException(LEARNING_ERRORS.INVALID_RECORDED_PLATFORM_ROLE_OPERATION);
   }
-  const record = details as Record<string, unknown>;
-  if (
-    record.idempotencyKey !== command.idempotencyKey ||
-    record.previousRevision !== command.expectedRevision ||
-    !isRoleAuditResult(record.result)
-  ) {
-    throw new ConflictException('Previously recorded platform role operation is invalid');
+  const matchesRecord = [
+    details.idempotencyKey === command.idempotencyKey,
+    details.previousRevision === command.expectedRevision,
+  ].every(Boolean);
+  if (!matchesRecord || !isRoleAuditResult(details.result)) {
+    throw new ConflictException(LEARNING_ERRORS.INVALID_RECORDED_PLATFORM_ROLE_OPERATION);
   }
-  if (record.requestedRole !== ('role' in command ? command.role : null)) {
-    throw new ConflictException(
-      'Idempotency key was already used for a different platform role operation',
-    );
+  if (details.requestedRole !== requestedRoleOf(command)) {
+    throw new ConflictException(LEARNING_ERRORS.PLATFORM_ROLE_IDEMPOTENCY_KEY_REUSED);
   }
-  return record.result;
+  return details.result;
+}
+
+function assertExpectedRevision(
+  current: RoleAssignment | null,
+  expectedRevision: number | null,
+): void {
+  if ((current?.revision ?? null) !== expectedRevision) {
+    throw new ConflictException(LEARNING_ERRORS.PLATFORM_ROLE_REVISION_CONFLICT);
+  }
+}
+
+function demotesAdministrator(current: RoleAssignment | null, role: LearningPlatformRole | null) {
+  const { PLATFORM_ADMIN } = LEARNING_PLATFORM_ROLE;
+  return current?.role === PLATFORM_ADMIN && role !== PLATFORM_ADMIN;
 }
 
 export class PrismaLearningPlatformRoleManagementRepository implements LearningPlatformRoleManagementRepositoryPort {
   constructor(private readonly prisma: PrismaClient) {}
 
   async listAssignments(
-    actorUserId: string,
-    first: number,
-    afterUserId: string | null,
+    command: ListLearningPlatformRoleAssignmentsCommand,
   ): Promise<LearningPlatformRoleAssignmentPage> {
+    const { actorUserId, first, afterUserId } = command;
     return this.prisma.$transaction(async (transaction) => {
-      await this.lockRoleManagement(transaction);
+      await lockLearningPlatformRoles(transaction);
       await this.assertAdministrator(transaction, actorUserId);
       const rows = await transaction.platformRoleAssignment.findMany({
         where: afterUserId === null ? {} : { userId: { gt: afterUserId } },
@@ -118,18 +138,16 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
         take: first + 1,
         select: { userId: true, role: true, revision: true },
       });
-      const hasNextPage = rows.length > first;
-      const pageRows = rows.slice(0, first);
-      const assignments = pageRows.map(({ userId, role, revision }) => {
+      const assignments = rows.slice(0, first).map(({ userId, role, revision }) => {
         if (!isLearningPlatformRole(role)) {
-          throw new InternalErrorException('Platform role assignment contains an unknown role');
+          throw new InternalErrorException(LEARNING_ERRORS.UNKNOWN_STORED_PLATFORM_ROLE);
         }
         return { userId, role, revision };
       });
       return {
         assignments,
         endCursor: assignments.at(-1)?.userId ?? null,
-        hasNextPage,
+        hasNextPage: rows.length > first,
       };
     });
   }
@@ -137,85 +155,37 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
   async changeRole(
     command: ManageLearningPlatformRoleCommand,
   ): Promise<ManagedLearningPlatformRole> {
-    const action =
-      command.expectedRevision === null ? 'PLATFORM_ROLE_ASSIGNED' : 'PLATFORM_ROLE_CHANGED';
     return this.prisma.$transaction(async (transaction) => {
-      await this.lockRoleManagement(transaction);
-      await this.assertAdministrator(transaction, command.actorUserId);
-      const previousEvent = await this.findIdempotentEvent(transaction, command.idempotencyKey);
-      if (previousEvent) return resultFromEvent(previousEvent, command, action);
+      const replay = await this.beginOperation(transaction, command);
+      if (replay) return replay;
 
-      await this.assertTargetExists(transaction, command.targetUserId);
-      const current = await transaction.platformRoleAssignment.findUnique({
-        where: { userId: command.targetUserId },
-        select: { role: true, revision: true },
-      });
-      this.assertExpectedRevision(current, command.expectedRevision);
+      const current = await this.findAssignment(transaction, command.targetUserId);
+      assertExpectedRevision(current, command.expectedRevision);
+      const occurredAt = new Date();
 
       if (current?.role === command.role) {
-        const occurredAt = new Date();
-        const result = {
-          role: command.role,
-          revision: current.revision,
-          changed: false,
-        } satisfies RoleAuditResult;
+        const result = { role: command.role, revision: current.revision, changed: false };
         await this.writeAudit(transaction, {
-          actorUserId: command.actorUserId,
-          targetUserId: command.targetUserId,
-          actorKey: `user:${command.actorUserId}`,
-          action: 'PLATFORM_ROLE_UNCHANGED',
-          reason: command.reason,
-          requestId: command.requestId,
-          occurredAt,
-          idempotencyKey: command.idempotencyKey,
-          requestedRole: command.role,
-          previousRole: current.role,
-          previousRevision: current.revision,
+          command,
+          action: ACTION.PLATFORM_ROLE_UNCHANGED,
+          previous: current,
           result,
+          occurredAt,
         });
         return result;
       }
-      if (current?.role === 'PLATFORM_ADMIN' && command.role !== 'PLATFORM_ADMIN') {
-        await this.assertAnotherAdministratorExists(transaction);
+      if (demotesAdministrator(current, command.role)) {
+        await assertAnotherPlatformAdminExists(transaction, command.targetUserId);
       }
 
-      const occurredAt = new Date();
-      const revision = current === null ? 0 : current.revision + 1;
-      if (current === null) {
-        await transaction.platformRoleAssignment.create({
-          data: {
-            userId: command.targetUserId,
-            role: command.role,
-            assignedByUserId: command.actorUserId,
-            revision,
-          },
-        });
-      } else {
-        await transaction.platformRoleAssignment.update({
-          where: { userId: command.targetUserId },
-          data: {
-            role: command.role,
-            assignedByUserId: command.actorUserId,
-            assignedAt: occurredAt,
-            revision,
-          },
-        });
-      }
-
-      const result = { role: command.role, revision, changed: true } satisfies RoleAuditResult;
+      const revision = await this.saveAssignment(transaction, command, current, occurredAt);
+      const result = { role: command.role, revision, changed: true };
       await this.writeAudit(transaction, {
-        actorUserId: command.actorUserId,
-        targetUserId: command.targetUserId,
-        actorKey: `user:${command.actorUserId}`,
-        action: current === null ? 'PLATFORM_ROLE_ASSIGNED' : 'PLATFORM_ROLE_CHANGED',
-        reason: command.reason,
-        requestId: command.requestId,
-        occurredAt,
-        idempotencyKey: command.idempotencyKey,
-        requestedRole: command.role,
-        previousRole: current?.role ?? null,
-        previousRevision: current?.revision ?? null,
+        command,
+        action: current === null ? ACTION.PLATFORM_ROLE_ASSIGNED : ACTION.PLATFORM_ROLE_CHANGED,
+        previous: current,
         result,
+        occurredAt,
       });
       return result;
     });
@@ -225,54 +195,93 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
     command: RevokeLearningPlatformRoleCommand,
   ): Promise<ManagedLearningPlatformRole> {
     return this.prisma.$transaction(async (transaction) => {
-      await this.lockRoleManagement(transaction);
-      await this.assertAdministrator(transaction, command.actorUserId);
-      const previousEvent = await this.findIdempotentEvent(transaction, command.idempotencyKey);
-      if (previousEvent) return resultFromEvent(previousEvent, command, 'PLATFORM_ROLE_REVOKED');
+      const replay = await this.beginOperation(transaction, command);
+      if (replay) return replay;
 
-      await this.assertTargetExists(transaction, command.targetUserId);
-      const current = await transaction.platformRoleAssignment.findUnique({
-        where: { userId: command.targetUserId },
-        select: { role: true, revision: true },
-      });
+      const current = await this.findAssignment(transaction, command.targetUserId);
       if (current === null || current.revision !== command.expectedRevision) {
-        throw new ConflictException('Platform role assignment changed; reload before retrying');
+        throw new ConflictException(LEARNING_ERRORS.PLATFORM_ROLE_REVISION_CONFLICT);
       }
-      if (current.role === 'PLATFORM_ADMIN')
-        await this.assertAnotherAdministratorExists(transaction);
+      if (demotesAdministrator(current, null)) {
+        await assertAnotherPlatformAdminExists(transaction, command.targetUserId);
+      }
 
-      const occurredAt = new Date();
-      const result = { role: null, revision: null, changed: true } satisfies RoleAuditResult;
+      const result = { role: null, revision: null, changed: true };
       await transaction.platformRoleAssignment.delete({ where: { userId: command.targetUserId } });
       await this.writeAudit(transaction, {
-        actorUserId: command.actorUserId,
-        targetUserId: command.targetUserId,
-        actorKey: `user:${command.actorUserId}`,
-        action: 'PLATFORM_ROLE_REVOKED',
-        reason: command.reason,
-        requestId: command.requestId,
-        occurredAt,
-        idempotencyKey: command.idempotencyKey,
-        requestedRole: null,
-        previousRole: current.role,
-        previousRevision: current.revision,
+        command,
+        action: ACTION.PLATFORM_ROLE_REVOKED,
+        previous: current,
         result,
+        occurredAt: new Date(),
       });
       return result;
     });
   }
 
-  private async lockRoleManagement(transaction: Prisma.TransactionClient): Promise<void> {
-    await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${LEARNING_PLATFORM_ROLE_LOCK_KEY}, 0))`;
+  // Locks role management, authorizes the actor, then replays a recorded operation if any.
+  private async beginOperation(
+    transaction: Prisma.TransactionClient,
+    command: RoleOperationCommand,
+  ): Promise<ManagedLearningPlatformRole | null> {
+    await lockLearningPlatformRoles(transaction);
+    await this.assertAdministrator(transaction, command.actorUserId);
+    const previousEvent = await this.findIdempotentEvent(transaction, command.idempotencyKey);
+    if (previousEvent) return replayedResult(previousEvent, command);
+
+    await this.assertTargetExists(transaction, command.targetUserId);
+    return null;
   }
 
-  private async findIdempotentEvent(
+  private async saveAssignment(
+    transaction: Prisma.TransactionClient,
+    command: ManageLearningPlatformRoleCommand,
+    current: RoleAssignment | null,
+    occurredAt: Date,
+  ): Promise<number> {
+    if (current === null) {
+      const revision = LEARNING_PLATFORM_ROLE_CHANGE.INITIAL_REVISION;
+      await transaction.platformRoleAssignment.create({
+        data: {
+          userId: command.targetUserId,
+          role: command.role,
+          assignedByUserId: command.actorUserId,
+          revision,
+        },
+      });
+      return revision;
+    }
+
+    const revision = current.revision + 1;
+    await transaction.platformRoleAssignment.update({
+      where: { userId: command.targetUserId },
+      data: {
+        role: command.role,
+        assignedByUserId: command.actorUserId,
+        assignedAt: occurredAt,
+        revision,
+      },
+    });
+    return revision;
+  }
+
+  private findAssignment(
+    transaction: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<RoleAssignment | null> {
+    return transaction.platformRoleAssignment.findUnique({
+      where: { userId },
+      select: { role: true, revision: true },
+    });
+  }
+
+  private findIdempotentEvent(
     transaction: Prisma.TransactionClient,
     idempotencyKey: string,
   ): Promise<RoleAuditEvent | null> {
     return transaction.platformAuditEvent.findFirst({
       where: {
-        action: { in: [...ROLE_CHANGED_ACTIONS] },
+        action: { in: ROLE_OPERATION_ACTIONS },
         details: { path: ['idempotencyKey'], equals: idempotencyKey },
       },
       select: {
@@ -294,8 +303,9 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
       where: { userId: actorUserId },
       select: { role: true },
     });
-    if (actorRole?.role !== 'PLATFORM_ADMIN')
-      throw new ForbiddenException('Platform administrator role required');
+    if (actorRole?.role !== LEARNING_PLATFORM_ROLE.PLATFORM_ADMIN) {
+      throw new ForbiddenException(LEARNING_ERRORS.PLATFORM_ADMIN_REQUIRED);
+    }
   }
 
   private async assertTargetExists(
@@ -303,72 +313,42 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
     targetUserId: string,
   ): Promise<void> {
     const target = await transaction.user.findUnique({
-      where: { id: targetUserId },
+      where: { id: targetUserId, deletedAt: null },
       select: { id: true },
     });
-    if (target === null) throw new NotFoundException('Target account not found');
-  }
-
-  private assertExpectedRevision(
-    current: { readonly role: string; readonly revision: number } | null,
-    expectedRevision: number | null,
-  ): void {
-    if (
-      (current === null) !== (expectedRevision === null) ||
-      (current !== null && current.revision !== expectedRevision)
-    ) {
-      throw new ConflictException('Platform role assignment changed; reload before retrying');
+    if (target === null) {
+      throw new NotFoundException(LEARNING_ERRORS.PLATFORM_ROLE_TARGET_NOT_FOUND);
     }
-  }
-
-  private async assertAnotherAdministratorExists(
-    transaction: Prisma.TransactionClient,
-  ): Promise<void> {
-    const administrators = await transaction.platformRoleAssignment.count({
-      where: { role: 'PLATFORM_ADMIN' },
-    });
-    if (administrators <= 1)
-      throw new ConflictException('The last platform administrator cannot be removed');
   }
 
   private async writeAudit(
     transaction: Prisma.TransactionClient,
     input: {
-      readonly actorUserId: string;
-      readonly targetUserId: string;
-      readonly actorKey: string;
-      readonly action: string;
-      readonly reason: string;
-      readonly requestId: string;
+      readonly command: RoleOperationCommand;
+      readonly action: LearningPlatformAuditAction;
+      readonly previous: RoleAssignment | null;
+      readonly result: ManagedLearningPlatformRole;
       readonly occurredAt: Date;
-      readonly idempotencyKey: string;
-      readonly requestedRole: LearningPlatformRole | null;
-      readonly previousRole: string | null;
-      readonly previousRevision: number | null;
-      readonly result: RoleAuditResult;
     },
   ): Promise<void> {
+    const { command, previous, result, occurredAt } = input;
     await transaction.platformAuditEvent.create({
       data: {
-        actorUserId: input.actorUserId,
-        actorKey: input.actorKey,
+        actorUserId: command.actorUserId,
+        actorKey: learningPlatformUserActorKey(command.actorUserId),
         action: input.action,
-        targetKind: 'USER',
-        targetId: input.targetUserId,
-        reason: input.reason,
-        requestId: input.requestId,
-        occurredAt: input.occurredAt,
-        expiresAt: addYears(input.occurredAt, 1),
+        targetKind: LEARNING_PLATFORM_AUDIT.TARGET_KIND.USER,
+        targetId: command.targetUserId,
+        reason: command.reason,
+        requestId: command.requestId,
+        occurredAt,
+        expiresAt: addYears(occurredAt, LEARNING_PLATFORM_AUDIT.RETENTION_YEARS),
         details: {
-          idempotencyKey: input.idempotencyKey,
-          requestedRole: input.requestedRole,
-          previousRole: input.previousRole,
-          previousRevision: input.previousRevision,
-          result: {
-            role: input.result.role,
-            revision: input.result.revision,
-            changed: input.result.changed,
-          },
+          idempotencyKey: command.idempotencyKey,
+          requestedRole: requestedRoleOf(command),
+          previousRole: previous?.role ?? null,
+          previousRevision: previous?.revision ?? null,
+          result: { role: result.role, revision: result.revision, changed: result.changed },
         } satisfies Prisma.InputJsonObject,
       },
     });

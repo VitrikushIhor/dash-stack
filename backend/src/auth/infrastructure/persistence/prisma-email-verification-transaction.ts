@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { TokenType } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
+import { lockActiveUserByEmail } from '../../../common/persistence/lock-active-user';
 import {
   CompleteEmailVerificationData,
   CompletedEmailVerification,
@@ -13,6 +14,9 @@ export class PrismaEmailVerificationTransaction implements EmailVerificationTran
 
   async complete(data: CompleteEmailVerificationData): Promise<CompletedEmailVerification | null> {
     return this.prisma.$transaction(async (tx) => {
+      const userId = await lockActiveUserByEmail(tx, data.email);
+      if (userId === null) return null;
+
       const consumed = await tx.verificationToken.deleteMany({
         where: {
           id: data.tokenId,
@@ -26,24 +30,20 @@ export class PrismaEmailVerificationTransaction implements EmailVerificationTran
       if (consumed.count !== 1) return null;
 
       const verified = await tx.user.updateMany({
-        where: { email: data.email, emailVerified: null },
+        where: { id: userId, emailVerified: null },
         data: { emailVerified: data.now },
       });
       if (verified.count !== 1) return null;
-      const user = await tx.user.findUniqueOrThrow({
-        where: { email: data.email },
-        select: { id: true },
-      });
       const session = await tx.authSession.create({
         data: {
-          userId: user.id,
+          userId,
           credentialHash: data.credentialHash,
           expiresAt: data.sessionExpiresAt,
         },
         select: { id: true },
       });
 
-      return { userId: user.id, sessionId: session.id };
+      return { userId, sessionId: session.id };
     });
   }
 }

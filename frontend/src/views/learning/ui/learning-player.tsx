@@ -5,7 +5,13 @@ import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { LearningPlayerSession } from './learning-player-session'
 import { LearningPlayerSkeleton } from './skeletons/learning-player-skeleton'
 
-export function LearningPlayer({ testId }: { testId: string }) {
+export function LearningPlayer({
+  testId,
+  topicId,
+}: {
+  testId: string
+  topicId?: string
+}) {
   const session = useCurrentUserState()
   const { authState } = session
   if (authState.status === AUTH_STATE_STATUS.LOADING)
@@ -27,8 +33,9 @@ export function LearningPlayer({ testId }: { testId: string }) {
       : 'guest'
   return (
     <LearningPlayerSession
-      key={`${testId}:${principal}`}
+      key={`${topicId ?? 'standalone'}:${testId}:${principal}`}
       testId={testId}
+      topicId={topicId}
       session={session}
     />
   )

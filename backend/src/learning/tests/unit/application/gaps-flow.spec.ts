@@ -81,7 +81,7 @@ describe('gaps vertical flow', () => {
   it('should_publish_mixed_gaps_hide_solutions_and_score_each_gap', () => {
     const published = publishLearningTestContent(parseLearningTestDraft(draft()));
 
-    expect(toLearningTestPlayer(published).groups[0]?.questions[0]).toEqual({
+    expect(toLearningTestPlayer(published, 'gaps-flow-seed').groups[0]?.questions[0]).toEqual({
       questionId: 'question-1',
       kind: QUESTION_TYPE.GAPS,
       prompt: gapsDocument(),

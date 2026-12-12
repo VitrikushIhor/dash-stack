@@ -4,10 +4,10 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '../../../../common/exceptions/domain.exception';
-import type { ResolveLearningModerationCaseCommand } from '../../../application/ports/learning-moderation-case-resolver.port';
+import type { ResolveLearningModerationCaseCommand } from '../../../application/commands/resolve-learning-moderation-case.command';
 import { PrismaLearningModerationCaseResolverRepository } from '../../../infrastructure/persistence/prisma-learning-moderation-case-resolver.repository';
 
-interface TransactionDouble {
+type TransactionDouble = {
   $executeRaw: jest.Mock<Promise<number>, [TemplateStringsArray, ...unknown[]]>;
   $queryRaw: jest.Mock<Promise<Array<{ id: string }>>, [TemplateStringsArray, ...unknown[]]>;
   platformRoleAssignment: {
@@ -61,7 +61,7 @@ interface TransactionDouble {
     >;
     create: jest.Mock<Promise<unknown>, [unknown]>;
   };
-}
+};
 
 describe('PrismaLearningModerationCaseResolverRepository', () => {
   const command: ResolveLearningModerationCaseCommand = {
@@ -160,8 +160,8 @@ describe('PrismaLearningModerationCaseResolverRepository', () => {
   it('should_replay_the_original_resolution_for_the_same_idempotency_key', async () => {
     transaction.platformAuditEvent.findFirst.mockResolvedValue({
       actorUserId: command.actorUserId,
-      action: 'LEARNING_MODERATION_CASE_RESOLVED',
-      targetKind: 'LEARNING_MODERATION_CASE',
+      action: 'MODERATION_CASE_RESOLVED',
+      targetKind: 'MODERATION_CASE',
       targetId: command.caseId,
       reason: command.reason,
       details: {
@@ -185,8 +185,8 @@ describe('PrismaLearningModerationCaseResolverRepository', () => {
   it('should_reject_reusing_an_idempotency_key_for_another_actor_or_reason', async () => {
     transaction.platformAuditEvent.findFirst.mockResolvedValue({
       actorUserId: 'another-actor',
-      action: 'LEARNING_MODERATION_CASE_RESOLVED',
-      targetKind: 'LEARNING_MODERATION_CASE',
+      action: 'MODERATION_CASE_RESOLVED',
+      targetKind: 'MODERATION_CASE',
       targetId: command.caseId,
       reason: command.reason,
       details: {},

@@ -1,5 +1,5 @@
 import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
-import type { ReviewedLearningTest } from '../../application/ports/learning-test-moderation-reader.port';
+import type { ReviewedLearningTest } from '../../application/dto/reviewed-learning-test';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningJsonScalar } from './learning-json.scalar';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';

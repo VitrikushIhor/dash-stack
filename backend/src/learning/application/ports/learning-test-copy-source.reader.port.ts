@@ -1,5 +1,9 @@
 import type { LearningTestCopySnapshot } from '../../domain/enums/learning-test-copy-snapshot';
 import type { LearningEnglishLevel } from '../../domain/enums/learning-english-level';
+import type {
+  LearningTestCopySourceLevelFilter,
+  LearningTestCopySourceSort,
+} from '../../domain/tests/learning-test-copy-source-search';
 
 export type LearningTestCopySource = {
   readonly testId: string;
@@ -14,8 +18,8 @@ export type LearningTestCopySource = {
 export type LearningTestCopySourceSearch = {
   readonly actorUserId: string;
   readonly search: string;
-  readonly englishLevel: LearningEnglishLevel | 'NONE' | null;
-  readonly sort: 'NEWEST' | 'MOST_VIEWED' | 'TITLE';
+  readonly englishLevel: LearningTestCopySourceLevelFilter | null;
+  readonly sort: LearningTestCopySourceSort;
   readonly page: number;
   readonly pageSize: number;
 };

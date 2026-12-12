@@ -1,34 +1,37 @@
 import { Injectable } from '@nestjs/common';
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import {
+  LEARNING_MEDIA_FORMATS,
   LEARNING_MEDIA_LIMITS,
-  type LearningMediaMimeType,
   type ProcessedLearningImage,
+  isLearningMediaFormat,
 } from '../../domain/topics/learning-media.types';
 import type { LearningImageProcessorPort } from '../../application/ports/learning-image-processor.port';
-
-const MIME_TYPE_BY_FORMAT = {
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-} as const satisfies Readonly<Record<string, LearningMediaMimeType>>;
 
 function invalidMedia(): BadRequestException {
   return new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_MEDIA);
 }
 
-function isAllowedFormat(format: string | undefined): format is keyof typeof MIME_TYPE_BY_FORMAT {
-  return format !== undefined && Object.prototype.hasOwnProperty.call(MIME_TYPE_BY_FORMAT, format);
+function isWithinImageBounds(width: number, height: number): boolean {
+  const withinDimensions =
+    width <= LEARNING_MEDIA_LIMITS.MAX_DIMENSION && height <= LEARNING_MEDIA_LIMITS.MAX_DIMENSION;
+  return withinDimensions && width * height <= LEARNING_MEDIA_LIMITS.MAX_PIXELS;
+}
+
+function isSingleFrame(metadata: Metadata): boolean {
+  return metadata.pages === undefined || metadata.pages <= 1;
+}
+
+function isWithinUploadSize(byteLength: number): boolean {
+  return byteLength > 0 && byteLength <= LEARNING_MEDIA_LIMITS.MAX_UPLOAD_BYTES;
 }
 
 @Injectable()
 export class SharpLearningImageProcessor implements LearningImageProcessorPort {
   async process(input: Buffer): Promise<ProcessedLearningImage> {
-    if (input.length === 0 || input.length > LEARNING_MEDIA_LIMITS.MAX_UPLOAD_BYTES) {
-      throw invalidMedia();
-    }
+    if (!isWithinUploadSize(input.length)) throw invalidMedia();
 
     try {
       const source = sharp(input, {
@@ -37,31 +40,18 @@ export class SharpLearningImageProcessor implements LearningImageProcessorPort {
         animated: false,
       });
       const metadata = await source.metadata();
-      if (
-        !isAllowedFormat(metadata.format) ||
-        (metadata.pages !== undefined && metadata.pages > 1) ||
-        metadata.width === undefined ||
-        metadata.height === undefined ||
-        metadata.width > LEARNING_MEDIA_LIMITS.MAX_DIMENSION ||
-        metadata.height > LEARNING_MEDIA_LIMITS.MAX_DIMENSION ||
-        metadata.width * metadata.height > LEARNING_MEDIA_LIMITS.MAX_PIXELS
-      ) {
-        throw invalidMedia();
-      }
+      const { format, width, height } = metadata;
+      if (!isLearningMediaFormat(format) || !isSingleFrame(metadata)) throw invalidMedia();
+      if (width === undefined || height === undefined) throw invalidMedia();
+      if (!isWithinImageBounds(width, height)) throw invalidMedia();
 
-      const output = await source.rotate()[metadata.format]().toBuffer({ resolveWithObject: true });
-      if (
-        output.data.length > LEARNING_MEDIA_LIMITS.MAX_UPLOAD_BYTES ||
-        output.info.width > LEARNING_MEDIA_LIMITS.MAX_DIMENSION ||
-        output.info.height > LEARNING_MEDIA_LIMITS.MAX_DIMENSION ||
-        output.info.width * output.info.height > LEARNING_MEDIA_LIMITS.MAX_PIXELS
-      ) {
-        throw invalidMedia();
-      }
+      const output = await source.rotate()[format]().toBuffer({ resolveWithObject: true });
+      if (!isWithinUploadSize(output.data.length)) throw invalidMedia();
+      if (!isWithinImageBounds(output.info.width, output.info.height)) throw invalidMedia();
 
       return {
         bytes: output.data,
-        mimeType: MIME_TYPE_BY_FORMAT[metadata.format],
+        mimeType: LEARNING_MEDIA_FORMATS[format].mimeType,
         width: output.info.width,
         height: output.info.height,
       };
