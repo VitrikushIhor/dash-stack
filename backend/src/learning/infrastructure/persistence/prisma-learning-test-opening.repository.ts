@@ -20,6 +20,7 @@ import {
   type LearningOperationTicketPort,
 } from '../../application/ports/learning-operation-ticket.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { toLearningSourceAttribution } from '../../domain/tests/learning-source-attribution';
 import { toPublishedLearningTestVersionFromPersistence } from './mappers/learning-test-content.persistence-mapper';
 import {
   LEARNING_OPENING_LIFETIME_MS,
@@ -40,6 +41,15 @@ import {
 } from './queries/learning-test-opening.select';
 import { openableTopicExerciseVersionId } from './learning-topic-exercise-access.persistence';
 import { ensureActiveLearningPrincipal } from './learning-active-principal';
+
+// The lineage root test's owner is credited as the source author of every copy.
+const sourceAuthorSelect = {
+  test: {
+    select: {
+      owner: { select: { firstName: true, lastName: true, avatar: true, deletedAt: true } },
+    },
+  },
+} as const;
 
 @Injectable()
 export class PrismaLearningTestOpeningRepository implements LearningTestOpeningRepositoryPort {
@@ -105,7 +115,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
             currentVersionId: true,
             deletedAt: true,
             topicId: true,
-            lineage: { select: { rootId: true } },
+            lineage: { select: { rootId: true, root: { select: sourceAuthorSelect } } },
           },
         });
         if (test === null) {
@@ -131,6 +141,9 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
         if (restriction !== null) {
           throw new ForbiddenException(LEARNING_ERRORS.TEST_IS_RESTRICTED);
         }
+        const sourceAttribution = toLearningSourceAttribution(
+          test.lineage.root.test?.owner ?? null,
+        );
 
         const receipt = await tx.learningReceipt.findUnique({
           where: {
@@ -145,7 +158,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
 
         if (receipt !== null) {
           const opening = await replayedOpening(tx, receipt, claims, principalKey, now);
-          return this.toOpeningSnapshot(opening, claims, now);
+          return this.toOpeningSnapshot(opening, claims, now, sourceAttribution);
         }
 
         if (claims.admissionDeadline <= now.getTime()) {
@@ -224,6 +237,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
           expiresAt: openingExpiresAt,
           presentationSeed,
           publishedContent: versionData.content,
+          sourceAttribution,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
@@ -240,6 +254,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
     },
     claims: OpenLearningTestCommand['claims'],
     now: Date,
+    sourceAttribution: LearningTestOpeningSnapshot['sourceAttribution'],
   ): LearningTestOpeningSnapshot {
     const version = toPublishedLearningTestVersionFromPersistence(opening.testVersion);
     const capability =
@@ -265,6 +280,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
       expiresAt: opening.expiresAt,
       presentationSeed: opening.presentationSeed,
       publishedContent: version.content,
+      sourceAttribution,
     };
   }
 }

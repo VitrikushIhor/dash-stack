@@ -71,6 +71,7 @@ export class OpenLearningTestUseCase {
       openingCapability: opening.openingCapability,
       expiresAt: opening.expiresAt,
       content: toLearningTestPlayer(opening.publishedContent, opening.presentationSeed),
+      sourceAttribution: opening.sourceAttribution,
     };
   }
 }
