@@ -1,0 +1,416 @@
+import type { PrismaClient } from '@prisma/client';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '../../../../common/exceptions/domain.exception';
+import type { PreviewLearningTestLineageBlockImpactCommand } from '../../../application/commands/preview-learning-test-lineage-block-impact.command';
+import { PrismaLearningTestLineageImpactPreviewReader } from '../../../infrastructure/persistence/prisma-learning-test-lineage-impact-preview.reader';
+
+type PreviewTestRecord = {
+  id: string;
+  ownerUserId: string | null;
+  visibility: string | null;
+  publishedAt: Date | null;
+  currentVersionId: string | null;
+  deletedAt: Date | null;
+  topicId: string | null;
+  lineageId: string;
+  lineage: { rootId: string };
+  topic: { id: string; visibility: string; deletedAt: Date | null } | null;
+};
+
+type TransactionDouble = {
+  $executeRaw: jest.Mock<Promise<number>, []>;
+  $queryRaw: jest.Mock<Promise<Array<{ treeRevision: number }>>, [unknown]>;
+  platformRoleAssignment: { findUnique: jest.Mock<Promise<{ role: string } | null>, [unknown]> };
+  learningTest: {
+    findUnique: jest.Mock<Promise<PreviewTestRecord | null>, [unknown]>;
+    count: jest.Mock<Promise<number>, [unknown]>;
+    findMany: jest.Mock<Promise<PreviewTestRecord[]>, [unknown]>;
+  };
+  learningLineage: { findUnique: jest.Mock<Promise<{ treeRevision: number } | null>, [unknown]> };
+  learningTestVersion: {
+    findMany: jest.Mock<Promise<Array<{ id: string; testId: string; title: string }>>, [unknown]>;
+  };
+  learningTestRestriction: {
+    findMany: jest.Mock<Promise<Array<{ lineageId: string }>>, [unknown]>;
+  };
+  learningTopicRestriction: {
+    findMany: jest.Mock<Promise<Array<{ topicId: string }>>, [unknown]>;
+  };
+  learningModerationCase: {
+    findFirst: jest.Mock<Promise<{ id: string } | null>, [unknown]>;
+    findMany: jest.Mock<Promise<CaseRecord[]>, [unknown]>;
+  };
+  platformAuditEvent: { create: jest.Mock<Promise<unknown>, [unknown]> };
+};
+
+const publicDate = new Date('2026-12-01T00:00:00.000Z');
+const makeTest = (overrides: Partial<PreviewTestRecord> = {}): PreviewTestRecord => ({
+  id: 'test-1',
+  ownerUserId: 'owner-1',
+  visibility: 'PUBLIC',
+  publishedAt: publicDate,
+  currentVersionId: 'version-1',
+  deletedAt: null,
+  topicId: null,
+  lineageId: 'lineage-1',
+  lineage: { rootId: 'lineage-root-1' },
+  topic: null,
+  ...overrides,
+});
+
+type CaseRecord = {
+  scope: string;
+  state: string;
+  evidenceExpiresAt: Date | null;
+  rootLineageId: string | null;
+  topicId: string | null;
+  testRestrictions: Array<{ lineageId: string }>;
+  topicRestrictions: Array<{ topicId: string }>;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1_000;
+const daysFromNow = (days: number): Date => new Date(Date.now() + days * DAY_MS);
+
+const caseRecord = (overrides: Partial<CaseRecord> = {}): CaseRecord => ({
+  scope: 'TEST',
+  state: 'OPEN',
+  evidenceExpiresAt: null,
+  rootLineageId: 'deleted-lineage',
+  topicId: null,
+  testRestrictions: [],
+  topicRestrictions: [],
+  ...overrides,
+});
+
+describe('PrismaLearningTestLineageImpactPreviewReader', () => {
+  let transaction: TransactionDouble;
+  let reader: PrismaLearningTestLineageImpactPreviewReader;
+
+  beforeEach(() => {
+    const anchor = makeTest();
+    transaction = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      $queryRaw: jest.fn().mockResolvedValue([{ treeRevision: 9 }]),
+      platformRoleAssignment: {
+        findUnique: jest.fn().mockResolvedValue({ role: 'SENIOR_MODERATOR' }),
+      },
+      learningTest: {
+        findUnique: jest.fn().mockResolvedValue(anchor),
+        count: jest.fn().mockResolvedValue(4),
+        findMany: jest.fn().mockResolvedValue([
+          anchor,
+          makeTest({
+            id: 'test-2',
+            ownerUserId: 'owner-2',
+            currentVersionId: 'version-2',
+            lineageId: 'lineage-2',
+          }),
+        ]),
+      },
+      learningLineage: { findUnique: jest.fn().mockResolvedValue({ treeRevision: 9 }) },
+      learningTestVersion: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'version-1', testId: 'test-1', title: 'Source test' },
+          { id: 'version-2', testId: 'test-2', title: 'Public copy' },
+        ]),
+      },
+      learningTestRestriction: {
+        findMany: jest.fn().mockResolvedValue([{ lineageId: 'lineage-2' }]),
+      },
+      learningTopicRestriction: { findMany: jest.fn().mockResolvedValue([]) },
+      learningModerationCase: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      platformAuditEvent: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      $transaction: jest.fn(async <T>(callback: (tx: TransactionDouble) => Promise<T>) =>
+        callback(transaction),
+      ),
+    } as unknown as PrismaClient;
+    reader = new PrismaLearningTestLineageImpactPreviewReader(prisma);
+  });
+
+  const deletedCandidate = (overrides: Partial<PreviewTestRecord> = {}): PreviewTestRecord =>
+    makeTest({
+      id: 'deleted-test',
+      currentVersionId: 'deleted-version',
+      deletedAt: publicDate,
+      lineageId: 'deleted-lineage',
+      ...overrides,
+    });
+
+  const givenDeletedCandidatePage = (deleted: PreviewTestRecord) => {
+    transaction.learningTest.findMany.mockResolvedValue([makeTest(), deleted]);
+    transaction.learningTestRestriction.findMany.mockResolvedValue([]);
+    transaction.learningTestVersion.findMany.mockResolvedValue([
+      { id: 'version-1', testId: 'test-1', title: 'Source test' },
+      { id: 'deleted-version', testId: 'deleted-test', title: 'Retained evidence' },
+    ]);
+  };
+
+  const givenCases = (actorCases: CaseRecord[], retentionCases: CaseRecord[]) => {
+    transaction.learningModerationCase.findMany
+      .mockResolvedValueOnce(actorCases)
+      .mockResolvedValueOnce(retentionCases);
+  };
+
+  const preview = (overrides: Partial<PreviewLearningTestLineageBlockImpactCommand> = {}) =>
+    reader.previewLineageBlockImpact({
+      actorUserId: 'moderator-1',
+      testId: 'test-1',
+      afterTestId: null,
+      first: 20,
+      reason: null,
+      requestId: 'b197e583-7939-4bcc-a90b-b94f82c1a70d',
+      ...overrides,
+    });
+
+  it('should_list_only_authorized_published_descendants_and_keep_the_total_aggregate', async () => {
+    transaction.learningTest.count.mockResolvedValue(4);
+    transaction.learningTest.findMany.mockResolvedValue([
+      makeTest(),
+      makeTest({
+        id: 'test-2',
+        ownerUserId: 'owner-2',
+        currentVersionId: 'version-2',
+        lineageId: 'lineage-2',
+      }),
+    ]);
+
+    await expect(preview()).resolves.toMatchObject({
+      rootLineageId: 'lineage-root-1',
+      scopeRevision: 9,
+      totalTestCount: 4,
+      entries: [
+        { testId: 'test-1', title: 'Source test', isRestricted: false },
+        { testId: 'test-2', title: 'Public copy', isRestricted: true },
+      ],
+      hasNextPage: false,
+    });
+    expect(transaction.learningTest.findUnique).toHaveBeenCalledTimes(2);
+    expect(transaction.$queryRaw).toHaveBeenCalledTimes(3);
+    expect(transaction.platformAuditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'MODERATION_LINEAGE_BLOCK_PREVIEWED',
+        targetId: 'lineage-root-1',
+      }),
+    });
+  });
+
+  it('should_report_an_active_topic_restriction_on_an_embedded_test', async () => {
+    transaction.learningTest.findMany.mockResolvedValue([
+      makeTest({
+        topicId: 'topic-1',
+        topic: { id: 'topic-1', visibility: 'PUBLIC', deletedAt: null },
+      }),
+    ]);
+    transaction.learningTopicRestriction.findMany.mockResolvedValue([{ topicId: 'topic-1' }]);
+
+    await expect(preview()).resolves.toMatchObject({
+      entries: [{ testId: 'test-1', isRestricted: true }],
+    });
+  });
+
+  it('should_recheck_visibility_after_locking_candidate_rows_before_returning_titles', async () => {
+    transaction.learningTest.findMany
+      .mockResolvedValueOnce([makeTest()])
+      .mockResolvedValueOnce([makeTest({ visibility: 'PRIVATE' })]);
+
+    await expect(preview()).resolves.toMatchObject({ entries: [] });
+    expect(transaction.learningTestVersion.findMany).not.toHaveBeenCalled();
+  });
+
+  it('should_recheck_anchor_visibility_after_locking_it_before_authorizing_the_scope', async () => {
+    transaction.learningTest.findUnique
+      .mockResolvedValueOnce(makeTest())
+      .mockResolvedValueOnce(makeTest({ visibility: 'PRIVATE' }));
+
+    await expect(preview()).rejects.toBeInstanceOf(ForbiddenException);
+    expect(transaction.learningTest.findMany).not.toHaveBeenCalled();
+  });
+
+  it('should_include_deleted_published_tests_retained_by_an_open_case', async () => {
+    givenDeletedCandidatePage(deletedCandidate());
+    givenCases([], [caseRecord()]);
+
+    await expect(preview()).resolves.toMatchObject({
+      entries: [
+        { testId: 'test-1', title: 'Source test' },
+        { testId: 'deleted-test', title: 'Retained evidence' },
+      ],
+    });
+  });
+
+  it('should_include_retained_published_tests_from_a_deleted_public_topic', async () => {
+    givenDeletedCandidatePage(
+      deletedCandidate({
+        visibility: null,
+        topicId: 'topic-1',
+        topic: { id: 'topic-1', visibility: 'PUBLIC', deletedAt: publicDate },
+      }),
+    );
+    transaction.learningTopicRestriction.findMany.mockResolvedValue([{ topicId: 'topic-1' }]);
+
+    await expect(preview()).resolves.toMatchObject({
+      entries: [
+        { testId: 'test-1', title: 'Source test' },
+        { testId: 'deleted-test', title: 'Retained evidence', isRestricted: true },
+      ],
+    });
+  });
+
+  it('should_include_deleted_published_tests_within_closed_case_evidence_retention', async () => {
+    givenDeletedCandidatePage(deletedCandidate());
+    givenCases([], [caseRecord({ state: 'CLOSED', evidenceExpiresAt: daysFromNow(1) })]);
+
+    await expect(preview()).resolves.toMatchObject({
+      entries: [
+        { testId: 'test-1', title: 'Source test' },
+        { testId: 'deleted-test', title: 'Retained evidence' },
+      ],
+    });
+  });
+
+  it('should_hide_deleted_evidence_after_case_retention_expires', async () => {
+    givenDeletedCandidatePage(deletedCandidate());
+    givenCases([], [caseRecord({ state: 'CLOSED', evidenceExpiresAt: daysFromNow(-1) })]);
+
+    await expect(preview()).resolves.toMatchObject({ entries: [{ testId: 'test-1' }] });
+  });
+
+  it('should_hide_deleted_published_tests_without_active_retention', async () => {
+    givenDeletedCandidatePage(deletedCandidate());
+
+    await expect(preview()).resolves.toMatchObject({ entries: [{ testId: 'test-1' }] });
+  });
+
+  it('should_allow_a_deleted_anchor_while_an_active_restriction_retains_its_evidence', async () => {
+    const retainedAnchor = makeTest({ deletedAt: publicDate });
+    transaction.learningTest.findUnique.mockResolvedValue(retainedAnchor);
+    transaction.learningTest.findMany.mockResolvedValue([retainedAnchor]);
+    transaction.learningTestRestriction.findMany.mockResolvedValue([{ lineageId: 'lineage-1' }]);
+
+    await expect(preview()).resolves.toMatchObject({
+      entries: [{ testId: 'test-1', title: 'Source test' }],
+    });
+  });
+
+  it('should_reject_a_deleted_anchor_without_active_retention', async () => {
+    transaction.learningTest.findUnique.mockResolvedValue(makeTest({ deletedAt: publicDate }));
+    transaction.learningTestRestriction.findMany.mockResolvedValue([]);
+
+    await expect(preview()).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('should_deny_a_moderator_from_previewing_lineage_scope', async () => {
+    transaction.platformRoleAssignment.findUnique.mockResolvedValue({ role: 'MODERATOR' });
+
+    await expect(preview()).rejects.toBeInstanceOf(ForbiddenException);
+    expect(transaction.learningTest.findMany).not.toHaveBeenCalled();
+    expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('should_aggregate_private_unpublished_and_self_owned_descendants_for_a_senior_moderator', async () => {
+    transaction.learningTest.findMany.mockResolvedValue([
+      makeTest(),
+      makeTest({
+        id: 'private-test',
+        visibility: 'PRIVATE',
+        currentVersionId: 'private-version',
+        lineageId: 'private-lineage',
+      }),
+      makeTest({
+        id: 'draft-test',
+        publishedAt: null,
+        currentVersionId: null,
+        lineageId: 'draft-lineage',
+      }),
+      makeTest({ id: 'own-test', ownerUserId: 'moderator-1', lineageId: 'own-lineage' }),
+    ]);
+
+    await expect(preview()).resolves.toMatchObject({
+      totalTestCount: 4,
+      entries: [{ testId: 'test-1', title: 'Source test' }],
+    });
+    expect(transaction.learningTestVersion.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ['version-1'] } } }),
+    );
+  });
+
+  it('should_deny_a_senior_moderator_from_previewing_a_private_anchor', async () => {
+    transaction.learningTest.findUnique.mockResolvedValue(makeTest({ visibility: 'PRIVATE' }));
+
+    await expect(preview({ actorUserId: 'admin-1' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(transaction.learningTest.findMany).not.toHaveBeenCalled();
+  });
+
+  it('should_allow_an_admin_to_preview_private_entries_with_a_valid_reason', async () => {
+    transaction.platformRoleAssignment.findUnique.mockResolvedValue({ role: 'PLATFORM_ADMIN' });
+    const privateAnchor = makeTest({ visibility: 'PRIVATE' });
+    transaction.learningTest.findUnique.mockResolvedValue(privateAnchor);
+    transaction.learningTest.findMany.mockResolvedValue([privateAnchor]);
+
+    await expect(
+      preview({ actorUserId: 'admin-1', reason: 'Policy review case 42' }),
+    ).resolves.toMatchObject({ entries: [{ testId: 'test-1', title: 'Source test' }] });
+    expect(transaction.platformAuditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ reason: 'Policy review case 42' }),
+    });
+  });
+
+  it('should_deny_previewing_content_related_to_a_case_opened_by_the_actor', async () => {
+    transaction.learningModerationCase.findFirst.mockResolvedValue({ id: 'own-case' });
+
+    await expect(preview()).rejects.toBeInstanceOf(ForbiddenException);
+    expect(transaction.learningTest.findMany).not.toHaveBeenCalled();
+    expect(transaction.platformAuditEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('should_filter_retained_evidence_for_a_case_opened_by_the_actor_during_retention', async () => {
+    const actorCase = caseRecord({ state: 'CLOSED', evidenceExpiresAt: daysFromNow(1) });
+    givenDeletedCandidatePage(deletedCandidate());
+    givenCases([actorCase], [actorCase]);
+
+    await expect(preview()).resolves.toMatchObject({ entries: [{ testId: 'test-1' }] });
+  });
+
+  it('should_reject_a_cursor_from_a_different_lineage', async () => {
+    transaction.learningTest.findUnique
+      .mockResolvedValueOnce(makeTest())
+      .mockResolvedValueOnce(makeTest())
+      .mockResolvedValueOnce(makeTest({ id: 'other-test', lineage: { rootId: 'other-root' } }));
+
+    await expect(preview({ afterTestId: 'other-test' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('should_advance_a_cursor_when_self_moderation_filters_a_candidate_page', async () => {
+    transaction.learningTest.findMany.mockResolvedValue([
+      makeTest(),
+      makeTest({ id: 'test-2', currentVersionId: 'version-2', lineageId: 'lineage-2' }),
+    ]);
+    transaction.learningModerationCase.findMany.mockResolvedValue([
+      {
+        scope: 'TEST',
+        state: 'OPEN',
+        evidenceExpiresAt: null,
+        rootLineageId: 'lineage-1',
+        topicId: null,
+        testRestrictions: [],
+        topicRestrictions: [],
+      },
+    ]);
+
+    await expect(preview({ first: 1 })).resolves.toMatchObject({
+      entries: [],
+      hasNextPage: true,
+      endCursor: 'test-1',
+    });
+  });
+});

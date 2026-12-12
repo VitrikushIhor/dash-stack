@@ -3,8 +3,32 @@ export const LEARNING_MODERATION_CASE_STATE = {
   CLOSED: 'CLOSED',
 } as const;
 
+export const LEARNING_MODERATION_CASE_SCOPE = {
+  TEST: 'TEST',
+  TEST_LINEAGE: 'TEST_LINEAGE',
+  TOPIC: 'TOPIC',
+} as const;
+
+export type LearningModerationCaseScope =
+  (typeof LEARNING_MODERATION_CASE_SCOPE)[keyof typeof LEARNING_MODERATION_CASE_SCOPE];
+
 export const LEARNING_MODERATION_REVIEW = {
+  DEFAULT_LINEAGE_PREVIEW_PAGE_SIZE: 20,
+  MAX_LINEAGE_PREVIEW_PAGE_SIZE: 50,
+  MAX_TEST_ID_LENGTH: 128,
   MIN_REASON_LENGTH: 8,
   MAX_REASON_LENGTH: 500,
   PUBLIC_REVIEW_REASON: 'PUBLIC_OR_UNLISTED_CONTENT_REVIEW',
+  PUBLIC_LINEAGE_PREVIEW_REASON: 'PUBLIC_OR_UNLISTED_LINEAGE_IMPACT_PREVIEW',
 } as const;
+
+// Open cases always retain evidence; closed cases retain it until their evidence expires.
+export function isWithinEvidenceRetention(
+  moderationCase: { readonly state: string; readonly evidenceExpiresAt: Date | null },
+  now: Date,
+): boolean {
+  const { state, evidenceExpiresAt } = moderationCase;
+  if (state === LEARNING_MODERATION_CASE_STATE.OPEN) return true;
+  if (state !== LEARNING_MODERATION_CASE_STATE.CLOSED || evidenceExpiresAt === null) return false;
+  return evidenceExpiresAt > now;
+}

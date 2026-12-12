@@ -22,3 +22,12 @@ export const LEARNING_PLATFORM_ROLE_CHANGE = {
 export function isLearningPlatformRole(value: unknown): value is LearningPlatformRole {
   return LEARNING_PLATFORM_ROLES.some((role) => role === value);
 }
+
+const SENIOR_MODERATION_ROLES: ReadonlySet<string> = new Set([
+  LEARNING_PLATFORM_ROLE.SENIOR_MODERATOR,
+  LEARNING_PLATFORM_ROLE.PLATFORM_ADMIN,
+]);
+
+export function isSeniorModerationRole(value: unknown): value is LearningPlatformRole {
+  return typeof value === 'string' && SENIOR_MODERATION_ROLES.has(value);
+}

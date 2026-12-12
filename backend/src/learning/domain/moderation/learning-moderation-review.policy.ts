@@ -46,3 +46,20 @@ export function moderationReviewAuditReason(
   if (visibility === LEARNING_TEST_VISIBILITY.PRIVATE && reason !== null) return reason.trim();
   return LEARNING_MODERATION_REVIEW.PUBLIC_REVIEW_REASON;
 }
+
+// An embedded test inherits the visibility of its topic.
+export function effectiveReviewVisibility(
+  testVisibility: string | null,
+  topicVisibility: string | null | undefined,
+): LearningTestVisibility | null {
+  const visibility = testVisibility ?? topicVisibility ?? null;
+  return isReviewableVisibility(visibility) ? visibility : null;
+}
+
+export function isVisibleToReviewer(
+  visibility: LearningTestVisibility | null,
+  hasPrivateReviewAccess: boolean,
+): visibility is LearningTestVisibility {
+  if (visibility === null) return false;
+  return visibility !== LEARNING_TEST_VISIBILITY.PRIVATE || hasPrivateReviewAccess;
+}

@@ -194,6 +194,9 @@ export const LEARNING_ERRORS = {
   MODERATION_ROLE_REQUIRED: 'Learning platform moderation role required',
   PRIVATE_REVIEW_REQUIRES_ADMIN: 'Platform administrator role required for private content',
   SELF_MODERATION_REVIEW: 'Staff cannot review retained content related to their own case',
+  SENIOR_MODERATION_ROLE_REQUIRED: 'Senior moderator role required for lineage preview',
+  SELF_OWNED_LINEAGE_PREVIEW: 'Staff cannot preview a lineage containing their own test',
+  SELF_CASE_LINEAGE_PREVIEW: 'Staff cannot preview content related to a case they opened',
   SELF_MODERATION_TOPIC_REVIEW:
     'Staff cannot review retained topic content related to their own case',
 } as const;
