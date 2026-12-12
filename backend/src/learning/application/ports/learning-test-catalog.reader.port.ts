@@ -1,4 +1,8 @@
 import type { LearningEnglishLevel } from '../../domain/enums/learning-english-level';
+import type {
+  LearningTestCatalogLevelFilter,
+  LearningTestCatalogSort,
+} from '../../domain/tests/learning-test-catalog-search';
 
 export type LearningTestCatalogItem = {
   readonly testId: string;
@@ -11,8 +15,8 @@ export type LearningTestCatalogItem = {
 
 export type LearningTestCatalogSearch = {
   readonly search: string;
-  readonly englishLevel: LearningEnglishLevel | 'NONE' | null;
-  readonly sort: 'NEWEST' | 'MOST_VIEWED' | 'TITLE';
+  readonly englishLevel: LearningTestCatalogLevelFilter | null;
+  readonly sort: LearningTestCatalogSort;
   readonly page: number;
   readonly pageSize: number;
 };

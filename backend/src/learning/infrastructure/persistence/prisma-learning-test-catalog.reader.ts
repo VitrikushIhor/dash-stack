@@ -10,6 +10,12 @@ import type {
 } from '../../application/ports/learning-test-catalog.reader.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import {
+  LEARNING_TEST_CATALOG_LEVEL_FILTER,
+  LEARNING_TEST_CATALOG_LIMITS,
+  LEARNING_TEST_CATALOG_SORT,
+} from '../../domain/tests/learning-test-catalog-search';
 
 const testCatalogRowSchema = z
   .object({
@@ -25,29 +31,49 @@ const testCatalogRowSchema = z
 
 const testCatalogRowsSchema = z.array(testCatalogRowSchema);
 
+type TestCatalogRow = z.infer<typeof testCatalogRowSchema>;
+
+type TestCatalogPageRow = TestCatalogRow & {
+  readonly test_id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly published_at: Date;
+  readonly page_open_count: bigint;
+};
+
+// The totals row joins an empty page as nulls, so only complete rows are tests.
+function isTestRow(row: TestCatalogRow): row is TestCatalogPageRow {
+  return [row.test_id, row.title, row.description, row.published_at, row.page_open_count].every(
+    (value) => value !== null,
+  );
+}
+
+function englishLevelFilter(englishLevel: LearningTestCatalogSearch['englishLevel']): Prisma.Sql {
+  if (englishLevel === null) return Prisma.empty;
+  if (englishLevel === LEARNING_TEST_CATALOG_LEVEL_FILTER.NONE) {
+    return Prisma.sql`AND test."english_level" IS NULL`;
+  }
+  return Prisma.sql`AND test."english_level" = ${englishLevel}`;
+}
+
 function searchFilters(input: LearningTestCatalogSearch) {
   const search =
     input.search.length === 0
       ? Prisma.empty
       : Prisma.sql`AND (POSITION(LOWER(${input.search}) IN LOWER(test."title")) > 0
           OR POSITION(LOWER(${input.search}) IN LOWER(test."description")) > 0)`;
-  const englishLevel =
-    input.englishLevel === null
-      ? Prisma.empty
-      : input.englishLevel === 'NONE'
-        ? Prisma.sql`AND test."english_level" IS NULL`
-        : Prisma.sql`AND test."english_level" = ${input.englishLevel}`;
-  return Prisma.sql`${search} ${englishLevel}`;
+  return Prisma.sql`${search} ${englishLevelFilter(input.englishLevel)}`;
 }
 
 function sortClause(sort: LearningTestCatalogSearch['sort']): Prisma.Sql {
-  if (sort === 'MOST_VIEWED') {
-    return Prisma.sql`test."page_open_count" DESC, test."published_at" DESC, test."test_id" ASC`;
+  switch (sort) {
+    case LEARNING_TEST_CATALOG_SORT.MOST_VIEWED:
+      return Prisma.sql`test."page_open_count" DESC, test."published_at" DESC, test."test_id" ASC`;
+    case LEARNING_TEST_CATALOG_SORT.TITLE:
+      return Prisma.sql`LOWER(test."title") ASC, test."test_id" ASC`;
+    case LEARNING_TEST_CATALOG_SORT.NEWEST:
+      return Prisma.sql`test."published_at" DESC, test."test_id" ASC`;
   }
-  if (sort === 'TITLE') {
-    return Prisma.sql`LOWER(test."title") ASC, test."test_id" ASC`;
-  }
-  return Prisma.sql`test."published_at" DESC, test."test_id" ASC`;
 }
 
 @Injectable()
@@ -57,7 +83,7 @@ export class PrismaLearningTestCatalogReader implements LearningTestCatalogReade
   async searchTests(input: LearningTestCatalogSearch): Promise<LearningTestCatalogPage> {
     const filters = searchFilters(input);
     const orderBy = sortClause(input.sort);
-    const offset = (input.page - 1) * input.pageSize;
+    const offset = (input.page - LEARNING_TEST_CATALOG_LIMITS.FIRST_PAGE) * input.pageSize;
     const rawRows: unknown = await this.prisma.$queryRaw`
       WITH eligible_tests AS MATERIALIZED (
         SELECT
@@ -71,7 +97,7 @@ export class PrismaLearningTestCatalogReader implements LearningTestCatalogReade
         INNER JOIN "learning_test_versions" AS test_version
           ON test_version."id" = test."current_version_id"
           AND test_version."test_id" = test."id"
-        WHERE test."visibility" = 'PUBLIC'
+        WHERE test."visibility" = ${LEARNING_TEST_VISIBILITY.PUBLIC}
           AND test."owner_user_id" IS NOT NULL
           AND test."published_at" IS NOT NULL
           AND test."deleted_at" IS NULL
@@ -116,27 +142,14 @@ export class PrismaLearningTestCatalogReader implements LearningTestCatalogReade
 
     const firstRow = parsedRows.data[0];
     const totalCount = this.toSafeCount(firstRow?.total_count ?? 0n);
-    const items = parsedRows.data.flatMap((row) => {
-      if (
-        row.test_id === null ||
-        row.title === null ||
-        row.description === null ||
-        row.published_at === null ||
-        row.page_open_count === null
-      ) {
-        return [];
-      }
-      return [
-        {
-          testId: row.test_id,
-          title: row.title,
-          description: row.description,
-          englishLevel: this.parseEnglishLevel(row.english_level),
-          publishedAt: row.published_at,
-          pageOpenCount: this.toSafeCount(row.page_open_count),
-        },
-      ];
-    });
+    const items = parsedRows.data.filter(isTestRow).map((row) => ({
+      testId: row.test_id,
+      title: row.title,
+      description: row.description,
+      englishLevel: this.parseEnglishLevel(row.english_level),
+      publishedAt: row.published_at,
+      pageOpenCount: this.toSafeCount(row.page_open_count),
+    }));
 
     return { items, totalCount, page: input.page, pageSize: input.pageSize };
   }

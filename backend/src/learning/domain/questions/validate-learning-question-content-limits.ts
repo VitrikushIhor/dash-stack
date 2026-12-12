@@ -3,10 +3,10 @@ import { LEARNING_ERRORS } from '../constant/learning-errors';
 import { countDocumentGraphemes } from '../documents/count-document-graphemes';
 import { LEARNING_QUESTION_LIMITS } from './learning-question-limits';
 import { CHOICE_LIMITS } from './choice-limits';
-import type { LearningDocument } from '../documents/learning-document.types';
+import type { GapLearningDocument, LearningDocument } from '../documents/learning-document.types';
 
 export function validateLearningQuestionContentLimits(question: {
-  readonly prompt: LearningDocument;
+  readonly prompt: LearningDocument | GapLearningDocument;
   readonly explanation: LearningDocument;
 }): void {
   if (countDocumentGraphemes(question.prompt) > LEARNING_QUESTION_LIMITS.MAX_PROMPT_GRAPHEMES) {
