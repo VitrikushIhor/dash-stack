@@ -1,9 +1,12 @@
 'use client'
 
 import { useEffect } from 'react'
-import { LearningApiError, useLearningTestResult } from '@/entities/learning'
+import {
+  LearningApiError,
+  useLearningExpiry,
+  useLearningTestResult,
+} from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { useLearningExpiry } from './use-learning-expiry'
 
 export function useLearningResult(attemptId: string) {
   const { authState, refetch: refetchSession } = useCurrentUserState()

@@ -4,11 +4,13 @@ import Link from 'next/link'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { ErrorFallback } from '@/shared/ui/error-state'
-import { buildLearningTestHref } from '@/entities/learning'
+import {
+  LearningSignInState,
+  LearningTestResult,
+  buildLearningTestHref,
+} from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
 import { useLearningResult } from '../model/use-learning-result'
-import { LearningSignInState } from './learning-sign-in-state'
-import { LearningTestResult } from './learning-test-result'
 import { LearningResultSkeleton } from './skeletons/learning-result-skeleton'
 
 interface LearningResultActionsProps {

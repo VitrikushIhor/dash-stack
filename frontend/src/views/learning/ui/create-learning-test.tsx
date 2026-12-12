@@ -3,9 +3,9 @@
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
 import { ErrorFallback } from '@/shared/ui/error-state'
+import { LearningSignInState } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
 import { useCreateLearningTest } from '../model/use-create-learning-test'
-import { LearningSignInState } from './learning-sign-in-state'
 import { LearningCreateSkeleton } from './skeletons/learning-create-skeleton'
 
 export function CreateLearningTest() {

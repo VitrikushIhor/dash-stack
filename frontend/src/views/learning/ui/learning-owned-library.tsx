@@ -14,10 +14,10 @@ import { EmptyState, WidgetErrorState } from '@/shared/ui/feedback'
 import {
   CATALOG_PAGING,
   LEARNING_TEST_VISIBILITY_LABEL,
+  LearningSignInState,
   type LearningTestVisibility,
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS, type AuthState } from '@/entities/user'
-import { LearningSignInState } from './learning-sign-in-state'
 import { LearningCatalogSkeleton } from './skeletons/learning-catalog-skeleton'
 
 const BADGE_CLASS = 'bg-muted rounded-full px-2.5 py-1 text-xs font-medium'

@@ -77,10 +77,7 @@ export {
   buildLearningTestHref,
   buildLearningTestResultHref,
 } from './model/learning-result-route'
-export {
-  LEARNING_TEST_VISIBILITY,
-  LEARNING_TEST_VISIBILITY_LABEL,
-} from './model/learning-test-visibility'
+export { LEARNING_TEST_VISIBILITY_LABEL } from './model/learning-test-visibility'
 export type { LearningTestVisibility } from './model/learning-test-visibility'
 export {
   MAX_TEXT_ANSWER_ALTERNATIVES,
@@ -129,9 +126,6 @@ export {
   moveLearningTopicExercise,
 } from './model/learning-topic-exercise-order'
 export type {
-  LearningMaterialBlock as LearningTopicPlayerMaterialBlock,
-  LearningMaterialInlineNode as LearningTopicPlayerMaterialInlineNode,
-  LearningMaterialList,
   LearningTopicPlayerContent,
   LearningTopicPlayerExercise,
 } from './model/learning-topic-player.schema'
@@ -153,7 +147,7 @@ export {
 } from './api/learning-media-api'
 export type { UploadedLearningMedia } from './api/learning-media-api'
 export { learningQueryKeys } from './api/learning-query-keys'
-export type { LearningSourceAttribution } from './api/learning-source-attribution.schema'
+export type { LearningSourceAttribution as LearningSourceAttributionData } from './api/learning-source-attribution.schema'
 export type { LearningAnswer } from './api/learning-api'
 export { learningOwnedTopicLibraryApi } from './api/owned-topic-library-api'
 export { useLearningOwnedTestLibrary } from './api/queries/use-learning-owned-test-library'
@@ -166,3 +160,22 @@ export { useLearningTopicCatalog } from './api/queries/use-learning-topic-catalo
 export { useLearningTopicDraft } from './api/queries/use-learning-topic-draft'
 export { topicAuthoringApi } from './api/topic-authoring-api'
 export { learningTopicPlayerApi } from './api/topic-player-api'
+export { useLearningConfirmation } from './model/use-learning-confirmation'
+export type { RequestLearningConfirmation } from './model/use-learning-confirmation'
+export { useLearningExpiry } from './model/use-learning-expiry'
+export { useLearningNavigationWarning } from './model/use-learning-navigation-warning'
+export { useLearningPageLifetime } from './model/use-learning-page-lifetime'
+export {
+  INLINE_MARK_LABEL,
+  INLINE_MARK_ORDER,
+  INLINE_MARK_TAG,
+  inlineMarkForTagName,
+} from './ui/inline-mark-tags'
+export type { InlineMarkType } from './ui/inline-mark-tags'
+export { LearningConfirmationDialog } from './ui/learning-confirmation-dialog'
+export { LearningFormattedLabel } from './ui/learning-formatted-label'
+export { LearningSignInState } from './ui/learning-sign-in-state'
+export { LearningSourceAttribution } from './ui/learning-source-attribution'
+export { LearningTestResult } from './ui/learning-test-result'
+export { LearningTopicMaterials } from './ui/learning-topic-materials'
+export { LearningVisibilityControl } from './ui/learning-visibility-control'

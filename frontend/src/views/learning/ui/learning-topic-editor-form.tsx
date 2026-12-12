@@ -3,18 +3,20 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
-import { type topicAuthoringApi } from '@/entities/learning'
-import { useLearningConfirmation } from '../model/use-learning-confirmation'
+import {
+  LearningConfirmationDialog,
+  LearningVisibilityControl,
+  type topicAuthoringApi,
+  useLearningConfirmation,
+} from '@/entities/learning'
 import { useLearningTopicDeletion } from '../model/use-learning-topic-deletion'
 import { useLearningTopicEditor } from '../model/use-learning-topic-editor'
 import { useLearningTopicVisibility } from '../model/use-learning-topic-visibility'
-import { LearningConfirmationDialog } from './learning-confirmation-dialog'
 import { LearningTestCopySourcePicker } from './learning-test-copy-source-picker'
 import { LearningTopicDeletionDialog } from './learning-topic-deletion-dialog'
 import { LearningTopicExerciseList } from './learning-topic-exercise-list'
 import { LearningTopicMaterialsEditor } from './learning-topic-materials-editor'
 import { LearningTopicMetadataFields } from './learning-topic-metadata-fields'
-import { LearningVisibilityControl } from './learning-visibility-control'
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
 type TopicEditor = ReturnType<typeof useLearningTopicEditor>

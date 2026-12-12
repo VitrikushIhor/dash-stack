@@ -15,7 +15,7 @@ import {
   type LearningAnswer,
   type LearningPlayerContent,
   type LearningResult,
-  type LearningSourceAttribution,
+  type LearningSourceAttributionData,
   QUESTION_KIND,
   documentFromText,
   isLearningOperationTerminal,
@@ -35,10 +35,10 @@ type OpenedTest = {
   openingCapability: string | null
   expiresAt: string
   content: LearningPlayerContent
-  sourceAttribution: LearningSourceAttribution
+  sourceAttribution: LearningSourceAttributionData
 }
 
-const defaultSourceAttribution: LearningSourceAttribution = {
+const defaultSourceAttribution: LearningSourceAttributionData = {
   displayName: 'Learning author',
   avatarKey: null,
 }

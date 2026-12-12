@@ -2,14 +2,14 @@
 
 import { useRef, useState } from 'react'
 import { Button } from '@/shared/ui/core/button'
-import { type LearningDocument } from '@/entities/learning'
 import {
   INLINE_MARK_LABEL,
   INLINE_MARK_ORDER,
   INLINE_MARK_TAG,
   type InlineMarkType,
-} from '../inline-mark-tags'
-import { LearningFormattedLabel } from '../learning-formatted-label'
+  type LearningDocument,
+  LearningFormattedLabel,
+} from '@/entities/learning'
 import { parseLearningLabelEditor } from './parse-learning-label-editor'
 
 const LINE_BREAK_PATTERN = /\r?\n/gu

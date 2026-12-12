@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from '@/shared/ui/core/select'
 import {
+  LearningFormattedLabel,
   type LearningQuestion,
   MATCHING_LIMITS,
   MATCHING_SIDE,
@@ -21,7 +22,6 @@ import {
   updateMatchingSide,
   visibleTextFromDocument,
 } from '@/entities/learning'
-import { LearningFormattedLabel } from '../learning-formatted-label'
 import { LearningLabelEditor } from './learning-label-editor'
 
 type MatchingQuestion = Extract<

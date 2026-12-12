@@ -1,13 +1,15 @@
 import { Fragment, type ReactNode } from 'react'
 import {
-  GAP_MODE,
-  type LearningDocument,
   type LearningResult,
-  MATCHING_DEFAULT_PROMPT,
-  QUESTION_KIND,
   renderGapPrompt,
   textFromDocument,
-} from '@/entities/learning'
+} from '../model/learning-content'
+import { type LearningDocument } from '../model/learning-content.schema'
+import {
+  GAP_MODE,
+  MATCHING_DEFAULT_PROMPT,
+  QUESTION_KIND,
+} from '../model/learning-question-constants'
 import { LearningFormattedLabel } from './learning-formatted-label'
 
 const LABEL_SEPARATOR = ' · '

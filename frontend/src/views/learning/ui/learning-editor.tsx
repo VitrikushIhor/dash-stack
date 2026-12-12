@@ -1,11 +1,10 @@
 'use client'
 
 import { ErrorFallback } from '@/shared/ui/error-state'
-import { learningErrorMessage } from '@/entities/learning'
+import { LearningSignInState, learningErrorMessage } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
 import { useLearningEditorPage } from '../model/use-learning-editor-page'
 import { LearningEditorForm } from './learning-editor-form'
-import { LearningSignInState } from './learning-sign-in-state'
 import { LearningEditorSkeleton } from './skeletons/learning-editor-skeleton'
 
 export function LearningEditor({ testId }: { testId: string }) {
