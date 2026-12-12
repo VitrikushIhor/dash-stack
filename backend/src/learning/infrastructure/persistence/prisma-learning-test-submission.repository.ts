@@ -35,7 +35,7 @@ import { parseStoredLearningTestPlayerContent } from './mappers/learning-player-
 import { canAccessOpenedTest } from './learning-topic-exercise-access.persistence';
 import { ensureActiveLearningPrincipal } from './learning-active-principal';
 
-const AUTHENTICATED_RESULT_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
+export const AUTHENTICATED_RESULT_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
 const GUEST_RESULT_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
