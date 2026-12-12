@@ -1,13 +1,5 @@
-export type DeleteBlockedLearningTestCommand = {
-  readonly actorUserId: string;
-  readonly testId: string;
-  readonly operationId: string;
-};
-
-export type DeletedBlockedLearningTest = {
-  readonly testId: string;
-  readonly deletedAt: Date;
-};
+import type { DeleteBlockedLearningTestCommand } from '../commands/delete-blocked-learning-test.command';
+import type { DeletedBlockedLearningTest } from '../dto/deleted-blocked-learning-test';
 
 export interface BlockedLearningTestDeletionPort {
   deleteOwnedBlockedTest(

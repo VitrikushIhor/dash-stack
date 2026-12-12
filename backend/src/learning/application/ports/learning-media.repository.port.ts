@@ -1,3 +1,4 @@
+import type { LearningModerationMediaLookup } from '../commands/get-learning-media-for-moderation.command';
 import type {
   LearningMediaAsset,
   LearningMediaMimeType,
@@ -22,4 +23,7 @@ export interface LearningMediaRepositoryPort {
     readonly assetId: string;
     readonly actorUserId: string;
   }): Promise<LearningMediaAsset | null>;
+  findReadableForModeration(
+    lookup: LearningModerationMediaLookup,
+  ): Promise<LearningMediaAsset | null>;
 }

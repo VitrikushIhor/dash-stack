@@ -1,6 +1,7 @@
 import type { AccountDeletionPort } from '../../../application/ports/outgoing/account-deletion.port';
 import { DeleteAccountUseCase } from '../../../application/use-cases/commands/delete-account.use-case';
 import { BadRequestException } from '../../../../common/exceptions/domain.exception';
+import { ACCOUNT_DELETION } from '../../../domain/constants/auth.constants';
 
 describe('DeleteAccountUseCase', () => {
   let repository: jest.Mocked<AccountDeletionPort>;
@@ -12,7 +13,7 @@ describe('DeleteAccountUseCase', () => {
   });
 
   it('should_delete_the_authenticated_account_after_explicit_confirmation', async () => {
-    await useCase.execute({ userId: 'user-1', confirmation: 'DELETE MY ACCOUNT' });
+    await useCase.execute({ userId: 'user-1', confirmation: ACCOUNT_DELETION.CONFIRMATION });
 
     expect(repository.deleteAccount).toHaveBeenCalledWith('user-1');
   });

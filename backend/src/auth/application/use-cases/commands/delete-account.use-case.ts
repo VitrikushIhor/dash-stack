@@ -1,13 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BadRequestException } from '../../../../common/exceptions/domain.exception';
+import { ACCOUNT_DELETION } from '../../../domain/constants/auth.constants';
+import { AUTH_ERRORS } from '../../../domain/constants/auth-errors';
+import type { DeleteAccountCommand } from '../../commands/delete-account.command';
 import type { AccountDeletionPort } from '../../ports/outgoing/account-deletion.port';
-
-export const ACCOUNT_DELETION_CONFIRMATION = 'DELETE MY ACCOUNT';
-
-export interface DeleteAccountCommand {
-  readonly userId: string;
-  readonly confirmation: string;
-}
 
 @Injectable()
 export class DeleteAccountUseCase {
@@ -17,8 +13,8 @@ export class DeleteAccountUseCase {
   ) {}
 
   async execute(command: DeleteAccountCommand): Promise<void> {
-    if (command.confirmation !== ACCOUNT_DELETION_CONFIRMATION) {
-      throw new BadRequestException('Type DELETE MY ACCOUNT to confirm account deletion');
+    if (command.confirmation !== ACCOUNT_DELETION.CONFIRMATION) {
+      throw new BadRequestException(AUTH_ERRORS.ACCOUNT_DELETION_CONFIRMATION_REQUIRED);
     }
     await this.accounts.deleteAccount(command.userId);
   }
