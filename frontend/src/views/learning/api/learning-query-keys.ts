@@ -1,8 +1,8 @@
-import type { LearningTopicCatalogFilters } from '../model/learning-topic-catalog-search-params'
+import type { LearningCatalogFilters } from '../model/learning-catalog-search-params'
 import type { LearningTestCopySourcesQueryVariables } from './generated/graphql'
 
 export const learningQueryKeys = {
-  topicCatalog: (filters: LearningTopicCatalogFilters) =>
+  topicCatalog: (filters: LearningCatalogFilters) =>
     ['learning-topic-catalog', filters] as const,
   topicDraft: (actorId: string | null, topicId: string) =>
     ['learning-topic-draft', actorId, topicId] as const,
@@ -11,6 +11,8 @@ export const learningQueryKeys = {
     filters: LearningTestCopySourcesQueryVariables
   ) => ['learning-test-copy-sources', actorId, filters] as const,
   copySourcesPrefix: () => ['learning-test-copy-sources'] as const,
+  testCatalog: (filters: LearningCatalogFilters) =>
+    ['learning-test-catalog', filters] as const,
   draft: (actorId: string | null, testId: string) =>
     ['learning-test-draft', actorId, testId] as const,
   result: (actorId: string | null, attemptId: string) =>
