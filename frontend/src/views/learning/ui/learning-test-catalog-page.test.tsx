@@ -97,6 +97,10 @@ describe('LearningTestCatalogPage', () => {
     )
     expect(screen.getByRole('link', { name: 'Create a test' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Browse topics' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'My tests' })).toHaveAttribute(
+      'href',
+      '/learning/tests/mine'
+    )
   })
 
   it('should_update_search_and_reset_pagination', async () => {

@@ -5,7 +5,7 @@ const SKELETON_CARD_COUNT = 4
 export function LearningCatalogSkeleton({
   resource,
 }: {
-  readonly resource: 'tests' | 'topics'
+  readonly resource: string
 }) {
   return (
     <ul

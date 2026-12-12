@@ -49,6 +49,9 @@ export const ROUTES = {
 
   learningTests: '/learning/tests',
   learningTestNew: '/learning/tests/new',
+  learningTestsMine: '/learning/tests/mine',
+  learningTestEdit: (testId: string) =>
+    `/learning/tests/${encodeURIComponent(testId)}/edit`,
   learningTest: (testId: string) =>
     `/learning/tests/${encodeURIComponent(testId)}`,
   learningResults: '/learning/results',
