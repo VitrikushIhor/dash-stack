@@ -31,6 +31,7 @@
     "learning:cleanup:expired-attempts": "ts-node -r tsconfig-paths/register src/learning/maintenance/cleanup-expired-attempts.ts",
     "learning:cleanup:expired-openings": "ts-node -r tsconfig-paths/register src/learning/maintenance/cleanup-expired-openings.ts",
     "learning:cleanup:expired-receipts": "ts-node -r tsconfig-paths/register src/learning/maintenance/cleanup-expired-receipts.ts",
+    "learning:cleanup:expired-moderation-evidence": "ts-node -r tsconfig-paths/register src/learning/maintenance/cleanup-expired-moderation-evidence.ts",
     "learning:platform:bootstrap-admin": "ts-node -r tsconfig-paths/register src/learning/maintenance/bootstrap-learning-platform-admin.ts",
     "validate": "pnpm run type-check && pnpm run test",
     "format": "prettier --write .",
