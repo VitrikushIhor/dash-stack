@@ -4,9 +4,9 @@ import Link from 'next/link'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { EmptyState } from '@/shared/ui/feedback'
+import { clampOwnedLibraryPage } from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useLearningOwnedTestLibrary } from '../api/queries/use-learning-owned-test-library'
-import { clampOwnedLibraryPage } from '../model/learning-owned-library-search-params'
 import { useLearningOwnedLibrarySearchParams } from '../model/use-learning-owned-library-search-params'
 import {
   OwnedLibraryAccessState,

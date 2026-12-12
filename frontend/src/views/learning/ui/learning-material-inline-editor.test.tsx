@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { LearningMaterialInlineNode } from '../model/learning-topic-content.schema'
+import { type LearningMaterialInlineNode } from '@/entities/learning'
 import { LearningMaterialInlineEditor } from './learning-material-inline-editor'
 
 vi.mock('sonner', () => ({

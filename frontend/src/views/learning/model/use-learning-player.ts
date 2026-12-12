@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  type LearningAnswerValue,
+  type LearningResult,
+  buildLearningTestResultHref,
+} from '@/entities/learning'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
-import type { LearningAnswerValue, LearningResult } from './learning-content'
-import { buildLearningTestResultHref } from './learning-result-route'
 import { useLatestLearningResult } from './use-latest-learning-result'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import { useLearningExpiry } from './use-learning-expiry'

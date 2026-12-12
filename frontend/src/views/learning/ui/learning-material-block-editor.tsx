@@ -3,10 +3,10 @@
 import Image from 'next/image'
 import { Button } from '@/shared/ui/core/button'
 import { Input } from '@/shared/ui/core/input'
-import type {
-  LearningMaterialBlock,
-  LearningMaterialInlineNode,
-} from '../model/learning-topic-content.schema'
+import {
+  type LearningMaterialBlock,
+  type LearningMaterialInlineNode,
+} from '@/entities/learning'
 import { LearningMaterialImageUpload } from './learning-material-image-upload'
 import { LearningMaterialInlineEditor } from './learning-material-inline-editor'
 

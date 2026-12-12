@@ -1,4 +1,4 @@
-import { LearningApiError } from '../api/learning-api'
+import { LearningApiError } from '@/shared/api/learning-graphql'
 
 export function learningErrorMessage(
   error: unknown,

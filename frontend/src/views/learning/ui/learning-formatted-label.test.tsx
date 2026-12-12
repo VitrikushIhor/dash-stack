@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { INLINE_MARK } from '../model/learning-question-constants'
+import { INLINE_MARK } from '@/entities/learning'
 import { LearningFormattedLabel } from './learning-formatted-label'
 
 describe('LearningFormattedLabel', () => {

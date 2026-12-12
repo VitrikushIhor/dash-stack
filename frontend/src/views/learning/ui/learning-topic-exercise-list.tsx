@@ -12,7 +12,7 @@ import {
   canRestoreTopicExercise,
   topicExerciseRemovalKind,
   topicExerciseStatusLabel,
-} from '../model/learning-topic-exercise'
+} from '@/entities/learning'
 
 type TopicExercise = TopicExerciseState & {
   readonly testId: string

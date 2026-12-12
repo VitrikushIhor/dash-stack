@@ -1,8 +1,8 @@
-import type {
-  LearningMaterialBlock,
-  LearningMaterialInlineNode,
-  LearningMaterialList,
-} from '../model/learning-topic-player.schema'
+import {
+  type LearningTopicPlayerMaterialBlock as LearningMaterialBlock,
+  type LearningTopicPlayerMaterialInlineNode as LearningMaterialInlineNode,
+  type LearningMaterialList,
+} from '@/entities/learning'
 import { LearningTopicFigure } from './learning-topic-figure'
 
 const headingTags: Readonly<Record<number, 'h2' | 'h3' | 'h4'>> = {

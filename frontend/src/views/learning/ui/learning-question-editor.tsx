@@ -11,15 +11,13 @@ import {
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningQuestion,
-  documentFromText,
-  textFromDocument,
-} from '../model/learning-content'
-import { QUESTION_KIND } from '../model/learning-question-constants'
-import {
+  QUESTION_KIND,
   convertQuestionKind,
+  documentFromText,
   hasTypeSpecificContent,
   isQuestionKind,
-} from '../model/learning-question-editing'
+  textFromDocument,
+} from '@/entities/learning'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { GapsQuestionFields } from './learning-question-editor-fields/gaps-question-fields'
 import { MatchingQuestionFields } from './learning-question-editor-fields/matching-question-fields'

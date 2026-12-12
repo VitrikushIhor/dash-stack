@@ -1,8 +1,8 @@
 'use client'
 
 import { type SetStateAction, useCallback, useMemo, useState } from 'react'
+import { type LearningDraft, type LearningGroup } from '@/entities/learning'
 import type { learningApi } from '../api/learning-api'
-import type { LearningDraft, LearningGroup } from './learning-content'
 
 export type LearningDraftView = Awaited<ReturnType<typeof learningApi.getDraft>>
 

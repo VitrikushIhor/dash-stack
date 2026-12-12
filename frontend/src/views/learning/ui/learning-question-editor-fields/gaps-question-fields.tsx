@@ -13,23 +13,21 @@ import {
 } from '@/shared/ui/core/select'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
+  CHOICE_OPTION_LIMITS,
+  GAP_LIMITS,
+  GAP_MODE,
   type LearningQuestion,
+  MAX_TEXT_ANSWER_ALTERNATIVES,
+  QUESTION_KIND,
   applyGapPromptEdit,
   createEmptyOption,
   createEmptyOptions,
   gapIdsFromDocument,
   insertGapPlaceholder,
+  moveLearningItem,
   parseGapPrompt,
   renderGapPrompt,
-} from '../../model/learning-content'
-import {
-  CHOICE_OPTION_LIMITS,
-  GAP_LIMITS,
-  GAP_MODE,
-  QUESTION_KIND,
-} from '../../model/learning-question-constants'
-import { MAX_TEXT_ANSWER_ALTERNATIVES } from '../../model/learning-text-answer'
-import { moveLearningItem } from '../../model/move-learning-item'
+} from '@/entities/learning'
 import { LearningLabelEditor } from './learning-label-editor'
 
 type GapsQuestion = Extract<

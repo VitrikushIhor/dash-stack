@@ -2,14 +2,14 @@
 
 import { Button } from '@/shared/ui/core/button'
 import { Textarea } from '@/shared/ui/core/textarea'
-import type { LearningQuestion } from '../../model/learning-content'
-import { QUESTION_KIND } from '../../model/learning-question-constants'
 import {
+  type LearningQuestion,
   MAX_TEXT_ANSWER_ALTERNATIVES,
   MAX_TEXT_ANSWER_GRAPHEMES,
+  QUESTION_KIND,
   countTextAnswerGraphemes,
   isPersistableTextAnswer,
-} from '../../model/learning-text-answer'
+} from '@/entities/learning'
 
 type TextQuestion = Extract<
   LearningQuestion,

@@ -1,7 +1,4 @@
-import type {
-  GAP_MODE,
-  QUESTION_KIND,
-} from '../model/learning-question-constants'
+import { type GAP_MODE, type QUESTION_KIND } from '@/entities/learning'
 
 export type LearningAnswer =
   | {

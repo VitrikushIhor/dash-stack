@@ -2,9 +2,13 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import {
+  isLearningAccessDenied,
+  learningDraftSchema,
+  learningErrorMessage,
+  validatePublishableContent,
+} from '@/entities/learning'
 import { LearningApiError } from '../api/learning-api'
-import { learningDraftSchema } from './learning-content.schema'
-import { isLearningAccessDenied, learningErrorMessage } from './learning-errors'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import {
   type LearningDraftView,
@@ -14,7 +18,6 @@ import { useLearningNavigationWarning } from './use-learning-navigation-warning'
 import { useLearningPageLifetime } from './use-learning-page-lifetime'
 import { useLearningPublication } from './use-learning-publication'
 import { useSaveLearningDraft } from './use-save-learning-draft'
-import { validatePublishableContent } from './validate-learning-publication'
 
 type EditorFeedback = {
   error: string | null

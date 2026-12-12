@@ -1,21 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  GAP_MODE,
+  INLINE_MARK,
   type LearningQuestion,
+  QUESTION_KIND,
   createEmptyGapsQuestion,
   gapIdsFromDocument,
   parseGapPrompt,
   renderGapPrompt,
-} from '../../model/learning-content'
+} from '@/entities/learning'
 import {
   createSelectGapQuestion,
   createTextGapQuestion,
-} from '../../model/learning-gaps.test-fixtures'
-import {
-  GAP_MODE,
-  INLINE_MARK,
-  QUESTION_KIND,
-} from '../../model/learning-question-constants'
+} from '@/entities/learning/testing'
 import { GapsQuestionFields } from './gaps-question-fields'
 import { applyBoldToLeadingText } from './label-editor-test-utils'
 

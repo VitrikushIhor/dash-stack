@@ -13,7 +13,7 @@ import {
   LEARNING_TEST_VISIBILITY,
   LEARNING_TEST_VISIBILITY_LABEL,
   type LearningTestVisibility,
-} from '../model/learning-test-visibility'
+} from '@/entities/learning'
 
 const VISIBILITY_OPTIONS = Object.values(LEARNING_TEST_VISIBILITY)
 const VISIBILITY_VALUES: ReadonlySet<string> = new Set(VISIBILITY_OPTIONS)

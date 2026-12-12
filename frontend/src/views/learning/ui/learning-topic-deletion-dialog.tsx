@@ -12,7 +12,7 @@ import {
 import { Button } from '@/shared/ui/core/button'
 import { Label } from '@/shared/ui/core/label'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
-import { TOPIC_DELETION_CHOICE } from '../model/learning-topic-deletion'
+import { TOPIC_DELETION_CHOICE } from '@/entities/learning'
 import type { useLearningTopicDeletion } from '../model/use-learning-topic-deletion'
 
 type TopicDeletion = ReturnType<typeof useLearningTopicDeletion>

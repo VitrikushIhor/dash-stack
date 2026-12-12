@@ -10,21 +10,17 @@ import {
 } from '@/shared/ui/core/select'
 import {
   type LearningQuestion,
-  createEmptyMatchingElement,
-  visibleTextFromDocument,
-} from '../../model/learning-content'
-import {
   MATCHING_LIMITS,
   MATCHING_SIDE,
   QUESTION_KIND,
-} from '../../model/learning-question-constants'
-import {
   assignMatchingPair,
+  createEmptyMatchingElement,
+  createPlaceholderValue,
+  moveLearningItem,
   removeMatchingElement,
   updateMatchingSide,
-} from '../../model/learning-question-editing'
-import { moveLearningItem } from '../../model/move-learning-item'
-import { createPlaceholderValue } from '../../model/select-placeholder-value'
+  visibleTextFromDocument,
+} from '@/entities/learning'
 import { LearningFormattedLabel } from '../learning-formatted-label'
 import { LearningLabelEditor } from './learning-label-editor'
 

@@ -2,8 +2,10 @@
 
 import { Input } from '@/shared/ui/core/input'
 import { Textarea } from '@/shared/ui/core/textarea'
-import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
-import type { LearningTopicDraftContent } from '../model/learning-topic-content.schema'
+import {
+  LEARNING_ENGLISH_LEVELS,
+  type LearningTopicDraftContent,
+} from '@/entities/learning'
 
 export function LearningTopicMetadataFields({
   title,

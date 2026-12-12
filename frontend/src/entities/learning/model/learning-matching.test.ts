@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createPlaceholderValue } from '../lib/select-placeholder-value'
 import {
   type LearningQuestion,
   createEmptyDraft,
@@ -11,7 +12,6 @@ import {
   learningResultSchema,
   playerContentSchema,
 } from './learning-content.schema'
-import { createPlaceholderValue } from './select-placeholder-value'
 import { validatePublishableContent } from './validate-learning-publication'
 
 const emptyDocument = documentFromText('')

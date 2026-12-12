@@ -1,8 +1,8 @@
-import type {
-  LearningDocument,
-  LearningInlineMark,
-  LearningTextNode,
-} from '../../model/learning-content'
+import {
+  type LearningDocument,
+  type LearningInlineMark,
+  type LearningTextNode,
+} from '@/entities/learning'
 import {
   INLINE_MARK_ORDER,
   type InlineMarkType,

@@ -1,5 +1,4 @@
-import type { LearningInlineMark } from '../model/learning-content'
-import { INLINE_MARK } from '../model/learning-question-constants'
+import { INLINE_MARK, type LearningInlineMark } from '@/entities/learning'
 
 export type InlineMarkType = LearningInlineMark['type']
 

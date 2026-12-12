@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { type LearningMaterialDocument } from '@/entities/learning'
 import { learningMediaApi } from '../api/learning-media-api'
-import type { LearningMaterialDocument } from '../model/learning-topic-content.schema'
 import { LearningMaterialBlockEditor } from './learning-material-block-editor'
 import { LearningTopicMaterialsEditor } from './learning-topic-materials-editor'
 

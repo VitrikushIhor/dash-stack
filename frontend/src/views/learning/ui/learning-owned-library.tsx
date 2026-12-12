@@ -11,12 +11,12 @@ import {
 } from '@/shared/ui/core/card'
 import { ErrorFallback } from '@/shared/ui/error-state'
 import { EmptyState, WidgetErrorState } from '@/shared/ui/feedback'
-import { AUTH_STATE_STATUS, type AuthState } from '@/entities/user'
-import { CATALOG_PAGING } from '../model/learning-catalog-search-params'
 import {
+  CATALOG_PAGING,
   LEARNING_TEST_VISIBILITY_LABEL,
   type LearningTestVisibility,
-} from '../model/learning-test-visibility'
+} from '@/entities/learning'
+import { AUTH_STATE_STATUS, type AuthState } from '@/entities/user'
 import { LearningSignInState } from './learning-sign-in-state'
 import { LearningCatalogSkeleton } from './skeletons/learning-catalog-skeleton'
 

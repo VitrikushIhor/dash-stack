@@ -2,28 +2,28 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import {
+  GAP_MODE,
+  type LearningAnswerValue,
+  type LearningResult,
+  MAX_TEXT_ANSWER_GRAPHEMES,
+  QUESTION_KIND,
+  countTextAnswerGraphemes,
+  hasAnswerValue,
+  isLearningAccessDenied,
+  isLearningOperationTerminal,
+  isLearningReceiptExpired,
+  isPersistableTextAnswer,
+  learningErrorMessage,
+  readAnswerMap,
+  readAnswerValue,
+} from '@/entities/learning'
 import type { LearningAnswer } from '../api/learning-types'
 import { useIssueLearningSubmissionTicket } from '../api/mutations/use-issue-learning-submission-ticket'
 import {
   type LearningSubmissionOperation,
   useSubmitLearningTestMutation,
 } from '../api/mutations/use-submit-learning-test-mutation'
-import type { LearningAnswerValue, LearningResult } from './learning-content'
-import {
-  isLearningAccessDenied,
-  isLearningOperationTerminal,
-  isLearningReceiptExpired,
-  learningErrorMessage,
-} from './learning-errors'
-import { GAP_MODE, QUESTION_KIND } from './learning-question-constants'
-import {
-  MAX_TEXT_ANSWER_GRAPHEMES,
-  countTextAnswerGraphemes,
-  hasAnswerValue,
-  isPersistableTextAnswer,
-  readAnswerMap,
-  readAnswerValue,
-} from './learning-text-answer'
 import type { OpenedLearningTest } from './use-learning-opening'
 
 type PlayerQuestion =

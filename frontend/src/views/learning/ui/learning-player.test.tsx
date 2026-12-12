@@ -8,24 +8,21 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AuthState } from '@/entities/user'
-import { type LearningAnswer, LearningApiError } from '../api/learning-api'
-import type { LearningSourceAttribution } from '../api/learning-source-attribution.schema'
-import {
-  type LearningPlayerContent,
-  type LearningResult,
-  documentFromText,
-  textFromDocument,
-} from '../model/learning-content'
-import {
-  isLearningOperationTerminal,
-  isLearningReceiptExpired,
-} from '../model/learning-errors'
+import { LearningApiError } from '@/shared/api/learning-graphql'
 import {
   GAP_MODE,
   INLINE_MARK,
+  type LearningPlayerContent,
+  type LearningResult,
   QUESTION_KIND,
-} from '../model/learning-question-constants'
+  documentFromText,
+  isLearningOperationTerminal,
+  isLearningReceiptExpired,
+  textFromDocument,
+} from '@/entities/learning'
+import type { AuthState } from '@/entities/user'
+import type { LearningAnswer } from '../api/learning-api'
+import type { LearningSourceAttribution } from '../api/learning-source-attribution.schema'
 import { LearningPlayer } from './learning-player'
 
 type MultipleChoicePlayerQuestion = Extract<
@@ -95,15 +92,6 @@ vi.mock('@/entities/user', () => ({
   }),
 }))
 vi.mock('../api/learning-api', () => ({
-  LearningApiError: class LearningApiError extends Error {
-    constructor(
-      message: string,
-      readonly code?: string
-    ) {
-      super(message)
-      this.name = 'LearningApiError'
-    }
-  },
   learningApi: {
     issueOpeningTicket: mocks.issueOpeningTicket,
     openTest: mocks.openTest,

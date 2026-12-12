@@ -33,6 +33,9 @@ views/learning/                11 thin pages, loading skeletons, page hooks
 - Confirmation, navigation-warning and page-lifetime hooks are used by several features (both editors, the player), so they live in the entity.
 - The editor of a topic composes two features (edit and delete), so it is a widget. The test editor is a single feature and needs no widget.
 - Exception to "move only": `learning-catalog-search-params.ts` and `learning-owned-library-search-params.ts` import `nuqs/server` while their types are needed by entity API adapters. Types and constants go to `entities/learning/model/learning-catalog-filters.ts`; parsers go to `features/learning-catalog-filters/model`. No `search-params.server.ts` is added because no server component uses it; knip would flag it.
+- `validate-learning-publication.ts` is a pure publication rule exercised by the entity's own tests, so it lives in `entities/learning/model`, not in the test-editor feature.
+- Gap-question test factories are shared by entity and editor tests. They are exposed through a separate `entities/learning/testing.ts` entry (steiger accepts it, as it does `server.ts`), not through the production `index.ts`.
+- The topic draft and topic player schemas each define `LearningMaterialBlock` and `LearningMaterialInlineNode`. The entity exports the draft ones under their names and the player ones as `LearningTopicPlayerMaterialBlock` / `LearningTopicPlayerMaterialInlineNode` until TD-005 removes the duplication.
 - Order is bottom-up (shared, entity model, entity api, entity ui, features, widgets, views). A file moves only when everything it imports is already below it. PRs are merged one at a time so renames do not conflict.
 
 Findings that are not moves (large schema file, god hook, duplicated types, error matching by message, magic limits) are recorded in [TD-005](../tech-debt/TD-005-learning-followups.md) and fixed after the epic.

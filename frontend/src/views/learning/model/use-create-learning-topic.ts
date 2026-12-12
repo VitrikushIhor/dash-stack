@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { ROUTES } from '@/shared/config'
-import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { useCreateLearningTopicMutation } from '../api/mutations/use-create-learning-topic-mutation'
 import {
   isLearningReceiptExpired,
   learningErrorMessage,
-} from './learning-errors'
+} from '@/entities/learning'
+import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
+import { useCreateLearningTopicMutation } from '../api/mutations/use-create-learning-topic-mutation'
 import { useLearningPageLifetime } from './use-learning-page-lifetime'
 
 export function useCreateLearningTopic() {

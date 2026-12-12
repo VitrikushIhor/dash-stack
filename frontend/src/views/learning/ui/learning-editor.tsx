@@ -1,8 +1,8 @@
 'use client'
 
 import { ErrorFallback } from '@/shared/ui/error-state'
+import { learningErrorMessage } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
-import { learningErrorMessage } from '../model/learning-errors'
 import { useLearningEditorPage } from '../model/use-learning-editor-page'
 import { LearningEditorForm } from './learning-editor-form'
 import { LearningSignInState } from './learning-sign-in-state'

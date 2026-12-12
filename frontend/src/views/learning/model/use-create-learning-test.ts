@@ -4,9 +4,9 @@ import { useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { ROUTES } from '@/shared/config'
+import { learningErrorMessage } from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useCreateLearningTestMutation } from '../api/mutations/use-create-learning-test-mutation'
-import { learningErrorMessage } from './learning-errors'
 import { useLearningPageLifetime } from './use-learning-page-lifetime'
 
 export function useCreateLearningTest() {

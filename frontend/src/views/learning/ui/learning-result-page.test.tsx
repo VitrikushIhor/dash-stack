@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { type LearningResult } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
-import type { LearningResult } from '../model/learning-content'
 import { useLearningResult } from '../model/use-learning-result'
 import { LearningResultPage } from './learning-result-page'
 
