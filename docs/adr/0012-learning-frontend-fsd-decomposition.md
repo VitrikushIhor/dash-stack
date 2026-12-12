@@ -1,0 +1,48 @@
+# ADR-0012: Decompose the Learning frontend into FSD layers
+
+- Status: Accepted
+- Date: 2026-12-12
+- Scope: Learning frontend structure (`frontend/src`)
+- Related: [Learning architecture](0010-learning-tests-and-topics.md), [GraphQL codegen](0011-learning-graphql-codegen.md), [TD-004](../tech-debt/TD-004-learning-frontend-fsd.md)
+
+## Context
+
+The whole Learning frontend lives in one slice, `views/learning` (148 files: `api` 33, `model` 42, `ui` 48, the rest tests). It owns the GraphQL transport and generated contracts, queries and mutations, Zod schemas, test and topic editors, the player, catalogs and libraries. The only import from a lower layer is `@/entities/user`.
+
+This breaks the project rules: `views` only compose screens, while business logic, actions and queries belong to `features` or `entities` (`.agents/rules/frontend.md` section 9, `frontend/ARCHITECTURE.md`). ADR-0010 asked for shared question display below its editor and player consumers; ADR-0010's "follow the project's `views` convention" was read as "put everything in `views`". `lint:fsd` cannot detect it: a single slice has no cross-slice imports to forbid.
+
+## Decision
+
+Move the code to the layers below. Every step is a pure move (`git mv`, import and public API updates). No behavior, names or tests change.
+
+```text
+shared/api/learning-graphql/   GraphQL transport, operations/*.graphql, generated/graphql.ts
+entities/learning/             model, lib, api (adapters, query keys, queries), shared ui and UX hooks
+features/
+  learning-catalog-filters     nuqs parsers and hook for catalogs and owned libraries
+  create-learning-test         create-learning-topic
+  take-learning-test           study-learning-topic
+  edit-learning-test           edit-learning-topic     delete-learning-topic
+widgets/
+  learning-catalog             learning-owned-library  learning-topic-editor
+views/learning/                11 thin pages, loading skeletons, page hooks
+```
+
+- One entity, `entities/learning`. Tests and topics share English level, visibility and document types, so two entities would need FSD `@x` cross-imports, which the project does not use yet. Revisit when the entity grows.
+- The codegen client lives in `shared/api`: the transport is domain-neutral and the generated file is an API contract, not a view concern. `frontend/codegen.ts` and its generator script follow the new paths.
+- Confirmation, navigation-warning and page-lifetime hooks are used by several features (both editors, the player), so they live in the entity.
+- The editor of a topic composes two features (edit and delete), so it is a widget. The test editor is a single feature and needs no widget.
+- Exception to "move only": `learning-catalog-search-params.ts` and `learning-owned-library-search-params.ts` import `nuqs/server` while their types are needed by entity API adapters. Types and constants go to `entities/learning/model/learning-catalog-filters.ts`; parsers go to `features/learning-catalog-filters/model`. No `search-params.server.ts` is added because no server component uses it; knip would flag it.
+- Order is bottom-up (shared, entity model, entity api, entity ui, features, widgets, views). A file moves only when everything it imports is already below it. PRs are merged one at a time so renames do not conflict.
+
+Findings that are not moves (large schema file, god hook, duplicated types, error matching by message, magic limits) are recorded in [TD-005](../tech-debt/TD-005-learning-followups.md) and fixed after the epic.
+
+## Alternatives
+
+- Keep `views/learning` and rely on its `index.ts`: leaves business logic in the wrong layer and keeps steiger blind to it.
+- Two entities (`learning-test`, `learning-topic`) with `@x`: closer to canonical FSD, but introduces a new convention and cross-import surface for one feature.
+- Move and clean up in the same PRs: fewer PRs, but each is harder to review and a regression cannot be told apart from a rename.
+
+## Consequences
+
+Layers match the rest of the project and steiger can enforce boundaries between the new slices. Reviews of each PR are mostly rename diffs (`git diff -M`). During the epic `views/learning` imports moved code through public APIs, which is an allowed direction. Cost: about ten PRs, and temporary path churn in imports. ADR-0011 and the implementation handoff point to the new generated file path (see below).
