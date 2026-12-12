@@ -1,8 +1,8 @@
 # Learning Tests and Topics — Implementation Plan
 
 - Created: 2026-10-07
-- Updated: 2026-12-08
-- Status: Standalone single-choice test flow implemented and merged in PR #44; remaining v1 scope is in progress
+- Updated: 2026-12-12
+- Status: Learning v1 PRs #44–#128 are merged into `dev`, except the admin screens #112 and #123, which stay open until the moderation UI decision. v1 is not release-ready: the remaining items are listed in the roadmap below.
 - Product baseline: [Feature specification](FEATURE-SPEC-learning.md)
 - Architecture proposal: [ADR-0010](../../adr/0010-learning-tests-and-topics.md)
 - Question contract proposal: [Five types, answers and results](QUESTION-CONTRACTS-learning.md)
@@ -18,6 +18,7 @@ The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exa
 
 ## Current implementation notes
 
+- Status snapshot (2026-12-12): all five question types with authoring and inline label formatting, topics with copies, protected media and atomic publication, catalogs and owned libraries, platform roles, moderation review/blocking/case resolution, account deletion and the bounded retention cleanup commands are merged. The notes below record each increment as it was prepared; a capability they call missing may have landed in a later merged PR.
 - The single-choice backend and frontend vertical flow is merged to `dev`.
 - TEXT backend PR #46 and frontend PR #47 are merged to `dev`; their backend PostgreSQL integration CI and focused Antigravity checks passed. No full live Learning browser-to-backend flow was run for those increments.
 - MULTIPLE_CHOICE backend PR #48 and frontend PR #89 are merged to `dev` (squash). Before merge, #48 switched submission answer mapping to `QUESTION_TYPE` with an exhaustive check, and #89 added frontend `QUESTION_KIND`/`CHOICE_OPTION_LIMITS` constants and split publication validation and result rendering to clear SonarCloud complexity findings. PR #49 is superseded by #89; its child #52 must be re-based before #49 is closed.
@@ -94,10 +95,10 @@ These notes describe delivered or in-progress slices and do not mark a plan phas
 - [x] 2. Review and implement the initial schema/dependency/CI scope in the merged Learning foundation. Future schema, dependency, or infrastructure changes still require their own approval.
 - [x] 3. Integrate GraphQL, session handling, and the same-origin frontend transport for the standalone test flow.
 - [x] 4. Deliver the standalone single-choice flow: create/save/publish, open, submit once, and read the result. The main browser path passed manual QA; expiry-boundary browser cases remain untested, so this is not a v1 release sign-off.
-- [ ] 5. Complete all question types and the authoring experience. `SINGLE_CHOICE`, TEXT, MULTIPLE_CHOICE and GAPS backend (PRs #46/#47/#48/#89/#50) are merged. MATCHING backend PR #51 is open; GAPS frontend (#52), MATCHING frontend (#53), rich choice/matching labels, and remaining shared authoring capabilities are still outstanding.
-- [ ] 6. Implement topic authoring, independent copies, protected media, and atomic topic publication. The database schema foundation exists, but these workflows are not implemented.
-- [ ] 7. Implement platform role operations, moderation, deletion, account-deletion integration, and retention cleanup. Schema foundations and access checks do not complete these workflows.
-- [ ] 8. Complete paginated discovery/catalogs, topic counters, and release verification. Standalone test opening counts exist; catalog, Learning-specific Playwright coverage, and full v1 release evidence remain.
+- [ ] 5. Complete all question types and the authoring experience. All five types (backend, editor, player, results) and inline label formatting are merged; the complete composed flows still need Learning browser acceptance against the question contracts.
+- [ ] 6. Implement topic authoring, independent copies, protected media, and atomic topic publication. These workflows are merged, including capability-based learner media and a separate moderation media read; lifecycle, rollback and access-boundary acceptance across the composed flows remain.
+- [ ] 7. Implement platform role operations, moderation, deletion, account-deletion integration, and retention cleanup. Role management, moderation review, lineage blocking, case resolution, platform audit history (API), account deletion and the expired receipt/opening/attempt/evidence/version-media cleanup commands are merged. Remaining: administrator-only permanent content deletion, hourly scheduling of the cleanup commands (`@nestjs/schedule` not yet approved), Vocabulary/stored-file erasure on account deletion, a product rule for re-blocking an already blocked subtree, and the moderation UI, which is built in Angular at the end of v1 (frontend PRs #112 and #123 stay open until then).
+- [ ] 8. Complete paginated discovery/catalogs, topic counters, and release verification. Catalogs, owned libraries and view counters are merged; Learning-specific Playwright coverage, bounded-load and migration/rollback checks, and full v1 release evidence remain.
 
 ## 1. Finalize state transitions and contracts
 
