@@ -54,6 +54,7 @@ The [implementation handoff](IMPLEMENTATION-HANDOFF-learning.md) defines the exa
 - Topic catalog frontend PR #70 (`feat/learning-topic-catalog-frontend`) is rebased onto `dev`. `/learning/topics` lists public topics with URL-backed search, English-level, sort and page filters; topic links use `ROUTES.learningTopic`, and the learning tests page links to creating and browsing topics.
 - Test catalog backend PR #71 (`feat/learning-test-catalog-backend`) is rebased onto `dev`. The public `learningTestCatalog` query lists current publications of public, standalone, unrestricted, owned tests with the same search, English-level, sort and page limits as the topic catalog, defined in the domain test catalog-search constants. Its PostgreSQL fixtures follow the embedding and owner check constraints.
 - Test catalog frontend PR #72 (`feat/learning-test-catalog-frontend`) is rebased onto `dev`. `/learning/tests` becomes the public test catalog. Topic and test catalogs share one `LearningCatalog` view, one URL search-param set and one GraphQL page schema; each resource only supplies its query, item id and `ROUTES` link builder.
+- Owned test library backend PR #73 (`feat/learning-owned-test-library-backend`) is rebased onto `dev`. The authenticated `learningOwnedTestLibrary` query pages the actor's active, standalone, unrestricted tests by latest update, preferring draft metadata; page limits live in `LEARNING_TEST_LIBRARY_LIMITS`.
 
 These notes describe delivered or in-progress slices and do not mark a plan phase complete until its full exit evidence is met.
 

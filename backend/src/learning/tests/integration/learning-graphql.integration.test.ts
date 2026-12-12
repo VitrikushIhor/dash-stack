@@ -54,6 +54,7 @@ import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learn
 import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
 import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/search-learning-topic-catalog.use-case';
 import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/search-learning-test-catalog.use-case';
+import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/search-learning-owned-test-library.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
@@ -128,6 +129,9 @@ describe('Learning GraphQL operations', () => {
   > = jest.fn();
   const searchTestCatalogExecute: jest.MockedFunction<SearchLearningTestCatalogUseCase['execute']> =
     jest.fn();
+  const searchOwnedTestLibraryExecute: jest.MockedFunction<
+    SearchLearningOwnedTestLibraryUseCase['execute']
+  > = jest.fn();
   const issueTopicExerciseOpeningTicketExecute: jest.MockedFunction<
     IssueLearningTopicExerciseOpeningTicketUseCase['execute']
   > = jest.fn();
@@ -159,6 +163,10 @@ describe('Learning GraphQL operations', () => {
         {
           provide: SearchLearningTestCatalogUseCase,
           useValue: { execute: searchTestCatalogExecute },
+        },
+        {
+          provide: SearchLearningOwnedTestLibraryUseCase,
+          useValue: { execute: searchOwnedTestLibraryExecute },
         },
         {
           provide: IssueLearningAuthoringTicketUseCase,
@@ -632,6 +640,66 @@ describe('Learning GraphQL operations', () => {
     expect(response.status).toBe(200);
     expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
     expect(searchCopySourcesExecute).not.toHaveBeenCalled();
+  });
+
+  it('should_return_only_the_authenticated_users_test_library', async () => {
+    const updatedAt = new Date('2026-12-03T12:00:00.000Z');
+    searchOwnedTestLibraryExecute.mockResolvedValue({
+      items: [
+        {
+          testId: 'owned-draft',
+          title: 'My draft',
+          description: 'Private author metadata',
+          englishLevel: null,
+          visibility: 'PRIVATE',
+          publishedAt: null,
+          updatedAt,
+          pageOpenCount: 0,
+        },
+      ],
+      totalCount: 1,
+      page: 1,
+      pageSize: 20,
+    });
+
+    const response = await execute(
+      'query { learningOwnedTestLibrary { items { testId title description englishLevel visibility publishedAt updatedAt pageOpenCount } totalCount page pageSize } }',
+    );
+    const guestResponse = await execute(
+      'query { learningOwnedTestLibrary { totalCount } }',
+      undefined,
+      false,
+    );
+
+    expect(response.payload).toEqual({
+      data: {
+        learningOwnedTestLibrary: {
+          items: [
+            {
+              testId: 'owned-draft',
+              title: 'My draft',
+              description: 'Private author metadata',
+              englishLevel: null,
+              visibility: 'PRIVATE',
+              publishedAt: null,
+              updatedAt: updatedAt.toISOString(),
+              pageOpenCount: 0,
+            },
+          ],
+          totalCount: 1,
+          page: 1,
+          pageSize: 20,
+        },
+      },
+    });
+    expect(guestResponse.status).toBe(200);
+    expect(JSON.stringify(guestResponse.payload)).toContain('UNAUTHORIZED');
+    expect(searchOwnedTestLibraryExecute).toHaveBeenCalledTimes(1);
+    expect(searchOwnedTestLibraryExecute).toHaveBeenCalledWith({
+      actorUserId: authenticatedUser.id,
+      page: 1,
+      pageSize: 20,
+    });
   });
 
   it('should_read_a_topic_draft_for_the_authenticated_user', async () => {

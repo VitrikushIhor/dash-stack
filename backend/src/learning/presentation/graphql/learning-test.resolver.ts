@@ -44,7 +44,13 @@ import {
 } from '../../domain/tests/learning-test-catalog-search';
 import { LearningTestCatalogPageGraphqlDto } from './learning-test-catalog.graphql.dto';
 
+import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/search-learning-owned-test-library.use-case';
+import { LEARNING_TEST_LIBRARY_LIMITS } from '../../domain/tests/learning-test-library';
+import { LearningOwnedTestLibraryPageGraphqlDto } from './learning-owned-test-library.graphql.dto';
+
 const TEST_CATALOG_SEARCHES_PER_WINDOW = 30;
+const TEST_LIBRARY_SEARCHES_PER_WINDOW = 30;
+const TEST_LIBRARY_SEARCH_WINDOW_MS = 60_000;
 const TEST_CATALOG_SEARCH_WINDOW_MS = 60_000;
 
 @Resolver()
@@ -62,7 +68,34 @@ export class LearningTestResolver {
     private readonly submitLearningTestUseCase: SubmitLearningTestUseCase,
     private readonly getLearningTestResultUseCase: GetLearningTestResultUseCase,
     private readonly searchLearningTestCatalogUseCase: SearchLearningTestCatalogUseCase,
+    private readonly searchLearningOwnedTestLibraryUseCase: SearchLearningOwnedTestLibraryUseCase,
   ) {}
+
+  @Query(() => LearningOwnedTestLibraryPageGraphqlDto)
+  @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TEST_LIBRARY_SEARCHES_PER_WINDOW,
+      ttl: TEST_LIBRARY_SEARCH_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  learningOwnedTestLibrary(
+    @Args('page', { type: () => Int, defaultValue: LEARNING_TEST_LIBRARY_LIMITS.FIRST_PAGE })
+    page: number,
+    @Args('pageSize', {
+      type: () => Int,
+      defaultValue: LEARNING_TEST_LIBRARY_LIMITS.DEFAULT_PAGE_SIZE,
+    })
+    pageSize: number,
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): ReturnType<SearchLearningOwnedTestLibraryUseCase['execute']> {
+    return this.searchLearningOwnedTestLibraryUseCase.execute({
+      actorUserId: context.req.user.id,
+      page,
+      pageSize,
+    });
+  }
 
   @Query(() => LearningTestCatalogPageGraphqlDto)
   @UseGuards(GqlThrottlerGuard)
