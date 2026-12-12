@@ -324,9 +324,6 @@ function TextAnswer({
   question: Extract<PlayerQuestion, { kind: typeof QUESTION_KIND.TEXT }>
 }) {
   const textAnswer = readAnswerValue(answers, question.questionId)
-  const textAnswerLength = countTextAnswerGraphemes(textAnswer)
-  const textAnswerTooLong = textAnswerLength > MAX_TEXT_ANSWER_GRAPHEMES
-  const textAnswerPersistable = isPersistableTextAnswer(textAnswer)
   return (
     <div className='space-y-1'>
       <Textarea
@@ -337,19 +334,29 @@ function TextAnswer({
         onChange={(event) => onAnswer(question.questionId, event.target.value)}
         placeholder='Type your answer'
       />
-      <p
-        className={`text-right text-xs ${textAnswerTooLong ? 'text-destructive' : 'text-muted-foreground'}`}
-        role={textAnswerTooLong ? 'alert' : undefined}
-      >
-        {textAnswerLength}/{MAX_TEXT_ANSWER_GRAPHEMES}
-        {textAnswerTooLong && ' · Maximum length exceeded'}
-      </p>
-      {!textAnswerPersistable && (
-        <p role='alert' className='text-destructive text-xs'>
-          Remove unsupported NUL or invalid Unicode characters.
-        </p>
-      )}
+      <TextAnswerFeedback text={textAnswer} />
     </div>
+  )
+}
+
+function TextAnswerFeedback({ text }: { readonly text: string }) {
+  const length = countTextAnswerGraphemes(text)
+  const tooLong = length > MAX_TEXT_ANSWER_GRAPHEMES
+  return (
+    <>
+      <span
+        className={`block text-right text-xs ${tooLong ? 'text-destructive' : 'text-muted-foreground'}`}
+        role={tooLong ? 'alert' : undefined}
+      >
+        {length}/{MAX_TEXT_ANSWER_GRAPHEMES}
+        {tooLong && ' · Maximum length exceeded'}
+      </span>
+      {!isPersistableTextAnswer(text) && (
+        <span role='alert' className='text-destructive block text-xs'>
+          Remove unsupported NUL or invalid Unicode characters.
+        </span>
+      )}
+    </>
   )
 }
 
@@ -462,12 +469,15 @@ function GapAnswerField({
   const label = `Answer for gap ${gapNumber} in question ${questionNumber}`
   if (gap.mode === GAP_MODE.TEXT) {
     return (
-      <Input
-        aria-label={label}
-        className='mx-1 inline-flex h-9 w-36 align-middle'
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <span className='mx-1 inline-flex w-36 flex-col align-middle'>
+        <Input
+          aria-label={label}
+          className='h-9'
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <TextAnswerFeedback text={value} />
+      </span>
     )
   }
   return (

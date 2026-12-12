@@ -246,6 +246,28 @@ describe('LearningPlayer GAPS submission', () => {
     expect(screen.getByText(/Gap 2: had · Correct/u)).toBeInTheDocument()
   })
 
+  it('should_count_gap_answer_length_and_name_the_gap_that_blocks_submission', async () => {
+    renderPlayer()
+    const textGap = await screen.findByRole('textbox', {
+      name: 'Answer for gap 1 in question 1',
+    })
+    fireEvent.change(textGap, { target: { value: 'would stay' } })
+    expect(screen.getByText('10/500')).toBeInTheDocument()
+
+    fireEvent.change(textGap, { target: { value: '😀'.repeat(501) } })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Maximum length exceeded'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    expect(
+      await screen.findByText(
+        'Answer for gap 1 in question 1 must be 500 characters or fewer.'
+      )
+    ).toBeInTheDocument()
+    expect(mocks.issueSubmissionTicket).not.toHaveBeenCalled()
+  })
+
   it('should_render_gap_controls_inside_list_item_paragraphs', async () => {
     const question = content.groups[0]?.questions[0]
     if (!question || question.kind !== 'GAPS')

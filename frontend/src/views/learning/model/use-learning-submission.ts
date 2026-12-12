@@ -34,42 +34,44 @@ type PlayerGapsQuestion = Extract<
 >
 type AnswerValues = Readonly<Record<string, LearningAnswerValue>>
 
-const TYPED_ANSWER_SOURCE = {
-  TEXT_QUESTION: { one: 'A text answer', all: 'Text answers' },
-  GAP: { one: 'A typed gap answer', all: 'Typed gap answers' },
-} as const
-
+// Each typed answer is named the way its field is labelled, so a learner can find
+// the answer that blocks submission.
 type TypedAnswer = {
-  source: (typeof TYPED_ANSWER_SOURCE)[keyof typeof TYPED_ANSWER_SOURCE]
+  label: string
   text: string
 }
 
 function typedAnswersOf(
   question: PlayerQuestion,
+  questionNumber: number,
   answers: AnswerValues
 ): TypedAnswer[] {
   if (question.kind === QUESTION_KIND.TEXT)
     return [
       {
-        source: TYPED_ANSWER_SOURCE.TEXT_QUESTION,
+        label: `Text answer for question ${questionNumber}`,
         text: readAnswerValue(answers, question.questionId),
       },
     ]
   if (question.kind !== QUESTION_KIND.GAPS) return []
   const gapAnswers = readAnswerMap(answers, question.questionId)
-  return question.configuration.gaps
-    .filter((gap) => gap.mode === GAP_MODE.TEXT)
-    .map((gap) => ({
-      source: TYPED_ANSWER_SOURCE.GAP,
-      text: gapAnswers[gap.gapId] ?? '',
-    }))
+  return question.configuration.gaps.flatMap((gap, gapIndex) =>
+    gap.mode === GAP_MODE.TEXT
+      ? [
+          {
+            label: `Answer for gap ${gapIndex + 1} in question ${questionNumber}`,
+            text: gapAnswers[gap.gapId] ?? '',
+          },
+        ]
+      : []
+  )
 }
 
-function typedAnswerErrorOf({ source, text }: TypedAnswer): string | null {
+function typedAnswerErrorOf({ label, text }: TypedAnswer): string | null {
   if (!isPersistableTextAnswer(text))
-    return `${source.one} contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.`
+    return `${label} contains unsupported characters. Remove NUL or invalid Unicode characters before submitting.`
   if (countTextAnswerGraphemes(text) > MAX_TEXT_ANSWER_GRAPHEMES)
-    return `${source.all} must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
+    return `${label} must be ${MAX_TEXT_ANSWER_GRAPHEMES} characters or fewer.`
   return null
 }
 
@@ -164,7 +166,9 @@ export function useLearningSubmission({
       return
     const typedAnswerError = opened.content.groups
       .flatMap((group) => group.questions)
-      .flatMap((question) => typedAnswersOf(question, answers))
+      .flatMap((question, index) =>
+        typedAnswersOf(question, index + 1, answers)
+      )
       .map(typedAnswerErrorOf)
       .find((error) => error !== null)
     if (typedAnswerError) {
