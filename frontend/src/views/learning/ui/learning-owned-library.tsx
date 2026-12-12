@@ -48,7 +48,8 @@ type OwnedLibraryQuery = {
 }
 
 function pluralize(count: number, singular: string): string {
-  return `${count.toLocaleString()} ${count === 1 ? singular : `${singular}s`}`
+  const noun = count === 1 ? singular : `${singular}s`
+  return `${count.toLocaleString()} ${noun}`
 }
 
 export function OwnedLibraryCard({
