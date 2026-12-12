@@ -19,6 +19,7 @@ import { LEARNING_TEST_VISIBILITY } from '../../../learning/domain/enums/learnin
 import { LEARNING_PLATFORM_ROLE } from '../../../learning/domain/platform/learning-platform-role';
 import { LEARNING_MEDIA_STATE } from '../../../learning/domain/topics/learning-media.types';
 import { createLearningPrincipalKey } from '../../../learning/infrastructure/security/learning-opening-identity';
+import { MATCH_MIN_CARDS } from '../../../vocab/domain/entities/match-session.entity';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error('LEARNING_TEST_DATABASE_URL is required');
@@ -407,6 +408,86 @@ describe('Account deletion PostgreSQL', () => {
     await expect(
       prisma.membership.findMany({ where: { orgId: organization.id }, select: { userId: true } }),
     ).resolves.toEqual([{ userId: coOwner.id }]);
+  });
+
+  it('should_erase_vocab_data_and_personal_files_but_keep_forks_and_task_files', async () => {
+    const account = await createAccount(`${randomUUID()}@example.test`);
+    const learner = await createAccount(`${randomUUID()}@example.test`);
+    const ownDeck = await prisma.deck.create({
+      data: {
+        ownerUserId: account.id,
+        title: 'Own deck',
+        flashcards: { create: { term: 'own', definition: 'card', position: 0 } },
+      },
+      include: { flashcards: true },
+    });
+    const otherDeck = await prisma.deck.create({
+      data: {
+        ownerUserId: learner.id,
+        title: 'Other deck',
+        flashcards: { create: { term: 'other', definition: 'card', position: 0 } },
+      },
+      include: { flashcards: true },
+    });
+    const fork = await prisma.deck.create({
+      data: { ownerUserId: learner.id, title: 'Fork', forkedFromDeckId: ownDeck.id },
+    });
+    await prisma.vocabProgress.createMany({
+      data: [
+        { userId: account.id, deckId: otherDeck.id, flashcardId: otherDeck.flashcards[0].id },
+        { userId: learner.id, deckId: ownDeck.id, flashcardId: ownDeck.flashcards[0].id },
+      ],
+    });
+    await prisma.deckLeaderboard.create({
+      data: {
+        deckId: otherDeck.id,
+        userId: account.id,
+        durationMs: 1_000,
+        cardCount: MATCH_MIN_CARDS,
+      },
+    });
+    const organization = await prisma.organization.create({
+      data: { name: 'File organization', slug: randomUUID() },
+    });
+    const task = await prisma.task.create({
+      data: { title: 'Shared task', organizationId: organization.id },
+    });
+    const personalFile = await prisma.storedFile.create({
+      data: {
+        key: randomUUID(),
+        ownerUserId: account.id,
+        kind: 'IMAGE',
+        size: 1,
+        mimeType: 'image/png',
+      },
+    });
+    const taskFile = await prisma.storedFile.create({
+      data: {
+        key: randomUUID(),
+        ownerUserId: account.id,
+        taskId: task.id,
+        kind: 'ATTACHMENT',
+        size: 1,
+        mimeType: 'application/pdf',
+      },
+    });
+
+    await repository.deleteAccount(account.id);
+
+    await expect(prisma.deck.count({ where: { ownerUserId: account.id } })).resolves.toBe(0);
+    await expect(prisma.vocabProgress.count({ where: { userId: account.id } })).resolves.toBe(0);
+    await expect(prisma.vocabProgress.count({ where: { deckId: ownDeck.id } })).resolves.toBe(0);
+    await expect(prisma.deckLeaderboard.count({ where: { userId: account.id } })).resolves.toBe(0);
+    await expect(prisma.deck.findUniqueOrThrow({ where: { id: fork.id } })).resolves.toMatchObject({
+      forkedFromDeckId: null,
+    });
+    await expect(prisma.deck.count({ where: { id: otherDeck.id } })).resolves.toBe(1);
+    await expect(
+      prisma.storedFile.findUniqueOrThrow({ where: { id: personalFile.id } }),
+    ).resolves.toMatchObject({ deletionPendingAt: expect.any(Date) });
+    await expect(
+      prisma.storedFile.findUniqueOrThrow({ where: { id: taskFile.id } }),
+    ).resolves.toMatchObject({ deletionPendingAt: null });
   });
 
   it('should_leave_one_owner_when_both_co_owners_delete_concurrently', async () => {

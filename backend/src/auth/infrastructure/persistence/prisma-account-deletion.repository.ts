@@ -11,6 +11,8 @@ import {
   eraseLearningAccountData,
 } from '../../../learning/infrastructure/persistence/learning-account-erasure';
 import { lockLearningPlatformRoles } from '../../../learning/infrastructure/persistence/learning-platform-role-lock';
+import { queueAccountFilesForDeletion } from '../../../storage/infrastructure/persistence/stored-file-account-erasure';
+import { eraseVocabAccountData } from '../../../vocab/infrastructure/persistence/vocab-account-erasure';
 import type { AccountDeletionPort } from '../../application/ports/outgoing/account-deletion.port';
 import { ACCOUNT_DELETION } from '../../domain/constants/auth.constants';
 import { AUTH_ERRORS } from '../../domain/constants/auth-errors';
@@ -42,6 +44,8 @@ export class PrismaAccountDeletionRepository implements AccountDeletionPort {
 
         const deletedAt = new Date();
         await eraseLearningAccountData(tx, userId, deletedAt);
+        await eraseVocabAccountData(tx, userId);
+        await queueAccountFilesForDeletion(tx, userId, deletedAt);
         await eraseAuthIdentity(tx, userId, account.email, deletedAt);
       },
       {
