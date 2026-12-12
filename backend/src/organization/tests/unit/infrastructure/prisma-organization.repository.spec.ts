@@ -12,7 +12,11 @@ describe('PrismaOrganizationRepository', () => {
         findFirst: jest.fn(),
         findUnique: jest.fn(),
       },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'locked-user' }]),
     };
+    prismaMock.$transaction = jest.fn((callback: (tx: unknown) => Promise<unknown>) =>
+      callback(prismaMock),
+    );
     repository = new PrismaOrganizationRepository(prismaMock as any);
   });
 

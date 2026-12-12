@@ -1,62 +1,55 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
+import { LEARNING_MODERATION_CASE_STATE } from '../../domain/moderation/learning-moderation';
+import {
+  assertValidCleanupBatch,
+  assertValidCleanupCutoff,
+  type LearningCleanupBacklogRow,
+  type LearningCleanupTarget,
+  readCleanupBacklog,
+  runBoundedLearningCleanup,
+} from './bounded-learning-cleanup';
 
-export const LEARNING_EXPIRED_MODERATION_EVIDENCE_BATCH_SIZE = 100;
-const MAX_BATCHES_PER_RUN = 10;
+// Evidence of a closed case outlives its retention window while any restriction the
+// case created is still active.
+function expiredClosedCaseEvidence(now: Date): Prisma.Sql {
+  return Prisma.sql`
+    FROM "learning_moderation_evidence" AS evidence
+    INNER JOIN "learning_moderation_cases" AS moderation_case
+      ON moderation_case."id" = evidence."case_id"
+    WHERE moderation_case."state" = ${LEARNING_MODERATION_CASE_STATE.CLOSED}
+      AND moderation_case."evidence_expires_at" <= ${now}
+      AND NOT EXISTS (
+        SELECT 1 FROM "learning_test_restrictions" AS test_restriction
+        WHERE test_restriction."case_id" = moderation_case."id"
+          AND test_restriction."lifted_at" IS NULL
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "learning_topic_restrictions" AS topic_restriction
+        WHERE topic_restriction."case_id" = moderation_case."id"
+          AND topic_restriction."lifted_at" IS NULL
+      )
+  `;
+}
 
 @Injectable()
-export class LearningExpiredModerationEvidenceCleanupService {
+export class LearningExpiredModerationEvidenceCleanupService implements LearningCleanupTarget {
   private readonly logger = new Logger(LearningExpiredModerationEvidenceCleanupService.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async run(now: Date): Promise<number> {
-    let deleted = 0;
-
-    for (let batch = 0; batch < MAX_BATCHES_PER_RUN; batch += 1) {
-      const count = await this.runExpiredEvidenceBatch(
-        now,
-        LEARNING_EXPIRED_MODERATION_EVIDENCE_BATCH_SIZE,
-      );
-      deleted += count;
-      if (count < LEARNING_EXPIRED_MODERATION_EVIDENCE_BATCH_SIZE) {
-        if (await this.hasExpiredEvidenceBacklog(now)) {
-          continue;
-        }
-        this.logger.log(`Expired Learning moderation evidence removed: evidence=${deleted}`);
-        return deleted;
-      }
-    }
-
-    if (await this.hasExpiredEvidenceBacklog(now)) {
-      throw new Error('Learning expired moderation evidence backlog remains after bounded run');
-    }
-
-    this.logger.log(`Expired Learning moderation evidence removed: evidence=${deleted}`);
-    return deleted;
+  run(now: Date): Promise<number> {
+    return runBoundedLearningCleanup(this, now);
   }
 
-  async runExpiredEvidenceBatch(now: Date, limit: number): Promise<number> {
-    this.validateBatch(now, limit);
+  async deleteExpiredBatch(now: Date, limit: number): Promise<number> {
+    assertValidCleanupBatch(now, limit);
 
-    return this.prisma.$executeRaw`
+    const deleted = await this.prisma.$executeRaw`
       WITH victims AS (
         SELECT evidence."id"
-        FROM "learning_moderation_evidence" AS evidence
-        INNER JOIN "learning_moderation_cases" AS moderation_case
-          ON moderation_case."id" = evidence."case_id"
-        WHERE moderation_case."state" = 'CLOSED'
-          AND moderation_case."evidence_expires_at" <= ${now}
-          AND NOT EXISTS (
-            SELECT 1 FROM "learning_test_restrictions" AS test_restriction
-            WHERE test_restriction."case_id" = moderation_case."id"
-              AND test_restriction."lifted_at" IS NULL
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM "learning_topic_restrictions" AS topic_restriction
-            WHERE topic_restriction."case_id" = moderation_case."id"
-              AND topic_restriction."lifted_at" IS NULL
-          )
+        ${expiredClosedCaseEvidence(now)}
         ORDER BY moderation_case."evidence_expires_at", evidence."id"
         LIMIT ${limit}
         FOR UPDATE OF evidence SKIP LOCKED
@@ -65,43 +58,22 @@ export class LearningExpiredModerationEvidenceCleanupService {
       USING victims
       WHERE evidence."id" = victims."id"
     `;
+
+    if (deleted > 0) {
+      this.logger.log(`Expired Learning moderation evidence removed: evidence=${deleted}`);
+    }
+    return deleted;
   }
 
-  async hasExpiredEvidenceBacklog(now: Date): Promise<boolean> {
-    this.validateBatch(now, 1);
-    const result = await this.prisma.$queryRaw<Array<{ backlog: boolean }>>`
+  async hasExpiredBacklog(now: Date): Promise<boolean> {
+    assertValidCleanupCutoff(now);
+
+    const rows = await this.prisma.$queryRaw<LearningCleanupBacklogRow[]>`
       SELECT EXISTS (
         SELECT 1
-        FROM "learning_moderation_evidence" AS evidence
-        INNER JOIN "learning_moderation_cases" AS moderation_case
-          ON moderation_case."id" = evidence."case_id"
-        WHERE moderation_case."state" = 'CLOSED'
-          AND moderation_case."evidence_expires_at" <= ${now}
-          AND NOT EXISTS (
-            SELECT 1 FROM "learning_test_restrictions" AS test_restriction
-            WHERE test_restriction."case_id" = moderation_case."id"
-              AND test_restriction."lifted_at" IS NULL
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM "learning_topic_restrictions" AS topic_restriction
-            WHERE topic_restriction."case_id" = moderation_case."id"
-              AND topic_restriction."lifted_at" IS NULL
-          )
+        ${expiredClosedCaseEvidence(now)}
       ) AS "backlog"
     `;
-    if (!result[0]) throw new Error('Learning expired moderation evidence backlog query failed');
-    return result[0].backlog;
-  }
-
-  private validateBatch(now: Date, limit: number): void {
-    if (
-      Number.isNaN(now.getTime()) ||
-      now.getTime() > Date.now() ||
-      !Number.isInteger(limit) ||
-      limit < 1 ||
-      limit > LEARNING_EXPIRED_MODERATION_EVIDENCE_BATCH_SIZE
-    ) {
-      throw new Error('Invalid Learning moderation evidence cleanup batch');
-    }
+    return readCleanupBacklog(rows);
   }
 }

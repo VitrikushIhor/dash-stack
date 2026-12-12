@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from '../../../common/exceptions/domain.exception';
 import { AUTH_ERRORS } from '../../domain/constants/auth-errors';
+import { lockActiveUser } from '../../../common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaLinkedAccountsRepository implements LinkedAccountsPort {
@@ -23,15 +24,7 @@ export class PrismaLinkedAccountsRepository implements LinkedAccountsPort {
     try {
       await this.prisma.$transaction(async (tx) => {
         // Serialize provider changes for one user without exposing a transaction to the use case.
-        const users = await tx.$queryRaw<
-          Array<{ readonly id: string; readonly deletedAt: Date | null }>
-        >`
-          SELECT "id", "deleted_at" AS "deletedAt"
-          FROM "User"
-          WHERE "id" = ${userId}
-          FOR UPDATE
-        `;
-        if (users[0] === undefined || users[0].deletedAt !== null) {
+        if (!(await lockActiveUser(tx, userId))) {
           throw new UnauthorizedException(AUTH_ERRORS.INVALID_REFRESH_TOKEN);
         }
         const identity = await tx.account.findUnique({

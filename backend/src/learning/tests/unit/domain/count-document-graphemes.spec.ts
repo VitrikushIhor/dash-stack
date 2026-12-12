@@ -1,5 +1,8 @@
 import { countDocumentGraphemes } from '../../../domain/documents/count-document-graphemes';
-import type { LearningDocument } from '../../../domain/documents/learning-document.types';
+import type {
+  GapLearningDocument,
+  LearningDocument,
+} from '../../../domain/documents/learning-document.types';
 
 describe('countDocumentGraphemes', () => {
   const cases: ReadonlyArray<{
@@ -36,5 +39,38 @@ describe('countDocumentGraphemes', () => {
     const result = countDocumentGraphemes(document);
 
     expect(result).toBe(expected);
+  });
+
+  it('should_ignore_gap_metadata_and_count_list_item_paragraph_separators', () => {
+    const document: GapLearningDocument = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'orderedList',
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [
+                    { type: 'text', text: 'a' },
+                    { type: 'gap', gapId: 'a-long-internal-gap-id' },
+                    { type: 'text', text: 'b' },
+                  ],
+                },
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'c' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(countDocumentGraphemes(document)).toBe(4);
   });
 });

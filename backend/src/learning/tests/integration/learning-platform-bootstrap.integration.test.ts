@@ -1,51 +1,24 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { addYears } from 'date-fns';
-import { PrismaService } from 'nestjs-prisma';
-import {
-  createIsolatedPostgres,
-  type IsolatedPostgres,
-} from '../../../common/testing/isolated-postgres';
+import type { PrismaService } from 'nestjs-prisma';
 import { PrismaLearningPlatformBootstrapRepository } from '../../infrastructure/persistence/prisma-learning-platform-bootstrap.repository';
-
-const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
-if (!databaseUrl)
-  throw new Error('LEARNING_TEST_DATABASE_URL is required; no application database fallback');
-const target = new URL(databaseUrl);
-if (
-  !['localhost', '127.0.0.1'].includes(target.hostname) ||
-  target.pathname !== '/learning_foundation_test'
-) {
-  throw new Error(
-    'Repository tests require the dedicated loopback learning_foundation_test database',
-  );
-}
+import {
+  createLearningPlatformTestAccount,
+  useLearningPlatformIntegrationDatabase,
+} from './learning-platform.integration-fixtures';
 
 describe('Learning platform bootstrap PostgreSQL', () => {
-  let database: IsolatedPostgres;
+  const integrationDatabase = useLearningPlatformIntegrationDatabase();
   let prisma: PrismaService;
   let repository: PrismaLearningPlatformBootstrapRepository;
 
-  beforeAll(async () => {
-    database = await createIsolatedPostgres(databaseUrl);
-    prisma = database.prisma;
+  beforeAll(() => {
+    prisma = integrationDatabase.getClient();
     repository = new PrismaLearningPlatformBootstrapRepository(prisma);
-  }, 60_000);
-
-  beforeEach(async () => {
-    await prisma.platformAuditEvent.deleteMany();
-    await prisma.platformRoleAssignment.deleteMany();
-    await prisma.platformBootstrap.deleteMany();
-    await prisma.user.deleteMany();
-  });
-
-  afterAll(async () => {
-    await database?.close();
   });
 
   async function createAccount(): Promise<string> {
-    const id = randomUUID();
-    await prisma.user.create({ data: { id, email: `${id}@example.test` } });
-    return id;
+    return createLearningPlatformTestAccount(prisma);
   }
 
   const reason = 'Approved initial moderation access';

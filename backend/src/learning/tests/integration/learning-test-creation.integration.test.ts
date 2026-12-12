@@ -126,7 +126,7 @@ describe('Learning test creation PostgreSQL', () => {
     }
   });
 
-  it('should_roll_back_creation_when_the_author_is_deleted_after_the_initial_lookup', async () => {
+  it('should_hold_the_author_lock_so_account_deletion_cannot_interleave_with_creation', async () => {
     const before = await counts();
     const control = new Client({
       connectionString: databaseUrl,
@@ -155,12 +155,18 @@ describe('Learning test creation PostgreSQL', () => {
         await new Promise<void>((resolve) => setTimeout(resolve, 10));
       }
       expect(waiting).toBe(true);
-      await prisma.user.delete({ where: { id: actorUserId } });
+      await expect(
+        prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SET LOCAL lock_timeout = '200ms'`;
+          await tx.user.update({ where: { id: actorUserId }, data: { deletedAt: new Date() } });
+        }),
+      ).rejects.toThrow();
       await control.query('SELECT pg_advisory_unlock(418571)');
       const outcome = await creating;
-      expect(outcome.ok).toBe(false);
-      if (outcome.ok === false) expect(outcome.error).toMatchObject({ code: 'P2003' });
-      expect(await counts()).toEqual(before);
+      expect(outcome.ok).toBe(true);
+      const after = await counts();
+      expect(after.lineages).toBe(before.lineages + 1);
+      expect(after.tests).toBe(before.tests + 1);
     } finally {
       await control.query('SELECT pg_advisory_unlock_all()');
       await creating;
@@ -168,6 +174,21 @@ describe('Learning test creation PostgreSQL', () => {
       await prisma.$executeRaw`DROP TRIGGER pause_lineage_insert ON learning_test_lineage`;
       await prisma.$executeRaw`DROP FUNCTION pause_lineage_insert()`;
     }
+  });
+
+  it('should_reject_creation_for_a_deleted_author', async () => {
+    const deletedAuthorId = randomUUID();
+    await prisma.user.create({
+      data: {
+        id: deletedAuthorId,
+        email: `${deletedAuthorId}@example.test`,
+        deletedAt: new Date(),
+      },
+    });
+
+    await expect(
+      repository.createOwnedTest({ actorUserId: deletedAuthorId }),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('should_support_all_agreed_visibility_values', () => {

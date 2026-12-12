@@ -13,8 +13,14 @@ import type {
   LearningTestOpeningRepositoryPort,
   LearningTestOpeningSnapshot,
 } from '../../application/ports/learning-test-opening.repository.port';
-import type { LearningOperationTicketPort } from '../../application/ports/learning-operation-ticket.port';
+import {
+  LEARNING_OPERATION_NAME,
+  LEARNING_OPERATION_PRINCIPAL_KIND,
+  type LearningOperationTicketClaims,
+  type LearningOperationTicketPort,
+} from '../../application/ports/learning-operation-ticket.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { toLearningSourceAttribution } from '../../domain/tests/learning-source-attribution';
 import { toPublishedLearningTestVersionFromPersistence } from './mappers/learning-test-content.persistence-mapper';
 import {
   LEARNING_OPENING_LIFETIME_MS,
@@ -33,6 +39,17 @@ import {
   learningOpeningWithVersionSelect,
   learningTestOpeningVersionSelect,
 } from './queries/learning-test-opening.select';
+import { openableTopicExerciseVersionId } from './learning-topic-exercise-access.persistence';
+import { ensureActiveLearningPrincipal } from './learning-active-principal';
+
+// The lineage root test's owner is credited as the source author of every copy.
+const sourceAuthorSelect = {
+  test: {
+    select: {
+      owner: { select: { firstName: true, lastName: true, avatar: true, deletedAt: true } },
+    },
+  },
+} as const;
 
 @Injectable()
 export class PrismaLearningTestOpeningRepository implements LearningTestOpeningRepositoryPort {
@@ -43,24 +60,22 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
 
   async openPublishedTest(command: OpenLearningTestCommand): Promise<LearningTestOpeningSnapshot> {
     const { claims } = command;
+    const expectedOperation =
+      command.topicId === undefined
+        ? LEARNING_OPERATION_NAME.OPEN_TEST
+        : LEARNING_OPERATION_NAME.OPEN_TOPIC_EXERCISE;
+    if (claims.operationName !== expectedOperation) {
+      throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
+    }
     const now = new Date();
     const principalKey = createLearningPrincipalKey(claims.principalKind, claims.principalId);
 
     return this.prisma.$transaction(
       async (tx) => {
-        if (claims.principalKind === 'USER') {
-          if (command.actorUserId === undefined || claims.principalId !== command.actorUserId) {
-            throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
-          }
-          const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
-            SELECT "id" FROM "User"
-            WHERE "id" = ${command.actorUserId} AND "deleted_at" IS NULL
-            FOR UPDATE
-          `;
-          if (users.length === 0) {
-            throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
-          }
+        if (isForeignUserPrincipal(claims, command.actorUserId)) {
+          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
         }
+        await ensureActiveLearningPrincipal(tx, claims, LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
 
         const reference = await tx.learningTest.findUnique({
           where: { id: claims.resourceId },
@@ -100,10 +115,22 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
             currentVersionId: true,
             deletedAt: true,
             topicId: true,
-            lineage: { select: { rootId: true } },
+            lineage: { select: { rootId: true, root: { select: sourceAuthorSelect } } },
           },
         });
-        if (test === null || !canOpenLearningTest(test, command.actorUserId)) {
+        if (test === null) {
+          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
+        }
+
+        let topicExerciseVersionId: string | null = null;
+        if (command.topicId !== undefined) {
+          topicExerciseVersionId = await openableTopicExerciseVersionId(
+            tx,
+            { ...test, id: claims.resourceId },
+            command.topicId,
+            command.actorUserId,
+          );
+        } else if (!canOpenLearningTest(test, command.actorUserId)) {
           throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_OPENABLE);
         }
 
@@ -114,6 +141,9 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
         if (restriction !== null) {
           throw new ForbiddenException(LEARNING_ERRORS.TEST_IS_RESTRICTED);
         }
+        const sourceAttribution = toLearningSourceAttribution(
+          test.lineage.root.test?.owner ?? null,
+        );
 
         const receipt = await tx.learningReceipt.findUnique({
           where: {
@@ -127,28 +157,8 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
         });
 
         if (receipt !== null) {
-          if (receipt.payloadHash !== claims.payloadHash) {
-            throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
-          }
-          if (isLearningOperationReceiptExpired(receipt.expiresAt, now)) {
-            throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
-          }
-          const outcome = parseLearningOpeningReceiptOutcome(receipt.outcome);
-          const opening = await tx.learningOpening.findUnique({
-            where: { id: outcome.openingId },
-            select: learningOpeningWithVersionSelect,
-          });
-          if (
-            opening === null ||
-            opening.testId !== claims.resourceId ||
-            opening.principalKind !== claims.principalKind ||
-            opening.principalKey !== principalKey ||
-            opening.revokedAt !== null ||
-            isLearningOpeningExpired(opening.expiresAt, now)
-          ) {
-            throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_OPENING_EXPIRED);
-          }
-          return this.toOpeningSnapshot(opening, claims, now);
+          const opening = await replayedOpening(tx, receipt, claims, principalKey, now);
+          return this.toOpeningSnapshot(opening, claims, now, sourceAttribution);
         }
 
         if (claims.admissionDeadline <= now.getTime()) {
@@ -156,7 +166,10 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
         }
 
         const version = await tx.learningTestVersion.findFirst({
-          where: { id: test.currentVersionId, testId: claims.resourceId },
+          where: {
+            id: topicExerciseVersionId ?? test.currentVersionId,
+            testId: claims.resourceId,
+          },
           select: learningTestOpeningVersionSelect,
         });
         const versionData = toPublishedLearningTestVersionFromPersistence(version);
@@ -224,6 +237,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
           expiresAt: openingExpiresAt,
           presentationSeed,
           publishedContent: versionData.content,
+          sourceAttribution,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
@@ -240,6 +254,7 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
     },
     claims: OpenLearningTestCommand['claims'],
     now: Date,
+    sourceAttribution: LearningTestOpeningSnapshot['sourceAttribution'],
   ): LearningTestOpeningSnapshot {
     const version = toPublishedLearningTestVersionFromPersistence(opening.testVersion);
     const capability =
@@ -265,6 +280,68 @@ export class PrismaLearningTestOpeningRepository implements LearningTestOpeningR
       expiresAt: opening.expiresAt,
       presentationSeed: opening.presentationSeed,
       publishedContent: version.content,
+      sourceAttribution,
     };
   }
+}
+
+function isForeignUserPrincipal(
+  claims: Pick<LearningOperationTicketClaims, 'principalKind' | 'principalId'>,
+  actorUserId: string | undefined,
+): boolean {
+  return (
+    claims.principalKind === LEARNING_OPERATION_PRINCIPAL_KIND.USER &&
+    claims.principalId !== actorUserId
+  );
+}
+
+type StoredOpeningReceipt = {
+  readonly payloadHash: string;
+  readonly outcome: Prisma.JsonValue;
+  readonly expiresAt: Date;
+};
+
+async function replayedOpening(
+  tx: Prisma.TransactionClient,
+  receipt: StoredOpeningReceipt,
+  claims: LearningOperationTicketClaims,
+  principalKey: string,
+  now: Date,
+) {
+  if (receipt.payloadHash !== claims.payloadHash) {
+    throw new ConflictException(LEARNING_ERRORS.OPERATION_TICKET_PAYLOAD_CONFLICT);
+  }
+  if (isLearningOperationReceiptExpired(receipt.expiresAt, now)) {
+    throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_RECEIPT_EXPIRED);
+  }
+  const outcome = parseLearningOpeningReceiptOutcome(receipt.outcome);
+  const opening = await tx.learningOpening.findUnique({
+    where: { id: outcome.openingId },
+    select: learningOpeningWithVersionSelect,
+  });
+  if (opening === null || !isReplayableOpening(opening, claims, principalKey, now)) {
+    throw new UnauthorizedException(LEARNING_ERRORS.LEARNING_OPENING_EXPIRED);
+  }
+  return opening;
+}
+
+function isReplayableOpening(
+  opening: {
+    readonly testId: string;
+    readonly principalKind: string;
+    readonly principalKey: string;
+    readonly revokedAt: Date | null;
+    readonly expiresAt: Date;
+  },
+  claims: LearningOperationTicketClaims,
+  principalKey: string,
+  now: Date,
+): boolean {
+  return [
+    opening.testId === claims.resourceId,
+    opening.principalKind === claims.principalKind,
+    opening.principalKey === principalKey,
+    opening.revokedAt === null,
+    !isLearningOpeningExpired(opening.expiresAt, now),
+  ].every(Boolean);
 }

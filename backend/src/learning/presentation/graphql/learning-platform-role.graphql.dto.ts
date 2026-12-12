@@ -1,24 +1,24 @@
-import { Field, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
+import { Field, GraphQLISODateTime, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
 import type {
-  LearningPlatformRole,
+  LearningPlatformAuditEventPage,
+  LearningPlatformAuditEventSummary,
   LearningPlatformRoleAssignmentPage,
   LearningPlatformRoleAssignmentSummary,
   ManagedLearningPlatformRole,
-} from '../../application/ports/learning-platform-role-management.repository.port';
+} from '../../application/dto/learning-platform-role';
+import {
+  LEARNING_PLATFORM_ROLE,
+  type LearningPlatformRole,
+} from '../../domain/platform/learning-platform-role';
 
-export const LearningPlatformRoleGraphqlEnum = {
-  MODERATOR: 'MODERATOR',
-  SENIOR_MODERATOR: 'SENIOR_MODERATOR',
-  PLATFORM_ADMIN: 'PLATFORM_ADMIN',
-} satisfies Record<LearningPlatformRole, LearningPlatformRole>;
-registerEnumType(LearningPlatformRoleGraphqlEnum, { name: 'LearningPlatformRole' });
+registerEnumType(LEARNING_PLATFORM_ROLE, { name: 'LearningPlatformRole' });
 
 @ObjectType('ManagedLearningPlatformRole')
 export class ManagedLearningPlatformRoleGraphqlDto implements ManagedLearningPlatformRole {
   @Field(() => ID)
   targetUserId!: string;
 
-  @Field(() => LearningPlatformRoleGraphqlEnum, { nullable: true })
+  @Field(() => LEARNING_PLATFORM_ROLE, { nullable: true })
   role!: LearningPlatformRole | null;
 
   @Field(() => Int, { nullable: true })
@@ -33,7 +33,7 @@ export class LearningPlatformRoleAssignmentGraphqlDto implements LearningPlatfor
   @Field(() => ID)
   userId!: string;
 
-  @Field(() => LearningPlatformRoleGraphqlEnum)
+  @Field(() => LEARNING_PLATFORM_ROLE)
   role!: LearningPlatformRole;
 
   @Field(() => Int)
@@ -44,6 +44,45 @@ export class LearningPlatformRoleAssignmentGraphqlDto implements LearningPlatfor
 export class LearningPlatformRoleAssignmentPageGraphqlDto implements LearningPlatformRoleAssignmentPage {
   @Field(() => [LearningPlatformRoleAssignmentGraphqlDto])
   assignments!: readonly LearningPlatformRoleAssignmentGraphqlDto[];
+
+  @Field(() => String, { nullable: true })
+  endCursor!: string | null;
+
+  @Field()
+  hasNextPage!: boolean;
+}
+
+@ObjectType('LearningPlatformAuditEvent')
+export class LearningPlatformAuditEventGraphqlDto implements LearningPlatformAuditEventSummary {
+  @Field(() => ID)
+  id!: string;
+
+  @Field()
+  actorKey!: string;
+
+  @Field()
+  action!: string;
+
+  @Field()
+  targetKind!: string;
+
+  @Field(() => ID)
+  targetId!: string;
+
+  @Field()
+  reason!: string;
+
+  @Field(() => GraphQLISODateTime)
+  occurredAt!: Date;
+
+  @Field(() => GraphQLISODateTime)
+  expiresAt!: Date;
+}
+
+@ObjectType('LearningPlatformAuditEventPage')
+export class LearningPlatformAuditEventPageGraphqlDto implements LearningPlatformAuditEventPage {
+  @Field(() => [LearningPlatformAuditEventGraphqlDto])
+  events!: readonly LearningPlatformAuditEventGraphqlDto[];
 
   @Field(() => String, { nullable: true })
   endCursor!: string | null;
