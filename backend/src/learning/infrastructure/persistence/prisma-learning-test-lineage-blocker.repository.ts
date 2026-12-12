@@ -25,7 +25,7 @@ import { actorCasesWhere } from './learning-moderation-case-where';
 import { readSeniorModerationRole, writeModerationReviewAudit } from './learning-moderation-review';
 import {
   findIdempotentAuditEvent,
-  inBatches,
+  writeInBatches,
   isCountAtLeast,
   isJsonObject,
   isNonEmptyString,
@@ -305,17 +305,15 @@ async function openLineageBlockCase(
     lineageId,
     appliedAt: now,
   }));
-  for (const batch of inBatches(restrictions)) {
-    await transaction.learningTestRestriction.createMany({ data: batch });
-  }
+  await writeInBatches(restrictions, (data) =>
+    transaction.learningTestRestriction.createMany({ data }),
+  );
   // The exact published versions are retained as evidence, tombstoned members included.
   const evidence = scope.tests.flatMap(({ currentVersionId, publishedAt }) =>
     publishedAt !== null && currentVersionId !== null
       ? [{ caseId: openedCase.id, testVersionId: currentVersionId }]
       : [],
   );
-  for (const batch of inBatches(evidence)) {
-    await transaction.learningEvidence.createMany({ data: batch });
-  }
+  await writeInBatches(evidence, (data) => transaction.learningEvidence.createMany({ data }));
   return openedCase.id;
 }
