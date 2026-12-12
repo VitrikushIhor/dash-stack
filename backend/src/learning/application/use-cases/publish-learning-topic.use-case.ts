@@ -5,6 +5,7 @@ import type {
   PublishedLearningTopic,
 } from '../ports/learning-topic-publication.repository.port';
 import { validateLearningAuthoringOperation } from '../validation/learning-authoring-operation';
+import { LEARNING_OPERATION_NAME } from '../ports/learning-operation-ticket.port';
 
 export class PublishLearningTopicUseCase {
   constructor(
@@ -14,7 +15,7 @@ export class PublishLearningTopicUseCase {
 
   async execute(command: PublishLearningTopicCommand): Promise<PublishedLearningTopic> {
     const operation = {
-      operationName: 'PUBLISH_TOPIC',
+      operationName: LEARNING_OPERATION_NAME.PUBLISH_TOPIC,
       topicId: command.topicId,
       revision: command.expectedRevision,
     } as const;

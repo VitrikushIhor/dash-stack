@@ -7,7 +7,7 @@ import {
 } from '../../../../common/exceptions/domain.exception';
 import { PrismaLearningBlockedTestDeletionRepository } from '../../../infrastructure/persistence/prisma-learning-blocked-test-deletion.repository';
 
-interface TransactionDouble {
+type TransactionDouble = {
   $queryRaw: jest.Mock<Promise<unknown>, [unknown]>;
   learningReceipt: {
     findUnique: jest.Mock<Promise<unknown>, [unknown]>;
@@ -29,7 +29,7 @@ interface TransactionDouble {
     update: jest.Mock<Promise<unknown>, [unknown]>;
   };
   learningTopicDraft: { update: jest.Mock<Promise<unknown>, [unknown]> };
-}
+};
 
 describe('PrismaLearningBlockedTestDeletionRepository', () => {
   const command = {

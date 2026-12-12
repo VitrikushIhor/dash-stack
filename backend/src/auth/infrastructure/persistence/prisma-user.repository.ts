@@ -7,6 +7,8 @@ import {
   UserWithPassword,
   CreateUserData,
 } from '../../application/ports/outgoing/user.repository.port';
+import { AUTH_ERRORS } from '../../domain/constants/auth-errors';
+import { lockActiveUser } from '../../../common/persistence/lock-active-user';
 
 const userSummarySelect = {
   id: true,
@@ -83,11 +85,8 @@ export class PrismaUserRepository implements UserRepositoryPort {
     },
   ): Promise<UserSummary> {
     return this.prisma.$transaction(async (transaction) => {
-      const users = await transaction.$queryRaw<Array<{ readonly id: string }>>`
-        SELECT "id" FROM "User" WHERE "id" = ${userId} AND "deleted_at" IS NULL FOR UPDATE
-      `;
-      if (users.length === 0) {
-        throw new NotFoundException('Account not found');
+      if (!(await lockActiveUser(transaction, userId))) {
+        throw new NotFoundException(AUTH_ERRORS.ACCOUNT_NOT_FOUND);
       }
       return transaction.user.update({
         where: { id: userId, deletedAt: null },

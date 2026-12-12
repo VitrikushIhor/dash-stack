@@ -2,7 +2,7 @@ import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
 import type {
   ReviewedLearningTopic,
   ReviewedLearningTopicExercise,
-} from '../../application/ports/learning-topic-moderation-reader.port';
+} from '../../application/dto/reviewed-learning-topic';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningJsonScalar } from './learning-json.scalar';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';

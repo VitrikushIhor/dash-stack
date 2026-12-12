@@ -28,7 +28,7 @@ describe('PrismaLinkedAccountsRepository', () => {
 
   function transactionWith(identity: { userId: string } | null, existingProvider = false) {
     const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([{ id: userId, deletedAt: null }]),
+      $queryRaw: jest.fn().mockResolvedValue([{ id: userId }]),
       account: {
         findUnique: jest.fn().mockResolvedValue(identity),
         findFirst: jest.fn().mockResolvedValue(existingProvider ? { id: 'existing' } : null),
@@ -80,19 +80,9 @@ describe('PrismaLinkedAccountsRepository', () => {
     expect(tx.account.create).not.toHaveBeenCalled();
   });
 
-  it('should_reject_link_when_user_no_longer_exists', async () => {
+  it('should_reject_link_when_user_is_missing_or_deleted', async () => {
     const { tx, repository } = transactionWith(null);
     tx.$queryRaw.mockResolvedValue([]);
-
-    await expect(repository.link(userId, provider, providerAccountId)).rejects.toThrow(
-      UnauthorizedException,
-    );
-    expect(tx.account.create).not.toHaveBeenCalled();
-  });
-
-  it('should_reject_link_when_user_is_deleted', async () => {
-    const { tx, repository } = transactionWith(null);
-    tx.$queryRaw.mockResolvedValue([{ id: userId, deletedAt: new Date() }]);
 
     await expect(repository.link(userId, provider, providerAccountId)).rejects.toThrow(
       UnauthorizedException,
