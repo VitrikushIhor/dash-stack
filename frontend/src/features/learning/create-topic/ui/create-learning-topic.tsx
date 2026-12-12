@@ -6,7 +6,7 @@ import { ErrorFallback } from '@/shared/ui/error-state'
 import { LearningSignInState } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
 import { useCreateLearningTopic } from '../model/use-create-learning-topic'
-import { LearningTopicCreateSkeleton } from './skeletons/learning-topic-create-skeleton'
+import { LearningTopicCreateSkeleton } from './learning-topic-create-skeleton'
 
 function createButtonLabel(isCreating: boolean, isNavigating: boolean): string {
   if (isNavigating) return 'Opening topic…'

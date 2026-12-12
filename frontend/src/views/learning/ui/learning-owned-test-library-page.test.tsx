@@ -49,7 +49,10 @@ vi.mock('@/entities/user', () => ({
   })),
 }))
 
-vi.mock('../model/use-learning-owned-library-search-params', () => ({
+vi.mock('@/features/learning/catalog-filters', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/features/learning/catalog-filters')
+  >()),
   useLearningOwnedLibrarySearchParams: () => [
     { page: state.page },
     state.setPage,

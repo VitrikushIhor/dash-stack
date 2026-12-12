@@ -18,13 +18,13 @@ Move the code to the layers below. Every step is a pure move (`git mv`, import a
 ```text
 shared/api/learning-graphql/   GraphQL transport, operations/*.graphql, generated/graphql.ts
 entities/learning/             model, lib, api (adapters, query keys, queries), shared ui and UX hooks
-features/
-  learning-catalog-filters     nuqs parsers and hook for catalogs and owned libraries
-  create-learning-test         create-learning-topic
-  take-learning-test           study-learning-topic
-  edit-learning-test           edit-learning-topic     delete-learning-topic
-widgets/
-  learning-catalog             learning-owned-library  learning-topic-editor
+features/learning/             group (steiger limits ungrouped slices per layer to 20)
+  catalog-filters              nuqs parsers and hooks for catalogs and owned libraries
+  create-test                  create-topic
+  take-test                    study-topic
+  edit-test                    edit-topic              delete-topic
+widgets/learning/              group
+  catalog                      owned-library           topic-editor
 views/learning/                11 thin pages, loading skeletons, page hooks
 ```
 
@@ -32,11 +32,13 @@ views/learning/                11 thin pages, loading skeletons, page hooks
 - The codegen client lives in `shared/api`: the transport is domain-neutral and the generated file is an API contract, not a view concern. `frontend/codegen.ts` and its generator script follow the new paths.
 - Confirmation, navigation-warning and page-lifetime hooks are used by several features (both editors, the player), so they live in the entity.
 - The editor of a topic composes two features (edit and delete), so it is a widget. The test editor is a single feature and needs no widget.
-- Exception to "move only": `learning-catalog-search-params.ts` and `learning-owned-library-search-params.ts` import `nuqs/server` while their types are needed by entity API adapters. Types and constants go to `entities/learning/model/learning-catalog-filters.ts`; parsers go to `features/learning-catalog-filters/model`. No `search-params.server.ts` is added because no server component uses it; knip would flag it.
+- Exception to "move only": `learning-catalog-search-params.ts` and `learning-owned-library-search-params.ts` import `nuqs/server` while their types are needed by entity API adapters. Types and constants go to `entities/learning/model/learning-catalog-filters.ts`; parsers go to `features/learning/catalog-filters/model`. No `search-params.server.ts` is added because no server component uses it; knip would flag it.
 - `validate-learning-publication.ts` is a pure publication rule exercised by the entity's own tests, so it lives in `entities/learning/model`, not in the test-editor feature.
 - Gap-question test factories are shared by entity and editor tests. They are exposed through a separate `entities/learning/testing.ts` entry (steiger accepts it, as it does `server.ts`), not through the production `index.ts`.
 - The topic draft and topic player schemas each define `LearningMaterialBlock` and `LearningMaterialInlineNode`. The entity exports the draft ones under their names; the player ones stay internal to the entity (`LearningTopicMaterials` consumes them) until TD-005 removes the duplication.
 - Two exports would share the name `LearningSourceAttribution` (the data type and the component). The entity exports the component under that name and the type as `LearningSourceAttributionData`.
+- Feature slices live in the group `features/learning/*` (and widgets in `widgets/learning/*`): the `features` layer already holds 19 flat slices and steiger's `fsd/excessive-slicing` fails above 20. The project already groups slices this way (`features/account/*`).
+- Loading skeletons move with the feature or widget that renders them (a feature cannot import from `views`); `views/learning/loading.ts` re-exports them from the public APIs.
 - Order is bottom-up (shared, entity model, entity api, entity ui, features, widgets, views). A file moves only when everything it imports is already below it. PRs are merged one at a time so renames do not conflict.
 
 Findings that are not moves (large schema file, god hook, duplicated types, error matching by message, magic limits) are recorded in [TD-005](../tech-debt/TD-005-learning-followups.md) and fixed after the epic.

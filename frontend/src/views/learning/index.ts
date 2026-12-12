@@ -1,5 +1,5 @@
-export { CreateLearningTest } from './ui/create-learning-test'
-export { CreateLearningTopic } from './ui/create-learning-topic'
+export { CreateLearningTest } from '@/features/learning/create-test'
+export { CreateLearningTopic } from '@/features/learning/create-topic'
 export { LearningEditor } from './ui/learning-editor'
 export { LearningTopicEditor } from './ui/learning-topic-editor'
 export { LearningPlayer } from './ui/learning-player'
