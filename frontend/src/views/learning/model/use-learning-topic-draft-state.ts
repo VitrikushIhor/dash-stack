@@ -1,16 +1,14 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import type { topicAuthoringApi } from '../api/topic-authoring-api'
-import type { LearningTopicDraft } from './learning-topic-content.schema'
 import {
+  type LearningTopicDraft,
   TOPIC_EXERCISE_REMOVAL_RESULT,
   type TopicExerciseRemovalResult,
-} from './learning-topic-exercise'
-import {
   getLearningTopicExerciseOrder,
   moveLearningTopicExercise,
-} from './learning-topic-exercise-order'
+} from '@/entities/learning'
+import type { topicAuthoringApi } from '../api/topic-authoring-api'
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
 

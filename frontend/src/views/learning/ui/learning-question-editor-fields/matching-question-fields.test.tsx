@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  INLINE_MARK,
   type LearningQuestion,
   createEmptyMatchingQuestion,
   documentFromText,
-} from '../../model/learning-content'
-import { INLINE_MARK } from '../../model/learning-question-constants'
+} from '@/entities/learning'
 import { applyBoldToLeadingText } from './label-editor-test-utils'
 import { MatchingQuestionFields } from './matching-question-fields'
 import { parseLearningLabelEditor } from './parse-learning-label-editor'

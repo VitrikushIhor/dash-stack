@@ -3,15 +3,13 @@
 import { Button } from '@/shared/ui/core/button'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
 import {
-  type LearningQuestion,
-  documentFromText,
-} from '../../model/learning-content'
-import {
   CHOICE_OPTION_LIMITS,
+  type LearningQuestion,
   QUESTION_KIND,
-} from '../../model/learning-question-constants'
-import { removeLearningOption } from '../../model/learning-question-editing'
-import { moveLearningItem } from '../../model/move-learning-item'
+  documentFromText,
+  moveLearningItem,
+  removeLearningOption,
+} from '@/entities/learning'
 import { LearningLabelEditor } from './learning-label-editor'
 
 type SingleChoiceQuestion = Extract<

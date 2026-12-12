@@ -11,24 +11,20 @@ import {
 } from '@/shared/ui/core/select'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
+  GAP_MODE,
   type GapPromptParagraph,
   type LearningAnswerValue,
-  type LearningPlayerContent as PlayerContentModel,
-  textFromDocument,
-} from '../model/learning-content'
-import {
-  GAP_MODE,
   MATCHING_DEFAULT_PROMPT,
-  QUESTION_KIND,
-} from '../model/learning-question-constants'
-import {
   MAX_TEXT_ANSWER_GRAPHEMES,
+  type LearningPlayerContent as PlayerContentModel,
+  QUESTION_KIND,
   countTextAnswerGraphemes,
+  createPlaceholderValue,
   isPersistableTextAnswer,
   readAnswerMap,
   readAnswerValue,
-} from '../model/learning-text-answer'
-import { createPlaceholderValue } from '../model/select-placeholder-value'
+  textFromDocument,
+} from '@/entities/learning'
 import { LearningFormattedLabel } from './learning-formatted-label'
 
 export function LearningPlayerContent({

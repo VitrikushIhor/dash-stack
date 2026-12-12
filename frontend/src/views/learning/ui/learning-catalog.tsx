@@ -26,11 +26,11 @@ import {
   CATALOG_PAGING,
   CATALOG_SORT,
   CATALOG_SORTS,
+  LEARNING_ENGLISH_LEVELS,
   type LearningCatalogEnglishLevel,
   type LearningCatalogFilters,
   type LearningCatalogSort,
-} from '../model/learning-catalog-search-params'
-import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
+} from '@/entities/learning'
 import { LearningCatalogSkeleton } from './skeletons/learning-catalog-skeleton'
 
 const CATALOG_RESOURCE = {

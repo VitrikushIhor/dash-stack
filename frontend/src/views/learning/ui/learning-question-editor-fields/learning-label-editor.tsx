@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { Button } from '@/shared/ui/core/button'
-import type { LearningDocument } from '../../model/learning-content'
+import { type LearningDocument } from '@/entities/learning'
 import {
   INLINE_MARK_LABEL,
   INLINE_MARK_ORDER,

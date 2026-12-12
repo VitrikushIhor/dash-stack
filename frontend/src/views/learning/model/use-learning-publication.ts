@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { type LearningTestVisibility } from '@/shared/api/learning-graphql'
+import { isDefinitiveLearningFailure } from '@/entities/learning'
 import {
   type LearningVisibilityOperation,
   useChangeLearningVisibilityMutation,
@@ -10,7 +11,6 @@ import {
   type LearningPublicationOperation,
   usePublishLearningTestMutation,
 } from '../api/mutations/use-publish-learning-test-mutation'
-import { isDefinitiveLearningFailure } from './learning-errors'
 
 export type LearningVisibility = LearningTestVisibility
 

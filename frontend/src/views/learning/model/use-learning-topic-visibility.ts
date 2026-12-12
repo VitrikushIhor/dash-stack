@@ -2,16 +2,16 @@
 
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import {
+  type LearningTestVisibility,
+  isDefinitiveLearningFailure,
+  learningErrorMessage,
+} from '@/entities/learning'
 import { LearningApiError } from '../api/learning-api'
 import {
   type LearningTopicVisibilityOperation,
   useChangeLearningTopicVisibilityMutation,
 } from '../api/mutations/use-change-learning-topic-visibility-mutation'
-import {
-  isDefinitiveLearningFailure,
-  learningErrorMessage,
-} from './learning-errors'
-import type { LearningTestVisibility } from './learning-test-visibility'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import { useLearningPageLifetime } from './use-learning-page-lifetime'
 

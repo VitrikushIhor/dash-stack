@@ -3,10 +3,12 @@ import {
   LearningOwnedTopicLibraryDocument,
   executeLearningOperation,
 } from '@/shared/api/learning-graphql'
-import { CATALOG_PAGING } from '../model/learning-catalog-search-params'
-import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
-import type { LearningOwnedLibraryFilters } from '../model/learning-owned-library-search-params'
-import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
+import {
+  CATALOG_PAGING,
+  LEARNING_ENGLISH_LEVELS,
+  LEARNING_TEST_VISIBILITY,
+  type LearningOwnedLibraryFilters,
+} from '@/entities/learning'
 import { learningCatalogPageSchema } from './learning-catalog-schema'
 
 const learningOwnedTopicLibraryPageSchema = learningCatalogPageSchema(

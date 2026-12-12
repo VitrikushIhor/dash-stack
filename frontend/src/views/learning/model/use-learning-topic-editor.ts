@@ -3,6 +3,22 @@
 import { useCallback, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import {
+  TOPIC_EXERCISE_REMOVAL,
+  TOPIC_EXERCISE_REMOVAL_RESULT,
+  type TopicExerciseRemovalChoice,
+  type TopicExerciseRemovalResult,
+  canRemoveTopicExercise,
+  canRestoreTopicExercise,
+  isDefinitiveLearningFailure,
+  isLearningAccessDenied,
+  isLearningOperationTerminal,
+  isLearningTestCopySourceConflict,
+  isPublishedTopicExercise,
+  learningErrorMessage,
+  learningTopicDraftContentSchema,
+  topicExerciseRemovalCopy,
+} from '@/entities/learning'
 import { LearningApiError } from '../api/learning-api'
 import { learningQueryKeys } from '../api/learning-query-keys'
 import { useCopyLearningTestToTopicMutation } from '../api/mutations/use-copy-learning-test-to-topic-mutation'
@@ -14,24 +30,6 @@ import { useRemoveLearningTopicExerciseMutation } from '../api/mutations/use-rem
 import { useRestoreLearningTopicExerciseMutation } from '../api/mutations/use-restore-learning-topic-exercise-mutation'
 import { useSaveLearningTopicDraftMutation } from '../api/mutations/use-save-learning-topic-draft-mutation'
 import type { topicAuthoringApi } from '../api/topic-authoring-api'
-import {
-  isDefinitiveLearningFailure,
-  isLearningAccessDenied,
-  isLearningOperationTerminal,
-  isLearningTestCopySourceConflict,
-  learningErrorMessage,
-} from './learning-errors'
-import { learningTopicDraftContentSchema } from './learning-topic-content.schema'
-import {
-  TOPIC_EXERCISE_REMOVAL,
-  TOPIC_EXERCISE_REMOVAL_RESULT,
-  type TopicExerciseRemovalChoice,
-  type TopicExerciseRemovalResult,
-  canRemoveTopicExercise,
-  canRestoreTopicExercise,
-  isPublishedTopicExercise,
-  topicExerciseRemovalCopy,
-} from './learning-topic-exercise'
 import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import { useLearningNavigationWarning } from './use-learning-navigation-warning'
 import { useLearningPageLifetime } from './use-learning-page-lifetime'

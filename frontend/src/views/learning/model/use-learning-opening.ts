@@ -1,12 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { learningApi } from '../api/learning-api'
 import {
   isLearningOpeningTicketExpired,
   learningErrorMessage,
-} from './learning-errors'
-import { observeLearningOpening } from './observe-learning-opening'
+  observeLearningOpening,
+} from '@/entities/learning'
+import { learningApi } from '../api/learning-api'
 
 export type OpenedLearningTest = Awaited<
   ReturnType<typeof learningApi.openTest>

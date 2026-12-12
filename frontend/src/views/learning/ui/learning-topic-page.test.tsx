@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { LearningTopicPlayerContent } from '../model/learning-topic-player.schema'
+import { type LearningTopicPlayerContent } from '@/entities/learning'
 import { LearningTopicPage } from './learning-topic-page'
 
 const currentUser = vi.hoisted(() => ({

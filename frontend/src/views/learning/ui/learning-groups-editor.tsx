@@ -11,9 +11,9 @@ import {
   documentFromText,
   duplicateGroup,
   duplicateQuestion,
+  moveLearningItem,
   textFromDocument,
-} from '../model/learning-content'
-import { moveLearningItem } from '../model/move-learning-item'
+} from '@/entities/learning'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { LearningQuestionEditor } from './learning-question-editor'
 

@@ -2,13 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AuthState } from '@/entities/user'
-import type { LearningAnswer } from '../api/learning-types'
 import {
   type LearningPlayerContent,
   type LearningResult,
   documentFromText,
-} from '../model/learning-content'
+} from '@/entities/learning'
+import type { AuthState } from '@/entities/user'
+import type { LearningAnswer } from '../api/learning-types'
 import { LearningPlayer } from './learning-player'
 
 const mocks = vi.hoisted(() => ({

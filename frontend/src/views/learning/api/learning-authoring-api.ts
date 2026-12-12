@@ -10,7 +10,7 @@ import {
   SaveLearningTestDraftDocument,
   executeLearningOperation,
 } from '@/shared/api/learning-graphql'
-import { learningDraftSchema } from '../model/learning-content.schema'
+import { learningDraftSchema } from '@/entities/learning'
 
 const idRevisionSchema = z.object({
   testId: z.string(),

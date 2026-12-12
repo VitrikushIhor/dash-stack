@@ -1,11 +1,11 @@
 'use client'
 
 import { ErrorFallback } from '@/shared/ui/error-state'
-import { AUTH_STATE_STATUS } from '@/entities/user'
 import {
   isLearningAccessDenied,
   learningErrorMessage,
-} from '../model/learning-errors'
+} from '@/entities/learning'
+import { AUTH_STATE_STATUS } from '@/entities/user'
 import { useLearningTopicEditorPage } from '../model/use-learning-topic-editor-page'
 import { LearningSignInState } from './learning-sign-in-state'
 import { LearningTopicEditorForm } from './learning-topic-editor-form'

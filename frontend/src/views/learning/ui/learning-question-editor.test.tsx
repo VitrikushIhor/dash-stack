@@ -8,8 +8,8 @@ import {
   createEmptyTextQuestion,
   documentFromText,
   textFromDocument,
-} from '../model/learning-content'
-import { createTextGapQuestion } from '../model/learning-gaps.test-fixtures'
+} from '@/entities/learning'
+import { createTextGapQuestion } from '@/entities/learning/testing'
 import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { LearningQuestionEditor } from './learning-question-editor'
 

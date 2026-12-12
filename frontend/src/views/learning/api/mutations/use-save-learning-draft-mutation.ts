@@ -1,7 +1,7 @@
 'use client'
 
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query'
-import type { LearningDraft } from '../../model/learning-content'
+import { type LearningDraft } from '@/entities/learning'
 import { learningApi } from '../learning-api'
 
 export type SaveLearningDraftInput = {

@@ -3,8 +3,8 @@
 import Link from 'next/link'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
+import { CATALOG_PAGING } from '@/entities/learning'
 import { useLearningTopicCatalog } from '../api/queries/use-learning-topic-catalog'
-import { CATALOG_PAGING } from '../model/learning-catalog-search-params'
 import { useLearningCatalogSearchParams } from '../model/use-learning-catalog-search-params'
 import { LearningCatalog, toLearningCatalogQuery } from './learning-catalog'
 

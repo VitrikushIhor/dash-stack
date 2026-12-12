@@ -1,14 +1,12 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  INLINE_MARK,
   type LearningQuestion,
+  QUESTION_KIND,
   createEmptyDraft,
   documentFromText,
-} from '../../model/learning-content'
-import {
-  INLINE_MARK,
-  QUESTION_KIND,
-} from '../../model/learning-question-constants'
+} from '@/entities/learning'
 import { applyBoldToLeadingText } from './label-editor-test-utils'
 import { SingleChoiceQuestionFields } from './single-choice-question-fields'
 

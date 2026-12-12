@@ -5,8 +5,10 @@ import { toast } from 'sonner'
 import { Button } from '@/shared/ui/core/button'
 import { Input } from '@/shared/ui/core/input'
 import { Textarea } from '@/shared/ui/core/textarea'
-import type { LearningMaterialInlineNode } from '../model/learning-topic-content.schema'
-import { parseLearningMaterialClipboard } from '../model/parse-learning-material-clipboard'
+import {
+  type LearningMaterialInlineNode,
+  parseLearningMaterialClipboard,
+} from '@/entities/learning'
 
 type InlineMark = { type: 'bold' | 'italic' | 'underline' }
 type TextNode = Extract<LearningMaterialInlineNode, { type: 'text' }>

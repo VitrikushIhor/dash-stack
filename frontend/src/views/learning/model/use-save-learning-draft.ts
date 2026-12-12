@@ -1,8 +1,8 @@
 'use client'
 
 import { useRef } from 'react'
+import { type LearningDraft } from '@/entities/learning'
 import { useSaveLearningDraftMutation } from '../api/mutations/use-save-learning-draft-mutation'
-import type { LearningDraft } from './learning-content'
 
 export function useSaveLearningDraft({
   testId,

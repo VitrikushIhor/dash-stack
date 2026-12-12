@@ -2,9 +2,12 @@
 
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import {
+  buildLearningTestResultHref,
+  isLearningAccessDenied,
+  learningErrorMessage,
+} from '@/entities/learning'
 import { useLatestLearningResultMutation } from '../api/mutations/use-latest-learning-result-mutation'
-import { isLearningAccessDenied, learningErrorMessage } from './learning-errors'
-import { buildLearningTestResultHref } from './learning-result-route'
 
 export function useLatestLearningResult(
   testId: string,

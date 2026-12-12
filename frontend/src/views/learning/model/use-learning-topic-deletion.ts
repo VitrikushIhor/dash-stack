@@ -4,17 +4,15 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { ROUTES } from '@/shared/config'
-import { learningQueryKeys } from '../api/learning-query-keys'
-import { useDeleteLearningTopicMutation } from '../api/mutations/use-delete-learning-topic-mutation'
-import {
-  isDefinitiveLearningFailure,
-  learningErrorMessage,
-} from './learning-errors'
 import {
   TOPIC_DELETION_CHOICE,
   type TopicDeletionChoice,
+  isDefinitiveLearningFailure,
   isTopicDeletionChoice,
-} from './learning-topic-deletion'
+  learningErrorMessage,
+} from '@/entities/learning'
+import { learningQueryKeys } from '../api/learning-query-keys'
+import { useDeleteLearningTopicMutation } from '../api/mutations/use-delete-learning-topic-mutation'
 
 type TopicDeletionOperation = {
   readonly choice: TopicDeletionChoice

@@ -6,7 +6,7 @@ import {
   type LearningMaterialBlock,
   type LearningMaterialDocument,
   MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS,
-} from '../model/learning-topic-content.schema'
+} from '@/entities/learning'
 import { LearningMaterialBlockEditor } from './learning-material-block-editor'
 import { LearningMaterialImageUpload } from './learning-material-image-upload'
 
