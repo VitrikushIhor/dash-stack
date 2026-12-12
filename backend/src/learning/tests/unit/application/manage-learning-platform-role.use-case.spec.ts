@@ -79,6 +79,10 @@ describe('ManageLearningPlatformRoleUseCase', () => {
     await expect(
       useCase.list({ actorUserId: 'admin-1', first: 20, afterUserId: 'user-1' }),
     ).resolves.toEqual(page);
-    expect(repository.listAssignments).toHaveBeenCalledWith('admin-1', 20, 'user-1');
+    expect(repository.listAssignments).toHaveBeenCalledWith({
+      actorUserId: 'admin-1',
+      first: 20,
+      afterUserId: 'user-1',
+    });
   });
 });
