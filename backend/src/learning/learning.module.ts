@@ -91,6 +91,7 @@ import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete
 import { PrismaLearningOwnedTopicLibraryReader } from './infrastructure/persistence/prisma-learning-owned-topic-library.reader';
 import { SearchLearningOwnedTopicLibraryUseCase } from './application/use-cases/search-learning-owned-topic-library.use-case';
 import { LearningExpiredModerationEvidenceCleanupService } from './infrastructure/maintenance/learning-expired-moderation-evidence-cleanup.service';
+import { LearningExpiredVersionMediaUseCleanupService } from './infrastructure/maintenance/learning-expired-version-media-use-cleanup.service';
 
 @Module({
   imports: [AuthModule],
@@ -140,6 +141,7 @@ import { LearningExpiredModerationEvidenceCleanupService } from './infrastructur
     LearningExpiredAttemptCleanupService,
     LearningExpiredOpeningCleanupService,
     LearningExpiredModerationEvidenceCleanupService,
+    LearningExpiredVersionMediaUseCleanupService,
     {
       provide: PrismaLearningTestSubmissionRepository,
       useFactory: (prisma: PrismaService, tickets: LearningOperationTicketService) =>

@@ -18,6 +18,7 @@ import { IssueLearningTopicOpeningTicketUseCase } from '../../../application/use
 import { ManageLearningPlatformRoleUseCase } from '../../../application/use-cases/manage-learning-platform-role.use-case';
 import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrastructure/persistence/prisma-learning-platform-role-management.repository';
 import { LearningExpiredModerationEvidenceCleanupService } from '../../../infrastructure/maintenance/learning-expired-moderation-evidence-cleanup.service';
+import { LearningExpiredVersionMediaUseCleanupService } from '../../../infrastructure/maintenance/learning-expired-version-media-use-cleanup.service';
 
 @Global()
 @Module({
@@ -70,6 +71,9 @@ describe('LearningModule', () => {
       );
       expect(module.get(LearningExpiredModerationEvidenceCleanupService)).toBeInstanceOf(
         LearningExpiredModerationEvidenceCleanupService,
+      );
+      expect(module.get(LearningExpiredVersionMediaUseCleanupService)).toBeInstanceOf(
+        LearningExpiredVersionMediaUseCleanupService,
       );
       expect(module.get(PrismaLearningPlatformRoleManagementRepository)).toBeInstanceOf(
         PrismaLearningPlatformRoleManagementRepository,
