@@ -79,6 +79,8 @@ import { BlockLearningTestLineageUseCase } from './application/use-cases/block-l
 import { PrismaLearningTestLineageBlocker } from './infrastructure/persistence/prisma-learning-test-lineage-blocker.repository';
 import { ResolveLearningModerationCaseUseCase } from './application/use-cases/resolve-learning-moderation-case.use-case';
 import { PrismaLearningModerationCaseResolverRepository } from './infrastructure/persistence/prisma-learning-moderation-case-resolver.repository';
+import { PrismaLearningBlockedTestDeletionRepository } from './infrastructure/persistence/prisma-learning-blocked-test-deletion.repository';
+import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete-blocked-learning-test.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -102,6 +104,7 @@ import { PrismaLearningModerationCaseResolverRepository } from './infrastructure
     PrismaLearningTopicCatalogReader,
     PrismaLearningTestCatalogReader,
     PrismaLearningOwnedTestLibraryReader,
+    PrismaLearningBlockedTestDeletionRepository,
     PrismaLearningTestCopySourceReader,
     PrismaLearningMediaRepository,
     PrismaLearningMediaCleanupRepository,
@@ -163,6 +166,12 @@ import { PrismaLearningModerationCaseResolverRepository } from './infrastructure
       useFactory: (resolver: PrismaLearningModerationCaseResolverRepository) =>
         new ResolveLearningModerationCaseUseCase(resolver),
       inject: [PrismaLearningModerationCaseResolverRepository],
+    },
+    {
+      provide: DeleteBlockedLearningTestUseCase,
+      useFactory: (repository: PrismaLearningBlockedTestDeletionRepository) =>
+        new DeleteBlockedLearningTestUseCase(repository),
+      inject: [PrismaLearningBlockedTestDeletionRepository],
     },
     {
       provide: PrismaLearningTestLineageBlocker,
@@ -431,6 +440,7 @@ import { PrismaLearningModerationCaseResolverRepository } from './infrastructure
     IssueLearningTestSubmissionTicketUseCase,
     SubmitLearningTestUseCase,
     GetLearningTestResultUseCase,
+    DeleteBlockedLearningTestUseCase,
     CreateLearningTopicUseCase,
     GetLearningTopicDraftUseCase,
     SaveLearningTopicDraftUseCase,

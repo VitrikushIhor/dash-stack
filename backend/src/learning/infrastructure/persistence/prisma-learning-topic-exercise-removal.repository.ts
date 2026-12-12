@@ -23,6 +23,10 @@ import {
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import { LEARNING_TOPIC_LIMITS } from '../../domain/topics/learning-topic-limits';
+import {
+  removeTopicDraftMembership,
+  topicDraftMembership,
+} from './learning-topic-draft-membership';
 import { isActiveTopicOwnedBy } from './learning-topic-ownership';
 import {
   recordUserOperation,
@@ -84,10 +88,6 @@ function isRemovableTopicTest(
   if (test === null || test.deletedAt !== null) return false;
   const ownedInTopic = test.ownerUserId === input.actorUserId && test.topicId === input.topicId;
   return ownedInTopic && test.lineage.rootId === lockedRootId;
-}
-
-function draftMembership(input: TopicExerciseTarget) {
-  return { topicId_testId: { topicId: input.topicId, testId: input.testId } };
 }
 
 function removalResult(
@@ -251,7 +251,7 @@ export class PrismaLearningTopicExerciseRemovalRepository implements LearningTop
       throw new ConflictException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_REVISION_CONFLICT);
     }
 
-    const membership = draftMembership(input);
+    const membership = topicDraftMembership(input.topicId, input.testId);
     const existing = await tx.learningTopicDraftExercise.findUnique({
       where: membership,
       select: { position: true },
@@ -264,7 +264,7 @@ export class PrismaLearningTopicExerciseRemovalRepository implements LearningTop
       throw new ConflictException(LEARNING_ERRORS.TOPIC_EXERCISE_PUBLICATION_STATE_CHANGED);
     }
 
-    await this.removeDraftMembership(tx, input.topicId, membership);
+    await removeTopicDraftMembership(tx, input.topicId, input.testId);
     const result = removalResult(appearedInPublication, input.choice);
     if (result !== LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT) {
       await tx.learningTest.update({
@@ -354,32 +354,5 @@ export class PrismaLearningTopicExerciseRemovalRepository implements LearningTop
       select: { testId: true },
     });
     return published !== null;
-  }
-
-  // Positions are unique per topic, so the remaining exercises are first moved past
-  // every possible position and then renumbered from zero.
-  private async removeDraftMembership(
-    tx: TransactionClient,
-    topicId: string,
-    membership: Prisma.LearningTopicDraftExerciseWhereUniqueInput,
-  ): Promise<void> {
-    await tx.learningTopicDraftExercise.delete({ where: membership });
-    const remaining = await tx.learningTopicDraftExercise.findMany({
-      where: { topicId },
-      orderBy: [{ position: 'asc' }, { testId: 'asc' }],
-      select: { testId: true },
-    });
-    await tx.learningTopicDraftExercise.updateMany({
-      where: { topicId },
-      data: { position: { increment: LEARNING_TOPIC_LIMITS.MAX_EXERCISES } },
-    });
-    await Promise.all(
-      remaining.map((exercise, position) =>
-        tx.learningTopicDraftExercise.update({
-          where: { topicId_testId: { topicId, testId: exercise.testId } },
-          data: { position },
-        }),
-      ),
-    );
   }
 }

@@ -101,6 +101,7 @@ export const LEARNING_ERRORS = {
   LEARNING_TEST_BINDING_CHANGED: 'Test topic or lineage changed; reload before saving',
   LEARNING_TEST_DRAFT_REVISION_CONFLICT: 'Draft revision changed; reload before saving',
   TEST_IS_RESTRICTED: 'Learning test is restricted',
+  TEST_IS_NOT_RESTRICTED: 'Learning test is not restricted',
   TOPIC_IS_RESTRICTED: 'Learning topic is restricted',
   TEST_ID_IS_REQUIRED: 'Test ID is required',
   INVALID_TEST_ID: 'Test ID is invalid',
