@@ -6,7 +6,7 @@ import {
   MatchSessionNotFoundException,
 } from '../exceptions/match-domain.exceptions';
 
-const MATCH_MIN_CARDS = 6;
+export const MATCH_MIN_CARDS = 6;
 export const MATCH_MAX_CARDS = 12;
 const MATCH_SESSION_TTL_MS = 30 * 60 * 1000;
 export const MATCH_PENALTY_MS = 2000;
