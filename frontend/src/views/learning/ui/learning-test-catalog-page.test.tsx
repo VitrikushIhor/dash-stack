@@ -40,8 +40,8 @@ const state = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../model/use-learning-test-catalog-search-params', () => ({
-  useLearningTestCatalogSearchParams: () => [state.params, state.setParams],
+vi.mock('../model/use-learning-catalog-search-params', () => ({
+  useLearningCatalogSearchParams: () => [state.params, state.setParams],
 }))
 vi.mock('../api/queries/use-learning-test-catalog', () => ({
   useLearningTestCatalog: vi.fn(() => state.query),

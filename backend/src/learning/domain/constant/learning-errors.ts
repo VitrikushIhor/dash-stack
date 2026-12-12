@@ -1,6 +1,8 @@
 export const LEARNING_ERRORS = {
   LEARNING_TEST_ACCESS_REVISION_CONFLICT:
     'Access revision changed; reload before changing visibility',
+  LEARNING_TOPIC_ACCESS_REVISION_CONFLICT:
+    'Topic access revision changed; reload before changing visibility',
   NOT_FOUND: 'Learning not found',
   INVALID_ANSWER: 'Learning answer is invalid',
   INCONSISTENT_QUESTION: 'Learning question is inconsistent',
@@ -86,12 +88,16 @@ export const LEARNING_ERRORS = {
   INVALID_LEARNING_OPERATION_ID: 'Learning operation ID must be a UUID',
   TOPIC_EXERCISES_LIMIT_EXCEEDED: 'A topic can contain at most 50 exercises',
   INVALID_TOPIC_EXERCISE_REMOVAL_CHOICE: 'Topic exercise removal choice is invalid',
+  INVALID_TOPIC_EXERCISE_ORDER:
+    'Topic exercise order must contain each current draft exercise exactly once',
   TOPIC_EXERCISE_PUBLICATION_STATE_CHANGED:
     'Exercise publication state changed; reload before choosing how to remove it',
   LEARNING_TEST_SOURCE_REVISION_CONFLICT: 'Selected test version changed; reload before copying',
   LEARNING_TOPIC_DRAFT_REVISION_CONFLICT: 'Topic draft revision changed; reload before saving',
-  LEARNING_TOPIC_ACCESS_REVISION_CONFLICT:
-    'Topic access revision changed; reload before changing visibility',
+  LEARNING_TOPIC_SOURCE_VERSION_CONFLICT:
+    'Selected topic publication changed; reload before copying',
+  LEARNING_TOPIC_SOURCE_VERSION_MUST_BE_POSITIVE:
+    'Learning topic source version must be a positive integer',
   LEARNING_TEST_BINDING_CHANGED: 'Test topic or lineage changed; reload before saving',
   LEARNING_TEST_DRAFT_REVISION_CONFLICT: 'Draft revision changed; reload before saving',
   TEST_IS_RESTRICTED: 'Learning test is restricted',
@@ -136,6 +142,7 @@ export const LEARNING_ERRORS = {
   UNSUPPORTED_PRESENTATION_VERSION: 'Learning presentation version is not supported',
   INVALID_STORED_LEARNING_RECEIPT: 'Invalid stored learning operation receipt',
   INVALID_TOPIC_DRAFT: 'Invalid learning topic draft',
+  LEARNING_TOPIC_DRAFT_NOT_CREATED: 'Created learning topic is missing its initial draft',
   TOPIC_ID_IS_REQUIRED: 'Learning topic ID is required',
   INVALID_TOPIC_ID: 'Learning topic ID is invalid',
   INVALID_TOPIC_LEVEL: 'Invalid learning topic English level',
@@ -145,8 +152,12 @@ export const LEARNING_ERRORS = {
   TOPIC_MATERIAL_IMAGE_LIMIT_EXCEEDED: 'Learning topic materials exceed the image insertion limit',
   INVALID_LEARNING_MEDIA: 'Learning image is invalid or unavailable',
   LEARNING_MEDIA_NOT_FOUND: 'Learning image not found',
+  STORED_LEARNING_MEDIA_SIZE_MISMATCH: 'Stored Learning image size does not match its asset record',
+  STORED_LEARNING_MEDIA_METADATA_MISMATCH:
+    'Private storage returned inconsistent Learning image metadata',
   MEDIA_UPLOAD_STATE_CHANGED: 'Learning image upload state changed before completion',
   MEDIA_CLEANUP_CLAIM_LOST: 'Learning media cleanup claim is no longer valid',
+  INVALID_MEDIA_CLEANUP_BATCH: 'Invalid Learning media cleanup batch',
   LEARNING_TEST_NOT_FOUND: 'Learning test not found',
   LEARNING_TEST_AUTHOR_MISMATCH: 'Learning test author mismatch',
   TEST_COPY_SOURCE_SEARCH_LIMIT_EXCEEDED: 'Search text cannot exceed 200 characters',

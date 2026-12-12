@@ -40,8 +40,8 @@ const topicCatalogState = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../model/use-learning-topic-catalog-search-params', () => ({
-  useLearningTopicCatalogSearchParams: () => [
+vi.mock('../model/use-learning-catalog-search-params', () => ({
+  useLearningCatalogSearchParams: () => [
     topicCatalogState.params,
     topicCatalogState.setParams,
   ],

@@ -35,6 +35,7 @@ export function LearningEditorForm({
   })
   const {
     groups,
+    topicId,
     setGroups,
     dirty,
     error,
@@ -79,8 +80,15 @@ export function LearningEditorForm({
         </div>
         <div className='flex items-center gap-3'>
           <Button asChild variant='outline'>
-            <Link prefetch={false} href={`/learning/tests/${testId}`}>
-              View test
+            <Link
+              prefetch={false}
+              href={
+                topicId
+                  ? `/learning/topics/${encodeURIComponent(topicId)}/edit`
+                  : `/learning/tests/${encodeURIComponent(testId)}`
+              }
+            >
+              {topicId ? 'Back to topic' : 'View test'}
             </Link>
           </Button>
           <span role='status' className='text-muted-foreground text-sm'>
@@ -105,6 +113,12 @@ export function LearningEditorForm({
           </Button>
         </div>
       </header>
+      {topicId !== null && (
+        <p className='text-muted-foreground rounded-md border p-3 text-sm'>
+          This exercise belongs to a topic. Save changes here; publish the
+          exercise and manage its visibility from the topic editor.
+        </p>
+      )}
       {error && (
         <p
           role='alert'
@@ -156,69 +170,71 @@ export function LearningEditorForm({
           </ul>
         </section>
       )}
-      <section className='flex flex-wrap items-end justify-between gap-4 rounded-xl border p-5'>
-        <div>
-          <h2 className='text-lg font-semibold'>Publish and access</h2>
-          <p className='text-muted-foreground mt-1 text-sm'>
-            Publishing uses the last saved version. Visibility changes apply
-            immediately to published content.
-          </p>
-        </div>
-        <div className='flex flex-wrap items-center gap-3'>
-          <Select
-            disabled={hasPendingVisibility || isReloadingLatest}
-            value={visibility}
-            onValueChange={(value) => {
-              if (
-                value === 'PRIVATE' ||
-                value === 'UNLISTED' ||
-                value === 'PUBLIC'
-              )
-                setVisibility(value)
-            }}
-          >
-            <SelectTrigger aria-label='Set visibility'>
-              <SelectValue placeholder='Set visibility' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='PRIVATE'>Private</SelectItem>
-              <SelectItem value='UNLISTED'>Unlisted</SelectItem>
-              <SelectItem value='PUBLIC'>Public</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button
-            type='button'
-            variant='outline'
-            disabled={!canChangeVisibility}
-            onClick={() => void changeVisibility()}
-            aria-busy={isChangingVisibility}
-          >
-            {isChangingVisibility && (
-              <Loader2 className='size-4 animate-spin' aria-hidden='true' />
-            )}
-            {isChangingVisibility
-              ? 'Changing…'
-              : hasPendingVisibility
-                ? 'Retry visibility change'
-                : 'Change visibility'}
-          </Button>
-          <Button
-            type='button'
-            disabled={!canPublish}
-            onClick={publish}
-            aria-busy={isPublishing}
-          >
-            {isPublishing && (
-              <Loader2 className='size-4 animate-spin' aria-hidden='true' />
-            )}
-            {isPublishing
-              ? 'Publishing…'
-              : hasPendingPublication
-                ? 'Retry publish'
-                : 'Publish saved version'}
-          </Button>
-        </div>
-      </section>
+      {topicId === null && (
+        <section className='flex flex-wrap items-end justify-between gap-4 rounded-xl border p-5'>
+          <div>
+            <h2 className='text-lg font-semibold'>Publish and access</h2>
+            <p className='text-muted-foreground mt-1 text-sm'>
+              Publishing uses the last saved version. Visibility changes apply
+              immediately to published content.
+            </p>
+          </div>
+          <div className='flex flex-wrap items-center gap-3'>
+            <Select
+              disabled={hasPendingVisibility || isReloadingLatest}
+              value={visibility}
+              onValueChange={(value) => {
+                if (
+                  value === 'PRIVATE' ||
+                  value === 'UNLISTED' ||
+                  value === 'PUBLIC'
+                )
+                  setVisibility(value)
+              }}
+            >
+              <SelectTrigger aria-label='Set visibility'>
+                <SelectValue placeholder='Set visibility' />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='PRIVATE'>Private</SelectItem>
+                <SelectItem value='UNLISTED'>Unlisted</SelectItem>
+                <SelectItem value='PUBLIC'>Public</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={!canChangeVisibility}
+              onClick={() => void changeVisibility()}
+              aria-busy={isChangingVisibility}
+            >
+              {isChangingVisibility && (
+                <Loader2 className='size-4 animate-spin' aria-hidden='true' />
+              )}
+              {isChangingVisibility
+                ? 'Changing…'
+                : hasPendingVisibility
+                  ? 'Retry visibility change'
+                  : 'Change visibility'}
+            </Button>
+            <Button
+              type='button'
+              disabled={!canPublish}
+              onClick={publish}
+              aria-busy={isPublishing}
+            >
+              {isPublishing && (
+                <Loader2 className='size-4 animate-spin' aria-hidden='true' />
+              )}
+              {isPublishing
+                ? 'Publishing…'
+                : hasPendingPublication
+                  ? 'Retry publish'
+                  : 'Publish saved version'}
+            </Button>
+          </div>
+        </section>
+      )}
     </main>
   )
 }

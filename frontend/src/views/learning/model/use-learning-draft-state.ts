@@ -15,6 +15,7 @@ export function useLearningDraftState(initialDraft: LearningDraftView) {
   const [accessRevision, setAccessRevision] = useState(
     initialDraft.accessRevision
   )
+  const [topicId, setTopicId] = useState(initialDraft.topicId)
   const dirty = useMemo(
     () => JSON.stringify(content) !== JSON.stringify(saved.content),
     [content, saved.content]
@@ -42,10 +43,12 @@ export function useLearningDraftState(initialDraft: LearningDraftView) {
     setContent(latest.content)
     setSaved({ revision: latest.revision, content: latest.content })
     setAccessRevision(latest.accessRevision)
+    setTopicId(latest.topicId)
   }, [])
 
   return {
     content,
+    topicId,
     title: content.title,
     description: content.description,
     groups: content.groups,
