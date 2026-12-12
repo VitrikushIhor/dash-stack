@@ -71,6 +71,55 @@ describe('Proxy API Route (/api/proxy/[...path])', () => {
     expect(body).toEqual({ success: true })
   })
 
+  it('forwards topic media tickets only to the topic media route', async () => {
+    setupCookieMock()
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }))
+
+    const req = new NextRequest(
+      'http://localhost:3000/api/proxy/learning/topics/topic-1/media/asset-1',
+      { headers: { 'x-learning-topic-ticket': 'signed-topic-ticket' } }
+    )
+
+    await GET(req, {
+      params: Promise.resolve({
+        path: ['learning', 'topics', 'topic-1', 'media', 'asset-1'],
+      }),
+    })
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8000/api/learning/topics/topic-1/media/asset-1',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'X-Learning-Topic-Ticket': 'signed-topic-ticket',
+        }),
+      })
+    )
+  })
+
+  it('does not forward topic media tickets to other proxy routes', async () => {
+    setupCookieMock()
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+
+    const req = new NextRequest('http://localhost:3000/api/proxy/tasks', {
+      headers: { 'x-learning-topic-ticket': 'must-not-leak' },
+    })
+
+    await GET(req, { params: Promise.resolve({ path: ['tasks'] }) })
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8000/api/tasks',
+      expect.objectContaining({
+        headers: expect.not.objectContaining({
+          'X-Learning-Topic-Ticket': expect.any(String),
+        }),
+      })
+    )
+  })
+
   it('forwards POST request with binary buffer without corrupting data', async () => {
     setupCookieMock({ access_token: 'test-token' })
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(

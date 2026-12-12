@@ -27,6 +27,72 @@ const topicContent = {
 describe('Learning topic player API', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('should_read_topic_media_with_ticket_in_header_and_validate_image_type', async () => {
+    const imageBytes = new Uint8Array([1, 2, 3])
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      new Response(imageBytes, {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      })
+    )
+    vi.stubGlobal('fetch', fetch)
+
+    const media = await learningTopicPlayerApi.readTopicMedia(
+      'topic/1',
+      'asset 1',
+      'signed-topic-ticket'
+    )
+    expect(media.type).toBe('image/png')
+    expect(media.size).toBe(imageBytes.byteLength)
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/proxy/learning/topics/topic%2F1/media/asset%201',
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({
+          'x-learning-topic-ticket': 'signed-topic-ticket',
+          Accept: 'image/jpeg, image/png, image/webp',
+        }),
+        cache: 'no-store',
+        credentials: 'same-origin',
+      })
+    )
+  })
+
+  it.each([
+    ['text/html', 'unsupported media type'],
+    ['image/svg+xml', 'unsupported media type'],
+  ])('should_reject_topic_media_with_%s', async (contentType) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response('not an allowed image', {
+          status: 200,
+          headers: { 'Content-Type': contentType },
+        })
+      )
+    )
+
+    await expect(
+      learningTopicPlayerApi.readTopicMedia('topic-1', 'asset-1', 'ticket')
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  })
+
+  it('should_reject_topic_media_larger_than_five_megabytes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(new Uint8Array(5 * 1024 * 1024 + 1), {
+          status: 200,
+          headers: { 'Content-Type': 'image/png' },
+        })
+      )
+    )
+
+    await expect(
+      learningTopicPlayerApi.readTopicMedia('topic-1', 'asset-1', 'ticket')
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  })
+
   it('should_issue_a_topic_opening_ticket_for_the_requested_topic', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
       Response.json({

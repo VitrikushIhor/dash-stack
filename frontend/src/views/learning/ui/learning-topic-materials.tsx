@@ -3,6 +3,7 @@ import type {
   LearningMaterialInlineNode,
   LearningMaterialList,
 } from '../model/learning-topic-player.schema'
+import { LearningTopicFigure } from './learning-topic-figure'
 
 const headingTags: Readonly<Record<number, 'h2' | 'h3' | 'h4'>> = {
   1: 'h2',
@@ -47,7 +48,13 @@ function renderParagraph(
   )
 }
 
-function renderList(list: LearningMaterialList, key: string): React.ReactNode {
+type TopicMediaContext = { topicId: string; ticket: string | null }
+
+function renderList(
+  list: LearningMaterialList,
+  key: string,
+  media: TopicMediaContext
+): React.ReactNode {
   const Tag = list.type === 'bulletList' ? 'ul' : 'ol'
   return (
     <Tag
@@ -63,7 +70,7 @@ function renderList(list: LearningMaterialList, key: string): React.ReactNode {
           {item.content.map((child, childIndex) =>
             child.type === 'paragraph'
               ? renderParagraph(child, `${key}-${itemIndex}-${childIndex}`)
-              : renderList(child, `${key}-${itemIndex}-${childIndex}`)
+              : renderList(child, `${key}-${itemIndex}-${childIndex}`, media)
           )}
         </li>
       ))}
@@ -71,7 +78,11 @@ function renderList(list: LearningMaterialList, key: string): React.ReactNode {
   )
 }
 
-function renderMaterialBlock(block: LearningMaterialBlock, index: number) {
+function renderMaterialBlock(
+  block: LearningMaterialBlock,
+  index: number,
+  media: TopicMediaContext
+) {
   const key = `${block.type}-${index}`
   switch (block.type) {
     case 'paragraph':
@@ -88,7 +99,7 @@ function renderMaterialBlock(block: LearningMaterialBlock, index: number) {
     }
     case 'bulletList':
     case 'orderedList':
-      return renderList(block, key)
+      return renderList(block, key, media)
     case 'blockquote':
       return (
         <blockquote key={key} className='border-l-2 pl-4 italic'>
@@ -99,28 +110,25 @@ function renderMaterialBlock(block: LearningMaterialBlock, index: number) {
       )
     case 'figure':
       return (
-        <figure key={key} className='space-y-2'>
-          <div
-            role='img'
-            aria-label={block.caption || 'Topic image'}
-            className='bg-muted text-muted-foreground flex min-h-32 items-center justify-center rounded-md text-sm'
-          >
-            Image preview is unavailable.
-          </div>
-          {block.caption && (
-            <figcaption className='text-muted-foreground text-sm'>
-              {block.caption}
-            </figcaption>
-          )}
-        </figure>
+        <LearningTopicFigure
+          key={key}
+          topicId={media.topicId}
+          assetId={block.assetId}
+          ticket={media.ticket}
+          caption={block.caption}
+        />
       )
   }
 }
 
 export function LearningTopicMaterials({
   content,
+  topicId,
+  ticket,
 }: {
   content: readonly LearningMaterialBlock[]
+  topicId: string
+  ticket: string | null
 }) {
   if (content.length === 0)
     return (
@@ -131,7 +139,9 @@ export function LearningTopicMaterials({
 
   return (
     <article className='space-y-5'>
-      {content.map((block, index) => renderMaterialBlock(block, index))}
+      {content.map((block, index) =>
+        renderMaterialBlock(block, index, { topicId, ticket })
+      )}
     </article>
   )
 }
