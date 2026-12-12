@@ -25,6 +25,7 @@ import {
   LearningTopicOpeningTicketGraphqlDto,
   LearningTopicExerciseOpeningTicketGraphqlDto,
   OpenedLearningTopicGraphqlDto,
+  LearningTopicCatalogPageGraphqlDto,
   RestoredLearningTopicExerciseGraphqlDto,
 } from './learning-topic.graphql.dto';
 import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
@@ -60,6 +61,12 @@ import {
   LEARNING_TEST_COPY_SOURCE_LIMITS,
   LEARNING_TEST_COPY_SOURCE_SORT,
 } from '../../domain/tests/learning-test-copy-source-search';
+import {
+  LEARNING_TOPIC_CATALOG_LEVEL_FILTER,
+  LEARNING_TOPIC_CATALOG_LIMITS,
+  LEARNING_TOPIC_CATALOG_SORT,
+} from '../../domain/topics/learning-topic-catalog-search';
+import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/search-learning-topic-catalog.use-case';
 
 const PUBLICATION_TICKETS_PER_WINDOW = 10;
 const PUBLICATION_TICKET_WINDOW_MS = 60_000;
@@ -70,6 +77,8 @@ const TOPIC_OPENINGS_PER_WINDOW = 30;
 const TOPIC_OPENING_WINDOW_MS = 60_000;
 const TOPIC_EXERCISE_COPIES_PER_WINDOW = 20;
 const TOPIC_EXERCISE_COPY_WINDOW_MS = 60_000;
+const TOPIC_CATALOG_SEARCHES_PER_WINDOW = 30;
+const TOPIC_CATALOG_SEARCH_WINDOW_MS = 60_000;
 
 @Resolver()
 export class LearningTopicResolver {
@@ -88,8 +97,47 @@ export class LearningTopicResolver {
     private readonly openLearningTopicUseCase: OpenLearningTopicUseCase,
     private readonly issueLearningTopicExerciseOpeningTicketUseCase: IssueLearningTopicExerciseOpeningTicketUseCase,
     private readonly openLearningTestUseCase: OpenLearningTestUseCase,
+    private readonly searchLearningTopicCatalogUseCase: SearchLearningTopicCatalogUseCase,
     private readonly restoreLearningTopicExerciseUseCase: RestoreLearningTopicExerciseUseCase,
   ) {}
+
+  @Query(() => LearningTopicCatalogPageGraphqlDto)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: TOPIC_CATALOG_SEARCHES_PER_WINDOW,
+      ttl: TOPIC_CATALOG_SEARCH_WINDOW_MS,
+      getTracker: getLearningRequestTracker,
+    },
+  })
+  learningTopicCatalog(
+    @Args('search', { type: () => String, defaultValue: '' }) search: string,
+    @Args('englishLevel', {
+      type: () => LEARNING_TOPIC_CATALOG_LEVEL_FILTER,
+      nullable: true,
+    })
+    englishLevel: string | undefined,
+    @Args('sort', {
+      type: () => LEARNING_TOPIC_CATALOG_SORT,
+      defaultValue: LEARNING_TOPIC_CATALOG_SORT.NEWEST,
+    })
+    sort: string,
+    @Args('page', { type: () => Int, defaultValue: LEARNING_TOPIC_CATALOG_LIMITS.FIRST_PAGE })
+    page: number,
+    @Args('pageSize', {
+      type: () => Int,
+      defaultValue: LEARNING_TOPIC_CATALOG_LIMITS.DEFAULT_PAGE_SIZE,
+    })
+    pageSize: number,
+  ): ReturnType<SearchLearningTopicCatalogUseCase['execute']> {
+    return this.searchLearningTopicCatalogUseCase.execute({
+      search,
+      englishLevel,
+      sort,
+      page,
+      pageSize,
+    });
+  }
 
   @Query(() => LearningTestCopySourcesPageGraphqlDto)
   @UseGuards(GqlJwtAuthGuard, GqlThrottlerGuard)
