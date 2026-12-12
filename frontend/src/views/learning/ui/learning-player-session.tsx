@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
+import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { ErrorFallback } from '@/shared/ui/error-state'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
@@ -75,9 +76,7 @@ export function LearningPlayerSession({
         <LearningConfirmationDialog confirmation={confirmation} />
         {topicId && (
           <Button variant='link' asChild>
-            <Link href={`/learning/topics/${encodeURIComponent(topicId)}`}>
-              Back to topic
-            </Link>
+            <Link href={ROUTES.learningTopic(topicId)}>Back to topic</Link>
           </Button>
         )}
         <h1 className='text-3xl font-semibold'>{result.content.title}</h1>
@@ -96,9 +95,7 @@ export function LearningPlayerSession({
       <LearningConfirmationDialog confirmation={confirmation} />
       {topicId && (
         <Button variant='link' asChild>
-          <Link href={`/learning/topics/${encodeURIComponent(topicId)}`}>
-            Back to topic
-          </Link>
+          <Link href={ROUTES.learningTopic(topicId)}>Back to topic</Link>
         </Button>
       )}
       <header>

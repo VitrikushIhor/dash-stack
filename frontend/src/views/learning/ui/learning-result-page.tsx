@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { ErrorFallback } from '@/shared/ui/error-state'
 import { AUTH_STATE_STATUS } from '@/entities/user'
@@ -142,10 +143,7 @@ export function LearningResultPage({
 }) {
   const resultState = useLearningResult(attemptId)
   const testHref = buildLearningTestHref(testId, topicId)
-  const topicHref =
-    topicId === undefined
-      ? null
-      : `/learning/topics/${encodeURIComponent(topicId)}`
+  const topicHref = topicId === undefined ? null : ROUTES.learningTopic(topicId)
 
   if (resultState.authState.status === AUTH_STATE_STATUS.LOADING)
     return <LearningResultSkeleton />

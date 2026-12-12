@@ -1,13 +1,14 @@
+import { ROUTES } from '@/shared/config'
+
 export function buildLearningTestHref(
   testId: string | undefined,
   topicId?: string
 ): string | null {
   if (testId === undefined) return null
 
-  const encodedTestId = encodeURIComponent(testId)
-  if (topicId === undefined) return `/learning/tests/${encodedTestId}`
+  if (topicId === undefined) return ROUTES.learningTest(testId)
 
-  return `/learning/topics/${encodeURIComponent(topicId)}/exercises/${encodedTestId}`
+  return ROUTES.learningTopicExercise(topicId, testId)
 }
 
 export function buildLearningTestResultHref(
@@ -17,5 +18,5 @@ export function buildLearningTestResultHref(
 ): string {
   const query = new URLSearchParams({ testId })
   if (topicId !== undefined) query.set('topicId', topicId)
-  return `/learning/results/${encodeURIComponent(attemptId)}?${query.toString()}`
+  return `${ROUTES.learningResult(attemptId)}?${query.toString()}`
 }

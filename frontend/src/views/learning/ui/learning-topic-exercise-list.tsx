@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import {
   TOPIC_EXERCISE_REMOVAL,
@@ -173,7 +174,7 @@ function ExerciseActions(props: ExerciseActionsProps) {
       {exercise.status === TOPIC_EXERCISE_STATUS.AVAILABLE && (
         <Button asChild variant='outline' size='sm'>
           <Link
-            href={`/learning/tests/${encodeURIComponent(exercise.testId)}/edit`}
+            href={ROUTES.learningTestEdit(exercise.testId)}
             prefetch={false}
           >
             Edit exercise
