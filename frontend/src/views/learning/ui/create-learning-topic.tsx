@@ -8,6 +8,11 @@ import { useCreateLearningTopic } from '../model/use-create-learning-topic'
 import { LearningSignInState } from './learning-sign-in-state'
 import { LearningTopicCreateSkeleton } from './skeletons/learning-topic-create-skeleton'
 
+function createButtonLabel(isCreating: boolean, isNavigating: boolean): string {
+  if (isNavigating) return 'Opening topic…'
+  return isCreating ? 'Creating…' : 'Create topic'
+}
+
 export function CreateLearningTopic() {
   const { authState, isCreating, isNavigating, create, retrySession } =
     useCreateLearningTopic()
@@ -49,11 +54,7 @@ export function CreateLearningTopic() {
         {(isCreating || isNavigating) && (
           <Loader2 className='size-4 animate-spin' aria-hidden='true' />
         )}
-        {isNavigating
-          ? 'Opening topic…'
-          : isCreating
-            ? 'Creating…'
-            : 'Create topic'}
+        {createButtonLabel(isCreating, isNavigating)}
       </Button>
     </main>
   )

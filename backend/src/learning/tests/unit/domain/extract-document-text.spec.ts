@@ -1,5 +1,8 @@
 import { extractDocumentText } from '../../../domain/documents/extract-document-text';
-import type { LearningDocument } from '../../../domain/documents/learning-document.types';
+import type {
+  GapLearningDocument,
+  LearningDocument,
+} from '../../../domain/documents/learning-document.types';
 
 describe('extractDocumentText', () => {
   const cases: ReadonlyArray<{
@@ -45,5 +48,49 @@ describe('extractDocumentText', () => {
     const result = extractDocumentText(document);
 
     expect(result).toBe(expected);
+  });
+
+  it('should_extract_list_item_paragraphs_in_rendered_order_without_gap_metadata', () => {
+    const document: GapLearningDocument = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [
+                    { type: 'text', text: 'We ' },
+                    { type: 'gap', gapId: 'gap-1' },
+                    { type: 'text', text: 'call.' },
+                  ],
+                },
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Then.' }],
+                },
+              ],
+            },
+            {
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Also.' }],
+                },
+              ],
+            },
+          ],
+        },
+        { type: 'paragraph', content: [{ type: 'text', text: 'After' }] },
+      ],
+    };
+
+    expect(extractDocumentText(document)).toBe('Before\nWe call.\nThen.\nAlso.\nAfter');
   });
 });

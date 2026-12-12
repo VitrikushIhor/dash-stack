@@ -1,98 +1,91 @@
 import { z } from 'zod';
 import { BadRequestException } from '../../../common/exceptions/domain.exception';
+import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import {
   LEARNING_PLATFORM_ROLES,
-  type LearningPlatformRoleManagementRepositoryPort,
-  type LearningPlatformRoleAssignmentPage,
-  type ManageLearningPlatformRoleCommand,
-  type ManagedLearningPlatformRole,
-  type RevokeLearningPlatformRoleCommand,
-} from '../ports/learning-platform-role-management.repository.port';
+  LEARNING_PLATFORM_ROLE_CHANGE,
+} from '../../domain/platform/learning-platform-role';
+import type {
+  ListLearningPlatformRoleAssignmentsCommand,
+  ManageLearningPlatformRoleCommand,
+  RevokeLearningPlatformRoleCommand,
+} from '../commands/manage-learning-platform-role.command';
+import type {
+  LearningPlatformRoleAssignmentPage,
+  ManagedLearningPlatformRole,
+} from '../dto/learning-platform-role';
+import type { LearningPlatformRoleManagementRepositoryPort } from '../ports/learning-platform-role-management.repository.port';
 
-const confirmation = 'CONFIRM_PLATFORM_ROLE_CHANGE';
-const roleChangeFields = {
-  actorUserId: z.string().trim().min(1).max(128),
-  targetUserId: z.string().trim().min(1).max(128),
+const LINE_BREAK_OR_TAB_PATTERN = /[\r\n\t]/;
+
+const userIdSchema = z.string().trim().min(1).max(LEARNING_PLATFORM_ROLE_CHANGE.MAX_USER_ID_LENGTH);
+const revisionSchema = z.number().int().nonnegative();
+
+const roleOperationFields = {
+  actorUserId: userIdSchema,
+  targetUserId: userIdSchema,
   reason: z
     .string()
     .trim()
-    .min(8)
-    .max(500)
-    .refine((value) => !/[\r\n\t]/.test(value)),
-  confirmation: z.literal(confirmation),
+    .min(LEARNING_PLATFORM_ROLE_CHANGE.MIN_REASON_LENGTH)
+    .max(LEARNING_PLATFORM_ROLE_CHANGE.MAX_REASON_LENGTH)
+    .refine((value) => !LINE_BREAK_OR_TAB_PATTERN.test(value)),
+  confirmation: z.literal(LEARNING_PLATFORM_ROLE_CHANGE.CONFIRMATION),
   idempotencyKey: z.string().uuid(),
   requestId: z.string().uuid(),
 };
 const roleChangeSchema = z.object({
-  ...roleChangeFields,
+  ...roleOperationFields,
   role: z.enum(LEARNING_PLATFORM_ROLES),
-  expectedRevision: z.number().int().nonnegative().nullable(),
+  expectedRevision: revisionSchema.nullable(),
 });
 const revokeSchema = z.object({
-  ...roleChangeFields,
-  expectedRevision: z.number().int().nonnegative(),
+  ...roleOperationFields,
+  expectedRevision: revisionSchema,
 });
 const listSchema = z.object({
-  actorUserId: z.string().trim().min(1).max(128),
-  first: z.number().int().min(1).max(100),
-  afterUserId: z.string().trim().min(1).max(128).nullable(),
+  actorUserId: userIdSchema,
+  first: z.number().int().min(1).max(LEARNING_PLATFORM_ROLE_CHANGE.MAX_PAGE_SIZE),
+  afterUserId: userIdSchema.nullable(),
 });
 
-export interface ListLearningPlatformRoleAssignmentsInput {
-  readonly actorUserId: string;
-  readonly first: number;
-  readonly afterUserId: string | null;
-}
+type Confirmed<T> = T & { readonly confirmation: string };
 
-export type ManageLearningPlatformRoleInput = ManageLearningPlatformRoleCommand & {
-  readonly confirmation: string;
-};
-
-export type RevokeLearningPlatformRoleInput = RevokeLearningPlatformRoleCommand & {
-  readonly confirmation: string;
-};
+export type ManageLearningPlatformRoleInput = Confirmed<ManageLearningPlatformRoleCommand>;
+export type RevokeLearningPlatformRoleInput = Confirmed<RevokeLearningPlatformRoleCommand>;
 
 export class ManageLearningPlatformRoleUseCase {
   constructor(private readonly repository: LearningPlatformRoleManagementRepositoryPort) {}
 
   async list(
-    input: ListLearningPlatformRoleAssignmentsInput,
+    input: ListLearningPlatformRoleAssignmentsCommand,
   ): Promise<LearningPlatformRoleAssignmentPage> {
     const parsed = listSchema.safeParse(input);
-    if (!parsed.success) throw new BadRequestException('Invalid platform role assignment page');
-    return this.repository.listAssignments(
-      parsed.data.actorUserId,
-      parsed.data.first,
-      parsed.data.afterUserId ?? null,
-    );
+    if (!parsed.success) throw new BadRequestException(LEARNING_ERRORS.INVALID_PLATFORM_ROLE_PAGE);
+    return this.repository.listAssignments({
+      ...parsed.data,
+      afterUserId: parsed.data.afterUserId ?? null,
+    });
   }
 
   async change(input: ManageLearningPlatformRoleInput): Promise<ManagedLearningPlatformRole> {
     const parsed = roleChangeSchema.safeParse(input);
-    if (!parsed.success) throw new BadRequestException('Invalid platform role change request');
-    const command: ManageLearningPlatformRoleCommand = {
-      actorUserId: parsed.data.actorUserId,
-      targetUserId: parsed.data.targetUserId,
-      role: parsed.data.role,
-      expectedRevision: parsed.data.expectedRevision ?? null,
-      reason: parsed.data.reason,
-      idempotencyKey: parsed.data.idempotencyKey,
-      requestId: parsed.data.requestId,
-    };
-    return this.repository.changeRole(command);
+    if (!parsed.success) {
+      throw new BadRequestException(LEARNING_ERRORS.INVALID_PLATFORM_ROLE_CHANGE);
+    }
+    const { confirmation: _confirmation, ...command } = parsed.data;
+    return this.repository.changeRole({
+      ...command,
+      expectedRevision: command.expectedRevision ?? null,
+    });
   }
 
   async revoke(input: RevokeLearningPlatformRoleInput): Promise<ManagedLearningPlatformRole> {
     const parsed = revokeSchema.safeParse(input);
-    if (!parsed.success) throw new BadRequestException('Invalid platform role revocation request');
-    const command: RevokeLearningPlatformRoleCommand = {
-      actorUserId: parsed.data.actorUserId,
-      targetUserId: parsed.data.targetUserId,
-      expectedRevision: parsed.data.expectedRevision,
-      reason: parsed.data.reason,
-      idempotencyKey: parsed.data.idempotencyKey,
-      requestId: parsed.data.requestId,
-    };
+    if (!parsed.success) {
+      throw new BadRequestException(LEARNING_ERRORS.INVALID_PLATFORM_ROLE_REVOCATION);
+    }
+    const { confirmation: _confirmation, ...command } = parsed.data;
     return this.repository.revokeRole(command);
   }
 }
