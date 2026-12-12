@@ -177,10 +177,10 @@ describe('Learning expired opening cleanup PostgreSQL', () => {
       { maxWait: 5_000, timeout: 20_000 },
     );
 
-    expect(await prisma.learningOpening.findUnique({ where: { id: opening.openingId } })).not.toBe(
-      null,
-    );
-    expect(await prisma.learningAttempt.findUnique({ where: { id: attemptId } })).not.toBe(null);
+    expect(
+      await prisma.learningOpening.findUnique({ where: { id: opening.openingId } }),
+    ).not.toBeNull();
+    expect(await prisma.learningAttempt.findUnique({ where: { id: attemptId } })).not.toBeNull();
     await expect(cleanup.hasExpiredBacklog(new Date())).resolves.toBe(false);
   }, 25_000);
 });
