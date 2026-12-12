@@ -189,4 +189,9 @@ export const LEARNING_ERRORS = {
   INVALID_RECORDED_PLATFORM_ROLE_OPERATION:
     'Previously recorded platform role operation is invalid',
   UNKNOWN_STORED_PLATFORM_ROLE: 'Platform role assignment contains an unknown role',
+  INVALID_MODERATION_REVIEW_REASON: 'Moderation review reason must be 8 to 500 characters',
+  INVALID_MODERATION_REVIEW_REQUEST: 'Moderation review request is invalid',
+  MODERATION_ROLE_REQUIRED: 'Learning platform moderation role required',
+  PRIVATE_REVIEW_REQUIRES_ADMIN: 'Platform administrator role required for private content',
+  SELF_MODERATION_REVIEW: 'Staff cannot review retained content related to their own case',
 } as const;

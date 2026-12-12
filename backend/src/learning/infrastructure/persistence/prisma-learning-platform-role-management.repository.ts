@@ -19,6 +19,7 @@ import type { LearningPlatformRoleManagementRepositoryPort } from '../../applica
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import {
   LEARNING_PLATFORM_AUDIT,
+  learningPlatformUserActorKey,
   type LearningPlatformAuditAction,
 } from '../../domain/platform/learning-platform-audit';
 import {
@@ -27,7 +28,7 @@ import {
   isLearningPlatformRole,
   type LearningPlatformRole,
 } from '../../domain/platform/learning-platform-role';
-import { LEARNING_PLATFORM_ROLE_LOCK_KEY } from './learning-platform-role-lock';
+import { lockLearningPlatformRoles } from './learning-platform-role-lock';
 
 const { ACTION } = LEARNING_PLATFORM_AUDIT;
 const CHANGE_ACTIONS: readonly string[] = [
@@ -126,7 +127,7 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
   ): Promise<LearningPlatformRoleAssignmentPage> {
     const { actorUserId, first, afterUserId } = command;
     return this.prisma.$transaction(async (transaction) => {
-      await this.lockRoleManagement(transaction);
+      await lockLearningPlatformRoles(transaction);
       await this.assertAdministrator(transaction, actorUserId);
       const rows = await transaction.platformRoleAssignment.findMany({
         where: afterUserId === null ? {} : { userId: { gt: afterUserId } },
@@ -220,7 +221,7 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
     transaction: Prisma.TransactionClient,
     command: RoleOperationCommand,
   ): Promise<ManagedLearningPlatformRole | null> {
-    await this.lockRoleManagement(transaction);
+    await lockLearningPlatformRoles(transaction);
     await this.assertAdministrator(transaction, command.actorUserId);
     const previousEvent = await this.findIdempotentEvent(transaction, command.idempotencyKey);
     if (previousEvent) return replayedResult(previousEvent, command);
@@ -269,10 +270,6 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
       where: { userId },
       select: { role: true, revision: true },
     });
-  }
-
-  private async lockRoleManagement(transaction: Prisma.TransactionClient): Promise<void> {
-    await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${LEARNING_PLATFORM_ROLE_LOCK_KEY}, 0))`;
   }
 
   private findIdempotentEvent(
@@ -346,7 +343,7 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
     await transaction.platformAuditEvent.create({
       data: {
         actorUserId: command.actorUserId,
-        actorKey: `${LEARNING_PLATFORM_AUDIT.USER_ACTOR_PREFIX}${command.actorUserId}`,
+        actorKey: learningPlatformUserActorKey(command.actorUserId),
         action: input.action,
         targetKind: LEARNING_PLATFORM_AUDIT.TARGET_KIND.USER,
         targetId: command.targetUserId,

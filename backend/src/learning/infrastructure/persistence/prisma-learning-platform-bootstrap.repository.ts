@@ -14,7 +14,7 @@ import {
   LEARNING_PLATFORM_ROLE,
   LEARNING_PLATFORM_ROLE_CHANGE,
 } from '../../domain/platform/learning-platform-role';
-import { LEARNING_PLATFORM_ROLE_LOCK_KEY } from './learning-platform-role-lock';
+import { lockLearningPlatformRoles } from './learning-platform-role-lock';
 
 // The bootstrap must target an existing account while no administrator or prior role exists.
 async function ensureBootstrapTarget(
@@ -55,7 +55,7 @@ export class PrismaLearningPlatformBootstrapRepository implements LearningPlatfo
     const selectedAccountKey = createHash('sha256').update(userId).digest('hex');
 
     return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${LEARNING_PLATFORM_ROLE_LOCK_KEY}, 0))`;
+      await lockLearningPlatformRoles(transaction);
 
       const completedBootstrap = await transaction.platformBootstrap.findUnique({
         where: { key: LEARNING_PLATFORM_BOOTSTRAP.KEY },

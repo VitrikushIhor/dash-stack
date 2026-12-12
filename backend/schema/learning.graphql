@@ -424,6 +424,7 @@ type Query {
     sort: LearningTopicCatalogSort! = NEWEST
   ): LearningTopicCatalogPage!
   learningTopicDraft(topicId: ID!): LearningTopicDraft!
+  reviewLearningTest(reason: String = null, testId: ID!): ReviewedLearningTest!
 }
 
 type RemovedLearningTopicExercise {
@@ -437,6 +438,14 @@ type RestoredLearningTopicExercise {
   revision: Int!
   testId: ID!
   topicId: ID!
+}
+
+type ReviewedLearningTest {
+  content: LearningJSON!
+  isRestricted: Boolean!
+  testId: ID!
+  versionNumber: Int!
+  visibility: LearningTestVisibility!
 }
 
 type SavedLearningTestDraft {
