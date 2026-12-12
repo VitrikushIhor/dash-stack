@@ -1,12 +1,14 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import {
+  type LearningResult,
+  documentFromText,
+} from '../model/learning-content'
+import {
   GAP_MODE,
   INLINE_MARK,
-  type LearningResult,
   QUESTION_KIND,
-  documentFromText,
-} from '@/entities/learning'
+} from '../model/learning-question-constants'
 import { LearningTestResult } from './learning-test-result'
 
 const document = documentFromText('')

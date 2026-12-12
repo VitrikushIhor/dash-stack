@@ -1,9 +1,9 @@
 import { Fragment, type ReactNode } from 'react'
 import {
-  type LearningDocument,
   type LearningInlineMark,
   type LearningTextNode,
-} from '@/entities/learning'
+} from '../model/learning-content'
+import { type LearningDocument } from '../model/learning-content.schema'
 import { INLINE_MARK_TAG } from './inline-mark-tags'
 
 type LabelSegment = {

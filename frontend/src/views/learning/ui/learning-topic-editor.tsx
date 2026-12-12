@@ -2,12 +2,12 @@
 
 import { ErrorFallback } from '@/shared/ui/error-state'
 import {
+  LearningSignInState,
   isLearningAccessDenied,
   learningErrorMessage,
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
 import { useLearningTopicEditorPage } from '../model/use-learning-topic-editor-page'
-import { LearningSignInState } from './learning-sign-in-state'
 import { LearningTopicEditorForm } from './learning-topic-editor-form'
 import { LearningTopicEditorSkeleton } from './skeletons/learning-topic-editor-skeleton'
 

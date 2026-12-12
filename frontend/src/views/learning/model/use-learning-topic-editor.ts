@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   LearningApiError,
+  type RequestLearningConfirmation,
   TOPIC_EXERCISE_REMOVAL,
   TOPIC_EXERCISE_REMOVAL_RESULT,
   type TopicExerciseRemovalChoice,
@@ -21,6 +22,8 @@ import {
   learningTopicDraftContentSchema,
   type topicAuthoringApi,
   topicExerciseRemovalCopy,
+  useLearningNavigationWarning,
+  useLearningPageLifetime,
 } from '@/entities/learning'
 import { useCopyLearningTestToTopicMutation } from '../api/mutations/use-copy-learning-test-to-topic-mutation'
 import {
@@ -30,9 +33,6 @@ import {
 import { useRemoveLearningTopicExerciseMutation } from '../api/mutations/use-remove-learning-topic-exercise-mutation'
 import { useRestoreLearningTopicExerciseMutation } from '../api/mutations/use-restore-learning-topic-exercise-mutation'
 import { useSaveLearningTopicDraftMutation } from '../api/mutations/use-save-learning-topic-draft-mutation'
-import type { RequestLearningConfirmation } from './use-learning-confirmation'
-import { useLearningNavigationWarning } from './use-learning-navigation-warning'
-import { useLearningPageLifetime } from './use-learning-page-lifetime'
 import { useLearningTopicDraftState } from './use-learning-topic-draft-state'
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>

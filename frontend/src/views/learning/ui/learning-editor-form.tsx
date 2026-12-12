@@ -4,13 +4,15 @@ import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
-import { useLearningConfirmation } from '../model/use-learning-confirmation'
+import {
+  LearningConfirmationDialog,
+  LearningVisibilityControl,
+  useLearningConfirmation,
+} from '@/entities/learning'
 import type { LearningDraftView } from '../model/use-learning-draft-state'
 import { useLearningEditor } from '../model/use-learning-editor'
-import { LearningConfirmationDialog } from './learning-confirmation-dialog'
 import { LearningGroupsEditor } from './learning-groups-editor'
 import { LearningMetadataFields } from './learning-metadata-fields'
-import { LearningVisibilityControl } from './learning-visibility-control'
 
 export function LearningEditorForm({
   testId,

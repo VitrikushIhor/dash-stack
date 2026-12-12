@@ -5,15 +5,15 @@ import { useRouter } from 'next/navigation'
 import {
   type LearningAnswerValue,
   type LearningResult,
+  type RequestLearningConfirmation,
   buildLearningTestResultHref,
+  useLearningExpiry,
+  useLearningNavigationWarning,
+  useLearningPageLifetime,
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
 import { useLatestLearningResult } from './use-latest-learning-result'
-import type { RequestLearningConfirmation } from './use-learning-confirmation'
-import { useLearningExpiry } from './use-learning-expiry'
-import { useLearningNavigationWarning } from './use-learning-navigation-warning'
 import { useLearningOpening } from './use-learning-opening'
-import { useLearningPageLifetime } from './use-learning-page-lifetime'
 import { useLearningSubmission } from './use-learning-submission'
 
 export function useLearningPlayer(

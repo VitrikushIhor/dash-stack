@@ -6,6 +6,7 @@ import { Input } from '@/shared/ui/core/input'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningGroup,
+  type RequestLearningConfirmation,
   createEmptyGroup,
   createEmptyQuestion,
   documentFromText,
@@ -14,7 +15,6 @@ import {
   moveLearningItem,
   textFromDocument,
 } from '@/entities/learning'
-import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { LearningQuestionEditor } from './learning-question-editor'
 
 export function LearningGroupsEditor({

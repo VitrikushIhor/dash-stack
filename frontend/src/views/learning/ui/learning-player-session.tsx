@@ -5,13 +5,15 @@ import { Loader2 } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { ErrorFallback } from '@/shared/ui/error-state'
+import {
+  LearningConfirmationDialog,
+  LearningSourceAttribution,
+  LearningTestResult,
+  useLearningConfirmation,
+} from '@/entities/learning'
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
-import { useLearningConfirmation } from '../model/use-learning-confirmation'
 import { useLearningPlayer } from '../model/use-learning-player'
-import { LearningConfirmationDialog } from './learning-confirmation-dialog'
 import { LearningPlayerContent } from './learning-player-content'
-import { LearningSourceAttribution } from './learning-source-attribution'
-import { LearningTestResult } from './learning-test-result'
 import { LearningPlayerSkeleton } from './skeletons/learning-player-skeleton'
 
 export function LearningPlayerSession({

@@ -5,15 +5,15 @@ import { toast } from 'sonner'
 import {
   LearningApiError,
   type LearningTestVisibility,
+  type RequestLearningConfirmation,
   isDefinitiveLearningFailure,
   learningErrorMessage,
+  useLearningPageLifetime,
 } from '@/entities/learning'
 import {
   type LearningTopicVisibilityOperation,
   useChangeLearningTopicVisibilityMutation,
 } from '../api/mutations/use-change-learning-topic-visibility-mutation'
-import type { RequestLearningConfirmation } from './use-learning-confirmation'
-import { useLearningPageLifetime } from './use-learning-page-lifetime'
 
 // A conflict means another tab changed the topic's access; reload its revision
 // so the owner can retry against the current state.

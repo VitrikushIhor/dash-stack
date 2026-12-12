@@ -4,18 +4,18 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   LearningApiError,
+  type RequestLearningConfirmation,
   isLearningAccessDenied,
   learningDraftSchema,
   learningErrorMessage,
+  useLearningNavigationWarning,
+  useLearningPageLifetime,
   validatePublishableContent,
 } from '@/entities/learning'
-import type { RequestLearningConfirmation } from './use-learning-confirmation'
 import {
   type LearningDraftView,
   useLearningDraftState,
 } from './use-learning-draft-state'
-import { useLearningNavigationWarning } from './use-learning-navigation-warning'
-import { useLearningPageLifetime } from './use-learning-page-lifetime'
 import { useLearningPublication } from './use-learning-publication'
 import { useSaveLearningDraft } from './use-save-learning-draft'
 

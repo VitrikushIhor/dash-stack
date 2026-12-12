@@ -7,10 +7,10 @@ import { ROUTES } from '@/shared/config'
 import {
   isLearningReceiptExpired,
   learningErrorMessage,
+  useLearningPageLifetime,
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useCreateLearningTopicMutation } from '../api/mutations/use-create-learning-topic-mutation'
-import { useLearningPageLifetime } from './use-learning-page-lifetime'
 
 export function useCreateLearningTopic() {
   const router = useRouter()

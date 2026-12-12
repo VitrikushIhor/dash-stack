@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
   type LearningQuestion,
+  type RequestLearningConfirmation,
   createEmptyMatchingQuestion,
   createEmptyQuestion,
   createEmptyTextQuestion,
@@ -10,7 +11,6 @@ import {
   textFromDocument,
 } from '@/entities/learning'
 import { createTextGapQuestion } from '@/entities/learning/testing'
-import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { LearningQuestionEditor } from './learning-question-editor'
 
 function populatedChoice(): LearningQuestion {

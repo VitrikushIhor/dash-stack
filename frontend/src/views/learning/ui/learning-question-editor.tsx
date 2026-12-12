@@ -12,13 +12,13 @@ import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningQuestion,
   QUESTION_KIND,
+  type RequestLearningConfirmation,
   convertQuestionKind,
   documentFromText,
   hasTypeSpecificContent,
   isQuestionKind,
   textFromDocument,
 } from '@/entities/learning'
-import type { RequestLearningConfirmation } from '../model/use-learning-confirmation'
 import { GapsQuestionFields } from './learning-question-editor-fields/gaps-question-fields'
 import { MatchingQuestionFields } from './learning-question-editor-fields/matching-question-fields'
 import { MultipleChoiceQuestionFields } from './learning-question-editor-fields/multiple-choice-question-fields'

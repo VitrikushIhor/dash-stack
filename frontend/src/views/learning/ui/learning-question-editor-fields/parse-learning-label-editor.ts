@@ -1,13 +1,11 @@
 import {
+  INLINE_MARK_ORDER,
+  type InlineMarkType,
   type LearningDocument,
   type LearningInlineMark,
   type LearningTextNode,
-} from '@/entities/learning'
-import {
-  INLINE_MARK_ORDER,
-  type InlineMarkType,
   inlineMarkForTagName,
-} from '../inline-mark-tags'
+} from '@/entities/learning'
 
 // Browsers insert <br> placeholders into contentEditable; labels are single-line.
 const LINE_BREAK_TAG_NAME = 'BR'

@@ -5,11 +5,13 @@ import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/core/tabs'
 import { ErrorFallback } from '@/shared/ui/error-state'
-import { type LearningTopicPlayerExercise } from '@/entities/learning'
+import {
+  LearningTopicMaterials,
+  type LearningTopicPlayerExercise,
+  useLearningPageLifetime,
+} from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
-import { useLearningPageLifetime } from '../model/use-learning-page-lifetime'
 import { useLearningTopicOpening } from '../model/use-learning-topic-opening'
-import { LearningTopicMaterials } from './learning-topic-materials'
 import { LearningTopicPlayerSkeleton } from './skeletons/learning-topic-player-skeleton'
 
 function ExerciseCard({

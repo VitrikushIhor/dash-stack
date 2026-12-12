@@ -14,6 +14,7 @@ import {
   GAP_MODE,
   type GapPromptParagraph,
   type LearningAnswerValue,
+  LearningFormattedLabel,
   MATCHING_DEFAULT_PROMPT,
   MAX_TEXT_ANSWER_GRAPHEMES,
   type LearningPlayerContent as PlayerContentModel,
@@ -25,7 +26,6 @@ import {
   readAnswerValue,
   textFromDocument,
 } from '@/entities/learning'
-import { LearningFormattedLabel } from './learning-formatted-label'
 
 export function LearningPlayerContent({
   content,
