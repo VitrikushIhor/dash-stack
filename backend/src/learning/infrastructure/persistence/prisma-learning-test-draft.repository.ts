@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import {
   type LearningTestDraftRepositoryPort,
@@ -111,29 +112,7 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
       }
 
       if (current.topicId !== null) {
-        const topic = await tx.learningTopic.findUnique({
-          where: { id: current.topicId },
-          select: {
-            ownerUserId: true,
-            deletedAt: true,
-          },
-        });
-
-        if (topic === null || topic.deletedAt !== null || topic.ownerUserId !== actorUserId) {
-          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
-        }
-
-        const topicRestriction = await tx.learningTopicRestriction.findFirst({
-          where: {
-            topicId: current.topicId,
-            liftedAt: null,
-          },
-          select: { caseId: true },
-        });
-
-        if (topicRestriction !== null) {
-          throw new ForbiddenException(LEARNING_ERRORS.TOPIC_IS_RESTRICTED);
-        }
+        await assertOwnedUnrestrictedTopic(tx, current.topicId, actorUserId);
       }
 
       if (current.draft.revision !== expectedRevision) {
@@ -208,5 +187,26 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
 
       return saved;
     });
+  }
+}
+
+async function assertOwnedUnrestrictedTopic(
+  tx: Prisma.TransactionClient,
+  topicId: string,
+  actorUserId: string,
+): Promise<void> {
+  const topic = await tx.learningTopic.findUnique({
+    where: { id: topicId },
+    select: { ownerUserId: true, deletedAt: true },
+  });
+  if (topic === null || topic.deletedAt !== null || topic.ownerUserId !== actorUserId) {
+    throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
+  }
+  const topicRestriction = await tx.learningTopicRestriction.findFirst({
+    where: { topicId, liftedAt: null },
+    select: { caseId: true },
+  });
+  if (topicRestriction !== null) {
+    throw new ForbiddenException(LEARNING_ERRORS.TOPIC_IS_RESTRICTED);
   }
 }
