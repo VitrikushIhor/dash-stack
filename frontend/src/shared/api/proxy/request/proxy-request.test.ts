@@ -69,4 +69,14 @@ describe('proxy request body limits', () => {
       5 * 1024 * 1024
     )
   })
+
+  it('should_allow_a_five_mib_learning_media_file_with_multipart_overhead', () => {
+    expect(
+      maxRequestBodyBytes(
+        ['learning', 'media'],
+        'POST',
+        'multipart/form-data; boundary=learning-image'
+      )
+    ).toBe(6 * 1024 * 1024)
+  })
 })

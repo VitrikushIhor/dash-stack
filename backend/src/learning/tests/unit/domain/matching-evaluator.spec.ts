@@ -94,4 +94,55 @@ describe('MatchingEvaluator', () => {
       evaluator.evaluate({ ...question, pairs: question.pairs.slice(1) }, undefined),
     ).toThrow(new InternalErrorException(LEARNING_ERRORS.INCONSISTENT_QUESTION));
   });
+
+  it('should_reject_published_questions_with_ids_shared_between_sides', () => {
+    const overlappingIds = {
+      ...question,
+      leftIds: ['l1', 'l2'],
+      rightIds: ['l1', 'r2'],
+      pairs: [
+        { leftId: 'l1', rightId: 'l1' },
+        { leftId: 'l2', rightId: 'r2' },
+      ],
+    } as const;
+
+    expect(() => evaluator.evaluate(overlappingIds, undefined)).toThrow(
+      new InternalErrorException(LEARNING_ERRORS.INCONSISTENT_QUESTION),
+    );
+  });
+
+  it('should_award_zero_points_when_the_matching_question_is_unanswered', () => {
+    expect(evaluator.evaluate(question, undefined)).toEqual({
+      questionId: 'q1',
+      kind: QUESTION_TYPE.MATCHING,
+      pairs: [
+        {
+          leftId: 'l1',
+          selectedRightId: null,
+          correctRightId: 'r2',
+          isCorrect: false,
+          earnedPoints: 0,
+          maxPoints: 1,
+        },
+        {
+          leftId: 'l2',
+          selectedRightId: null,
+          correctRightId: 'r3',
+          isCorrect: false,
+          earnedPoints: 0,
+          maxPoints: 1,
+        },
+        {
+          leftId: 'l3',
+          selectedRightId: null,
+          correctRightId: 'r1',
+          isCorrect: false,
+          earnedPoints: 0,
+          maxPoints: 1,
+        },
+      ],
+      earnedPoints: 0,
+      maxPoints: 3,
+    });
+  });
 });

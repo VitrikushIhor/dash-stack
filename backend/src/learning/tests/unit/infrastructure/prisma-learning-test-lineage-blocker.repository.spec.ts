@@ -3,10 +3,10 @@ import {
   ConflictException,
   ForbiddenException,
 } from '../../../../common/exceptions/domain.exception';
-import type { BlockLearningTestLineageCommand } from '../../../application/ports/learning-test-lineage-blocker.port';
+import type { BlockLearningTestLineageCommand } from '../../../application/commands/block-learning-test-lineage.command';
 import { PrismaLearningTestLineageBlocker } from '../../../infrastructure/persistence/prisma-learning-test-lineage-blocker.repository';
 
-interface TestRecord {
+type TestRecord = {
   readonly id: string;
   readonly lineageId: string;
   readonly ownerUserId: string | null;
@@ -14,18 +14,18 @@ interface TestRecord {
   readonly currentVersionId?: string | null;
   readonly publishedAt?: Date | null;
   readonly deletedAt?: Date | null;
-}
+};
 
-interface AuditRecord {
+type AuditRecord = {
   readonly actorUserId: string | null;
   readonly action: string;
   readonly targetKind: string;
   readonly targetId: string;
   readonly reason: string;
   readonly details: unknown;
-}
+};
 
-interface TransactionDouble {
+type TransactionDouble = {
   $executeRaw: jest.Mock<Promise<number>, []>;
   $queryRaw: jest.Mock<Promise<Array<{ id?: string; treeRevision?: number }>>, [unknown]>;
   learningLineage: {
@@ -63,7 +63,7 @@ interface TransactionDouble {
     findFirst: jest.Mock<Promise<AuditRecord | null>, [unknown]>;
     create: jest.Mock<Promise<unknown>, [unknown]>;
   };
-}
+};
 
 describe('PrismaLearningTestLineageBlocker', () => {
   const command: BlockLearningTestLineageCommand = {
@@ -237,8 +237,8 @@ describe('PrismaLearningTestLineageBlocker', () => {
   it('should_replay_the_original_result_for_the_same_idempotency_key_and_arguments', async () => {
     transaction.platformAuditEvent.findFirst.mockResolvedValue({
       actorUserId: command.actorUserId,
-      action: 'LEARNING_TEST_LINEAGE_BLOCKED',
-      targetKind: 'LEARNING_TEST_LINEAGE',
+      action: 'MODERATION_LINEAGE_BLOCKED',
+      targetKind: 'TEST_LINEAGE',
       targetId: 'lineage-root-1',
       reason: command.reason,
       details: {
@@ -265,8 +265,8 @@ describe('PrismaLearningTestLineageBlocker', () => {
   it('should_reject_reusing_an_idempotency_key_for_a_different_test', async () => {
     transaction.platformAuditEvent.findFirst.mockResolvedValue({
       actorUserId: command.actorUserId,
-      action: 'LEARNING_TEST_LINEAGE_BLOCKED',
-      targetKind: 'LEARNING_TEST_LINEAGE',
+      action: 'MODERATION_LINEAGE_BLOCKED',
+      targetKind: 'TEST_LINEAGE',
       targetId: 'lineage-root-1',
       reason: command.reason,
       details: {

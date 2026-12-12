@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -7,7 +8,7 @@ import {
 import type {
   ManageLearningPlatformRoleCommand,
   RevokeLearningPlatformRoleCommand,
-} from '../../../application/ports/learning-platform-role-management.repository.port';
+} from '../../../application/commands/manage-learning-platform-role.command';
 import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrastructure/persistence/prisma-learning-platform-role-management.repository';
 
 interface TransactionDouble {
@@ -25,6 +26,22 @@ interface TransactionDouble {
     findMany: jest.Mock<Promise<{ userId: string; role: string; revision: number }[]>, [unknown]>;
   };
   platformAuditEvent: {
+    findUnique: jest.Mock<Promise<{ id: string; occurredAt: Date } | null>, [unknown]>;
+    findMany: jest.Mock<
+      Promise<
+        {
+          id: string;
+          actorKey: string;
+          action: string;
+          targetKind: string;
+          targetId: string;
+          reason: string;
+          occurredAt: Date;
+          expiresAt: Date;
+        }[]
+      >,
+      [unknown]
+    >;
     findFirst: jest.Mock<
       Promise<{
         actorUserId: string | null;
@@ -91,13 +108,15 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
               ? { userId: 'admin-1', role: 'PLATFORM_ADMIN', revision: 0 }
               : null,
           ),
-        count: jest.fn().mockResolvedValue(2),
+        count: jest.fn().mockResolvedValue(1),
         create: jest.fn().mockResolvedValue({ role: 'MODERATOR', revision: 0 }),
         update: jest.fn().mockResolvedValue({ role: 'MODERATOR', revision: 3 }),
         delete: jest.fn().mockResolvedValue({}),
         findMany: jest.fn().mockResolvedValue([]),
       },
       platformAuditEvent: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({}),
       },
@@ -143,7 +162,9 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
       { userId: 'user-c', role: 'PLATFORM_ADMIN', revision: 1 },
     ]);
 
-    await expect(repository.listAssignments('admin-1', 2, 'user-0')).resolves.toEqual({
+    await expect(
+      repository.listAssignments({ actorUserId: 'admin-1', first: 2, afterUserId: 'user-0' }),
+    ).resolves.toEqual({
       assignments: [
         { userId: 'user-a', role: 'MODERATOR', revision: 2 },
         { userId: 'user-b', role: 'SENIOR_MODERATOR', revision: 0 },
@@ -158,6 +179,111 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
       take: 3,
       select: { userId: true, role: true, revision: true },
     });
+  });
+
+  it('should_return_a_bounded_unexpired_audit_page_only_to_platform_admins', async () => {
+    const occurredAt = new Date('2026-12-09T10:00:00.000Z');
+    const expiresAt = new Date('2027-12-09T10:00:00.000Z');
+    transaction.platformAuditEvent.findMany.mockResolvedValue([
+      {
+        id: 'event-1',
+        actorKey: 'user:deleted-account-key',
+        action: 'PLATFORM_ROLE_ASSIGNED',
+        targetKind: 'USER',
+        targetId: 'user-2',
+        reason: 'Approved moderator appointment',
+        occurredAt,
+        expiresAt,
+      },
+    ]);
+
+    await expect(
+      repository.listAuditEvents({ actorUserId: 'admin-1', first: 20, afterCursor: null }),
+    ).resolves.toEqual({
+      events: [
+        {
+          id: 'event-1',
+          actorKey: 'user:deleted-account-key',
+          action: 'PLATFORM_ROLE_ASSIGNED',
+          targetKind: 'USER',
+          targetId: 'user-2',
+          reason: 'Approved moderator appointment',
+          occurredAt,
+          expiresAt,
+        },
+      ],
+      endCursor: Buffer.from(
+        JSON.stringify({ id: 'event-1', occurredAt: occurredAt.toISOString() }),
+      ).toString('base64url'),
+      hasNextPage: false,
+    });
+    expect(transaction.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(transaction.platformAuditEvent.findMany).toHaveBeenCalledWith({
+      where: { expiresAt: { gt: expect.any(Date) } },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      take: 21,
+      select: {
+        id: true,
+        actorKey: true,
+        action: true,
+        targetKind: true,
+        targetId: true,
+        reason: true,
+        occurredAt: true,
+        expiresAt: true,
+      },
+    });
+  });
+
+  it('should_reject_a_non_admin_before_reading_audit_events', async () => {
+    transaction.platformRoleAssignment.findUnique.mockImplementation(async (args: unknown) =>
+      queryUserId(args) === 'admin-1'
+        ? { userId: 'admin-1', role: 'MODERATOR', revision: 0 }
+        : null,
+    );
+
+    await expect(
+      repository.listAuditEvents({ actorUserId: 'admin-1', first: 20, afterCursor: null }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(transaction.platformAuditEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it('should_continue_keyset_pagination_after_the_cursor_row_has_been_cleaned_up', async () => {
+    const cursorDate = new Date('2026-12-09T10:00:00.000Z');
+    const afterCursor = Buffer.from(
+      JSON.stringify({ id: 'removed-event', occurredAt: cursorDate.toISOString() }),
+    ).toString('base64url');
+
+    await repository.listAuditEvents({
+      actorUserId: 'admin-1',
+      first: 10,
+      afterCursor: afterCursor,
+    });
+
+    expect(transaction.platformAuditEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          expiresAt: { gt: expect.any(Date) },
+          OR: [
+            { occurredAt: { lt: cursorDate } },
+            { occurredAt: cursorDate, id: { lt: 'removed-event' } },
+          ],
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take: 11,
+      }),
+    );
+  });
+
+  it('should_reject_a_malformed_audit_cursor_before_querying_events', async () => {
+    await expect(
+      repository.listAuditEvents({
+        actorUserId: 'admin-1',
+        first: 10,
+        afterCursor: 'not-a-cursor',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(transaction.platformAuditEvent.findMany).not.toHaveBeenCalled();
   });
 
   it('should_deny_a_non_admin_before_any_role_change', async () => {
@@ -178,7 +304,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
         ? { userId: 'admin-1', role: 'PLATFORM_ADMIN', revision: 4 }
         : { userId: 'user-2', role: 'PLATFORM_ADMIN', revision: 0 },
     );
-    transaction.platformRoleAssignment.count.mockResolvedValue(1);
+    transaction.platformRoleAssignment.count.mockResolvedValue(0);
     const command = { ...changeCommand, targetUserId: 'admin-1', expectedRevision: 4 };
 
     await expect(repository.changeRole(command)).rejects.toBeInstanceOf(ConflictException);
@@ -218,10 +344,14 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
     });
   });
 
-  it('should_reject_a_missing_target_account', async () => {
+  it('should_reject_a_missing_or_deleted_target_account', async () => {
     transaction.user.findUnique.mockResolvedValue(null);
 
     await expect(repository.changeRole(changeCommand)).rejects.toBeInstanceOf(NotFoundException);
+    expect(transaction.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'user-2', deletedAt: null },
+      select: { id: true },
+    });
     expect(transaction.platformRoleAssignment.create).not.toHaveBeenCalled();
   });
 
@@ -251,7 +381,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
         ? { userId: 'admin-1', role: 'PLATFORM_ADMIN', revision: 0 }
         : { userId: 'user-2', role: 'PLATFORM_ADMIN', revision: 2 },
     );
-    transaction.platformRoleAssignment.count.mockResolvedValue(1);
+    transaction.platformRoleAssignment.count.mockResolvedValue(0);
 
     await expect(
       repository.revokeRole({ ...revokeCommand, targetUserId: 'user-2' }),

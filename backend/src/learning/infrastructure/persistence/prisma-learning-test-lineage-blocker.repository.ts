@@ -1,74 +1,102 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { addYears } from 'date-fns';
 import {
   ConflictException,
   ForbiddenException,
   InternalErrorException,
   NotFoundException,
 } from '../../../common/exceptions/domain.exception';
-import type {
-  BlockLearningTestLineageCommand,
-  BlockedLearningTestLineage,
-  LearningTestLineageBlockerPort,
-} from '../../application/ports/learning-test-lineage-blocker.port';
+import type { BlockLearningTestLineageCommand } from '../../application/commands/block-learning-test-lineage.command';
+import type { BlockedLearningTestLineage } from '../../application/dto/blocked-learning-test-lineage';
+import type { LearningTestLineageBlockerPort } from '../../application/ports/learning-test-lineage-blocker.port';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
-import { collectLearningLineageSubtree } from '../../domain/moderation/collect-learning-lineage-subtree';
-import { LEARNING_PLATFORM_ROLE_LOCK_KEY } from './learning-platform-role-lock';
+import {
+  LEARNING_MODERATION_CASE_SCOPE,
+  LEARNING_MODERATION_CASE_STATE,
+} from '../../domain/moderation/learning-moderation';
+import { effectiveReviewVisibility } from '../../domain/moderation/learning-moderation-review.policy';
+import { LEARNING_PLATFORM_AUDIT } from '../../domain/platform/learning-platform-audit';
+import {
+  LINEAGE_IMPACT_TEST_SELECT,
+  type LineageImpactTest,
+} from './learning-lineage-impact-scope';
+import { readLineageSubtree } from './learning-lineage-subtree';
+import { orderIdsForLocking } from './learning-lock-order';
+import { actorCasesWhere } from './learning-moderation-case-where';
+import { readSeniorModerationRole, writeModerationReviewAudit } from './learning-moderation-review';
+import {
+  findIdempotentAuditEvent,
+  writeInBatches,
+  isCountAtLeast,
+  isJsonObject,
+  isNonEmptyString,
+  isSameAuditedOperation,
+  lockTopicsForUpdate,
+  type IdempotentAuditEvent,
+} from './learning-moderation-write';
+import { lockLearningPlatformRoles } from './learning-platform-role-lock';
 
-const blockAction = 'LEARNING_TEST_LINEAGE_BLOCKED';
+type Transaction = Prisma.TransactionClient;
 
-type BlockAuditEvent = {
-  readonly actorUserId: string | null;
-  readonly action: string;
-  readonly targetKind: string;
-  readonly targetId: string;
-  readonly reason: string;
-  readonly details: Prisma.JsonValue;
+type SubtreeTest = {
+  readonly lineageId: string;
+  readonly ownerUserId: string | null;
+  readonly topicId: string | null;
+  readonly currentVersionId: string | null;
+  readonly publishedAt: Date | null;
 };
 
-function parseIdempotentResult(
-  event: BlockAuditEvent,
+type BlockScope = {
+  readonly rootLineageId: string;
+  readonly scopeRevision: number;
+  readonly lineageIds: string[];
+  readonly topicIds: string[];
+  readonly tests: readonly SubtreeTest[];
+};
+
+function isSameBlockOperation(
+  event: IdempotentAuditEvent,
+  command: BlockLearningTestLineageCommand,
+): boolean {
+  return isSameAuditedOperation(event, {
+    action: LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_LINEAGE_BLOCKED,
+    actorUserId: command.actorUserId,
+    targetKind: LEARNING_PLATFORM_AUDIT.TARGET_KIND.TEST_LINEAGE,
+    reason: command.reason,
+  });
+}
+
+function readRecordedBlock(
+  details: Prisma.JsonObject,
+  event: IdempotentAuditEvent,
+  command: BlockLearningTestLineageCommand,
+): BlockedLearningTestLineage | null {
+  const { caseId, rootLineageId, scopeRevision, affectedTestCount } = details;
+  const matchesRequest = [
+    details.idempotencyKey === command.idempotencyKey,
+    details.testId === command.testId,
+    details.expectedScopeRevision === command.expectedScopeRevision,
+    scopeRevision === command.expectedScopeRevision,
+    rootLineageId === event.targetId,
+  ].every(Boolean);
+  if (!matchesRequest) return null;
+  if (!isNonEmptyString(caseId) || !isNonEmptyString(rootLineageId)) return null;
+  if (!isCountAtLeast(scopeRevision, 0) || !isCountAtLeast(affectedTestCount, 1)) return null;
+  return { caseId, rootLineageId, scopeRevision, affectedTestCount };
+}
+
+// A reused idempotency key replays the recorded result only for the identical block request.
+function replayedBlock(
+  event: IdempotentAuditEvent,
   command: BlockLearningTestLineageCommand,
 ): BlockedLearningTestLineage {
-  const details = event.details;
-  if (
-    event.action !== blockAction ||
-    event.actorUserId !== command.actorUserId ||
-    event.targetKind !== 'LEARNING_TEST_LINEAGE' ||
-    event.reason !== command.reason ||
-    typeof details !== 'object' ||
-    details === null ||
-    Array.isArray(details)
-  ) {
-    throw new ConflictException('Idempotency key was already used for a different operation');
+  const recorded =
+    isSameBlockOperation(event, command) && isJsonObject(event.details)
+      ? readRecordedBlock(event.details, event, command)
+      : null;
+  if (recorded === null) {
+    throw new ConflictException(LEARNING_ERRORS.LINEAGE_BLOCK_IDEMPOTENCY_KEY_REUSED);
   }
-  const record = details as Record<string, Prisma.JsonValue>;
-  if (
-    record.idempotencyKey !== command.idempotencyKey ||
-    record.testId !== command.testId ||
-    record.expectedScopeRevision !== command.expectedScopeRevision ||
-    typeof record.caseId !== 'string' ||
-    record.caseId.length === 0 ||
-    typeof record.rootLineageId !== 'string' ||
-    record.rootLineageId.length === 0 ||
-    typeof record.scopeRevision !== 'number' ||
-    !Number.isSafeInteger(record.scopeRevision) ||
-    record.scopeRevision < 0 ||
-    record.scopeRevision !== command.expectedScopeRevision ||
-    typeof record.affectedTestCount !== 'number' ||
-    !Number.isSafeInteger(record.affectedTestCount) ||
-    record.affectedTestCount < 1 ||
-    event.targetId !== record.rootLineageId
-  ) {
-    throw new ConflictException('Idempotency key was already used for a different operation');
-  }
-  return {
-    caseId: record.caseId,
-    rootLineageId: record.rootLineageId,
-    scopeRevision: record.scopeRevision,
-    affectedTestCount: record.affectedTestCount,
-  };
+  return recorded;
 }
 
 export class PrismaLearningTestLineageBlocker implements LearningTestLineageBlockerPort {
@@ -79,254 +107,42 @@ export class PrismaLearningTestLineageBlocker implements LearningTestLineageBloc
   ): Promise<BlockedLearningTestLineage> {
     return this.prisma.$transaction(
       async (transaction) => {
-        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${LEARNING_PLATFORM_ROLE_LOCK_KEY}, 0))`;
-        const assignment = await transaction.platformRoleAssignment.findUnique({
-          where: { userId: command.actorUserId },
-          select: { role: true },
-        });
-        const role = assignment?.role;
-        if (role !== 'SENIOR_MODERATOR' && role !== 'PLATFORM_ADMIN') {
-          throw new ForbiddenException('Senior moderator role required to block a test lineage');
-        }
-
-        const previousEvent = await transaction.platformAuditEvent.findFirst({
-          where: {
-            action: blockAction,
-            details: { path: ['idempotencyKey'], equals: command.idempotencyKey },
-          },
-          select: {
-            actorUserId: true,
-            action: true,
-            targetKind: true,
-            targetId: true,
-            reason: true,
-            details: true,
-          },
-        });
-        if (previousEvent !== null) return parseIdempotentResult(previousEvent, command);
-
-        const initialAnchor = await transaction.learningTest.findUnique({
-          where: { id: command.testId },
-          select: { id: true, lineageId: true, lineage: { select: { rootId: true } } },
-        });
-        if (initialAnchor === null) {
-          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
-        }
-        const rootLineageId = initialAnchor.lineage.rootId;
-        const lockedRoots = await transaction.$queryRaw<Array<{ treeRevision: number }>>`
-          SELECT "tree_revision" AS "treeRevision"
-          FROM "learning_test_lineage"
-          WHERE "id" = ${rootLineageId}
-          FOR UPDATE
-        `;
-        const root = lockedRoots[0];
-        if (root === undefined) {
-          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
-        }
-        if (root.treeRevision !== command.expectedScopeRevision) {
-          throw new ConflictException(
-            'Lineage changed; refresh the impact preview before blocking',
-          );
-        }
-
-        const treeLineages = await transaction.learningLineage.findMany({
-          where: { rootId: rootLineageId },
-          orderBy: { id: 'asc' },
-          select: { id: true, parentId: true },
-        });
-        const lineageIds = collectLearningLineageSubtree(treeLineages, initialAnchor.lineageId);
-        if (lineageIds.length === 0) {
-          throw new ConflictException('Lineage membership changed; refresh the impact preview');
-        }
-        const initialTests = await transaction.learningTest.findMany({
-          where: { lineageId: { in: lineageIds } },
-          orderBy: { lineageId: 'asc' },
-          select: { id: true, lineageId: true, ownerUserId: true, topicId: true },
-        });
-        if (
-          initialTests.length !== lineageIds.length ||
-          new Set(initialTests.map(({ lineageId }) => lineageId)).size !== lineageIds.length
-        ) {
-          throw new InternalErrorException('Test lineage membership is inconsistent');
-        }
-        const topicIds = [
-          ...new Set(initialTests.flatMap(({ topicId }) => (topicId === null ? [] : [topicId]))),
-        ].sort();
-        const lockBatchSize = 500;
-        for (let start = 0; start < topicIds.length; start += lockBatchSize) {
-          const topicBatch = topicIds.slice(start, start + lockBatchSize);
-          await transaction.$queryRaw<Array<{ id: string }>>`
-            SELECT "id"
-            FROM "learning_topics"
-            WHERE "id" IN (${Prisma.join(topicBatch)})
-            ORDER BY "id" ASC
-            FOR UPDATE
-          `;
-        }
-        const anchor = await transaction.learningTest.findUnique({
-          where: { id: command.testId },
-          select: {
-            id: true,
-            lineageId: true,
-            ownerUserId: true,
-            visibility: true,
-            publishedAt: true,
-            currentVersionId: true,
-            deletedAt: true,
-            topicId: true,
-            lineage: { select: { rootId: true } },
-            topic: { select: { visibility: true } },
-          },
-        });
-        if (
-          anchor === null ||
-          anchor.deletedAt !== null ||
-          anchor.lineage.rootId !== rootLineageId ||
-          anchor.lineageId !== initialAnchor.lineageId
-        ) {
-          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
-        }
-        if (anchor.ownerUserId === command.actorUserId) {
-          throw new ForbiddenException('Staff cannot block a lineage containing their own test');
-        }
-        const anchorVisibility = anchor.visibility ?? anchor.topic?.visibility;
-        const anchorIsPublished = anchor.publishedAt !== null && anchor.currentVersionId !== null;
-        if (
-          anchorIsPublished &&
-          anchorVisibility !== LEARNING_TEST_VISIBILITY.PUBLIC &&
-          anchorVisibility !== LEARNING_TEST_VISIBILITY.UNLISTED &&
-          anchorVisibility !== LEARNING_TEST_VISIBILITY.PRIVATE
-        ) {
-          throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
-        }
-        const tests = await transaction.learningTest.findMany({
-          where: { lineageId: { in: lineageIds } },
-          orderBy: { lineageId: 'asc' },
-          select: {
-            id: true,
-            lineageId: true,
-            ownerUserId: true,
-            topicId: true,
-            currentVersionId: true,
-            publishedAt: true,
-          },
-        });
-        if (
-          tests.length !== lineageIds.length ||
-          new Set(tests.map(({ lineageId }) => lineageId)).size !== lineageIds.length
-        ) {
-          throw new InternalErrorException('Test lineage membership is inconsistent');
-        }
-        if (tests.some(({ ownerUserId }) => ownerUserId === command.actorUserId)) {
-          throw new ForbiddenException('Staff cannot block a lineage containing their own test');
-        }
-
-        const now = new Date();
-        if (
-          tests.length !== initialTests.length ||
-          tests.some(
-            (test, index) =>
-              test.lineageId !== initialTests[index]?.lineageId ||
-              test.topicId !== initialTests[index]?.topicId,
-          )
-        ) {
-          throw new ConflictException('Lineage membership changed; refresh the impact preview');
-        }
-        const actorOpenedRelatedCase = await transaction.learningModerationCase.findFirst({
-          where: {
-            openedByUserId: command.actorUserId,
-            OR: [
-              {
-                testRestrictions: { some: { lineageId: { in: lineageIds } } },
-                OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
-              },
-              {
-                scope: 'TEST',
-                rootLineageId: { in: lineageIds },
-                OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
-              },
-              { testRestrictions: { some: { lineageId: { in: lineageIds }, liftedAt: null } } },
-              ...(topicIds.length === 0
-                ? []
-                : [
-                    {
-                      scope: 'TOPIC',
-                      topicId: { in: topicIds },
-                      OR: [{ state: 'OPEN' }, { state: 'CLOSED', evidenceExpiresAt: { gt: now } }],
-                    },
-                    {
-                      topicRestrictions: { some: { topicId: { in: topicIds }, liftedAt: null } },
-                    },
-                  ]),
-            ],
-          },
-          select: { id: true },
-        });
-        if (actorOpenedRelatedCase !== null) {
-          throw new ForbiddenException('Staff cannot adjudicate a case they opened');
-        }
-
-        const openedCase = await transaction.learningModerationCase.create({
-          data: {
-            scope: 'TEST_LINEAGE',
-            rootLineageId,
-            reason: command.reason,
-            openedByUserId: command.actorUserId,
-            openedAt: now,
-            scopeRevision: root.treeRevision,
-            state: 'OPEN',
-          },
-          select: { id: true },
-        });
-        const restrictions = lineageIds.map((lineageId) => ({
-          caseId: openedCase.id,
-          lineageId,
-          appliedAt: now,
-        }));
-        for (let start = 0; start < restrictions.length; start += lockBatchSize) {
-          await transaction.learningTestRestriction.createMany({
-            data: restrictions.slice(start, start + lockBatchSize),
-          });
-        }
-        const evidence = tests.flatMap((test) =>
-          test.publishedAt !== null &&
-          test.publishedAt !== undefined &&
-          typeof test.currentVersionId === 'string'
-            ? [{ caseId: openedCase.id, testVersionId: test.currentVersionId }]
-            : [],
+        // Exclusive, so concurrent requests with one idempotency key replay instead of racing.
+        await lockLearningPlatformRoles(transaction);
+        await readSeniorModerationRole(
+          transaction,
+          command.actorUserId,
+          LEARNING_ERRORS.SENIOR_MODERATION_ROLE_REQUIRED_FOR_BLOCK,
         );
-        for (let start = 0; start < evidence.length; start += lockBatchSize) {
-          await transaction.learningEvidence.createMany({
-            data: evidence.slice(start, start + lockBatchSize),
-          });
-        }
+        const previousEvent = await findIdempotentAuditEvent(
+          transaction,
+          LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_LINEAGE_BLOCKED,
+          command.idempotencyKey,
+        );
+        if (previousEvent !== null) return replayedBlock(previousEvent, command);
 
+        const scope = await lockBlockScope(transaction, command);
+        const now = new Date();
+        await assertNoActorCase(transaction, command.actorUserId, scope, now);
+        const caseId = await openLineageBlockCase(transaction, command, scope, now);
         const result: BlockedLearningTestLineage = {
-          caseId: openedCase.id,
-          rootLineageId,
-          scopeRevision: root.treeRevision,
-          affectedTestCount: tests.length,
+          caseId,
+          rootLineageId: scope.rootLineageId,
+          scopeRevision: scope.scopeRevision,
+          affectedTestCount: scope.tests.length,
         };
-        await transaction.platformAuditEvent.create({
-          data: {
-            actorUserId: command.actorUserId,
-            actorKey: `user:${command.actorUserId}`,
-            action: blockAction,
-            targetKind: 'LEARNING_TEST_LINEAGE',
-            targetId: rootLineageId,
-            reason: command.reason,
-            requestId: command.requestId,
-            occurredAt: now,
-            expiresAt: addYears(now, 1),
-            details: {
-              idempotencyKey: command.idempotencyKey,
-              testId: command.testId,
-              expectedScopeRevision: command.expectedScopeRevision,
-              caseId: result.caseId,
-              rootLineageId: result.rootLineageId,
-              scopeRevision: result.scopeRevision,
-              affectedTestCount: result.affectedTestCount,
-            } satisfies Prisma.InputJsonObject,
+        await writeModerationReviewAudit(transaction, {
+          actorUserId: command.actorUserId,
+          requestId: command.requestId,
+          action: LEARNING_PLATFORM_AUDIT.ACTION.MODERATION_LINEAGE_BLOCKED,
+          targetKind: LEARNING_PLATFORM_AUDIT.TARGET_KIND.TEST_LINEAGE,
+          targetId: scope.rootLineageId,
+          reason: command.reason,
+          details: {
+            idempotencyKey: command.idempotencyKey,
+            testId: command.testId,
+            expectedScopeRevision: command.expectedScopeRevision,
+            ...result,
           },
         });
         return result;
@@ -334,4 +150,170 @@ export class PrismaLearningTestLineageBlocker implements LearningTestLineageBloc
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
   }
+}
+
+// Lock order: tree root, then the subtree's topics; membership is re-read under the locks.
+async function lockBlockScope(
+  transaction: Transaction,
+  command: BlockLearningTestLineageCommand,
+): Promise<BlockScope> {
+  const initialAnchor = await transaction.learningTest.findUnique({
+    where: { id: command.testId },
+    select: { lineageId: true, lineage: { select: { rootId: true } } },
+  });
+  if (initialAnchor === null) throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
+  const rootLineageId = initialAnchor.lineage.rootId;
+  const scopeRevision = await lockTreeRoot(transaction, rootLineageId);
+  if (scopeRevision !== command.expectedScopeRevision) {
+    throw new ConflictException(LEARNING_ERRORS.LINEAGE_BLOCK_SCOPE_CHANGED);
+  }
+  const lineageIds = await readLineageSubtree(transaction, rootLineageId, initialAnchor.lineageId);
+  if (lineageIds.length === 0) {
+    throw new ConflictException(LEARNING_ERRORS.LINEAGE_BLOCK_MEMBERSHIP_CHANGED);
+  }
+  const initialTests = await readSubtreeTests(transaction, lineageIds);
+  const topicIds = orderIdsForLocking(initialTests.flatMap(({ topicId }) => topicId ?? []));
+  await lockTopicsForUpdate(transaction, topicIds);
+
+  const anchor = await transaction.learningTest.findUnique({
+    where: { id: command.testId },
+    select: LINEAGE_IMPACT_TEST_SELECT,
+  });
+  assertBlockableAnchor(anchor, initialAnchor.lineageId, rootLineageId);
+  if (anchor.ownerUserId === command.actorUserId) {
+    throw new ForbiddenException(LEARNING_ERRORS.SELF_OWNED_LINEAGE_BLOCK);
+  }
+  const tests = await readSubtreeTests(transaction, lineageIds);
+  if (tests.some(({ ownerUserId }) => ownerUserId === command.actorUserId)) {
+    throw new ForbiddenException(LEARNING_ERRORS.SELF_OWNED_LINEAGE_BLOCK);
+  }
+  if (!hasSameMembership(initialTests, tests)) {
+    throw new ConflictException(LEARNING_ERRORS.LINEAGE_BLOCK_MEMBERSHIP_CHANGED);
+  }
+  return { rootLineageId, scopeRevision, lineageIds, topicIds, tests };
+}
+
+async function lockTreeRoot(transaction: Transaction, rootLineageId: string): Promise<number> {
+  const [root] = await transaction.$queryRaw<Array<{ treeRevision: number }>>`
+    SELECT "tree_revision" AS "treeRevision"
+    FROM "learning_test_lineage"
+    WHERE "id" = ${rootLineageId}
+    FOR UPDATE
+  `;
+  if (root === undefined) throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
+  return root.treeRevision;
+}
+
+// Every lineage in the subtree holds exactly one test.
+async function readSubtreeTests(
+  transaction: Transaction,
+  lineageIds: string[],
+): Promise<SubtreeTest[]> {
+  const tests = await transaction.learningTest.findMany({
+    where: { lineageId: { in: lineageIds } },
+    orderBy: { lineageId: 'asc' },
+    select: {
+      id: true,
+      lineageId: true,
+      ownerUserId: true,
+      topicId: true,
+      currentVersionId: true,
+      publishedAt: true,
+    },
+  });
+  const coveredLineages = new Set(tests.map(({ lineageId }) => lineageId));
+  const isOneToOne = [
+    tests.length === lineageIds.length,
+    coveredLineages.size === lineageIds.length,
+  ].every(Boolean);
+  if (!isOneToOne) {
+    throw new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LINEAGE_MEMBERSHIP);
+  }
+  return tests;
+}
+
+function assertBlockableAnchor(
+  anchor: LineageImpactTest | null,
+  lineageId: string,
+  rootLineageId: string,
+): asserts anchor is LineageImpactTest {
+  const isSameLiveAnchor =
+    anchor !== null &&
+    [
+      anchor.deletedAt === null,
+      anchor.lineage.rootId === rootLineageId,
+      anchor.lineageId === lineageId,
+    ].every(Boolean);
+  if (!isSameLiveAnchor) throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
+  const isPublished = anchor.publishedAt !== null && anchor.currentVersionId !== null;
+  const visibility = effectiveReviewVisibility(anchor.visibility, anchor.topic?.visibility);
+  if (isPublished && visibility === null) {
+    throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_NOT_FOUND);
+  }
+}
+
+function hasSameMembership(
+  initialTests: readonly SubtreeTest[],
+  tests: readonly SubtreeTest[],
+): boolean {
+  return tests.every((test, index) => {
+    const initial = initialTests[index];
+    return initial?.lineageId === test.lineageId && initial.topicId === test.topicId;
+  });
+}
+
+async function assertNoActorCase(
+  transaction: Transaction,
+  actorUserId: string,
+  scope: BlockScope,
+  now: Date,
+): Promise<void> {
+  const actorCase = await transaction.learningModerationCase.findFirst({
+    where: actorCasesWhere(
+      actorUserId,
+      {
+        lineageIds: { in: scope.lineageIds },
+        topicIds: scope.topicIds.length === 0 ? null : { in: scope.topicIds },
+      },
+      now,
+    ),
+    select: { id: true },
+  });
+  if (actorCase !== null) throw new ForbiddenException(LEARNING_ERRORS.SELF_CASE_LINEAGE_BLOCK);
+}
+
+async function openLineageBlockCase(
+  transaction: Transaction,
+  command: BlockLearningTestLineageCommand,
+  scope: BlockScope,
+  now: Date,
+): Promise<string> {
+  const openedCase = await transaction.learningModerationCase.create({
+    data: {
+      scope: LEARNING_MODERATION_CASE_SCOPE.TEST_LINEAGE,
+      rootLineageId: scope.rootLineageId,
+      reason: command.reason,
+      openedByUserId: command.actorUserId,
+      openedAt: now,
+      scopeRevision: scope.scopeRevision,
+      state: LEARNING_MODERATION_CASE_STATE.OPEN,
+    },
+    select: { id: true },
+  });
+  const restrictions = scope.lineageIds.map((lineageId) => ({
+    caseId: openedCase.id,
+    lineageId,
+    appliedAt: now,
+  }));
+  await writeInBatches(restrictions, (data) =>
+    transaction.learningTestRestriction.createMany({ data }),
+  );
+  // The exact published versions are retained as evidence, tombstoned members included.
+  const evidence = scope.tests.flatMap(({ currentVersionId, publishedAt }) =>
+    publishedAt !== null && currentVersionId !== null
+      ? [{ caseId: openedCase.id, testVersionId: currentVersionId }]
+      : [],
+  );
+  await writeInBatches(evidence, (data) => transaction.learningEvidence.createMany({ data }));
+  return openedCase.id;
 }

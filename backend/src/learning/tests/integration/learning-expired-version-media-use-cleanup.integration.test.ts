@@ -4,18 +4,20 @@ import {
   createIsolatedPostgres,
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
+import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import {
+  LEARNING_MODERATION_CASE_SCOPE,
+  LEARNING_MODERATION_CASE_STATE,
+} from '../../domain/moderation/learning-moderation';
+import { LEARNING_OPENING_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
 import { LearningExpiredModerationEvidenceCleanupService } from '../../infrastructure/maintenance/learning-expired-moderation-evidence-cleanup.service';
 import { LearningExpiredVersionMediaUseCleanupService } from '../../infrastructure/maintenance/learning-expired-version-media-use-cleanup.service';
 
-const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('LEARNING_TEST_DATABASE_URL is required');
-const target = new URL(databaseUrl);
-if (
-  !['localhost', '127.0.0.1'].includes(target.hostname) ||
-  target.pathname !== '/learning_foundation_test'
-) {
-  throw new Error('Learning version media-use tests require the dedicated loopback test database');
-}
+const databaseUrl = requireLearningTestDatabaseUrl('Learning version media-use');
+const HOUR_MS = 60 * 60 * 1_000;
+const DAY_MS = 24 * HOUR_MS;
+const LONG_DELETED_MS = 31 * DAY_MS;
 
 describe('Learning expired version media-use cleanup PostgreSQL', () => {
   let database: IsolatedPostgres;
@@ -60,7 +62,7 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
         id: testId,
         ownerUserId,
         lineageId,
-        visibility: 'PUBLIC',
+        visibility: LEARNING_TEST_VISIBILITY.PUBLIC,
         publishedAt: new Date(),
         deletedAt,
       },
@@ -82,7 +84,7 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
     const ownerUserId = await createOwner();
     topicIds.push(topicId);
     await prisma.learningTopic.create({ data: { id: topicId, ownerUserId } });
-    return topicId;
+    return { topicId, ownerUserId };
   }
 
   async function createTopicVersion(topicId: string, versionNumber: number) {
@@ -111,7 +113,7 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
         width: 1,
         height: 1,
         state: 'READY',
-        leaseExpiresAt: new Date(Date.now() + 86_400_000),
+        leaseExpiresAt: new Date(Date.now() + DAY_MS),
       },
     });
     await prisma.learningMediaUse.create({
@@ -153,8 +155,8 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
     });
     await prisma.learningTopicVersion.deleteMany({ where: { id: { in: topicVersionIds } } });
     await prisma.learningTestVersion.deleteMany({ where: { id: { in: testVersionIds } } });
-    await prisma.learningTopic.deleteMany({ where: { id: { in: topicIds } } });
     await prisma.learningTest.deleteMany({ where: { id: { in: testIds } } });
+    await prisma.learningTopic.deleteMany({ where: { id: { in: topicIds } } });
     await prisma.learningLineage.deleteMany({ where: { id: { in: lineageIds } } });
     await prisma.learningAsset.deleteMany({ where: { id: { in: assetIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
@@ -169,6 +171,7 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
     const openingVersionId = await createTestVersion(test.testId, 2);
     const openingUse = await createUse({ testVersionId: openingVersionId });
     const openingId = randomUUID();
+    const openingCreatedAt = new Date(now.getTime() - HOUR_MS);
     openingIds.push(openingId);
     await prisma.learningOpening.create({
       data: {
@@ -179,8 +182,8 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
         principalKey: `guest:${openingId}`,
         guestSecretHash: randomUUID(),
         presentationSeed: randomUUID(),
-        createdAt: new Date(now.getTime() - 60_000),
-        expiresAt: new Date(now.getTime() + 23 * 60 * 60 * 1_000),
+        createdAt: openingCreatedAt,
+        expiresAt: new Date(openingCreatedAt.getTime() + LEARNING_OPENING_LIFETIME_MS),
       },
     });
 
@@ -197,10 +200,11 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
         principalKey: `guest:${attemptOpeningId}`,
         guestSecretHash: randomUUID(),
         presentationSeed: randomUUID(),
-        createdAt: new Date(now.getTime() - 24 * 60 * 60 * 1_000 - 1_000),
+        createdAt: new Date(now.getTime() - LEARNING_OPENING_LIFETIME_MS - 1_000),
         expiresAt: new Date(now.getTime() - 1_000),
       },
     });
+    const attemptSubmittedAt = new Date(now.getTime() - 2 * HOUR_MS);
     await prisma.learningAttempt.create({
       data: {
         openingId: attemptOpeningId,
@@ -212,12 +216,12 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
         answers: {},
         presentation: {},
         result: { retained: true },
-        submittedAt: new Date(now.getTime() - 2 * 60 * 60 * 1_000),
-        expiresAt: new Date(now.getTime() + 22 * 60 * 60 * 1_000),
+        submittedAt: attemptSubmittedAt,
+        expiresAt: new Date(attemptSubmittedAt.getTime() + LEARNING_OPENING_LIFETIME_MS),
       },
     });
 
-    const topicId = await createTopic();
+    const { topicId } = await createTopic();
     const topicVersionId = await createTopicVersion(topicId, 1);
     await prisma.learningTopic.update({
       where: { id: topicId },
@@ -237,10 +241,10 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
     await prisma.learningModerationCase.create({
       data: {
         id: caseId,
-        scope: 'TEST',
+        scope: LEARNING_MODERATION_CASE_SCOPE.TEST,
         rootLineageId: test.lineageId,
         reason: 'integration test',
-        state: 'OPEN',
+        state: LEARNING_MODERATION_CASE_STATE.OPEN,
       },
     });
     await prisma.learningEvidence.create({
@@ -264,15 +268,16 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
       },
       select: { assetId: true },
     });
-    expect(remaining.map(({ assetId }) => assetId).sort()).toEqual(
-      [currentUse, openingUse, attemptUse, pinnedUse, topicUse, evidenceUse].sort(),
+    const byId = (left: string, right: string) => left.localeCompare(right);
+    expect(remaining.map(({ assetId }) => assetId).sort(byId)).toEqual(
+      [currentUse, openingUse, attemptUse, pinnedUse, topicUse, evidenceUse].sort(byId),
     );
   });
 
   it('should_keep_detached_content_media_until_lifted_case_retention_expires', async () => {
     const now = new Date();
-    const test = await createTest(new Date(now.getTime() - 31 * 24 * 60 * 60 * 1_000));
-    const topicId = await createTopic();
+    const test = await createTest(new Date(now.getTime() - LONG_DELETED_MS));
+    const { topicId } = await createTopic();
     const currentVersionId = await createTestVersion(test.testId, 1);
     await prisma.learningTest.update({
       where: { id: test.testId },
@@ -284,12 +289,12 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
     await prisma.learningModerationCase.create({
       data: {
         id: caseId,
-        scope: 'TOPIC',
+        scope: LEARNING_MODERATION_CASE_SCOPE.TOPIC,
         topicId,
         reason: 'integration test',
-        state: 'CLOSED',
-        closedAt: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1_000),
-        evidenceExpiresAt: new Date(now.getTime() + 28 * 24 * 60 * 60 * 1_000),
+        state: LEARNING_MODERATION_CASE_STATE.CLOSED,
+        closedAt: new Date(now.getTime() - 2 * DAY_MS),
+        evidenceExpiresAt: new Date(now.getTime() + 28 * DAY_MS),
       },
     });
     await prisma.learningTestRestriction.create({
@@ -319,12 +324,12 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
   async function createDeletedDescendant(input: {
     parentLineageId: string;
     rootLineageId: string;
-    topicId?: string;
+    topic?: { readonly topicId: string; readonly ownerUserId: string };
     now: Date;
   }) {
     const testId = randomUUID();
     const lineageId = randomUUID();
-    const deletedAt = new Date(input.now.getTime() - 31 * 24 * 60 * 60 * 1_000);
+    const deletedAt = new Date(input.now.getTime() - LONG_DELETED_MS);
     testIds.push(testId);
     lineageIds.push(lineageId);
     await prisma.learningLineage.create({
@@ -333,10 +338,10 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
     await prisma.learningTest.create({
       data: {
         id: testId,
-        ownerUserId: await createOwner(),
+        ownerUserId: input.topic?.ownerUserId ?? (await createOwner()),
         lineageId,
-        topicId: input.topicId ?? null,
-        visibility: input.topicId ? null : 'PUBLIC',
+        topicId: input.topic?.topicId ?? null,
+        visibility: input.topic ? null : LEARNING_TEST_VISIBILITY.PUBLIC,
         publishedAt: deletedAt,
         deletedAt,
       },
@@ -371,7 +376,7 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
     } else {
       await prisma.learningTest.update({
         where: { id: ancestor.testId },
-        data: { publishedAt: null, visibility: 'PRIVATE' },
+        data: { publishedAt: null, visibility: LEARNING_TEST_VISIBILITY.PRIVATE },
       });
     }
     const { assetId } = await createDeletedDescendant({
@@ -407,7 +412,7 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
 
   it('should_remove_deleted_test_media_when_only_a_sibling_or_child_lives', async () => {
     const now = new Date();
-    const deletedRoot = await createTest(new Date(now.getTime() - 31 * 24 * 60 * 60 * 1_000));
+    const deletedRoot = await createTest(new Date(now.getTime() - LONG_DELETED_MS));
     const deleted = await createDeletedDescendant({
       parentLineageId: deletedRoot.lineageId,
       rootLineageId: deletedRoot.lineageId,
@@ -426,7 +431,7 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
           id: liveTestId,
           ownerUserId: await createOwner(),
           lineageId: liveLineageId,
-          visibility: 'PUBLIC',
+          visibility: LEARNING_TEST_VISIBILITY.PUBLIC,
           publishedAt: now,
         },
       });
@@ -438,18 +443,18 @@ describe('Learning expired version media-use cleanup PostgreSQL', () => {
 
   it('should_keep_deleted_embedded_test_media_while_its_topic_lives', async () => {
     const now = new Date();
-    const root = await createTest(new Date(now.getTime() - 31 * 24 * 60 * 60 * 1_000));
-    const topicId = await createTopic();
+    const root = await createTest(new Date(now.getTime() - LONG_DELETED_MS));
+    const topic = await createTopic();
     const embedded = await createDeletedDescendant({
       parentLineageId: root.lineageId,
       rootLineageId: root.lineageId,
-      topicId,
+      topic,
       now,
     });
 
     await expect(mediaUseCleanup.run(now)).resolves.toBe(0);
 
-    await prisma.learningTopic.update({ where: { id: topicId }, data: { deletedAt: now } });
+    await prisma.learningTopic.update({ where: { id: topic.topicId }, data: { deletedAt: now } });
     await expect(mediaUseCleanup.run(now)).resolves.toBe(1);
     await expectMediaUses(embedded.assetId, 0);
   });

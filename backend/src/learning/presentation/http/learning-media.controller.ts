@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Inject,
   Get,
@@ -9,23 +10,30 @@ import {
   NotFoundException,
   Param,
   Post,
-  StreamableFile,
+  Req,
+  type StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { z } from 'zod';
+import { createHttpRequestId } from '../../../common/configs/http-log-serializers';
 import { UserEntity, type AuthUser } from '../../../common/decorators/user.decorator';
 import { JwtAuthGuard } from '../../../auth/presentation/guards/jwt-auth.guard';
 import { getAuthenticatedUserTracker } from '../../../common/throttling/authenticated-user-tracker';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { LEARNING_MEDIA_LIMITS } from '../../domain/topics/learning-media.types';
 import { GetLearningMediaUseCase } from '../../application/use-cases/get-learning-media.use-case';
+import { GetLearningMediaForModerationUseCase } from '../../application/use-cases/get-learning-media-for-moderation.use-case';
 import { UploadLearningMediaUseCase } from '../../application/use-cases/upload-learning-media.use-case';
 import { LearningMediaUploadInterceptor } from './learning-media-upload.interceptor';
+import { PRIVATE_MEDIA_HEADERS, inlineLearningMedia } from './learning-media-response';
 
 const mediaIdSchema = z.string().uuid();
+const moderationMediaBodySchema = z.object({ reason: z.string().optional() });
 
 type LearningMediaUploadResponse = {
   readonly id: string;
@@ -45,11 +53,24 @@ export class LearningMediaController {
     private readonly uploadLearningMedia: Pick<UploadLearningMediaUseCase, 'execute'>,
     @Inject(GetLearningMediaUseCase)
     private readonly getLearningMedia: Pick<GetLearningMediaUseCase, 'execute'>,
+    @Inject(GetLearningMediaForModerationUseCase)
+    private readonly getLearningMediaForModeration: Pick<
+      GetLearningMediaForModerationUseCase,
+      'execute'
+    >,
   ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: getAuthenticatedUserTracker } })
+  // Runs after the class-level JwtAuthGuard, so the tracker can key on req.user.
+  @UseGuards(ThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: LEARNING_MEDIA_LIMITS.UPLOADS_PER_WINDOW,
+      ttl: LEARNING_MEDIA_LIMITS.UPLOAD_RATE_WINDOW_MS,
+      getTracker: getAuthenticatedUserTracker,
+    },
+  })
   @UseInterceptors(LearningMediaUploadInterceptor)
   @ApiConsumes('multipart/form-data')
   async upload(
@@ -64,9 +85,9 @@ export class LearningMediaController {
   }
 
   @Get(':assetId')
-  @Header('Cache-Control', 'private, no-store, max-age=0')
-  @Header('X-Content-Type-Options', 'nosniff')
-  @Header('Cross-Origin-Resource-Policy', 'same-origin')
+  @Header('Cache-Control', PRIVATE_MEDIA_HEADERS.CACHE_CONTROL)
+  @Header('X-Content-Type-Options', PRIVATE_MEDIA_HEADERS.CONTENT_TYPE_OPTIONS)
+  @Header('Cross-Origin-Resource-Policy', PRIVATE_MEDIA_HEADERS.RESOURCE_POLICY)
   async read(
     @Param('assetId') assetId: string,
     @UserEntity() user: AuthUser,
@@ -80,10 +101,43 @@ export class LearningMediaController {
       assetId: parsedId.data,
       actorUserId: user.id,
     });
-    return new StreamableFile(media.bytes, {
-      type: media.mimeType,
-      disposition: 'inline',
-      length: media.bytes.length,
+    return inlineLearningMedia(media);
+  }
+
+  // POST keeps the private review reason in the body instead of the URL.
+  @Post(':assetId/review/topics/:topicId')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', PRIVATE_MEDIA_HEADERS.CACHE_CONTROL)
+  @Header('X-Content-Type-Options', PRIVATE_MEDIA_HEADERS.CONTENT_TYPE_OPTIONS)
+  @Header('Cross-Origin-Resource-Policy', PRIVATE_MEDIA_HEADERS.RESOURCE_POLICY)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: LEARNING_MEDIA_LIMITS.MODERATION_READS_PER_WINDOW,
+      ttl: LEARNING_MEDIA_LIMITS.MODERATION_READ_RATE_WINDOW_MS,
+      getTracker: getAuthenticatedUserTracker,
+    },
+  })
+  async readForModeration(
+    @Param('assetId') assetId: string,
+    @Body() body: unknown,
+    @Param('topicId') topicId: string,
+    @UserEntity() user: AuthUser,
+    @Req() request: Request,
+  ): Promise<StreamableFile> {
+    const parsedId = mediaIdSchema.safeParse(assetId);
+    const parsedBody = moderationMediaBodySchema.safeParse(body);
+    if (!parsedId.success || !parsedBody.success) {
+      throw new NotFoundException(LEARNING_ERRORS.LEARNING_MEDIA_NOT_FOUND);
+    }
+
+    const media = await this.getLearningMediaForModeration.execute({
+      assetId: parsedId.data,
+      topicId,
+      actorUserId: user.id,
+      reason: parsedBody.data.reason ?? null,
+      requestId: createHttpRequestId(request),
     });
+    return inlineLearningMedia(media);
   }
 }

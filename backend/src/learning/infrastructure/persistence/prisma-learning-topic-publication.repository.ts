@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { z } from 'zod';
 import { PrismaService } from 'nestjs-prisma';
 import {
   BadRequestException,
@@ -19,12 +20,18 @@ import { extractLearningMaterialAssetIds } from '../../domain/documents/learning
 import { parseLearningTopicDraft } from '../../application/validation/learning-topic-draft.schema';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 import { toLearningTestDraftContentFromPersistence } from './mappers/learning-test-content.persistence-mapper';
-import { createLearningTestVersion } from './create-learning-test-version';
+import { createLearningTestVersion, nextVersionNumber } from './create-learning-test-version';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { isActiveTopicOwnedBy } from './learning-topic-ownership';
+import { assertOwnedReadyAssets, lockAssets } from './learning-media-asset-locks';
 import {
   readLearningAuthoringReceipt,
   writeLearningAuthoringReceipt,
 } from './learning-authoring-receipt';
-import { z } from 'zod';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
+
+const PUBLICATION_TRANSACTION_MAX_WAIT_MS = 5_000;
+const PUBLICATION_TRANSACTION_TIMEOUT_MS = 30_000;
 
 const publicationOutcomeSchema = z
   .object({ topicId: z.string().min(1), versionNumber: z.number().int().positive() })
@@ -129,8 +136,8 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
 
   async publishOwnedTopic(input: PublishLearningTopicInput): Promise<PublishedLearningTopic> {
     return this.prisma.$transaction((tx) => this.publishWithinTransaction(tx, input), {
-      maxWait: 5_000,
-      timeout: 30_000,
+      maxWait: PUBLICATION_TRANSACTION_MAX_WAIT_MS,
+      timeout: PUBLICATION_TRANSACTION_TIMEOUT_MS,
     });
   }
 
@@ -154,7 +161,8 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
       materials: topicContent.draft.materials,
     });
     const materialAssetIds = extractLearningMaterialAssetIds(publishedTopic.materials);
-    await this.lockAndValidateAssets(tx, input.actorUserId, materialAssetIds);
+    await lockAssets(tx, [...materialAssetIds].sort(compareIds));
+    await assertOwnedReadyAssets(tx, materialAssetIds, input.actorUserId);
     const publishedExercises = await this.publishIncludedExercises(tx, topicContent);
     const outcome = await this.createTopicVersion(
       tx,
@@ -181,12 +189,7 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
     tx: Prisma.TransactionClient,
     input: PublishLearningTopicInput,
   ): Promise<TopicAccessWithDraft> {
-    const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
-      SELECT "id" FROM "User"
-      WHERE "id" = ${input.actorUserId} AND "deleted_at" IS NULL
-      FOR UPDATE
-    `;
-    if (users.length === 0) {
+    if (!(await lockActiveUser(tx, input.actorUserId))) {
       throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
     }
 
@@ -194,12 +197,7 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
       where: { id: input.topicId },
       select: topicAccessSelect,
     });
-    if (
-      initialTopic === null ||
-      initialTopic.deletedAt !== null ||
-      initialTopic.ownerUserId !== input.actorUserId ||
-      initialTopic.draft === null
-    ) {
+    if (!hasOwnedActiveDraft(initialTopic, input.actorUserId)) {
       throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
     }
 
@@ -214,12 +212,7 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
       where: { id: input.topicId },
       select: topicAccessSelect,
     });
-    if (
-      topic === null ||
-      topic.deletedAt !== null ||
-      topic.ownerUserId !== input.actorUserId ||
-      topic.draft === null
-    ) {
+    if (!hasOwnedActiveDraft(topic, input.actorUserId)) {
       throw new NotFoundException(LEARNING_ERRORS.LEARNING_TOPIC_DRAFT_NOT_FOUND);
     }
     const currentExerciseIds = topic.draft.exercises.map((exercise) => exercise.testId);
@@ -271,12 +264,8 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
       ...new Set(topic.draft.exercises.map((exercise) => exercise.test.lineageId)),
     ];
     for (const exercise of topic.draft.exercises) {
-      const test = exercise.test;
-      if (
-        test.ownerUserId !== input.actorUserId ||
-        test.deletedAt !== null ||
-        test.topicId !== input.topicId
-      ) {
+      const { test } = exercise;
+      if (!isActiveTopicExerciseOf(test, input)) {
         throw new ConflictException(LEARNING_ERRORS.LEARNING_TEST_BINDING_CHANGED);
       }
     }
@@ -325,7 +314,7 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
     });
     const testVersion = await createLearningTestVersion(tx, {
       testId: exercise.testId,
-      versionNumber: (previousVersion?.versionNumber ?? 0) + 1,
+      versionNumber: nextVersionNumber(previousVersion),
       content: publishedContent,
     });
     await tx.learningTest.update({
@@ -354,7 +343,7 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
       orderBy: { versionNumber: 'desc' },
       select: { versionNumber: true },
     });
-    const versionNumber = (previousVersion?.versionNumber ?? 0) + 1;
+    const versionNumber = nextVersionNumber(previousVersion);
     const topicVersion = await tx.learningTopicVersion.create({
       data: {
         topicId,
@@ -396,7 +385,7 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
       where: { id: { in: detachedIds }, topicId },
       data: {
         topicId: null,
-        visibility: 'PRIVATE',
+        visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
         accessRevision: { increment: 1 },
         updatedAt: new Date(),
       },
@@ -434,33 +423,6 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
     `;
   }
 
-  private async lockAndValidateAssets(
-    tx: Prisma.TransactionClient,
-    actorUserId: string,
-    assetIds: readonly string[],
-  ) {
-    if (assetIds.length === 0) return;
-    await tx.$queryRaw`
-      SELECT "id"
-      FROM "learning_media_assets"
-      WHERE "id" IN (${Prisma.join(assetIds)})
-      ORDER BY "id"
-      FOR UPDATE
-    `;
-    const readyAssets = await tx.learningAsset.findMany({
-      where: {
-        id: { in: [...assetIds] },
-        uploaderUserId: actorUserId,
-        state: 'READY',
-        deletionClaimedAt: null,
-      },
-      select: { id: true },
-    });
-    if (readyAssets.length !== assetIds.length) {
-      throw new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_MEDIA);
-    }
-  }
-
   private parseStoredTopicDraft(input: {
     schemaVersion: number;
     title: string;
@@ -485,6 +447,21 @@ export class PrismaLearningTopicPublicationRepository implements LearningTopicPu
     }
     return parsed.data;
   }
+}
+
+function hasOwnedActiveDraft<T extends TopicAccessSnapshot>(
+  topic: T | null,
+  actorUserId: string,
+): topic is T & { draft: NonNullable<T['draft']> } {
+  return isActiveTopicOwnedBy(topic, actorUserId) && topic.draft !== null;
+}
+
+function isActiveTopicExerciseOf(
+  test: TopicAccessWithDraft['draft']['exercises'][number]['test'],
+  input: PublishLearningTopicInput,
+): boolean {
+  const isOwnedActive = test.ownerUserId === input.actorUserId && test.deletedAt === null;
+  return isOwnedActive && test.topicId === input.topicId;
 }
 
 function sameIds(left: readonly string[], right: readonly string[]): boolean {

@@ -1,53 +1,28 @@
 import { randomUUID } from 'node:crypto';
-import { PrismaService } from 'nestjs-prisma';
-import {
-  createIsolatedPostgres,
-  type IsolatedPostgres,
-} from '../../../common/testing/isolated-postgres';
+import type { PrismaService } from 'nestjs-prisma';
 import { PrismaLearningPlatformBootstrapRepository } from '../../infrastructure/persistence/prisma-learning-platform-bootstrap.repository';
 import { PrismaLearningPlatformRoleManagementRepository } from '../../infrastructure/persistence/prisma-learning-platform-role-management.repository';
-
-const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
-if (!databaseUrl)
-  throw new Error('LEARNING_TEST_DATABASE_URL is required; no application database fallback');
-const target = new URL(databaseUrl);
-if (
-  !['localhost', '127.0.0.1'].includes(target.hostname) ||
-  target.pathname !== '/learning_foundation_test'
-) {
-  throw new Error(
-    'Repository tests require the dedicated loopback learning_foundation_test database',
-  );
-}
+import { ForbiddenException } from '../../../common/exceptions/domain.exception';
+import {
+  createLearningPlatformAuditFixture,
+  createLearningPlatformTestAccount,
+  useLearningPlatformIntegrationDatabase,
+} from './learning-platform.integration-fixtures';
 
 describe('Learning platform role management PostgreSQL', () => {
-  let database: IsolatedPostgres;
+  const integrationDatabase = useLearningPlatformIntegrationDatabase();
   let prisma: PrismaService;
   let bootstrap: PrismaLearningPlatformBootstrapRepository;
   let repository: PrismaLearningPlatformRoleManagementRepository;
 
-  beforeAll(async () => {
-    database = await createIsolatedPostgres(databaseUrl);
-    prisma = database.prisma;
+  beforeAll(() => {
+    prisma = integrationDatabase.getClient();
     bootstrap = new PrismaLearningPlatformBootstrapRepository(prisma);
     repository = new PrismaLearningPlatformRoleManagementRepository(prisma);
-  }, 60_000);
-
-  beforeEach(async () => {
-    await prisma.platformAuditEvent.deleteMany();
-    await prisma.platformRoleAssignment.deleteMany();
-    await prisma.platformBootstrap.deleteMany();
-    await prisma.user.deleteMany();
-  });
-
-  afterAll(async () => {
-    await database?.close();
   });
 
   async function createAccount(): Promise<string> {
-    const id = randomUUID();
-    await prisma.user.create({ data: { id, email: `${id}@example.test` } });
-    return id;
+    return createLearningPlatformTestAccount(prisma);
   }
 
   async function createFirstAdmin(): Promise<string> {
@@ -206,5 +181,81 @@ describe('Learning platform role management PostgreSQL', () => {
     await expect(
       prisma.platformRoleAssignment.count({ where: { role: 'PLATFORM_ADMIN' } }),
     ).resolves.toBe(1);
+  });
+
+  it('should_return_only_unexpired_audit_events_in_stable_pages_to_an_admin', async () => {
+    const actorUserId = await createFirstAdmin();
+    await prisma.platformAuditEvent.deleteMany();
+    const now = Date.now();
+    await prisma.platformAuditEvent.createMany({
+      data: [
+        createLearningPlatformAuditFixture({
+          id: 'audit-older',
+          actorUserId,
+          action: 'AUDIT_PAGE_OLDER',
+          targetId: 'target-older',
+          occurredAt: new Date(now - 2_000),
+          expiresAt: new Date(now + 60_000),
+        }),
+        createLearningPlatformAuditFixture({
+          id: 'audit-tie-a',
+          actorUserId,
+          action: 'AUDIT_PAGE_NEWER',
+          targetId: 'target-newer',
+          occurredAt: new Date(now - 1_000),
+          expiresAt: new Date(now + 60_000),
+        }),
+        createLearningPlatformAuditFixture({
+          id: 'audit-tie-z',
+          actorUserId,
+          action: 'AUDIT_PAGE_NEWER',
+          targetId: 'target-newer',
+          occurredAt: new Date(now - 1_000),
+          expiresAt: new Date(now + 60_000),
+        }),
+        createLearningPlatformAuditFixture({
+          id: 'audit-expired',
+          actorUserId,
+          action: 'AUDIT_PAGE_EXPIRED',
+          targetId: 'target-expired',
+          reason: 'Expired audit integration fixture',
+          occurredAt: new Date(now),
+          expiresAt: new Date(now - 1_000),
+        }),
+      ],
+    });
+
+    const firstPage = await repository.listAuditEvents({
+      actorUserId: actorUserId,
+      first: 1,
+      afterCursor: null,
+    });
+    expect(firstPage.events.map(({ id }) => id)).toEqual(['audit-tie-z']);
+    expect(firstPage.hasNextPage).toBe(true);
+    expect(firstPage.events[0]?.actorKey).toBe(`user:${actorUserId}`);
+
+    const secondPage = await repository.listAuditEvents({
+      actorUserId: actorUserId,
+      first: 1,
+      afterCursor: firstPage.endCursor,
+    });
+    expect(secondPage.events.map(({ id }) => id)).toEqual(['audit-tie-a']);
+    expect(secondPage.hasNextPage).toBe(true);
+
+    const thirdPage = await repository.listAuditEvents({
+      actorUserId: actorUserId,
+      first: 1,
+      afterCursor: secondPage.endCursor,
+    });
+    expect(thirdPage.events.map(({ id }) => id)).toEqual(['audit-older']);
+    expect(thirdPage.hasNextPage).toBe(false);
+  });
+
+  it('should_deny_a_non_admin_from_reading_platform_audit_events', async () => {
+    const ordinaryUser = await createAccount();
+
+    await expect(
+      repository.listAuditEvents({ actorUserId: ordinaryUser, first: 20, afterCursor: null }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
