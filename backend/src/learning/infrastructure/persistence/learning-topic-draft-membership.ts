@@ -34,3 +34,21 @@ export async function removeTopicDraftMembership(
     ),
   );
 }
+
+// Removing a test from a topic draft is a draft edit, so the draft revision moves on.
+export async function detachTestFromTopicDraft(
+  tx: Prisma.TransactionClient,
+  topicId: string,
+  testId: string,
+): Promise<void> {
+  const membership = await tx.learningTopicDraftExercise.findUnique({
+    where: topicDraftMembership(topicId, testId),
+    select: { position: true },
+  });
+  if (membership === null) return;
+  await removeTopicDraftMembership(tx, topicId, testId);
+  await tx.learningTopicDraft.update({
+    where: { topicId },
+    data: { revision: { increment: 1 } },
+  });
+}

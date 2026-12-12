@@ -86,6 +86,8 @@ import { BlockLearningTestLineageUseCase } from './application/use-cases/block-l
 import { PrismaLearningTestLineageBlocker } from './infrastructure/persistence/prisma-learning-test-lineage-blocker.repository';
 import { ResolveLearningModerationCaseUseCase } from './application/use-cases/resolve-learning-moderation-case.use-case';
 import { PrismaLearningModerationCaseResolverRepository } from './infrastructure/persistence/prisma-learning-moderation-case-resolver.repository';
+import { PurgeLearningContentUseCase } from './application/use-cases/purge-learning-content.use-case';
+import { PrismaLearningContentPurgeRepository } from './infrastructure/persistence/prisma-learning-content-purge.repository';
 import { PrismaLearningBlockedTestDeletionRepository } from './infrastructure/persistence/prisma-learning-blocked-test-deletion.repository';
 import { DeleteBlockedLearningTestUseCase } from './application/use-cases/delete-blocked-learning-test.use-case';
 import { PrismaLearningOwnedTopicLibraryReader } from './infrastructure/persistence/prisma-learning-owned-topic-library.reader';
@@ -185,6 +187,12 @@ import { LearningExpiredVersionMediaUseCleanupService } from './infrastructure/m
       useFactory: (resolver: PrismaLearningModerationCaseResolverRepository) =>
         new ResolveLearningModerationCaseUseCase(resolver),
       inject: [PrismaLearningModerationCaseResolverRepository],
+    },
+    {
+      provide: PurgeLearningContentUseCase,
+      useFactory: (prisma: PrismaService) =>
+        new PurgeLearningContentUseCase(new PrismaLearningContentPurgeRepository(prisma)),
+      inject: [PrismaService],
     },
     {
       provide: DeleteBlockedLearningTestUseCase,
