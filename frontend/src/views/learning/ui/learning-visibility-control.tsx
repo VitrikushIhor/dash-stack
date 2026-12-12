@@ -16,9 +16,19 @@ import {
 } from '../model/learning-test-visibility'
 
 const VISIBILITY_OPTIONS = Object.values(LEARNING_TEST_VISIBILITY)
+const VISIBILITY_VALUES: ReadonlySet<string> = new Set(VISIBILITY_OPTIONS)
 
 function isLearningVisibility(value: string): value is LearningTestVisibility {
-  return VISIBILITY_OPTIONS.some((option) => option === value)
+  return VISIBILITY_VALUES.has(value)
+}
+
+function changeButtonLabel(
+  isChangingVisibility: boolean,
+  hasPendingVisibility: boolean
+): string {
+  if (isChangingVisibility) return 'Changing…'
+  if (hasPendingVisibility) return 'Retry visibility change'
+  return 'Change visibility'
 }
 
 export function LearningVisibilityControl({
@@ -68,11 +78,7 @@ export function LearningVisibilityControl({
         {isChangingVisibility && (
           <Loader2 className='size-4 animate-spin' aria-hidden='true' />
         )}
-        {isChangingVisibility
-          ? 'Changing…'
-          : hasPendingVisibility
-            ? 'Retry visibility change'
-            : 'Change visibility'}
+        {changeButtonLabel(isChangingVisibility, hasPendingVisibility)}
       </Button>
     </>
   )
