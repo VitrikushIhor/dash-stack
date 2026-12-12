@@ -94,6 +94,7 @@ import { PrismaLearningOwnedTopicLibraryReader } from './infrastructure/persiste
 import { SearchLearningOwnedTopicLibraryUseCase } from './application/use-cases/search-learning-owned-topic-library.use-case';
 import { LearningExpiredModerationEvidenceCleanupService } from './infrastructure/maintenance/learning-expired-moderation-evidence-cleanup.service';
 import { LearningExpiredVersionMediaUseCleanupService } from './infrastructure/maintenance/learning-expired-version-media-use-cleanup.service';
+import { LearningMaintenanceScheduler } from './infrastructure/maintenance/learning-maintenance.scheduler';
 
 @Module({
   imports: [AuthModule],
@@ -144,6 +145,7 @@ import { LearningExpiredVersionMediaUseCleanupService } from './infrastructure/m
     LearningExpiredOpeningCleanupService,
     LearningExpiredModerationEvidenceCleanupService,
     LearningExpiredVersionMediaUseCleanupService,
+    LearningMaintenanceScheduler,
     {
       provide: PrismaLearningTestSubmissionRepository,
       useFactory: (prisma: PrismaService, tickets: LearningOperationTicketService) =>
