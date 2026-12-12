@@ -2,7 +2,11 @@ import { BadRequestException } from '@common/exceptions/domain.exception';
 import { z } from 'zod';
 import { countTextGraphemes } from '../../domain/documents/count-text-graphemes';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
+import {
+  LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
+  LEARNING_TEST_COPY_SOURCE_LIMITS,
+  LEARNING_TEST_COPY_SOURCE_SORT,
+} from '../../domain/tests/learning-test-copy-source-search';
 import { isPersistableText } from '../validation/is-persistable-text';
 import type { LearningTestCopySourceReaderPort } from '../ports/learning-test-copy-source.reader.port';
 
@@ -10,13 +14,14 @@ const searchCommandSchema = z
   .object({
     actorUserId: z.string().min(1),
     search: z.string().default(''),
-    englishLevel: z
-      .enum([...LEARNING_ENGLISH_LEVELS, 'NONE'])
-      .nullable()
-      .default(null),
-    sort: z.enum(['NEWEST', 'MOST_VIEWED', 'TITLE']).default('NEWEST'),
-    page: z.number().int().positive().default(1),
-    pageSize: z.number().int().positive().default(20),
+    englishLevel: z.enum(LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER).nullable().default(null),
+    sort: z.enum(LEARNING_TEST_COPY_SOURCE_SORT).default(LEARNING_TEST_COPY_SOURCE_SORT.NEWEST),
+    page: z.number().int().positive().default(LEARNING_TEST_COPY_SOURCE_LIMITS.FIRST_PAGE),
+    pageSize: z
+      .number()
+      .int()
+      .positive()
+      .default(LEARNING_TEST_COPY_SOURCE_LIMITS.DEFAULT_PAGE_SIZE),
   })
   .strict()
   .superRefine((command, context) => {
@@ -27,21 +32,27 @@ const searchCommandSchema = z
         message: LEARNING_ERRORS.TEST_COPY_SOURCE_SEARCH_INVALID,
       });
     }
-    if (countTextGraphemes(command.search) > 200) {
+    if (
+      countTextGraphemes(command.search) > LEARNING_TEST_COPY_SOURCE_LIMITS.MAX_SEARCH_GRAPHEMES
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['search'],
         message: LEARNING_ERRORS.TEST_COPY_SOURCE_SEARCH_LIMIT_EXCEEDED,
       });
     }
-    if (command.pageSize > 50) {
+    if (command.pageSize > LEARNING_TEST_COPY_SOURCE_LIMITS.MAX_PAGE_SIZE) {
       context.addIssue({
         code: 'custom',
         path: ['pageSize'],
         message: LEARNING_ERRORS.TEST_COPY_SOURCE_PAGE_SIZE_LIMIT_EXCEEDED,
       });
     }
-    if (!Number.isSafeInteger((command.page - 1) * command.pageSize)) {
+    if (
+      !Number.isSafeInteger(
+        (command.page - LEARNING_TEST_COPY_SOURCE_LIMITS.FIRST_PAGE) * command.pageSize,
+      )
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['page'],

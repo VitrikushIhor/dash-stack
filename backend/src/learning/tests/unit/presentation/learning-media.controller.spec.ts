@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException, StreamableFile } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../../../../auth/presentation/guards/jwt-auth.guard';
 import type { GetLearningMediaUseCase } from '../../../application/use-cases/get-learning-media.use-case';
 import type { UploadLearningMediaUseCase } from '../../../application/use-cases/upload-learning-media.use-case';
@@ -21,6 +22,9 @@ describe('LearningMediaController', () => {
     const guards: unknown[] = Reflect.getMetadata('__guards__', LearningMediaController);
 
     expect(guards).toEqual([JwtAuthGuard]);
+    expect(Reflect.getMetadata('__guards__', LearningMediaController.prototype.upload)).toEqual([
+      ThrottlerGuard,
+    ]);
   });
 
   it('should_reject_an_upload_without_a_multipart_file', async () => {

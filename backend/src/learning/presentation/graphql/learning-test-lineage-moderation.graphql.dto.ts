@@ -2,9 +2,10 @@ import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
 import type {
   LearningTestLineageImpactEntry,
   LearningTestLineageImpactPreview,
-} from '../../application/ports/learning-test-lineage-impact-preview.reader.port';
-import type { BlockedLearningTestLineage } from '../../application/ports/learning-test-lineage-blocker.port';
-import type { ResolvedLearningModerationCase } from '../../application/ports/learning-moderation-case-resolver.port';
+} from '../../application/dto/learning-test-lineage-impact-preview';
+import type { BlockedLearningTestLineage } from '../../application/dto/blocked-learning-test-lineage';
+import type { ResolvedLearningModerationCase } from '../../application/dto/resolved-learning-moderation-case';
+import type { LEARNING_MODERATION_CASE_STATE } from '../../domain/moderation/learning-moderation';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 
@@ -77,8 +78,8 @@ export class ResolvedLearningModerationCaseGraphqlDto implements ResolvedLearnin
   @Field(() => ID)
   caseId!: string;
 
-  @Field()
-  state!: 'CLOSED';
+  @Field(() => String)
+  state!: typeof LEARNING_MODERATION_CASE_STATE.CLOSED;
 
   @Field()
   closedAt!: Date;

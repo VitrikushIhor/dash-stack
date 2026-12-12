@@ -7,8 +7,10 @@ import {
 import { Injectable } from '@nestjs/common';
 import { NotFoundException } from '@common/exceptions/domain.exception';
 import { randomUUID } from 'node:crypto';
+import { EMPTY_LEARNING_DOCUMENT } from '../../domain/documents/empty-learning-document';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaLearningTestCreationRepository implements LearningTestCreationRepositoryPort {
@@ -16,12 +18,7 @@ export class PrismaLearningTestCreationRepository implements LearningTestCreatio
 
   async createOwnedTest(input: CreateLearningTestInput): Promise<CreatedLearningTest> {
     return this.prisma.$transaction(async (tx) => {
-      const authors = await tx.$queryRaw<Array<{ readonly id: string }>>`
-        SELECT "id" FROM "User"
-        WHERE "id" = ${input.actorUserId} AND "deleted_at" IS NULL
-        FOR UPDATE
-      `;
-      if (authors.length === 0) {
+      if (!(await lockActiveUser(tx, input.actorUserId))) {
         throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_AUTHOR_NOT_FOUND);
       }
 
@@ -43,12 +40,6 @@ export class PrismaLearningTestCreationRepository implements LearningTestCreatio
         select: { id: true },
       });
 
-      const emptyDocument = {
-        schemaVersion: 1,
-        type: 'doc',
-        content: [],
-      };
-
       const draft = await tx.learningTestDraft.create({
         data: {
           testId: test.id,
@@ -56,8 +47,8 @@ export class PrismaLearningTestCreationRepository implements LearningTestCreatio
             create: {
               groupKey: randomUUID(),
               position: 0,
-              instruction: emptyDocument,
-              material: emptyDocument,
+              instruction: EMPTY_LEARNING_DOCUMENT,
+              material: EMPTY_LEARNING_DOCUMENT,
             },
           },
         },

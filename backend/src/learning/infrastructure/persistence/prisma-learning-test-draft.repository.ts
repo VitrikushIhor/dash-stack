@@ -5,12 +5,14 @@ import {
   type SaveLearningTestDraftInput,
 } from '../../application/ports/learning-test-draft.repository.port';
 import { PrismaService } from 'nestjs-prisma';
+import { toPersistedQuestionConfiguration } from './mappers/learning-question-configuration.persistence-mapper';
 import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { lockActiveUser } from '@common/persistence/lock-active-user';
 
 @Injectable()
 export class PrismaLearningTestDraftRepository implements LearningTestDraftRepositoryPort {
@@ -20,12 +22,7 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
     const { testId, actorUserId, expectedRevision } = input;
 
     return this.prisma.$transaction(async (tx) => {
-      const users = await tx.$queryRaw<Array<{ readonly id: string }>>`
-        SELECT "id" FROM "User"
-        WHERE "id" = ${actorUserId} AND "deleted_at" IS NULL
-        FOR UPDATE
-      `;
-      if (users.length === 0) {
+      if (!(await lockActiveUser(tx, actorUserId))) {
         throw new NotFoundException(LEARNING_ERRORS.LEARNING_TEST_DRAFT_NOT_FOUND);
       }
 
@@ -186,15 +183,7 @@ export class PrismaLearningTestDraftRepository implements LearningTestDraftRepos
           position,
           kind: question.kind,
           prompt: question.prompt,
-          configuration:
-            question.kind === 'SINGLE_CHOICE'
-              ? {
-                  options: question.options.map((option) => ({
-                    optionId: option.optionId,
-                    label: option.label,
-                  })),
-                }
-              : question.configuration,
+          configuration: toPersistedQuestionConfiguration(question),
           solution: question.solution,
           explanation: question.explanation,
         })),

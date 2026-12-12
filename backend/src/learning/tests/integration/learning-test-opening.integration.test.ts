@@ -136,7 +136,7 @@ describe('Learning test opening PostgreSQL', () => {
     const learnerId = randomUUID();
     await prisma.user.create({ data: { id: learnerId, email: `${learnerId}@example.test` } });
     const ticket = ticketPort.issueOpeningTicket(testId, learnerId).ticket;
-    const claims = ticketPort.verifyOpeningTicket(ticket, testId);
+    const claims = ticketPort.verifyOpeningTicket(ticket, testId, learnerId);
     await prisma.user.update({ where: { id: learnerId }, data: { deletedAt: new Date() } });
 
     await expect(

@@ -111,6 +111,25 @@ describe('parseLearningTestAnswers', () => {
     expect(parseLearningTestAnswers(input)).toEqual(input);
   });
 
+  it.each([
+    { reason: 'nul', text: '\u0000' },
+    { reason: 'unpaired_high_surrogate', text: '\ud800' },
+    { reason: 'unpaired_low_surrogate', text: '\udfff' },
+  ])('should_reject_unpersistable_text_gap_answer_$reason', ({ text }) => {
+    const input = [
+      {
+        questionId: 'q-gaps',
+        kind: QUESTION_TYPE.GAPS,
+        gaps: [{ gapId: 'gap-text', mode: 'TEXT', text }],
+      },
+    ];
+
+    expect(() => parseLearningTestAnswers(input)).toThrow(BadRequestException);
+    expect(() => parseLearningTestAnswers(input)).toThrow(
+      LEARNING_ERRORS.TEXT_CONTAINS_UNSUPPORTED_UNICODE,
+    );
+  });
+
   it('should_parse_multiple_choice_selections_without_silently_deduplicating', () => {
     const input = [
       {
@@ -136,6 +155,17 @@ describe('parseLearningTestAnswers', () => {
     ];
 
     expect(parseLearningTestAnswers(input)).toEqual(input);
+    expect(() =>
+      parseLearningTestAnswers([
+        {
+          ...input[0],
+          pairs: [
+            { leftId: 'left-a', rightId: 'right-a' },
+            { leftId: 'left-a', rightId: 'right-b' },
+          ],
+        },
+      ]),
+    ).toThrow(LEARNING_ERRORS.INVALID_MATCHING_ANSWER);
     expect(() =>
       parseLearningTestAnswers([
         {

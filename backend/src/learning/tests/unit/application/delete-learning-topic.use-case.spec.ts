@@ -38,8 +38,13 @@ describe('DeleteLearningTopicUseCase', () => {
 
   const invalidCases: readonly [DeleteLearningTopicCommand, string][] = [
     [{ ...command, actorUserId: '' }, LEARNING_ERRORS.ACTOR_USER_ID_IS_REQUIRED],
-    [{ ...command, topicId: '' }, LEARNING_ERRORS.INVALID_LEARNING_COPY_TARGET],
+    [{ ...command, topicId: '' }, LEARNING_ERRORS.INVALID_TOPIC_ID],
+    [{ ...command, topicId: 'x'.repeat(257) }, LEARNING_ERRORS.INVALID_TOPIC_ID],
     [{ ...command, expectedRevision: -1 }, LEARNING_ERRORS.EXPECTED_REVISION_MUST_BE_NON_NEGATIVE],
+    [
+      { ...command, choice: 'ARCHIVE' as DeleteLearningTopicCommand['choice'] },
+      LEARNING_ERRORS.INVALID_TOPIC_DELETION_CHOICE,
+    ],
     [{ ...command, operationId: 'invalid' }, LEARNING_ERRORS.INVALID_LEARNING_OPERATION_ID],
   ];
 

@@ -1,11 +1,34 @@
+import type {
+  GAP_MODE,
+  QUESTION_KIND,
+} from '../model/learning-question-constants'
+
 export type LearningAnswer =
   | {
       questionId: string
-      kind: 'SINGLE_CHOICE'
+      kind: typeof QUESTION_KIND.MULTIPLE_CHOICE
+      selectedOptionIds: string[]
+    }
+  | {
+      questionId: string
+      kind: typeof QUESTION_KIND.SINGLE_CHOICE
       selectedOptionId: string | null
     }
   | {
       questionId: string
-      kind: 'MULTIPLE_CHOICE'
-      selectedOptionIds: readonly string[]
+      kind: typeof QUESTION_KIND.GAPS
+      gaps: Array<
+        | { gapId: string; mode: typeof GAP_MODE.TEXT; text: string }
+        | {
+            gapId: string
+            mode: typeof GAP_MODE.SELECT
+            selectedOptionId: string | null
+          }
+      >
     }
+  | {
+      questionId: string
+      kind: typeof QUESTION_KIND.MATCHING
+      pairs: Array<{ leftId: string; rightId: string }>
+    }
+  | { questionId: string; kind: typeof QUESTION_KIND.TEXT; text: string }
