@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { type LearningTopicDraft } from '../model/learning-topic-content.schema'
-import { type LearningTestCopySourcesQueryVariables } from './graphql'
-import { topicAuthoringApi } from './topic-authoring-api'
+import { type LearningTopicDraft } from '../../model/learning-topic-content.schema'
+import { type LearningTestCopySourcesQueryVariables } from '../graphql'
+import { topicAuthoringApi } from './authoring-api'
 
 const topicDraft: LearningTopicDraft = {
   topicId: 'topic-1',

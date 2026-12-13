@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { learningTopicPlayerApi } from './topic-player-api'
+import { learningTopicPlayerApi } from './player-api'
 
 const topicContent = {
   schemaVersion: 1,

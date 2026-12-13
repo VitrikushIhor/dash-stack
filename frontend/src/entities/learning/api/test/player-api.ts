@@ -1,8 +1,13 @@
 import { z } from 'zod'
+import type { LearningAnswer } from '../../model/learning-answer'
 import {
   learningResultSchema,
   playerContentSchema,
-} from '../model/learning-content.schema'
+} from '../../model/learning-content.schema'
+import {
+  openingSchema,
+  ticketSchema,
+} from '../../model/schemas/test-player.schema'
 import {
   IssueLearningTestOpeningTicketDocument,
   IssueLearningTestSubmissionTicketDocument,
@@ -12,18 +17,7 @@ import {
   OpenLearningTestDocument,
   SubmitLearningTestDocument,
   executeLearningOperation,
-} from './graphql'
-import { learningSourceAttributionSchema } from './learning-source-attribution.schema'
-import type { LearningAnswer } from './learning-types'
-
-const ticketSchema = z.object({ ticket: z.string().min(1) })
-const openingSchema = z.object({
-  openingId: z.string(),
-  openingCapability: z.string().nullable(),
-  expiresAt: z.string().refine((value) => Number.isFinite(Date.parse(value))),
-  sourceAttribution: learningSourceAttributionSchema,
-  content: z.unknown(),
-})
+} from '../graphql'
 
 export const learningPlayerApi = {
   issueOpeningTicket: (testId: string) =>

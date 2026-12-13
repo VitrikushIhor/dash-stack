@@ -150,15 +150,15 @@ export type {
   LearningTopicDeletionChoice,
   LearningTopicExerciseRemovalChoice,
 } from './api/graphql'
+export { learningMediaApi } from './api/media/media-api'
 export {
   LEARNING_MEDIA_MIME_TYPES,
-  learningMediaApi,
-} from './api/learning-media-api'
-export type { UploadedLearningMedia } from './api/learning-media-api'
+  type UploadedLearningMedia,
+} from './model/schemas/learning-media.schema'
 export { learningQueryKeys } from './api/learning-query-keys'
-export type { LearningSourceAttribution as LearningSourceAttributionData } from './api/learning-source-attribution.schema'
+export type { LearningSourceAttribution as LearningSourceAttributionData } from './model/schemas/learning-source-attribution.schema'
 export type { LearningAnswer } from './api/learning-api'
-export { learningOwnedTopicLibraryApi } from './api/owned-topic-library-api'
+export { learningOwnedTopicLibraryApi } from './api/topic/owned-library-api'
 export { useLearningOwnedTestLibrary } from './api/queries/use-learning-owned-test-library'
 export { useLearningOwnedTopicLibrary } from './api/queries/use-learning-owned-topic-library'
 export { useLearningTestCatalog } from './api/queries/use-learning-test-catalog'
@@ -167,8 +167,8 @@ export { useLearningTestDraft } from './api/queries/use-learning-test-draft'
 export { useLearningTestResult } from './api/queries/use-learning-test-result'
 export { useLearningTopicCatalog } from './api/queries/use-learning-topic-catalog'
 export { useLearningTopicDraft } from './api/queries/use-learning-topic-draft'
-export { topicAuthoringApi } from './api/topic-authoring-api'
-export { learningTopicPlayerApi } from './api/topic-player-api'
+export { topicAuthoringApi } from './api/topic/authoring-api'
+export { learningTopicPlayerApi } from './api/topic/player-api'
 export { useLearningConfirmation } from './model/use-learning-confirmation'
 export type { RequestLearningConfirmation } from './model/use-learning-confirmation'
 export { useLearningExpiry } from './model/use-learning-expiry'
