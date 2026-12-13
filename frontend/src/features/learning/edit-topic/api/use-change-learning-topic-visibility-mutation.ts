@@ -1,8 +1,10 @@
 'use client'
 
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query'
-import { type LearningTestVisibility } from '@/shared/api/learning-graphql'
-import { topicAuthoringApi } from '@/entities/learning'
+import {
+  type LearningTestVisibility,
+  topicAuthoringApi,
+} from '@/entities/learning'
 
 export type LearningTopicVisibilityOperation = {
   topicId: string

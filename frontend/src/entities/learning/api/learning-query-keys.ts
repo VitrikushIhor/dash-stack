@@ -1,8 +1,8 @@
-import { type LearningTestCopySourcesQueryVariables } from '@/shared/api/learning-graphql'
 import {
   type LearningCatalogFilters,
   type LearningOwnedLibraryFilters,
 } from '../model/learning-catalog-filters'
+import { type LearningTestCopySourcesQueryVariables } from './graphql'
 
 export const learningQueryKeys = {
   topicCatalog: (filters: LearningCatalogFilters) =>

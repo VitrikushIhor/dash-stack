@@ -16,7 +16,8 @@ This breaks the project rules: `views` only compose screens, while business logi
 Move the code to the layers below. Every step is a pure move (`git mv`, import and public API updates). No behavior, names or tests change.
 
 ```text
-shared/api/learning-graphql/   GraphQL transport, operations/*.graphql, generated/graphql.ts
+shared/api/graphql/            domain-neutral GraphQL transport (executeGraphqlOperation, GraphqlApiError)
+entities/learning/api/graphql/ Learning operations/*.graphql, generated/graphql.ts, learning client
 entities/learning/             model, lib, api (adapters, query keys, queries), shared ui and UX hooks
 features/learning/             group (steiger limits ungrouped slices per layer to 20)
   catalog-filters              nuqs parsers and hooks for catalogs and owned libraries
@@ -29,7 +30,7 @@ views/learning/                11 thin pages, loading skeletons, page hooks
 ```
 
 - One entity, `entities/learning`. Tests and topics share English level, visibility and document types, so two entities would need FSD `@x` cross-imports, which the project does not use yet. Revisit when the entity grows.
-- The codegen client lives in `shared/api`: the transport is domain-neutral and the generated file is an API contract, not a view concern. `frontend/codegen.ts` and its generator script follow the new paths.
+- The generic GraphQL transport lives in `shared/api/graphql` and knows no domain. Learning's operations, generated contract and thin client (`LearningApiError`, `executeLearningOperation`) live in `entities/learning/api/graphql`, so another module can add its own schema without touching Learning. Supersedes the earlier decision to keep the codegen client in `shared/api`.
 - Confirmation, navigation-warning and page-lifetime hooks are used by several features (both editors, the player), so they live in the entity.
 - The editor of a topic composes two features (edit and delete), so it is a widget. The test editor is a single feature and needs no widget.
 - Exception to "move only": `learning-catalog-search-params.ts` and `learning-owned-library-search-params.ts` import `nuqs/server` while their types are needed by entity API adapters. Types and constants go to `entities/learning/model/learning-catalog-filters.ts`; parsers go to `features/learning/catalog-filters/model`. No `search-params.server.ts` is added because no server component uses it; knip would flag it.

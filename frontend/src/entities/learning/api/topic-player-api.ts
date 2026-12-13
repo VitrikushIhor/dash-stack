@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { playerContentSchema } from '../model/learning-content.schema'
+import { learningTopicPlayerContentSchema } from '../model/learning-topic-player.schema'
 import {
   IssueLearningTopicExerciseOpeningTicketDocument,
   IssueLearningTopicOpeningTicketDocument,
@@ -6,9 +8,7 @@ import {
   OpenLearningTopicDocument,
   OpenLearningTopicExerciseDocument,
   executeLearningOperation,
-} from '@/shared/api/learning-graphql'
-import { playerContentSchema } from '../model/learning-content.schema'
-import { learningTopicPlayerContentSchema } from '../model/learning-topic-player.schema'
+} from './graphql'
 import {
   LEARNING_MEDIA_LIMITS,
   LEARNING_MEDIA_MIME_TYPES,

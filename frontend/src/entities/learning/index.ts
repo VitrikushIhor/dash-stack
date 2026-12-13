@@ -143,6 +143,13 @@ export type {
   LearningTextNode,
 } from './model/learning-content'
 export { LearningApiError, learningApi } from './api/learning-api'
+export type {
+  LearningTestCopySnapshot,
+  LearningTestCopySourceEnglishLevelFilter,
+  LearningTestCopySourceSort,
+  LearningTopicDeletionChoice,
+  LearningTopicExerciseRemovalChoice,
+} from './api/graphql'
 export {
   LEARNING_MEDIA_MIME_TYPES,
   learningMediaApi,

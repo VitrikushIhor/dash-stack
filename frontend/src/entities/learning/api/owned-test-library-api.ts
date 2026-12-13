@@ -1,14 +1,14 @@
 import { z } from 'zod'
 import {
-  LearningOwnedTestLibraryDocument,
-  executeLearningOperation,
-} from '@/shared/api/learning-graphql'
-import {
   CATALOG_PAGING,
   type LearningOwnedLibraryFilters,
 } from '../model/learning-catalog-filters'
 import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
 import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
+import {
+  LearningOwnedTestLibraryDocument,
+  executeLearningOperation,
+} from './graphql'
 import { learningCatalogPageSchema } from './learning-catalog-schema'
 
 const learningOwnedTestLibraryPageSchema = learningCatalogPageSchema(

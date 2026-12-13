@@ -18,7 +18,7 @@
 ## Рішення (узгоджено)
 
 - Лише перенесення (`git mv` + імпорти + public API), без зміни поведінки й тестів.
-- Одна сутність `entities/learning`; GraphQL-транспорт і codegen — `shared/api/learning-graphql`.
+- Одна сутність `entities/learning`; нейтральний GraphQL-транспорт — `shared/api/graphql`, операції й codegen Learning — `entities/learning/api/graphql`.
 - Фічі (група `features/learning/*`): `catalog-filters`, `create-test`, `create-topic`, `take-test`, `study-topic`, `edit-test`, `edit-topic`, `delete-topic`.
 - Віджети (група `widgets/learning/*`): `catalog`, `owned-library`, `topic-editor`.
 - `views/learning` — лише сторінки, skeletons і page-хуки.
@@ -27,7 +27,7 @@
 
 0. Цей реєстр техборгу.
 1. ADR-0012 «Learning frontend FSD decomposition».
-2. `shared/api/learning-graphql` (транспорт, operations, generated, `codegen.ts`).
+2. `shared/api/learning-graphql` → згодом `shared/api/graphql` + `entities/learning/api/graphql` (транспорт, operations, generated, `codegen.ts`).
 3. `entities/learning` — model + lib.
 4. `entities/learning` — api + queries.
 5. `entities/learning` — спільні UI та UX-хуки.

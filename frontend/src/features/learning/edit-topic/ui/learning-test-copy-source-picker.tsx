@@ -2,10 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Search } from 'lucide-react'
-import {
-  type LearningTestCopySourceEnglishLevelFilter,
-  type LearningTestCopySourceSort,
-} from '@/shared/api/learning-graphql'
 import { Button } from '@/shared/ui/core/button'
 import {
   Dialog,
@@ -24,6 +20,8 @@ import {
   SelectValue,
 } from '@/shared/ui/core/select'
 import {
+  type LearningTestCopySourceEnglishLevelFilter,
+  type LearningTestCopySourceSort,
   learningErrorMessage,
   type topicAuthoringApi,
   useLearningTestCopySources,

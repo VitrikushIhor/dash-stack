@@ -2,9 +2,9 @@ import type { CodegenConfig } from '@graphql-codegen/cli'
 
 const config: CodegenConfig = {
   schema: '../backend/schema/learning.graphql',
-  documents: 'src/shared/api/learning-graphql/operations/*.graphql',
+  documents: 'src/entities/learning/api/graphql/operations/*.graphql',
   generates: {
-    'src/shared/api/learning-graphql/generated/graphql.ts': {
+    'src/entities/learning/api/graphql/generated/graphql.ts': {
       plugins: ['typescript-operations', 'typed-document-node'],
       config: {
         documentMode: 'string',
