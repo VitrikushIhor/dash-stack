@@ -18,7 +18,7 @@
 | [TD-002](TD-002-frontend-api-endpoints.md) | Шляхи REST API захардкоджені в `*-api.ts` | frontend `entities/*/api` | open | рев'ю Vocab, 2026-12-12 |
 | [TD-003](TD-003-module-docs.md) | Документація модулів / слайсів | backend + frontend | needs-decision | рев'ю Vocab, 2026-12-12 |
 | [TD-004](TD-004-learning-frontend-fsd.md) | Фронтенд Learning цілком у `views/learning` | frontend learning | done | рев'ю, 2026-12-12 |
-| [TD-005](TD-005-learning-followups.md) | Learning: виправлення після FSD-епіку | frontend learning | open | рев'ю, 2026-12-12 |
+| [TD-005](TD-005-learning-followups.md) | Learning: виправлення після FSD-епіку | frontend learning | open (залишився п. 2) | рев'ю, 2026-12-12 |
 
 ## Шаблон запису
 
