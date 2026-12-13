@@ -52,3 +52,6 @@ export const INLINE_MARK = {
 } as const
 
 export const MAX_INLINE_MARKS = Object.keys(INLINE_MARK).length
+
+export const MAX_LEARNING_GROUPS = 20
+export const MAX_LEARNING_QUESTIONS = 100

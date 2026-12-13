@@ -63,6 +63,8 @@ export {
   MATCHING_LIMITS,
   MATCHING_SIDE,
   QUESTION_KIND,
+  MAX_LEARNING_GROUPS,
+  MAX_LEARNING_QUESTIONS,
 } from './model/learning-question-constants'
 export {
   assignMatchingPair,
