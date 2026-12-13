@@ -75,7 +75,7 @@ function UnavailableTopicImage({ alt }: { alt: string }) {
 function LoadingTopicImage() {
   return (
     <div aria-busy className={placeholderClassName}>
-      <span role='status'>Loading topic image…</span>
+      <output>Loading topic image…</output>
     </div>
   )
 }

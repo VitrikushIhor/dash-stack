@@ -1,5 +1,5 @@
 import { Skeleton } from '@/shared/ui/core/skeleton'
-import { LearningQuestionSkeleton } from './learning-question-skeleton'
+import { LearningQuestionSkeleton } from '@/entities/learning'
 
 export function LearningEditorSkeleton() {
   return (

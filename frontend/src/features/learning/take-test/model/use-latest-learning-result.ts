@@ -7,7 +7,7 @@ import {
   isLearningAccessDenied,
   learningErrorMessage,
 } from '@/entities/learning'
-import { useLatestLearningResultMutation } from '../api/mutations/use-latest-learning-result-mutation'
+import { useLatestLearningResultMutation } from '../api/use-latest-learning-result-mutation'
 
 export function useLatestLearningResult(
   testId: string,

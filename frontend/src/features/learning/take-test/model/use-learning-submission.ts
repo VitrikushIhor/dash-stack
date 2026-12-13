@@ -19,11 +19,11 @@ import {
   readAnswerMap,
   readAnswerValue,
 } from '@/entities/learning'
-import { useIssueLearningSubmissionTicket } from '../api/mutations/use-issue-learning-submission-ticket'
+import { useIssueLearningSubmissionTicket } from '../api/use-issue-learning-submission-ticket'
 import {
   type LearningSubmissionOperation,
   useSubmitLearningTestMutation,
-} from '../api/mutations/use-submit-learning-test-mutation'
+} from '../api/use-submit-learning-test-mutation'
 import type { OpenedLearningTest } from './use-learning-opening'
 
 type PlayerQuestion =
