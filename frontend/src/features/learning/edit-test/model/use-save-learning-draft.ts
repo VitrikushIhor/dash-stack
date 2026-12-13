@@ -2,7 +2,7 @@
 
 import { useRef } from 'react'
 import { type LearningDraft } from '@/entities/learning'
-import { useSaveLearningDraftMutation } from '../api/mutations/use-save-learning-draft-mutation'
+import { useSaveLearningDraftMutation } from '../api/use-save-learning-draft-mutation'
 
 export function useSaveLearningDraft({
   testId,

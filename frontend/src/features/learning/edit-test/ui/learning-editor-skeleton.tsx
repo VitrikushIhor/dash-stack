@@ -7,9 +7,7 @@ export function LearningEditorSkeleton() {
       className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'
       aria-busy='true'
     >
-      <span role='status' className='sr-only'>
-        Loading test editor…
-      </span>
+      <output className='sr-only'>Loading test editor…</output>
       <div aria-hidden='true' className='space-y-6'>
         <div className='flex flex-wrap items-center justify-between gap-4'>
           <div className='space-y-2'>
