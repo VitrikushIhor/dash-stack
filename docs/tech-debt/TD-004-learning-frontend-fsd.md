@@ -1,6 +1,6 @@
 # TD-004: Фронтенд Learning лежить цілком у `views/learning`
 
-- Статус: planned (епік «Learning frontend → FSD», 10 PR)
+- Статус: done (епік «Learning frontend → FSD», PR #140–#150)
 - Область: frontend, `src/views/learning`
 - Виявлено: 2026-12-12, рев'ю (`origin/dev` @ `c022c822`)
 - Порушує правило проєкту: так — `.agents/rules/frontend.md` §9, `frontend/ARCHITECTURE.md:77`, ADR-0010:32
@@ -38,3 +38,7 @@
 10. Тонкі `views`, `ARCHITECTURE.md`, запобіжник від повторення.
 
 Знахідки, які свідомо не виправляємо в епіку: [TD-005](TD-005-learning-followups.md).
+
+## Результат
+
+`views/learning` містить лише сторінки, `loading.ts`, skeleton результату та page-хуки. Автоматичний запобіжник від `views/*/api` не додано: `no-restricted-imports` не відрізняє каталоги слайсів, а steiger цього не перевіряє. Лишається код-рев'ю; за потреби — окремий TD.
