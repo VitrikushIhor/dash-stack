@@ -3,9 +3,11 @@
 import { ErrorFallback } from '@/shared/ui/error-state'
 import { LearningSignInState, learningErrorMessage } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
+import {
+  LearningEditorForm,
+  LearningEditorSkeleton,
+} from '@/features/learning/edit-test'
 import { useLearningEditorPage } from '../model/use-learning-editor-page'
-import { LearningEditorForm } from './learning-editor-form'
-import { LearningEditorSkeleton } from './skeletons/learning-editor-skeleton'
 
 export function LearningEditor({ testId }: { testId: string }) {
   const {

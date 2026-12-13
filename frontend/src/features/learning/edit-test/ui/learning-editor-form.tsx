@@ -14,6 +14,20 @@ import { useLearningEditor } from '../model/use-learning-editor'
 import { LearningGroupsEditor } from './learning-groups-editor'
 import { LearningMetadataFields } from './learning-metadata-fields'
 
+function saveStatusLabel({
+  isReloadingLatest,
+  isSaving,
+  dirty,
+}: {
+  isReloadingLatest: boolean
+  isSaving: boolean
+  dirty: boolean
+}): string {
+  if (isReloadingLatest) return 'Loading latest draft…'
+  if (isSaving) return 'Saving…'
+  return dirty ? 'Unsaved changes' : 'Saved'
+}
+
 export function LearningEditorForm({
   testId,
   initialDraft,
@@ -88,15 +102,9 @@ export function LearningEditorForm({
               {topicId ? 'Back to topic' : 'View test'}
             </Link>
           </Button>
-          <span role='status' className='text-muted-foreground text-sm'>
-            {isReloadingLatest
-              ? 'Loading latest draft…'
-              : isSaving
-                ? 'Saving…'
-                : dirty
-                  ? 'Unsaved changes'
-                  : 'Saved'}
-          </span>
+          <output className='text-muted-foreground text-sm'>
+            {saveStatusLabel({ isReloadingLatest, isSaving, dirty })}
+          </output>
           <Button
             type='button'
             onClick={save}

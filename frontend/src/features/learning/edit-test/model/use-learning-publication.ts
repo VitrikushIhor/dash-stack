@@ -6,11 +6,11 @@ import { isDefinitiveLearningFailure } from '@/entities/learning'
 import {
   type LearningVisibilityOperation,
   useChangeLearningVisibilityMutation,
-} from '../api/mutations/use-change-learning-visibility-mutation'
+} from '../api/use-change-learning-visibility-mutation'
 import {
   type LearningPublicationOperation,
   usePublishLearningTestMutation,
-} from '../api/mutations/use-publish-learning-test-mutation'
+} from '../api/use-publish-learning-test-mutation'
 
 export type LearningVisibility = LearningTestVisibility
 
