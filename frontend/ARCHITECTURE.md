@@ -80,6 +80,10 @@ src/
 | **`entities/`** | Core business domain models, entity-specific UI cards, selectors, and queries | `shared` | `entities/task`, `entities/organization`, `entities/user` |
 | **`shared/`** | Reusable UI design system (`ui/core/*`), API clients, utility functions, providers, domain types | None (Layer 1) | `shared/ui/core/button`, `shared/api`, `shared/lib` |
 
+### Reference decomposition: Learning
+
+Learning is split across layers (ADR-0012): `shared/api/learning-graphql` (transport + codegen), `entities/learning` (schemas, API adapters, queries, shared UI), `features/learning/*` (`catalog-filters`, `create-test`, `create-topic`, `take-test`, `study-topic`, `edit-test`, `edit-topic`, `delete-topic`), `widgets/learning/*` (`catalog`, `owned-library`, `topic-editor`), and a thin `views/learning` (pages, skeletons, page hooks only).
+
 ---
 
 ## 🔒 3. Public API Contracts & Import Standards
