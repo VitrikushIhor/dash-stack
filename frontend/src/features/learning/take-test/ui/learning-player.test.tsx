@@ -8,11 +8,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LearningApiError } from '@/shared/api/learning-graphql'
 import {
   GAP_MODE,
   INLINE_MARK,
   type LearningAnswer,
+  LearningApiError,
   type LearningPlayerContent,
   type LearningResult,
   type LearningSourceAttributionData,

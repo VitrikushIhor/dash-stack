@@ -1,8 +1,10 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { type LearningTestVisibility } from '@/shared/api/learning-graphql'
-import { isDefinitiveLearningFailure } from '@/entities/learning'
+import {
+  type LearningTestVisibility,
+  isDefinitiveLearningFailure,
+} from '@/entities/learning'
 import {
   type LearningVisibilityOperation,
   useChangeLearningVisibilityMutation,

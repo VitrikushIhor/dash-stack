@@ -1,4 +1,4 @@
-import { LearningApiError } from '@/shared/api/learning-graphql'
+import { LearningApiError } from '../api/graphql'
 
 const MESSAGE = {
   TICKET_INVALID: 'Learning operation ticket is invalid or expired',

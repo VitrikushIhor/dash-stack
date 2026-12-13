@@ -1,4 +1,7 @@
-export { LearningApiError, executeLearningOperation } from './graphql-client'
+export {
+  LearningApiError,
+  executeLearningOperation,
+} from './learning-graphql-client'
 export {
   ChangeLearningTestVisibilityDocument,
   ChangeLearningTopicVisibilityDocument,

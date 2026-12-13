@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CreateLearningTestDocument } from './generated/graphql'
-import { executeLearningOperation } from './graphql-client'
+import { executeLearningOperation } from './learning-graphql-client'
 
 const created = { testId: 'test-1', revision: 1 }
 const schema = z.object({
