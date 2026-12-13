@@ -9,7 +9,7 @@
 
 | # | Проблема | Де | Правило / смак |
 |---|---|---|---|
-| 1 | Файл схем на 997 рядків змішує документ, питання, чернетку, плеєр і результат | `views/learning/model/learning-content.schema.ts` | смак / складність |
+| 1 | **Виправлено** (файл розбито на `learning-{document,question,draft,player,result}.schema.ts`; `learning-content.schema.ts` лишився тонким barrel-ом). Файл схем на 997 рядків змішує документ, питання, чернетку, плеєр і результат | `views/learning/model/learning-content.schema.ts` | смак / складність |
 | 2 | Хук на 597 рядків — god-hook редактора топіка | `views/learning/model/use-learning-topic-editor.ts` | Sonar cognitive complexity |
 | 3 | **Виправлено** (спільна фабрика `learning-material-block.schema.ts`). `LearningMaterialBlock` і `LearningMaterialInlineNode` визначені у двох схемах | `learning-topic-content.schema.ts`, `learning-topic-player.schema.ts` | DRY (frontend.md §6) |
 | 4 | **Частково виправлено** (тексти повідомлень винесено в `MESSAGE`; перевірка за текстом лишається як fallback, бо бекенд не завжди віддає `code`). Помилки впізнаються за текстом `error.message`, а не лише за `code` — крихко, магічні рядки | `views/learning/model/learning-errors.ts` | no magic strings |
