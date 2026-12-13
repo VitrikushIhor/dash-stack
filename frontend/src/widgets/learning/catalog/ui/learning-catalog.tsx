@@ -29,9 +29,9 @@ import {
   LEARNING_ENGLISH_LEVELS,
   type LearningCatalogEnglishLevel,
   type LearningCatalogFilters,
+  LearningCatalogSkeleton,
   type LearningCatalogSort,
 } from '@/entities/learning'
-import { LearningCatalogSkeleton } from './skeletons/learning-catalog-skeleton'
 
 const CATALOG_RESOURCE = {
   tests: {

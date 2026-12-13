@@ -3,9 +3,9 @@ import { Skeleton } from '@/shared/ui/core/skeleton'
 export function LearningTopicEditorSkeleton() {
   return (
     <>
-      <p role='status' aria-live='polite' className='sr-only'>
+      <output aria-live='polite' className='sr-only'>
         Loading topic editor…
-      </p>
+      </output>
       <main
         className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'
         aria-busy='true'

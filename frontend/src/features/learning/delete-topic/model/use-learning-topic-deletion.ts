@@ -12,7 +12,7 @@ import {
   learningErrorMessage,
   learningQueryKeys,
 } from '@/entities/learning'
-import { useDeleteLearningTopicMutation } from '../api/mutations/use-delete-learning-topic-mutation'
+import { useDeleteLearningTopicMutation } from '../api/use-delete-learning-topic-mutation'
 
 type TopicDeletionOperation = {
   readonly choice: TopicDeletionChoice

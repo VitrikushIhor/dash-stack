@@ -14,7 +14,7 @@ import {
   OwnedLibraryAccessState,
   OwnedLibraryCard,
   OwnedLibraryResults,
-} from './learning-owned-library'
+} from '@/widgets/learning/owned-library'
 
 const NOUN = 'test'
 

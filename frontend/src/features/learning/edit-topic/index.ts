@@ -1,0 +1,6 @@
+export { useLearningTopicEditor } from './model/use-learning-topic-editor'
+export { useLearningTopicVisibility } from './model/use-learning-topic-visibility'
+export { LearningTestCopySourcePicker } from './ui/learning-test-copy-source-picker'
+export { LearningTopicExerciseList } from './ui/learning-topic-exercise-list'
+export { LearningTopicMaterialsEditor } from './ui/learning-topic-materials-editor'
+export { LearningTopicMetadataFields } from './ui/learning-topic-metadata-fields'

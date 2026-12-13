@@ -5,7 +5,10 @@ import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { CATALOG_PAGING, useLearningTestCatalog } from '@/entities/learning'
 import { useLearningCatalogSearchParams } from '@/features/learning/catalog-filters'
-import { LearningCatalog, toLearningCatalogQuery } from './learning-catalog'
+import {
+  LearningCatalog,
+  toLearningCatalogQuery,
+} from '@/widgets/learning/catalog'
 
 export function LearningTestCatalogPage() {
   const [filters, setFilters] = useLearningCatalogSearchParams()

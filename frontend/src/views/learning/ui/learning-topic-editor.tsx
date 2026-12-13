@@ -7,9 +7,11 @@ import {
   learningErrorMessage,
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
+import {
+  LearningTopicEditorForm,
+  LearningTopicEditorSkeleton,
+} from '@/widgets/learning/topic-editor'
 import { useLearningTopicEditorPage } from '../model/use-learning-topic-editor-page'
-import { LearningTopicEditorForm } from './learning-topic-editor-form'
-import { LearningTopicEditorSkeleton } from './skeletons/learning-topic-editor-skeleton'
 
 export function LearningTopicEditor({ topicId }: { topicId: string }) {
   const {

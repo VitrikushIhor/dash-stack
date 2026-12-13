@@ -9,14 +9,18 @@ import {
   type topicAuthoringApi,
   useLearningConfirmation,
 } from '@/entities/learning'
-import { useLearningTopicDeletion } from '../model/use-learning-topic-deletion'
-import { useLearningTopicEditor } from '../model/use-learning-topic-editor'
-import { useLearningTopicVisibility } from '../model/use-learning-topic-visibility'
-import { LearningTestCopySourcePicker } from './learning-test-copy-source-picker'
-import { LearningTopicDeletionDialog } from './learning-topic-deletion-dialog'
-import { LearningTopicExerciseList } from './learning-topic-exercise-list'
-import { LearningTopicMaterialsEditor } from './learning-topic-materials-editor'
-import { LearningTopicMetadataFields } from './learning-topic-metadata-fields'
+import {
+  LearningTopicDeletionDialog,
+  useLearningTopicDeletion,
+} from '@/features/learning/delete-topic'
+import {
+  LearningTestCopySourcePicker,
+  LearningTopicExerciseList,
+  LearningTopicMaterialsEditor,
+  LearningTopicMetadataFields,
+  useLearningTopicEditor,
+  useLearningTopicVisibility,
+} from '@/features/learning/edit-topic'
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
 type TopicEditor = ReturnType<typeof useLearningTopicEditor>
