@@ -2,7 +2,7 @@ import {
   type LearningMaterialBlock,
   type LearningMaterialInlineNode,
   type LearningMaterialList,
-} from '../model/learning-topic-player.schema'
+} from '../model/learning-material-block.schema'
 import { LearningTopicFigure } from './learning-topic-figure'
 
 const headingTags: Readonly<Record<number, 'h2' | 'h3' | 'h4'>> = {
