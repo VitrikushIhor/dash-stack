@@ -1,15 +1,22 @@
 import { z } from 'zod'
-import { LEARNING_ENGLISH_LEVELS } from '../model/learning-english-level'
-import { LEARNING_TEST_VISIBILITY } from '../model/learning-test-visibility'
 import {
   type LearningTopicDraftContent,
   learningTopicDraftContentSchema,
   learningTopicDraftSchema,
-} from '../model/learning-topic-content.schema'
+} from '../../model/learning-topic-content.schema'
 import {
-  TOPIC_EXERCISE_REMOVAL_RESULTS,
-  TOPIC_EXERCISE_STATUSES,
-} from '../model/learning-topic-exercise'
+  changedTopicVisibilitySchema,
+  copiedExerciseSchema,
+  copySourcesPageSchema,
+  createdTopicSchema,
+  deletedTopicSchema,
+  publicationTicketSchema,
+  publishedTopicSchema,
+  removedExerciseSchema,
+  restoredExerciseSchema,
+  savedTopicSchema,
+  topicDraftResponseSchema,
+} from '../../model/schemas/topic-authoring.schema'
 import {
   ChangeLearningTopicVisibilityDocument,
   CopyLearningTestToTopicDocument,
@@ -29,67 +36,7 @@ import {
   RestoreLearningTopicExerciseDocument,
   SaveLearningTopicDraftDocument,
   executeLearningOperation,
-} from './graphql'
-
-const createdTopicSchema = z.object({
-  topicId: z.string(),
-  revision: z.number().int(),
-})
-const savedTopicSchema = z.object({
-  topicId: z.string(),
-  revision: z.number().int(),
-})
-const publicationTicketSchema = z.object({
-  ticket: z.string().min(1),
-  admissionDeadline: z.number(),
-})
-const publishedTopicSchema = z.object({
-  topicId: z.string(),
-  versionNumber: z.number().int(),
-})
-const copiedExerciseSchema = z.object({
-  topicId: z.string(),
-  testId: z.string(),
-  revision: z.number().int(),
-})
-const removedExerciseSchema = z.object({
-  topicId: z.string(),
-  testId: z.string(),
-  revision: z.number().int(),
-  result: z.enum(TOPIC_EXERCISE_REMOVAL_RESULTS),
-})
-const restoredExerciseSchema = z.object({
-  topicId: z.string(),
-  testId: z.string(),
-  revision: z.number().int(),
-})
-const changedTopicVisibilitySchema = z.object({
-  topicId: z.string(),
-  visibility: z.enum(LEARNING_TEST_VISIBILITY),
-  accessRevision: z.number().int().nonnegative(),
-})
-const deletedTopicSchema = z.object({
-  topicId: z.string(),
-  deletedAt: z.string().datetime(),
-  detachedExerciseCount: z.number().int().nonnegative(),
-  deletedExerciseCount: z.number().int().nonnegative(),
-})
-const copySourcesPageSchema = z.object({
-  items: z.array(
-    z.object({
-      testId: z.string(),
-      snapshot: z.enum(['DRAFT', 'PUBLISHED']),
-      revision: z.number().int().nonnegative(),
-      title: z.string(),
-      description: z.string(),
-      englishLevel: z.enum(LEARNING_ENGLISH_LEVELS).nullable(),
-      isOwnedByActor: z.boolean(),
-    })
-  ),
-  totalCount: z.number().int().nonnegative(),
-  page: z.number().int().positive(),
-  pageSize: z.number().int().positive(),
-})
+} from '../graphql'
 
 export const topicAuthoringApi = {
   create: (operationId: string) =>
@@ -103,23 +50,7 @@ export const topicAuthoringApi = {
     const result = await executeLearningOperation(
       LearningTopicDraftDocument,
       { topicId },
-      z.object({
-        learningTopicDraft: z.object({
-          topicId: z.string(),
-          revision: z.number().int(),
-          accessRevision: z.number().int(),
-          content: z.unknown(),
-          exercises: z.array(
-            z.object({
-              testId: z.string(),
-              title: z.string().nullable(),
-              draftPosition: z.number().int().nullable(),
-              publishedPosition: z.number().int().nullable(),
-              status: z.enum(TOPIC_EXERCISE_STATUSES),
-            })
-          ),
-        }),
-      })
+      z.object({ learningTopicDraft: topicDraftResponseSchema })
     ).then(({ learningTopicDraft }) => learningTopicDraft)
     const parsed = learningTopicDraftSchema.safeParse(result)
     if (!parsed.success)

@@ -1,6 +1,6 @@
 import { getFileUrl } from '@/shared/api'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/core/avatar'
-import { type LearningSourceAttribution as SourceAttribution } from '../api/learning-source-attribution.schema'
+import { type LearningSourceAttribution as SourceAttribution } from '../model/schemas/learning-source-attribution.schema'
 
 export function LearningSourceAttribution({
   attribution,

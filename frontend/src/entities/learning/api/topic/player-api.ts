@@ -1,6 +1,15 @@
 import { z } from 'zod'
-import { playerContentSchema } from '../model/learning-content.schema'
-import { learningTopicPlayerContentSchema } from '../model/learning-topic-player.schema'
+import { playerContentSchema } from '../../model/learning-content.schema'
+import { learningTopicPlayerContentSchema } from '../../model/learning-topic-player.schema'
+import {
+  LEARNING_MEDIA_LIMITS,
+  LEARNING_MEDIA_MIME_TYPES,
+} from '../../model/schemas/learning-media.schema'
+import {
+  openedTestSchema,
+  openedTopicSchema,
+  openingTicketSchema,
+} from '../../model/schemas/topic-player.schema'
 import {
   IssueLearningTopicExerciseOpeningTicketDocument,
   IssueLearningTopicOpeningTicketDocument,
@@ -8,81 +17,12 @@ import {
   OpenLearningTopicDocument,
   OpenLearningTopicExerciseDocument,
   executeLearningOperation,
-} from './graphql'
+} from '../graphql'
 import {
-  LEARNING_MEDIA_LIMITS,
-  LEARNING_MEDIA_MIME_TYPES,
-} from './learning-media-api'
-import { learningSourceAttributionSchema } from './learning-source-attribution.schema'
-
-const openingTicketSchema = z.object({
-  ticket: z.string().min(1),
-  admissionDeadline: z.number().int().positive(),
-})
-
-const openedTestSchema = z.object({
-  openingId: z.string().min(1),
-  openingCapability: z.string().nullable(),
-  expiresAt: z.string().refine((value) => Number.isFinite(Date.parse(value))),
-  sourceAttribution: learningSourceAttributionSchema,
-  content: z.unknown(),
-})
-
-const TOPIC_MEDIA_TICKET_HEADER = 'x-learning-topic-ticket'
-const acceptedTopicMediaTypes: ReadonlySet<string> = new Set(
-  LEARNING_MEDIA_MIME_TYPES
-)
-
-function topicMediaPath(topicId: string, assetId: string): string {
-  return `/api/proxy/learning/topics/${encodeURIComponent(topicId)}/media/${encodeURIComponent(assetId)}`
-}
-
-async function readBoundedImage(response: Response): Promise<Blob> {
-  const contentType = response.headers
-    .get('content-type')
-    ?.split(';', 1)[0]
-    .trim()
-    .toLowerCase()
-  if (!contentType || !acceptedTopicMediaTypes.has(contentType))
-    throw new LearningApiError(
-      'The topic image has an unsupported format.',
-      'INVALID_RESPONSE',
-      response.status
-    )
-
-  const reader = response.body?.getReader()
-  if (!reader)
-    throw new LearningApiError(
-      'The topic image response was empty.',
-      'INVALID_RESPONSE',
-      response.status
-    )
-
-  const chunks: BlobPart[] = []
-  let totalBytes = 0
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      totalBytes += value.byteLength
-      if (totalBytes > LEARNING_MEDIA_LIMITS.MAX_UPLOAD_BYTES) {
-        await reader.cancel()
-        throw new LearningApiError(
-          'The topic image exceeds the supported size.',
-          'INVALID_RESPONSE',
-          response.status
-        )
-      }
-      const chunk = new ArrayBuffer(value.byteLength)
-      new Uint8Array(chunk).set(value)
-      chunks.push(chunk)
-    }
-  } finally {
-    reader.releaseLock()
-  }
-
-  return new Blob(chunks, { type: contentType })
-}
+  TOPIC_MEDIA_TICKET_HEADER,
+  readBoundedImage,
+  topicMediaPath,
+} from '../media/topic-media'
 
 export const learningTopicPlayerApi = {
   readTopicMedia: async (
@@ -131,13 +71,7 @@ export const learningTopicPlayerApi = {
     const result = await executeLearningOperation(
       OpenLearningTopicDocument,
       { topicId, ticket },
-      z.object({
-        openLearningTopic: z.object({
-          topicId: z.string().min(1),
-          versionNumber: z.number().int().positive(),
-          content: z.unknown(),
-        }),
-      })
+      z.object({ openLearningTopic: openedTopicSchema })
     ).then((data) => data.openLearningTopic)
     const content = learningTopicPlayerContentSchema.safeParse(result.content)
     if (!content.success)

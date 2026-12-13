@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { learningMediaApi } from './learning-media-api'
+import { learningMediaApi } from './media-api'
 
 describe('Learning media API', () => {
   afterEach(() => vi.unstubAllGlobals())

@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { learningQueryKeys } from '../learning-query-keys'
-import { topicAuthoringApi } from '../topic-authoring-api'
+import { topicAuthoringApi } from '../topic/authoring-api'
 
 export function useLearningTopicDraft(actorId: string | null, topicId: string) {
   return useQuery({

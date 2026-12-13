@@ -1,5 +1,12 @@
 import { z } from 'zod'
-import { learningDraftSchema } from '../model/learning-content.schema'
+import { learningDraftSchema } from '../../model/learning-content.schema'
+import {
+  draftSchema,
+  idRevisionSchema,
+  publishedSchema,
+  ticketSchema,
+  visibilitySchema,
+} from '../../model/schemas/test-authoring.schema'
 import {
   ChangeLearningTestVisibilityDocument,
   CreateLearningTestDocument,
@@ -10,29 +17,7 @@ import {
   PublishLearningTestDocument,
   SaveLearningTestDraftDocument,
   executeLearningOperation,
-} from './graphql'
-
-const idRevisionSchema = z.object({
-  testId: z.string(),
-  revision: z.number().int(),
-})
-const ticketSchema = z.object({ ticket: z.string().min(1) })
-const draftSchema = z.object({
-  testId: z.string(),
-  revision: z.number().int(),
-  accessRevision: z.number().int(),
-  topicId: z.string().nullable(),
-  content: z.unknown(),
-})
-const publishedSchema = z.object({
-  testId: z.string(),
-  versionNumber: z.number().int(),
-})
-const visibilitySchema = z.object({
-  testId: z.string(),
-  visibility: z.enum(['PRIVATE', 'UNLISTED', 'PUBLIC']),
-  accessRevision: z.number().int(),
-})
+} from '../graphql'
 
 export const learningAuthoringApi = {
   createTest: () =>

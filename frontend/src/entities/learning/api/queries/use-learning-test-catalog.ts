@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { type LearningCatalogFilters } from '../../model/learning-catalog-filters'
 import { learningQueryKeys } from '../learning-query-keys'
-import { learningTestCatalogApi } from '../test-catalog-api'
+import { learningTestCatalogApi } from '../test/catalog-api'
 
 export function useLearningTestCatalog(filters: LearningCatalogFilters) {
   return useQuery({

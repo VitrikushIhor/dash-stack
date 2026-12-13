@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { learningOwnedTopicLibraryApi } from './owned-topic-library-api'
+import { learningOwnedTopicLibraryApi } from './owned-library-api'
 
 describe('learningOwnedTopicLibraryApi', () => {
   afterEach(() => vi.unstubAllGlobals())
