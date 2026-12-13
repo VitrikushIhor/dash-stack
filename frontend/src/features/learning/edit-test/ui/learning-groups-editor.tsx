@@ -6,6 +6,8 @@ import { Input } from '@/shared/ui/core/input'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   type LearningGroup,
+  MAX_LEARNING_GROUPS,
+  MAX_LEARNING_QUESTIONS,
   type RequestLearningConfirmation,
   createEmptyGroup,
   createEmptyQuestion,
@@ -80,8 +82,9 @@ export function LearningGroupsEditor({
                 size='sm'
                 variant='outline'
                 disabled={
-                  groups.length >= 20 ||
-                  questionCount + group.questions.length > 100
+                  groups.length >= MAX_LEARNING_GROUPS ||
+                  questionCount + group.questions.length >
+                    MAX_LEARNING_QUESTIONS
                 }
                 onClick={() =>
                   setGroups((current) => [
@@ -128,7 +131,7 @@ export function LearningGroupsEditor({
               <Button
                 type='button'
                 variant='outline'
-                disabled={questionCount >= 100}
+                disabled={questionCount >= MAX_LEARNING_QUESTIONS}
                 onClick={() =>
                   updateGroup(groupIndex, (current) => ({
                     ...current,
@@ -184,7 +187,7 @@ export function LearningGroupsEditor({
               question={question}
               index={questionIndex}
               count={group.questions.length}
-              canDuplicate={questionCount < 100}
+              canDuplicate={questionCount < MAX_LEARNING_QUESTIONS}
               requestConfirmation={requestConfirmation}
               onChange={(update) =>
                 updateGroup(groupIndex, (current) => ({
@@ -237,7 +240,10 @@ export function LearningGroupsEditor({
       <Button
         type='button'
         variant='outline'
-        disabled={groups.length >= 20 || questionCount >= 100}
+        disabled={
+          groups.length >= MAX_LEARNING_GROUPS ||
+          questionCount >= MAX_LEARNING_QUESTIONS
+        }
         onClick={() => setGroups((current) => [...current, createEmptyGroup()])}
       >
         Add group

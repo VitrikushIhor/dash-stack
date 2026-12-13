@@ -7,6 +7,8 @@ import {
   LEARNING_DOCUMENT_LIMITS,
   MATCHING_LIMITS,
   MAX_INLINE_MARKS,
+  MAX_LEARNING_GROUPS,
+  MAX_LEARNING_QUESTIONS,
   QUESTION_KIND,
 } from './learning-question-constants'
 import {
@@ -466,7 +468,7 @@ export const learningGroupSchema = z
     title: z.string(),
     instruction: documentSchema,
     material: documentSchema,
-    questions: z.array(learningQuestionSchema).max(100),
+    questions: z.array(learningQuestionSchema).max(MAX_LEARNING_QUESTIONS),
   })
   .strict()
 
@@ -543,7 +545,7 @@ export const learningDraftSchema = z
     schemaVersion: z.literal(1),
     title: z.string(),
     description: z.string(),
-    groups: z.array(learningGroupSchema).max(20),
+    groups: z.array(learningGroupSchema).max(MAX_LEARNING_GROUPS),
   })
   .strict()
   .superRefine((draft, context) => {

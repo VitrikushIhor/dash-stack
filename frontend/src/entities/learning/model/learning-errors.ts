@@ -1,5 +1,13 @@
 import { LearningApiError } from '@/shared/api/learning-graphql'
 
+const MESSAGE = {
+  TICKET_INVALID: 'Learning operation ticket is invalid or expired',
+  OPENING_EXPIRED: 'Learning test opening has expired',
+  RECEIPT_EXPIRED: 'Learning operation receipt has expired',
+  RESULT_EXPIRED: 'Learning test result has expired',
+  COPY_SOURCE_CHANGED: 'Selected test version changed; reload before copying',
+} as const
+
 export function learningErrorMessage(
   error: unknown,
   fallback = 'Learning operation failed.'
@@ -24,10 +32,10 @@ export function isLearningOperationTerminal(error: unknown): boolean {
       'LEARNING_ATTEMPT_EXPIRED',
     ],
     [
-      'Learning operation ticket is invalid or expired',
-      'Learning test opening has expired',
-      'Learning operation receipt has expired',
-      'Learning test result has expired',
+      MESSAGE.TICKET_INVALID,
+      MESSAGE.OPENING_EXPIRED,
+      MESSAGE.RECEIPT_EXPIRED,
+      MESSAGE.RESULT_EXPIRED,
     ]
   )
 }
@@ -36,7 +44,7 @@ export function isLearningTestCopySourceConflict(error: unknown): boolean {
   return (
     error instanceof LearningApiError &&
     error.code === 'CONFLICT' &&
-    error.message === 'Selected test version changed; reload before copying'
+    error.message === MESSAGE.COPY_SOURCE_CHANGED
   )
 }
 
@@ -44,10 +52,7 @@ export function isLearningReceiptExpired(error: unknown): boolean {
   return hasLearningError(
     error,
     ['LEARNING_RECEIPT_EXPIRED', 'LEARNING_ATTEMPT_EXPIRED'],
-    [
-      'Learning operation receipt has expired',
-      'Learning test result has expired',
-    ]
+    [MESSAGE.RECEIPT_EXPIRED, MESSAGE.RESULT_EXPIRED]
   )
 }
 
@@ -59,11 +64,7 @@ export function isLearningOpeningTicketExpired(error: unknown): boolean {
       'LEARNING_OPENING_EXPIRED',
       'LEARNING_RECEIPT_EXPIRED',
     ],
-    [
-      'Learning operation ticket is invalid or expired',
-      'Learning test opening has expired',
-      'Learning operation receipt has expired',
-    ]
+    [MESSAGE.TICKET_INVALID, MESSAGE.OPENING_EXPIRED, MESSAGE.RECEIPT_EXPIRED]
   )
 }
 
