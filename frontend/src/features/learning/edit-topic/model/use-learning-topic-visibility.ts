@@ -13,7 +13,7 @@ import {
 import {
   type LearningTopicVisibilityOperation,
   useChangeLearningTopicVisibilityMutation,
-} from '../api/mutations/use-change-learning-topic-visibility-mutation'
+} from '../api/use-change-learning-topic-visibility-mutation'
 
 // A conflict means another tab changed the topic's access; reload its revision
 // so the owner can retry against the current state.

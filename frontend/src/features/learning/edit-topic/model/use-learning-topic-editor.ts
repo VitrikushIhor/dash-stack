@@ -25,14 +25,14 @@ import {
   useLearningNavigationWarning,
   useLearningPageLifetime,
 } from '@/entities/learning'
-import { useCopyLearningTestToTopicMutation } from '../api/mutations/use-copy-learning-test-to-topic-mutation'
+import { useCopyLearningTestToTopicMutation } from '../api/use-copy-learning-test-to-topic-mutation'
 import {
   type LearningTopicPublicationOperation,
   usePublishLearningTopicMutation,
-} from '../api/mutations/use-publish-learning-topic-mutation'
-import { useRemoveLearningTopicExerciseMutation } from '../api/mutations/use-remove-learning-topic-exercise-mutation'
-import { useRestoreLearningTopicExerciseMutation } from '../api/mutations/use-restore-learning-topic-exercise-mutation'
-import { useSaveLearningTopicDraftMutation } from '../api/mutations/use-save-learning-topic-draft-mutation'
+} from '../api/use-publish-learning-topic-mutation'
+import { useRemoveLearningTopicExerciseMutation } from '../api/use-remove-learning-topic-exercise-mutation'
+import { useRestoreLearningTopicExerciseMutation } from '../api/use-restore-learning-topic-exercise-mutation'
+import { useSaveLearningTopicDraftMutation } from '../api/use-save-learning-topic-draft-mutation'
 import { useLearningTopicDraftState } from './use-learning-topic-draft-state'
 
 type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
