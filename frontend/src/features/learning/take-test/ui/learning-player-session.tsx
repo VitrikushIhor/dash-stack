@@ -14,7 +14,7 @@ import {
 import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
 import { useLearningPlayer } from '../model/use-learning-player'
 import { LearningPlayerContent } from './learning-player-content'
-import { LearningPlayerSkeleton } from './skeletons/learning-player-skeleton'
+import { LearningPlayerSkeleton } from './learning-player-skeleton'
 
 export function LearningPlayerSession({
   testId,
@@ -195,10 +195,10 @@ export function LearningPlayerSession({
             </p>
           )}
           {hasPendingSubmission && !accessDenied && (
-            <p role='status' className='text-sm'>
+            <output className='block text-sm'>
               Your answers are ready to submit. If the connection failed, retry
               to check the result without submitting twice.
-            </p>
+            </output>
           )}
           {!accessDenied && !recoveryExpired && (
             <div className='flex flex-wrap items-center gap-3'>

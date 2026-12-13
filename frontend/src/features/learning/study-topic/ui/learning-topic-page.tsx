@@ -12,7 +12,7 @@ import {
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useLearningTopicOpening } from '../model/use-learning-topic-opening'
-import { LearningTopicPlayerSkeleton } from './skeletons/learning-topic-player-skeleton'
+import { LearningTopicPlayerSkeleton } from './learning-topic-player-skeleton'
 
 function ExerciseCard({
   exercise,

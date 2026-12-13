@@ -3,7 +3,7 @@
 import { ErrorFallback } from '@/shared/ui/error-state'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { LearningPlayerSession } from './learning-player-session'
-import { LearningPlayerSkeleton } from './skeletons/learning-player-skeleton'
+import { LearningPlayerSkeleton } from './learning-player-skeleton'
 
 export function LearningPlayer({
   testId,
