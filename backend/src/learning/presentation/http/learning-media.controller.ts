@@ -27,7 +27,7 @@ import { getAuthenticatedUserTracker } from '../../../common/throttling/authenti
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_MEDIA_LIMITS } from '../../domain/topics/learning-media.types';
 import { GetLearningMediaUseCase } from '../../application/use-cases/get-learning-media.use-case';
-import { GetLearningMediaForModerationUseCase } from '../../application/use-cases/get-learning-media-for-moderation.use-case';
+import { GetLearningMediaForModerationUseCase } from '../../application/use-cases/moderation/get-learning-media-for-moderation.use-case';
 import { UploadLearningMediaUseCase } from '../../application/use-cases/upload-learning-media.use-case';
 import { LearningMediaUploadInterceptor } from './learning-media-upload.interceptor';
 import { PRIVATE_MEDIA_HEADERS, inlineLearningMedia } from './learning-media-response';

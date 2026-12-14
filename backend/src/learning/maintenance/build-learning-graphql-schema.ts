@@ -6,10 +6,10 @@ import { format, resolveConfig } from 'prettier';
 import { LearningJsonScalar } from '../presentation/graphql/learning-json.scalar';
 import { LearningTestResolver } from '../presentation/graphql/learning-test.resolver';
 import { LearningTopicResolver } from '../presentation/graphql/learning-topic.resolver';
-import { LearningPlatformRoleResolver } from '../presentation/graphql/learning-platform-role.resolver';
-import { LearningTestModerationResolver } from '../presentation/graphql/learning-test-moderation.resolver';
-import { LearningTopicModerationResolver } from '../presentation/graphql/learning-topic-moderation.resolver';
-import { LearningTestLineageModerationResolver } from '../presentation/graphql/learning-test-lineage-moderation.resolver';
+import { LearningPlatformRoleResolver } from '../presentation/graphql/platform/learning-platform-role.resolver';
+import { LearningTestModerationResolver } from '../presentation/graphql/moderation/learning-test-moderation.resolver';
+import { LearningTopicModerationResolver } from '../presentation/graphql/moderation/learning-topic-moderation.resolver';
+import { LearningTestLineageModerationResolver } from '../presentation/graphql/moderation/learning-test-lineage-moderation.resolver';
 
 export async function buildLearningGraphqlSchema(): Promise<string> {
   const app = await NestFactory.createApplicationContext(GraphQLSchemaBuilderModule, {

@@ -7,7 +7,7 @@ import {
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import { ConflictException, ForbiddenException } from '../../../common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { PrismaLearningTestLineageBlocker } from '../../infrastructure/persistence/prisma-learning-test-lineage-blocker.repository';
+import { PrismaLearningTestLineageBlocker } from '../../infrastructure/persistence/moderation/prisma-learning-test-lineage-blocker.repository';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Lineage block');
 
