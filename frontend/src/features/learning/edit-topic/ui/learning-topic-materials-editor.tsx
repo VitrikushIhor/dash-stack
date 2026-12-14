@@ -6,6 +6,7 @@ import {
   type LearningMaterialBlock,
   type LearningMaterialDocument,
   MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS,
+  moveLearningItem,
 } from '@/entities/learning'
 import { LearningMaterialBlockEditor } from './learning-material-block-editor'
 import { LearningMaterialImageUpload } from './learning-material-image-upload'
@@ -36,15 +37,6 @@ function focusAfterMove(
   if (destination === 0) return { blockId, control: 'down' }
   if (destination === lastIndex) return { blockId, control: 'up' }
   return null
-}
-
-function moveItem<T>(items: T[], index: number, offset: -1 | 1): T[] {
-  const destination = index + offset
-  if (destination < 0 || destination >= items.length) return items
-  const next = [...items]
-  const [block] = next.splice(index, 1)
-  if (block) next.splice(destination, 0, block)
-  return next
 }
 
 export function LearningTopicMaterialsEditor({
@@ -123,8 +115,8 @@ export function LearningTopicMaterialsEditor({
     )
 
     updateBlocks(
-      moveItem(materials.content, index, offset),
-      moveItem(blockIds, index, offset)
+      moveLearningItem(materials.content, index, destination),
+      moveLearningItem(blockIds, index, destination)
     )
   }
 
