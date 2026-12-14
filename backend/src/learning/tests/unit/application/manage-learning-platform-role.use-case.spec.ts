@@ -1,7 +1,5 @@
-import {
-  ManageLearningPlatformRoleUseCase,
-  type ManageLearningPlatformRoleInput,
-} from '../../../application/use-cases/manage-learning-platform-role.use-case';
+import type { ManageLearningPlatformRoleInput } from '../../../application/commands/manage-learning-platform-role.command';
+import { ManageLearningPlatformRoleUseCase } from '../../../application/use-cases/manage-learning-platform-role.use-case';
 import type { LearningPlatformRoleManagementRepositoryPort } from '../../../application/ports/learning-platform-role-management.repository.port';
 
 describe('ManageLearningPlatformRoleUseCase', () => {

@@ -28,3 +28,8 @@ export type ListLearningPlatformAuditEventsCommand = {
   readonly first: number;
   readonly afterCursor: string | null;
 };
+
+type Confirmed<T> = T & { readonly confirmation: string };
+
+export type ManageLearningPlatformRoleInput = Confirmed<ManageLearningPlatformRoleCommand>;
+export type RevokeLearningPlatformRoleInput = Confirmed<RevokeLearningPlatformRoleCommand>;
