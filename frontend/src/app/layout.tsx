@@ -4,6 +4,8 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import {
   DirectionProvider,
   DirectionScript,
+  PaletteProvider,
+  PaletteScript,
   QueryProvider,
   ThemeProvider,
 } from '@/shared/lib/providers'
@@ -27,13 +29,16 @@ export default function RootLayout({
     <html lang='en' suppressHydrationWarning>
       <body className={inter.className}>
         <DirectionScript />
+        <PaletteScript />
         <QueryProvider>
           <NuqsAdapter>
             <ThemeProvider>
-              <DirectionProvider>
-                <AuthSessionSync>{children}</AuthSessionSync>
-                <Toaster duration={5000} />
-              </DirectionProvider>
+              <PaletteProvider>
+                <DirectionProvider>
+                  <AuthSessionSync>{children}</AuthSessionSync>
+                  <Toaster duration={5000} />
+                </DirectionProvider>
+              </PaletteProvider>
             </ThemeProvider>
           </NuqsAdapter>
         </QueryProvider>

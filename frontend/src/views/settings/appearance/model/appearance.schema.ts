@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { palettes } from '@/shared/lib/providers'
 
 export const AppearanceTheme = {
   LIGHT: 'light',
@@ -12,6 +13,7 @@ export const appearanceFormSchema = z.object({
     AppearanceTheme.DARK,
     AppearanceTheme.SYSTEM,
   ]),
+  palette: z.enum(palettes),
 })
 
 export type AppearanceFormValues = z.infer<typeof appearanceFormSchema>

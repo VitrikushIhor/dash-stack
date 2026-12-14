@@ -19,6 +19,17 @@ export {
   LayoutProvider,
   useLayout,
 } from './layout-provider'
+export {
+  PaletteProvider,
+  usePalette,
+} from './palette-provider/palette-provider'
+export { PaletteScript } from './palette-provider/palette-script'
+export {
+  palettes,
+  type Palette,
+  DEFAULT_PALETTE,
+  isPalette,
+} from './palette-provider/palette-utils'
 export { SearchProvider, useSearch } from './search-provider'
 export {
   type Theme,
