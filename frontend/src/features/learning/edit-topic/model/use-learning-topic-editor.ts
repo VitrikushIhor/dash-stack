@@ -9,18 +9,14 @@ import {
   TOPIC_EXERCISE_REMOVAL,
   TOPIC_EXERCISE_REMOVAL_RESULT,
   type TopicExerciseRemovalChoice,
-  type TopicExerciseRemovalResult,
   canRemoveTopicExercise,
   canRestoreTopicExercise,
-  isDefinitiveLearningFailure,
   isLearningAccessDenied,
-  isLearningOperationTerminal,
   isLearningTestCopySourceConflict,
   isPublishedTopicExercise,
   learningErrorMessage,
   learningQueryKeys,
   learningTopicDraftContentSchema,
-  type topicAuthoringApi,
   topicExerciseRemovalCopy,
   useLearningNavigationWarning,
   useLearningPageLifetime,
@@ -33,82 +29,21 @@ import {
 import { useRemoveLearningTopicExerciseMutation } from '../api/use-remove-learning-topic-exercise-mutation'
 import { useRestoreLearningTopicExerciseMutation } from '../api/use-restore-learning-topic-exercise-mutation'
 import { useSaveLearningTopicDraftMutation } from '../api/use-save-learning-topic-draft-mutation'
+import {
+  type CopyOperation,
+  type CopySource,
+  REMOVAL_SUCCESS_MESSAGE,
+  type RemovalOperation,
+  type RestorationOperation,
+  type TopicDraftView,
+  endsPendingOperation,
+  initialFeedback,
+  isSameCopySource,
+  navigationWarning,
+  topicEditorGuards,
+} from './learning-topic-editor-operations'
 import { useLearningTopicDraftState } from './use-learning-topic-draft-state'
-
-type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
-type CopySource = Awaited<
-  ReturnType<typeof topicAuthoringApi.searchCopySources>
->['items'][number]
-type CopyOperation = {
-  source: CopySource
-  operationId: string
-  expectedTopicRevision: number
-}
-type RemovalOperation = {
-  testId: string
-  choice: TopicExerciseRemovalChoice
-  operationId: string
-  expectedRevision: number
-}
-type RestorationOperation = {
-  testId: string
-  operationId: string
-  expectedRevision: number
-}
-type Feedback = {
-  error: string | null
-  conflicted: boolean
-  accessDenied: boolean
-}
-const initialFeedback: Feedback = {
-  error: null,
-  conflicted: false,
-  accessDenied: false,
-}
-
-const REMOVAL_SUCCESS_MESSAGE = {
-  REMOVED_FROM_DRAFT:
-    'Exercise removed from the draft. It stays published until you publish the topic.',
-  KEPT_PRIVATE: 'Exercise removed from the topic and kept as a private test.',
-  DELETED: 'Exercise removed from the topic and deleted.',
-} as const satisfies Record<TopicExerciseRemovalResult, string>
-
-const NAVIGATION_WARNING = {
-  PUBLICATION:
-    'Leaving now will discard the publication ticket needed to retry safely.',
-  COPY: 'A copy may still be processing. Leave only after the copy finishes or retry it here.',
-  RESTORATION:
-    'A restore may still be processing. Leave only after the restore finishes or retry it here.',
-  UNSAVED:
-    'Leave without saving? Unsaved topic changes in this tab will be lost.',
-} as const
-
-function endsPendingOperation(error: unknown): boolean {
-  if (!(error instanceof LearningApiError) || error.code === 'UNAUTHORIZED')
-    return false
-  return (
-    isDefinitiveLearningFailure(error) || isLearningOperationTerminal(error)
-  )
-}
-
-function isSameCopySource(left: CopySource, right: CopySource): boolean {
-  return (
-    left.testId === right.testId &&
-    left.snapshot === right.snapshot &&
-    left.revision === right.revision
-  )
-}
-
-function navigationWarning(
-  hasPendingPublication: boolean,
-  hasPendingCopy: boolean,
-  hasPendingRestoration: boolean
-): string {
-  if (hasPendingPublication) return NAVIGATION_WARNING.PUBLICATION
-  if (hasPendingCopy) return NAVIGATION_WARNING.COPY
-  if (hasPendingRestoration) return NAVIGATION_WARNING.RESTORATION
-  return NAVIGATION_WARNING.UNSAVED
-}
+import { useOperationSlot } from './use-operation-slot'
 
 export function useLearningTopicEditor({
   topicId,
@@ -128,16 +63,11 @@ export function useLearningTopicEditor({
   const [isReloadingLatest, setIsReloadingLatest] = useState(false)
   const [publicationOperation, setPublicationOperation] =
     useState<LearningTopicPublicationOperation | null>(null)
-  const [copyOperation, setCopyOperation] = useState<CopyOperation | null>(null)
-  const [removalOperation, setRemovalOperation] =
-    useState<RemovalOperation | null>(null)
-  const [restorationOperation, setRestorationOperation] =
-    useState<RestorationOperation | null>(null)
+  const copySlot = useOperationSlot<CopyOperation>()
+  const removalSlot = useOperationSlot<RemovalOperation>()
+  const restorationSlot = useOperationSlot<RestorationOperation>()
   const saveLock = useRef(false)
   const publishLock = useRef(false)
-  const copyOperationRef = useRef<CopyOperation | null>(null)
-  const removalOperationRef = useRef<RemovalOperation | null>(null)
-  const restorationOperationRef = useRef<RestorationOperation | null>(null)
 
   const reportFailure = useCallback(
     (error: unknown, topicAccessOperation = true) => {
@@ -157,15 +87,12 @@ export function useLearningTopicEditor({
       const shouldClearPendingOperation = endsPendingOperation(error)
       if (shouldClearPendingOperation) setPublicationOperation(null)
       if (shouldClearPendingOperation) {
-        copyOperationRef.current = null
-        setCopyOperation(null)
-        removalOperationRef.current = null
-        setRemovalOperation(null)
-        restorationOperationRef.current = null
-        setRestorationOperation(null)
+        copySlot.clear()
+        removalSlot.clear()
+        restorationSlot.clear()
       }
     },
-    [isActive]
+    [isActive, copySlot, removalSlot, restorationSlot]
   )
   const reportCopyFailure = useCallback(
     (error: unknown) => {
@@ -182,13 +109,12 @@ export function useLearningTopicEditor({
       const message = learningErrorMessage(error)
       toast.error(message)
       setFeedback((current) => ({ ...current, error: message }))
-      copyOperationRef.current = null
-      setCopyOperation(null)
+      copySlot.clear()
       void queryClient.invalidateQueries({
         queryKey: learningQueryKeys.copySourcesPrefix(),
       })
     },
-    [isActive, loadLatest, queryClient, reportFailure]
+    [isActive, loadLatest, queryClient, reportFailure, copySlot]
   )
 
   const saveMutation = useSaveLearningTopicDraftMutation({
@@ -242,7 +168,7 @@ export function useLearningTopicEditor({
   const copyMutation = useCopyLearningTestToTopicMutation({
     onSuccess: (result) => {
       if (!isActive()) return
-      const operation = copyOperationRef.current
+      const operation = copySlot.ref.current
       if (!operation) return
       draft.addCopiedExercise(
         {
@@ -253,8 +179,7 @@ export function useLearningTopicEditor({
         },
         result.revision
       )
-      copyOperationRef.current = null
-      setCopyOperation(null)
+      copySlot.clear()
       setFeedback(initialFeedback)
       toast.success('Exercise copied to this topic.')
     },
@@ -273,11 +198,10 @@ export function useLearningTopicEditor({
   const removalMutation = useRemoveLearningTopicExerciseMutation({
     onSuccess: (result) => {
       if (!isActive()) return
-      const operation = removalOperationRef.current
+      const operation = removalSlot.ref.current
       if (!operation) return
       draft.markExerciseRemoved(result.testId, result.result, result.revision)
-      removalOperationRef.current = null
-      setRemovalOperation(null)
+      removalSlot.clear()
       setFeedback(initialFeedback)
       toast.success(REMOVAL_SUCCESS_MESSAGE[result.result])
       if (result.result !== TOPIC_EXERCISE_REMOVAL_RESULT.REMOVED_FROM_DRAFT)
@@ -297,8 +221,7 @@ export function useLearningTopicEditor({
             )
             return
           }
-          removalOperationRef.current = null
-          setRemovalOperation(null)
+          removalSlot.clear()
           draft.refreshExercises(latest.exercises, latest.revision)
           if (error instanceof LearningApiError && error.code === 'NOT_FOUND') {
             const message =
@@ -318,10 +241,9 @@ export function useLearningTopicEditor({
   })
   const restorationMutation = useRestoreLearningTopicExerciseMutation({
     onSuccess: (result) => {
-      if (!isActive() || !restorationOperationRef.current) return
+      if (!isActive() || !restorationSlot.ref.current) return
       draft.markExerciseRestored(result.testId, result.revision)
-      restorationOperationRef.current = null
-      setRestorationOperation(null)
+      restorationSlot.clear()
       setFeedback(initialFeedback)
       toast.success('Exercise restored to the topic draft.')
     },
@@ -337,19 +259,26 @@ export function useLearningTopicEditor({
     isReloadingLatest,
   ].some(Boolean)
   const hasPendingPublication = publicationOperation !== null
-  const hasPendingCopy = copyOperation !== null
-  const hasPendingRemoval = removalOperation !== null
-  const hasPendingRestoration = restorationOperation !== null
-  const editingBlocked = [
+  const hasPendingCopy = copySlot.operation !== null
+  const hasPendingRemoval = removalSlot.operation !== null
+  const hasPendingRestoration = restorationSlot.operation !== null
+  const {
+    canSave,
+    canPublish,
+    copyBlocked,
+    removalBlocked,
+    restorationBlocked,
+    hasUnfinishedWork,
+  } = topicEditorGuards({
+    dirty: draft.dirty,
     operationPending,
-    feedback.accessDenied,
-    feedback.conflicted,
+    accessDenied: feedback.accessDenied,
+    conflicted: feedback.conflicted,
+    hasPendingPublication,
     hasPendingCopy,
     hasPendingRemoval,
     hasPendingRestoration,
-  ].some(Boolean)
-  const canSave = draft.dirty && !editingBlocked && !hasPendingPublication
-  const canPublish = !editingBlocked && (hasPendingPublication || !draft.dirty)
+  })
 
   const save = () => {
     if (!canSave || saveLock.current) return
@@ -395,13 +324,8 @@ export function useLearningTopicEditor({
   }
 
   const copyExercise = (source?: CopySource) => {
-    const copyBlocked = [
-      operationPending,
-      hasPendingPublication,
-      hasPendingRemoval,
-    ].some(Boolean)
     if (copyBlocked || publishLock.current) return
-    let operation = copyOperationRef.current
+    let operation = copySlot.ref.current
     if (operation) {
       if (source && !isSameCopySource(source, operation.source)) return
     } else {
@@ -411,8 +335,7 @@ export function useLearningTopicEditor({
         operationId: crypto.randomUUID(),
         expectedTopicRevision: draft.revision,
       }
-      copyOperationRef.current = operation
-      setCopyOperation(operation)
+      copySlot.set(operation)
     }
     copyMutation.mutate({
       topicId,
@@ -423,13 +346,6 @@ export function useLearningTopicEditor({
       operationId: operation.operationId,
     })
   }
-
-  const removalBlocked = [
-    operationPending,
-    hasPendingPublication,
-    hasPendingCopy,
-    feedback.conflicted,
-  ].some(Boolean)
 
   const confirmExerciseRemoval = (
     testId: string,
@@ -448,8 +364,7 @@ export function useLearningTopicEditor({
           operationId: crypto.randomUUID(),
           expectedRevision: draft.revision,
         }
-        removalOperationRef.current = operation
-        setRemovalOperation(operation)
+        removalSlot.set(operation)
         removalMutation.mutate({ topicId, ...operation })
       },
     })
@@ -459,10 +374,10 @@ export function useLearningTopicEditor({
     testId?: string,
     choice: TopicExerciseRemovalChoice = TOPIC_EXERCISE_REMOVAL.KEEP_PRIVATE
   ) => {
-    if (removalOperationRef.current) {
+    if (removalSlot.ref.current) {
       removalMutation.mutate({
         topicId,
-        ...removalOperationRef.current,
+        ...removalSlot.ref.current,
       })
       return
     }
@@ -470,20 +385,11 @@ export function useLearningTopicEditor({
     confirmExerciseRemoval(testId, choice)
   }
 
-  const restorationBlocked = [
-    operationPending,
-    draft.dirty,
-    hasPendingPublication,
-    hasPendingCopy,
-    hasPendingRemoval,
-    feedback.conflicted,
-  ].some(Boolean)
-
   const restoreExercise = (testId: string) => {
-    if (restorationOperationRef.current) {
+    if (restorationSlot.ref.current) {
       restorationMutation.mutate({
         topicId,
-        ...restorationOperationRef.current,
+        ...restorationSlot.ref.current,
       })
       return
     }
@@ -495,8 +401,7 @@ export function useLearningTopicEditor({
       operationId: crypto.randomUUID(),
       expectedRevision: draft.revision,
     }
-    restorationOperationRef.current = operation
-    setRestorationOperation(operation)
+    restorationSlot.set(operation)
     restorationMutation.mutate({ topicId, ...operation })
   }
 
@@ -514,8 +419,7 @@ export function useLearningTopicEditor({
             if (!isActive() || !latest) return
             draft.applyLatest(latest)
             setPublicationOperation(null)
-            restorationOperationRef.current = null
-            setRestorationOperation(null)
+            restorationSlot.clear()
             setFeedback(initialFeedback)
           })
           .catch((error: unknown) => reportFailure(error))
@@ -537,10 +441,8 @@ export function useLearningTopicEditor({
       }
       draft.applyLatest(latest)
       setPublicationOperation(null)
-      copyOperationRef.current = null
-      setCopyOperation(null)
-      restorationOperationRef.current = null
-      setRestorationOperation(null)
+      copySlot.clear()
+      restorationSlot.clear()
       setFeedback(initialFeedback)
     } catch (error: unknown) {
       reportFailure(error)
@@ -549,14 +451,6 @@ export function useLearningTopicEditor({
     }
   }
 
-  const hasUnfinishedWork = [
-    draft.dirty,
-    operationPending,
-    hasPendingPublication,
-    hasPendingCopy,
-    hasPendingRemoval,
-    hasPendingRestoration,
-  ].some(Boolean)
   useLearningNavigationWarning(
     !feedback.accessDenied && hasUnfinishedWork,
     navigationWarning(
@@ -575,11 +469,11 @@ export function useLearningTopicEditor({
     isPublishing: publicationMutation.isPending,
     isReloadingLatest,
     hasPendingPublication,
-    pendingCopy: copyOperation,
+    pendingCopy: copySlot.operation,
     isCopying: copyMutation.isPending,
-    pendingRemoval: removalOperation,
+    pendingRemoval: removalSlot.operation,
     isRemovingExercise: removalMutation.isPending,
-    pendingRestoration: restorationOperation,
+    pendingRestoration: restorationSlot.operation,
     isRestoringExercise: restorationMutation.isPending,
     canSave,
     canPublish,
