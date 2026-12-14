@@ -15,6 +15,7 @@ import {
   OwnedLibraryCard,
   OwnedLibraryResults,
 } from '@/widgets/learning/owned-library'
+import { LearningListPage } from '@/widgets/learning/page-shell'
 
 const NOUN = 'test'
 
@@ -28,23 +29,20 @@ function LearningOwnedTestLibrarySession({
   const library = useLearningOwnedTestLibrary(actorId, currentPage)
 
   return (
-    <main className='mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6'>
-      <header className='space-y-2'>
-        <p className='text-muted-foreground text-sm'>Learning</p>
-        <h1 className='text-3xl font-semibold'>My tests</h1>
-        <p className='text-muted-foreground max-w-2xl'>
-          Manage your standalone tests. Topic exercises are listed with their
-          topic.
-        </p>
-        <div className='flex flex-wrap gap-2 pt-2'>
+    <LearningListPage
+      title='My tests'
+      description='Manage your standalone tests. Topic exercises are listed with their topic.'
+      actions={
+        <>
           <Button asChild>
             <Link href={ROUTES.learningTestNew}>Create a test</Link>
           </Button>
           <Button asChild variant='outline'>
             <Link href={ROUTES.learningTests}>Browse tests</Link>
           </Button>
-        </div>
-      </header>
+        </>
+      }
+    >
       <OwnedLibraryResults
         noun={NOUN}
         library={library}
@@ -75,7 +73,7 @@ function LearningOwnedTestLibrarySession({
           ))}
         </ul>
       </OwnedLibraryResults>
-    </main>
+    </LearningListPage>
   )
 }
 
