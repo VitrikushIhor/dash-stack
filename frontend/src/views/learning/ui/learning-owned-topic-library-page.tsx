@@ -15,6 +15,7 @@ import {
   OwnedLibraryCard,
   OwnedLibraryResults,
 } from '@/widgets/learning/owned-library'
+import { LearningListPage } from '@/widgets/learning/page-shell'
 
 const NOUN = 'topic'
 
@@ -28,22 +29,20 @@ function LearningOwnedTopicLibrarySession({
   const library = useLearningOwnedTopicLibrary(actorId, currentPage)
 
   return (
-    <main className='mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6'>
-      <header className='space-y-2'>
-        <p className='text-muted-foreground text-sm'>Learning</p>
-        <h1 className='text-3xl font-semibold'>My topics</h1>
-        <p className='text-muted-foreground max-w-2xl'>
-          Manage the topics you created, their materials and exercises.
-        </p>
-        <div className='flex flex-wrap gap-2 pt-2'>
+    <LearningListPage
+      title='My topics'
+      description='Manage the topics you created, their materials and exercises.'
+      actions={
+        <>
           <Button asChild>
             <Link href={ROUTES.learningTopicNew}>Create a topic</Link>
           </Button>
           <Button asChild variant='outline'>
             <Link href={ROUTES.learningTopics}>Browse topics</Link>
           </Button>
-        </div>
-      </header>
+        </>
+      }
+    >
       <OwnedLibraryResults
         noun={NOUN}
         library={library}
@@ -74,7 +73,7 @@ function LearningOwnedTopicLibrarySession({
           ))}
         </ul>
       </OwnedLibraryResults>
-    </main>
+    </LearningListPage>
   )
 }
 

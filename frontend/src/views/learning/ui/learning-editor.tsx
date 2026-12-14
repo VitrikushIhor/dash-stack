@@ -9,7 +9,7 @@ import {
 import {
   LearningAuthGate,
   LearningPageError,
-} from '@/widgets/learning/page-state'
+} from '@/widgets/learning/page-shell'
 
 type EditorPage = ReturnType<typeof useLearningEditorPage>
 

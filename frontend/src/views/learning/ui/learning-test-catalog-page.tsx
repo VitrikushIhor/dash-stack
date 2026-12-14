@@ -9,6 +9,7 @@ import {
   LearningCatalog,
   toLearningCatalogQuery,
 } from '@/widgets/learning/catalog'
+import { LearningListPage } from '@/widgets/learning/page-shell'
 
 export function LearningTestCatalogPage() {
   const [filters, setFilters] = useLearningCatalogSearchParams()
@@ -16,14 +17,11 @@ export function LearningTestCatalogPage() {
   const catalog = useLearningTestCatalog({ ...filters, page })
 
   return (
-    <main className='mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6'>
-      <header className='space-y-2'>
-        <p className='text-muted-foreground text-sm'>Learning</p>
-        <h1 className='text-3xl font-semibold'>Tests</h1>
-        <p className='text-muted-foreground max-w-2xl'>
-          Browse public tests, create your own, or explore tests in a topic.
-        </p>
-        <div className='flex flex-wrap gap-2 pt-2'>
+    <LearningListPage
+      title='Tests'
+      description='Browse public tests, create your own, or explore tests in a topic.'
+      actions={
+        <>
           <Button asChild>
             <Link href={ROUTES.learningTestNew}>Create a test</Link>
           </Button>
@@ -36,14 +34,15 @@ export function LearningTestCatalogPage() {
           <Button asChild variant='outline'>
             <Link href={ROUTES.learningTestsMine}>My tests</Link>
           </Button>
-        </div>
-      </header>
+        </>
+      }
+    >
       <LearningCatalog
         resource='tests'
         filters={filters}
         setFilters={setFilters}
         catalog={toLearningCatalogQuery(catalog, (test) => test.testId)}
       />
-    </main>
+    </LearningListPage>
   )
 }

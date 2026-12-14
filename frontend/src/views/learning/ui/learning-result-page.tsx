@@ -7,7 +7,7 @@ import {
   LearningResultSkeleton,
   useLearningResult,
 } from '@/features/learning/view-result'
-import { LearningAuthGate } from '@/widgets/learning/page-state'
+import { LearningAuthGate } from '@/widgets/learning/page-shell'
 
 export function LearningResultPage({
   attemptId,

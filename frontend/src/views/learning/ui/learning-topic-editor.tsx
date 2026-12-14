@@ -8,7 +8,7 @@ import { useLearningTopicEditorPage } from '@/features/learning/edit-topic'
 import {
   LearningAuthGate,
   LearningPageError,
-} from '@/widgets/learning/page-state'
+} from '@/widgets/learning/page-shell'
 import {
   LearningTopicEditorForm,
   LearningTopicEditorSkeleton,
