@@ -155,6 +155,7 @@ export {
   LEARNING_MEDIA_MIME_TYPES,
   type UploadedLearningMedia,
 } from './model/schemas/learning-media.schema'
+export { pluralizeCount } from './lib/pluralize-count'
 export { learningQueryKeys } from './api/learning-query-keys'
 export type { LearningSourceAttribution as LearningSourceAttributionData } from './model/schemas/learning-source-attribution.schema'
 export type { LearningAnswer } from './api/learning-api'
