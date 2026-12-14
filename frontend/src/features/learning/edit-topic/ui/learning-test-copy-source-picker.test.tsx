@@ -55,7 +55,7 @@ describe('LearningTestCopySourcePicker', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Add exercise' }))
-    expect(useCopySources).toHaveBeenCalled()
+    expect(await screen.findByText('Future forms')).toBeInTheDocument()
     expect(screen.getByRole('dialog').textContent).toContain('Page 1 of 2')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(await screen.findByText(/No tests on this page/)).toBeInTheDocument()

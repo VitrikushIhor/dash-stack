@@ -4,11 +4,13 @@ export function PaginationBar({
   ariaLabel,
   currentPage,
   pageCount,
+  isPending = false,
   onPageChange,
 }: {
   readonly ariaLabel: string
   readonly currentPage: number
   readonly pageCount: number
+  readonly isPending?: boolean
   readonly onPageChange: (page: number) => void
 }) {
   return (
@@ -26,7 +28,7 @@ export function PaginationBar({
       <PaginationControls
         canPreviousPage={currentPage > 1}
         canNextPage={currentPage < pageCount}
-        isPending={false}
+        isPending={isPending}
         onPreviousPage={() => onPageChange(currentPage - 1)}
         onNextPage={() => onPageChange(currentPage + 1)}
       />
