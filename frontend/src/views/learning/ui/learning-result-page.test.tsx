@@ -2,10 +2,13 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type LearningResult } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
-import { useLearningResult } from '../model/use-learning-result'
+import { useLearningResult } from '@/features/learning/view-result'
 import { LearningResultPage } from './learning-result-page'
 
-vi.mock('../model/use-learning-result')
+vi.mock('@/features/learning/view-result', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/learning/view-result')>()),
+  useLearningResult: vi.fn(),
+}))
 
 const result: LearningResult = {
   attemptId: 'attempt-1',
