@@ -1,18 +1,14 @@
 import {
+  ACCEPTED_LEARNING_IMAGE_TYPES,
   LEARNING_MEDIA_LIMITS,
-  LEARNING_MEDIA_MIME_TYPES,
   type UploadedLearningMedia,
   uploadedMediaSchema,
 } from '../../model/schemas/learning-media.schema'
 import { LearningApiError } from '../graphql'
 
-const acceptedImageTypes: ReadonlySet<string> = new Set(
-  LEARNING_MEDIA_MIME_TYPES
-)
-
 export const learningMediaApi = {
   upload: async (file: File): Promise<UploadedLearningMedia> => {
-    if (!acceptedImageTypes.has(file.type))
+    if (!ACCEPTED_LEARNING_IMAGE_TYPES.has(file.type))
       throw new LearningApiError(
         'Choose a JPEG, PNG, or WebP image.',
         'INVALID_LEARNING_MEDIA'

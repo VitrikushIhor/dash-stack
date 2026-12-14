@@ -15,6 +15,10 @@ export const LEARNING_MEDIA_MIME_TYPES = [
   'image/webp',
 ] as const
 
+export const ACCEPTED_LEARNING_IMAGE_TYPES: ReadonlySet<string> = new Set(
+  LEARNING_MEDIA_MIME_TYPES
+)
+
 export const uploadedMediaSchema = z.object({
   id: z.string().uuid(),
   mimeType: z.enum(LEARNING_MEDIA_MIME_TYPES),
