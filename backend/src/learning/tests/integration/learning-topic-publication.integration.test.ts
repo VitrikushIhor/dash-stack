@@ -28,7 +28,7 @@ import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/auth
 import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
 import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/authoring/prisma-learning-topic-draft.reader';
 import { PrismaLearningTopicExerciseRemovalRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-exercise-removal.repository';
-import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/prisma-learning-media.repository';
+import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/media/prisma-learning-media.repository';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;
 if (!databaseUrl)

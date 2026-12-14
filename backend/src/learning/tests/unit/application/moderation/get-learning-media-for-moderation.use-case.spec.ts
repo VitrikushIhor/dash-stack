@@ -1,6 +1,6 @@
 import { NotFoundException } from '../../../../../common/exceptions/domain.exception';
-import type { LearningMediaRepositoryPort } from '../../../../application/ports/learning-media.repository.port';
-import type { LearningMediaStoragePort } from '../../../../application/ports/learning-media-storage.port';
+import type { LearningMediaRepositoryPort } from '../../../../application/ports/media/learning-media.repository.port';
+import type { LearningMediaStoragePort } from '../../../../application/ports/media/learning-media-storage.port';
 import type { ReviewLearningTopicUseCase } from '../../../../application/use-cases/moderation/review-learning-topic.use-case';
 import { GetLearningMediaForModerationUseCase } from '../../../../application/use-cases/moderation/get-learning-media-for-moderation.use-case';
 

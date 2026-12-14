@@ -2,9 +2,9 @@ import { BadRequestException, NotFoundException, StreamableFile } from '@nestjs/
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../../../../auth/presentation/guards/jwt-auth.guard';
-import type { GetLearningMediaUseCase } from '../../../application/use-cases/get-learning-media.use-case';
+import type { GetLearningMediaUseCase } from '../../../application/use-cases/media/get-learning-media.use-case';
 import type { GetLearningMediaForModerationUseCase } from '../../../application/use-cases/moderation/get-learning-media-for-moderation.use-case';
-import type { UploadLearningMediaUseCase } from '../../../application/use-cases/upload-learning-media.use-case';
+import type { UploadLearningMediaUseCase } from '../../../application/use-cases/media/upload-learning-media.use-case';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { LearningMediaController } from '../../../presentation/http/learning-media.controller';
 

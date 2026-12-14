@@ -1,8 +1,8 @@
-import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
-import { LEARNING_MEDIA_LIMITS } from '../../../domain/topics/learning-media.types';
-import { LearningMediaCleanupService } from '../../../infrastructure/maintenance/learning-media-cleanup.service';
-import type { LearningMediaStoragePort } from '../../../application/ports/learning-media-storage.port';
-import type { LearningMediaCleanupRepositoryPort } from '../../../application/ports/learning-media-cleanup.repository.port';
+import { LEARNING_ERRORS } from '../../../../domain/constant/learning-errors';
+import { LEARNING_MEDIA_LIMITS } from '../../../../domain/topics/learning-media.types';
+import { LearningMediaCleanupService } from '../../../../infrastructure/maintenance/learning-media-cleanup.service';
+import type { LearningMediaStoragePort } from '../../../../application/ports/media/learning-media-storage.port';
+import type { LearningMediaCleanupRepositoryPort } from '../../../../application/ports/media/learning-media-cleanup.repository.port';
 
 describe('LearningMediaCleanupService', () => {
   const before = new Date('2026-12-05T12:00:00.000Z');

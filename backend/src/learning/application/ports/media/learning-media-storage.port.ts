@@ -1,4 +1,4 @@
-import type { LearningMediaMimeType } from '../../domain/topics/learning-media.types';
+import type { LearningMediaMimeType } from '../../../domain/topics/learning-media.types';
 
 export interface LearningMediaStoragePort {
   write(input: {

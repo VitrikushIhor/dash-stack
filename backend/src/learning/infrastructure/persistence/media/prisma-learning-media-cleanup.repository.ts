@@ -5,13 +5,13 @@ import { ConflictException } from '@common/exceptions/domain.exception';
 import type {
   ClaimedLearningMediaForDeletion,
   LearningMediaCleanupRepositoryPort,
-} from '../../application/ports/learning-media-cleanup.repository.port';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { MS_PER_HOUR } from '../../domain/time-units';
+} from '../../../application/ports/media/learning-media-cleanup.repository.port';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { MS_PER_HOUR } from '../../../domain/time-units';
 import {
   LEARNING_MEDIA_LIMITS,
   LEARNING_MEDIA_STATE,
-} from '../../domain/topics/learning-media.types';
+} from '../../../domain/topics/learning-media.types';
 
 const CLAIM_LEASE_MS = LEARNING_MEDIA_LIMITS.CLEANUP_CLAIM_LEASE_HOURS * MS_PER_HOUR;
 // At most this share of a batch retries stale DELETING claims, so fresh work keeps moving.

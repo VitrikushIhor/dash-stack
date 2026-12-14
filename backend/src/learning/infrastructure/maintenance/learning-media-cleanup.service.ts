@@ -3,12 +3,12 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_MEDIA_LIMITS } from '../../domain/topics/learning-media.types';
-import { LEARNING_MEDIA_TOKENS } from '../../application/ports/learning-media-tokens';
-import type { LearningMediaStoragePort } from '../../application/ports/learning-media-storage.port';
+import { LEARNING_MEDIA_TOKENS } from '../../application/ports/media/learning-media-tokens';
+import type { LearningMediaStoragePort } from '../../application/ports/media/learning-media-storage.port';
 import type {
   ClaimedLearningMediaForDeletion,
   LearningMediaCleanupRepositoryPort,
-} from '../../application/ports/learning-media-cleanup.repository.port';
+} from '../../application/ports/media/learning-media-cleanup.repository.port';
 
 function isPastCutoff(before: Date): boolean {
   const cutoff = before.getTime();

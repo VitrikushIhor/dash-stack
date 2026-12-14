@@ -2,12 +2,12 @@ import { NotFoundException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { extractLearningMaterialAssetIds } from '../../../domain/documents/learning-material-document-assets';
 import type { GetLearningMediaForModerationCommand } from '../../commands/moderation/get-learning-media-for-moderation.command';
-import type { LearningMediaRepositoryPort } from '../../ports/learning-media.repository.port';
-import type { LearningMediaStoragePort } from '../../ports/learning-media-storage.port';
+import type { LearningMediaRepositoryPort } from '../../ports/media/learning-media.repository.port';
+import type { LearningMediaStoragePort } from '../../ports/media/learning-media-storage.port';
 import {
   type ReadableLearningMedia,
   readStoredLearningMedia,
-} from '../get-learning-media.use-case';
+} from '../media/get-learning-media.use-case';
 import type { ReviewLearningTopicUseCase } from './review-learning-topic.use-case';
 
 // Each read goes through the audited topic review, so access checks and the audit trail

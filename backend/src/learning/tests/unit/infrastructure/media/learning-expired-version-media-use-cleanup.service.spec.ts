@@ -1,7 +1,7 @@
-import { LEARNING_CLEANUP_LIMITS } from '../../../infrastructure/maintenance/bounded-learning-cleanup';
-import { LearningExpiredVersionMediaUseCleanupService } from '../../../infrastructure/maintenance/learning-expired-version-media-use-cleanup.service';
-import { LEARNING_MODERATION_CASE_STATE } from '../../../domain/moderation/learning-moderation';
-import { createLearningCleanupSqlMocks, renderedCleanupSql } from './learning-cleanup-sql-mocks';
+import { LEARNING_CLEANUP_LIMITS } from '../../../../infrastructure/maintenance/bounded-learning-cleanup';
+import { LearningExpiredVersionMediaUseCleanupService } from '../../../../infrastructure/maintenance/learning-expired-version-media-use-cleanup.service';
+import { LEARNING_MODERATION_CASE_STATE } from '../../../../domain/moderation/learning-moderation';
+import { createLearningCleanupSqlMocks, renderedCleanupSql } from '../learning-cleanup-sql-mocks';
 
 describe('LearningExpiredVersionMediaUseCleanupService', () => {
   const { prisma, queryRaw, executeRaw, reset } = createLearningCleanupSqlMocks();

@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_IDENTIFIER_LIMITS } from '../../domain/constant/learning-identifier-limits';
 import { LEARNING_MEDIA_LIMITS } from '../../domain/topics/learning-media.types';
-import { GetLearningTopicMediaUseCase } from '../../application/use-cases/get-learning-topic-media.use-case';
+import { GetLearningTopicMediaUseCase } from '../../application/use-cases/media/get-learning-topic-media.use-case';
 import { PRIVATE_MEDIA_HEADERS, inlineLearningMedia } from './learning-media-response';
 
 export const LEARNING_TOPIC_TICKET_HEADER = 'x-learning-topic-ticket';

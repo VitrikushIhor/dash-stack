@@ -1,8 +1,8 @@
 import { InternalErrorException, NotFoundException } from '@common/exceptions/domain.exception';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import type { LearningMediaRepositoryPort } from '../ports/learning-media.repository.port';
-import type { LearningMediaStoragePort } from '../ports/learning-media-storage.port';
-import type { LearningMediaAsset } from '../../domain/topics/learning-media.types';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import type { LearningMediaRepositoryPort } from '../../ports/media/learning-media.repository.port';
+import type { LearningMediaStoragePort } from '../../ports/media/learning-media-storage.port';
+import type { LearningMediaAsset } from '../../../domain/topics/learning-media.types';
 
 export type ReadableLearningMedia = {
   readonly mimeType: string;

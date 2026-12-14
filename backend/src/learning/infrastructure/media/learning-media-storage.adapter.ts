@@ -3,7 +3,7 @@ import {
   type IStorageProvider,
   STORAGE_PROVIDER,
 } from '../../../storage/interfaces/storage.interface';
-import type { LearningMediaStoragePort } from '../../application/ports/learning-media-storage.port';
+import type { LearningMediaStoragePort } from '../../application/ports/media/learning-media-storage.port';
 import { InternalErrorException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import {

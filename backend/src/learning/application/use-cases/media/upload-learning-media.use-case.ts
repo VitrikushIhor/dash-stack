@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { LearningMediaRepositoryPort } from '../ports/learning-media.repository.port';
-import type { LearningMediaStoragePort } from '../ports/learning-media-storage.port';
-import type { LearningImageProcessorPort } from '../ports/learning-image-processor.port';
+import type { LearningMediaRepositoryPort } from '../../ports/media/learning-media.repository.port';
+import type { LearningMediaStoragePort } from '../../ports/media/learning-media-storage.port';
+import type { LearningImageProcessorPort } from '../../ports/media/learning-image-processor.port';
 import {
   LEARNING_MEDIA_LIMITS,
   type LearningMediaMimeType,
   learningMediaStorageKey,
-} from '../../domain/topics/learning-media.types';
-import { MS_PER_HOUR } from '../../domain/time-units';
+} from '../../../domain/topics/learning-media.types';
+import { MS_PER_HOUR } from '../../../domain/time-units';
 
 export type UploadLearningMediaCommand = {
   readonly actorUserId: string;

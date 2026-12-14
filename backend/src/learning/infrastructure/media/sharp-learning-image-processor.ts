@@ -8,7 +8,7 @@ import {
   type ProcessedLearningImage,
   isLearningMediaFormat,
 } from '../../domain/topics/learning-media.types';
-import type { LearningImageProcessorPort } from '../../application/ports/learning-image-processor.port';
+import type { LearningImageProcessorPort } from '../../application/ports/media/learning-image-processor.port';
 
 function invalidMedia(): BadRequestException {
   return new BadRequestException(LEARNING_ERRORS.INVALID_LEARNING_MEDIA);
