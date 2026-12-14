@@ -1,7 +1,7 @@
 export { LearningCreateSkeleton } from '@/features/learning/create-test'
 export { LearningEditorSkeleton } from '@/features/learning/edit-test'
 export { LearningPlayerSkeleton } from '@/features/learning/take-test'
-export { LearningResultSkeleton } from './ui/skeletons/learning-result-skeleton'
+export { LearningResultSkeleton } from '@/features/learning/view-result'
 export { LearningTopicEditorSkeleton } from '@/widgets/learning/topic-editor'
 export { LearningTopicCreateSkeleton } from '@/features/learning/create-topic'
 export { LearningTopicPlayerSkeleton } from '@/features/learning/study-topic'

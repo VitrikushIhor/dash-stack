@@ -6,9 +6,7 @@ export function LearningResultSkeleton() {
       className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'
       aria-busy='true'
     >
-      <span role='status' className='sr-only'>
-        Loading learning result…
-      </span>
+      <output className='sr-only'>Loading learning result…</output>
       <div aria-hidden='true' className='space-y-6'>
         <Skeleton className='h-9 w-64 max-w-full' />
         <section className='space-y-3 rounded-xl border p-5'>
