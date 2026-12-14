@@ -1,82 +1,75 @@
 'use client'
 
-import { ErrorFallback } from '@/shared/ui/error-state'
 import {
-  LearningSignInState,
   isLearningAccessDenied,
   learningErrorMessage,
 } from '@/entities/learning'
-import { AUTH_STATE_STATUS } from '@/entities/user'
+import {
+  LearningAuthGate,
+  LearningPageError,
+} from '@/widgets/learning/page-state'
 import {
   LearningTopicEditorForm,
   LearningTopicEditorSkeleton,
 } from '@/widgets/learning/topic-editor'
 import { useLearningTopicEditorPage } from '../model/use-learning-topic-editor-page'
 
-export function LearningTopicEditor({ topicId }: { topicId: string }) {
-  const {
-    authState,
-    actorId,
-    draft,
-    isLoading,
-    error,
-    loadLatest,
-    retry,
-    retrySession,
-  } = useLearningTopicEditorPage(topicId)
+type TopicEditorPage = ReturnType<typeof useLearningTopicEditorPage>
 
-  if (authState.status === AUTH_STATE_STATUS.LOADING)
-    return <LearningTopicEditorSkeleton />
-  if (authState.status === AUTH_STATE_STATUS.ERROR)
-    return (
-      <main className='mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'>
-        <ErrorFallback
-          title='Session unavailable'
-          message={authState.message}
-          reset={retrySession}
-        />
-      </main>
-    )
-  if (authState.status !== AUTH_STATE_STATUS.AUTHENTICATED)
-    return (
-      <LearningSignInState
-        title='Sign in to edit this topic'
-        description='Only the topic author can change its draft.'
-      />
-    )
+function draftUnavailableMessage(hasDraft: boolean, error: unknown): string {
+  return hasDraft
+    ? 'The loaded draft did not match this topic. Retry before editing.'
+    : learningErrorMessage(error)
+}
+
+function LearningTopicEditorContent({
+  topicId,
+  page,
+}: {
+  topicId: string
+  page: TopicEditorPage
+}) {
+  const { actorId, draft, isLoading, error, loadLatest, retry } = page
   if (isLearningAccessDenied(error))
     return (
-      <main className='mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'>
-        <ErrorFallback
-          title='Topic draft unavailable'
-          message={learningErrorMessage(error)}
-          reset={retry}
-        />
-      </main>
+      <LearningPageError
+        title='Topic draft unavailable'
+        message={learningErrorMessage(error)}
+        reset={retry}
+      />
     )
   if (isLoading) return <LearningTopicEditorSkeleton />
-  if (draft?.topicId !== topicId)
+  if (actorId === null || draft?.topicId !== topicId)
     return (
-      <main className='mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'>
-        <ErrorFallback
-          title='Topic draft unavailable'
-          message={
-            draft
-              ? 'The loaded draft did not match this topic. Retry before editing.'
-              : learningErrorMessage(error)
-          }
-          reset={retry}
-        />
-      </main>
+      <LearningPageError
+        title='Topic draft unavailable'
+        message={draftUnavailableMessage(Boolean(draft), error)}
+        reset={retry}
+      />
     )
-
   return (
     <LearningTopicEditorForm
       key={`${actorId}:${topicId}`}
       topicId={topicId}
-      actorId={authState.user.id}
+      actorId={actorId}
       initialDraft={draft}
       loadLatest={loadLatest}
     />
+  )
+}
+
+export function LearningTopicEditor({ topicId }: { topicId: string }) {
+  const page = useLearningTopicEditorPage(topicId)
+
+  return (
+    <LearningAuthGate
+      authState={page.authState}
+      onRetry={page.retrySession}
+      loading={<LearningTopicEditorSkeleton />}
+      signInTitle='Sign in to edit this topic'
+      signInDescription='Only the topic author can change its draft.'
+    >
+      <LearningTopicEditorContent topicId={topicId} page={page} />
+    </LearningAuthGate>
   )
 }

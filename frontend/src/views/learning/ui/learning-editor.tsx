@@ -1,54 +1,34 @@
 'use client'
 
-import { ErrorFallback } from '@/shared/ui/error-state'
-import { LearningSignInState, learningErrorMessage } from '@/entities/learning'
-import { AUTH_STATE_STATUS } from '@/entities/user'
+import { learningErrorMessage } from '@/entities/learning'
 import {
   LearningEditorForm,
   LearningEditorSkeleton,
 } from '@/features/learning/edit-test'
+import {
+  LearningAuthGate,
+  LearningPageError,
+} from '@/widgets/learning/page-state'
 import { useLearningEditorPage } from '../model/use-learning-editor-page'
 
-export function LearningEditor({ testId }: { testId: string }) {
-  const {
-    authState,
-    actorId,
-    draft,
-    isLoading,
-    error: loadError,
-    loadLatest,
-    retry,
-    retrySession,
-  } = useLearningEditorPage(testId)
-  if (authState.status === AUTH_STATE_STATUS.LOADING)
-    return <LearningEditorSkeleton />
-  if (authState.status === AUTH_STATE_STATUS.ERROR)
-    return (
-      <main className='mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'>
-        <ErrorFallback
-          title='Session unavailable'
-          message={authState.message}
-          reset={retrySession}
-        />
-      </main>
-    )
-  if (authState.status !== AUTH_STATE_STATUS.AUTHENTICATED)
-    return (
-      <LearningSignInState
-        title='Sign in to edit this test'
-        description='Only the test author can change its draft.'
-      />
-    )
+type EditorPage = ReturnType<typeof useLearningEditorPage>
+
+function LearningEditorContent({
+  testId,
+  page,
+}: {
+  testId: string
+  page: EditorPage
+}) {
+  const { actorId, draft, isLoading, error, loadLatest, retry } = page
   if (isLoading) return <LearningEditorSkeleton />
   if (!draft)
     return (
-      <main className='mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'>
-        <ErrorFallback
-          title='Draft unavailable'
-          message={learningErrorMessage(loadError)}
-          reset={retry}
-        />
-      </main>
+      <LearningPageError
+        title='Draft unavailable'
+        message={learningErrorMessage(error)}
+        reset={retry}
+      />
     )
   return (
     <LearningEditorForm
@@ -57,5 +37,21 @@ export function LearningEditor({ testId }: { testId: string }) {
       initialDraft={draft}
       loadLatest={loadLatest}
     />
+  )
+}
+
+export function LearningEditor({ testId }: { testId: string }) {
+  const page = useLearningEditorPage(testId)
+
+  return (
+    <LearningAuthGate
+      authState={page.authState}
+      onRetry={page.retrySession}
+      loading={<LearningEditorSkeleton />}
+      signInTitle='Sign in to edit this test'
+      signInDescription='Only the test author can change its draft.'
+    >
+      <LearningEditorContent testId={testId} page={page} />
+    </LearningAuthGate>
   )
 }

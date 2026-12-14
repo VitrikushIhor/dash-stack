@@ -4,12 +4,8 @@ import Link from 'next/link'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { ErrorFallback } from '@/shared/ui/error-state'
-import {
-  LearningSignInState,
-  LearningTestResult,
-  buildLearningTestHref,
-} from '@/entities/learning'
-import { AUTH_STATE_STATUS } from '@/entities/user'
+import { LearningTestResult, buildLearningTestHref } from '@/entities/learning'
+import { LearningAuthGate } from '@/widgets/learning/page-state'
 import { useLearningResult } from '../model/use-learning-result'
 import { LearningResultSkeleton } from './skeletons/learning-result-skeleton'
 
@@ -147,36 +143,24 @@ export function LearningResultPage({
   const testHref = buildLearningTestHref(testId, topicId)
   const topicHref = topicId === undefined ? null : ROUTES.learningTopic(topicId)
 
-  if (resultState.authState.status === AUTH_STATE_STATUS.LOADING)
-    return <LearningResultSkeleton />
-  if (resultState.authState.status === AUTH_STATE_STATUS.ERROR)
-    return (
-      <main className='mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'>
-        <ErrorFallback
-          title='Session unavailable'
-          message={resultState.authState.message}
-          reset={resultState.retrySession}
-        />
-      </main>
-    )
-  if (resultState.authState.status !== AUTH_STATE_STATUS.AUTHENTICATED)
-    return (
-      <LearningSignInState
-        title='Sign in to view this result'
-        description='Results on this route belong to the signed-in learner.'
-      />
-    )
-
   return (
-    <AuthenticatedLearningResult
-      result={resultState.result}
-      isLoading={resultState.isLoading}
-      isUnavailable={resultState.isUnavailable}
-      expired={resultState.expired}
-      error={resultState.error}
-      retry={resultState.retry}
-      testHref={testHref}
-      topicHref={topicHref}
-    />
+    <LearningAuthGate
+      authState={resultState.authState}
+      onRetry={resultState.retrySession}
+      loading={<LearningResultSkeleton />}
+      signInTitle='Sign in to view this result'
+      signInDescription='Results on this route belong to the signed-in learner.'
+    >
+      <AuthenticatedLearningResult
+        result={resultState.result}
+        isLoading={resultState.isLoading}
+        isUnavailable={resultState.isUnavailable}
+        expired={resultState.expired}
+        error={resultState.error}
+        retry={resultState.retry}
+        testHref={testHref}
+        topicHref={topicHref}
+      />
+    </LearningAuthGate>
   )
 }
