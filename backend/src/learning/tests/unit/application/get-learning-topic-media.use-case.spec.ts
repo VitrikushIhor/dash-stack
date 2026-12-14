@@ -4,7 +4,7 @@ import {
 } from '../../../../common/exceptions/domain.exception';
 import type { LearningOperationTicketClaims } from '../../../application/ports/learning-operation-ticket.port';
 import type { LearningMediaStoragePort } from '../../../application/ports/learning-media-storage.port';
-import type { LearningTopicOpeningTicketPort } from '../../../application/ports/learning-topic-opening-ticket.port';
+import type { LearningTopicOpeningTicketPort } from '../../../application/ports/player/learning-topic-opening-ticket.port';
 import type { LearningTopicMediaRepositoryPort } from '../../../application/ports/learning-topic-media.repository.port';
 import { GetLearningTopicMediaUseCase } from '../../../application/use-cases/get-learning-topic-media.use-case';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';

@@ -22,7 +22,7 @@ import type { PublishedLearningTopic } from '../../application/ports/authoring/l
 import type { IssuedLearningOperationTicket } from '../../application/ports/learning-operation-ticket.port';
 import type { ChangedLearningTopicVisibility } from '../../application/ports/authoring/learning-topic-visibility.repository.port';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
-import type { OpenedLearningTopic } from '../../application/dto/opened-learning-topic';
+import type { OpenedLearningTopic } from '../../application/dto/player/opened-learning-topic';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/authoring/remove-learning-topic-exercise.command';
 import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/authoring/delete-learning-topic.command';

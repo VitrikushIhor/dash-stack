@@ -12,18 +12,18 @@ import {
 } from '../../../common/exceptions/domain.exception';
 import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-draft.repository';
 import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-publication.repository';
-import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/prisma-learning-test-opening.repository';
-import { PrismaLearningTestSubmissionRepository } from '../../infrastructure/persistence/prisma-learning-test-submission.repository';
-import { PrismaLearningTestResultReader } from '../../infrastructure/persistence/prisma-learning-test-result.reader';
-import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
-import type { LearningTestResult } from '../../application/projections/to-learning-test-result';
+import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/player/prisma-learning-test-opening.repository';
+import { PrismaLearningTestSubmissionRepository } from '../../infrastructure/persistence/player/prisma-learning-test-submission.repository';
+import { PrismaLearningTestResultReader } from '../../infrastructure/persistence/player/prisma-learning-test-result.reader';
+import { GetLearningTestResultUseCase } from '../../application/use-cases/player/get-learning-test-result.use-case';
+import type { LearningTestResult } from '../../application/projections/player/to-learning-test-result';
 import {
   createAuthoringClaims,
   createTestTicketService,
 } from '../fixtures/learning-operation-tickets';
-import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
-import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
-import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
+import { OpenLearningTestUseCase } from '../../application/use-cases/player/open-learning-test.use-case';
+import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/player/issue-learning-test-submission-ticket.use-case';
+import { SubmitLearningTestUseCase } from '../../application/use-cases/player/submit-learning-test.use-case';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { MS_PER_HOUR } from '../../domain/time-units';
 import { LEARNING_OPENING_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';

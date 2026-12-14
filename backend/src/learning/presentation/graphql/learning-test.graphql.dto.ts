@@ -9,10 +9,10 @@ import {
 } from '../../domain/enums/learning-test-visibility';
 import type { ChangedLearningTestVisibility } from '../../application/ports/authoring/learning-test-visibility.repository.port';
 import type { DeletedBlockedLearningTest } from '../../application/dto/authoring/deleted-blocked-learning-test';
-import type { OpenedLearningTest } from '../../application/dto/opened-learning-test';
-import type { LearningTestPlayerContent } from '../../application/dto/learning-test-player-content';
+import type { OpenedLearningTest } from '../../application/dto/player/opened-learning-test';
+import type { LearningTestPlayerContent } from '../../application/dto/player/learning-test-player-content';
 import type { LearningSourceAttribution } from '../../domain/tests/learning-source-attribution';
-import type { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
+import type { SubmitLearningTestUseCase } from '../../application/use-cases/player/submit-learning-test.use-case';
 import { LearningJsonScalar } from './learning-json.scalar';
 
 export const LearningTestVisibilityGraphqlEnum = LEARNING_TEST_VISIBILITY;

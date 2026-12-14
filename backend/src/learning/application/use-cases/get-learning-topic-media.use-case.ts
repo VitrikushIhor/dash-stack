@@ -1,7 +1,7 @@
 import { NotFoundException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import type { LearningMediaStoragePort } from '../ports/learning-media-storage.port';
-import type { LearningTopicOpeningTicketPort } from '../ports/learning-topic-opening-ticket.port';
+import type { LearningTopicOpeningTicketPort } from '../ports/player/learning-topic-opening-ticket.port';
 import type { LearningTopicMediaRepositoryPort } from '../ports/learning-topic-media.repository.port';
 import { readStoredLearningMedia, type ReadableLearningMedia } from './get-learning-media.use-case';
 
