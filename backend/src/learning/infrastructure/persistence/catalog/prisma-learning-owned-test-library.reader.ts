@@ -6,11 +6,11 @@ import type {
   LearningOwnedTestLibraryPage,
   LearningOwnedTestLibraryReaderPort,
   LearningOwnedTestLibrarySearch,
-} from '../../application/ports/learning-owned-test-library.reader.port';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
-import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
-import { LEARNING_TEST_LIBRARY_LIMITS } from '../../domain/tests/learning-test-library';
+} from '../../../application/ports/catalog/learning-owned-test-library.reader.port';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { LEARNING_ENGLISH_LEVELS } from '../../../domain/enums/learning-english-level';
+import { LEARNING_TEST_VISIBILITY } from '../../../domain/enums/learning-test-visibility';
+import { LEARNING_TEST_LIBRARY_LIMITS } from '../../../domain/tests/learning-test-library';
 
 const libraryRowSchema = z
   .object({

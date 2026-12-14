@@ -2,12 +2,12 @@ import { BadRequestException } from '@common/exceptions/domain.exception';
 import type {
   LearningOwnedTestLibraryPage,
   LearningOwnedTestLibraryReaderPort,
-} from '../ports/learning-owned-test-library.reader.port';
+} from '../../ports/catalog/learning-owned-test-library.reader.port';
 import {
   searchCommandSchema,
   validationError,
-} from '../validation/search-learning-owned-test-library.schema';
-import type { SearchLearningOwnedTestLibraryCommand } from '../commands/search-learning-owned-test-library.command';
+} from '../../validation/catalog/search-learning-owned-test-library.schema';
+import type { SearchLearningOwnedTestLibraryCommand } from '../../commands/catalog/search-learning-owned-test-library.command';
 
 export class SearchLearningOwnedTestLibraryUseCase {
   constructor(private readonly reader: LearningOwnedTestLibraryReaderPort) {}

@@ -2,7 +2,7 @@ import { Field, Float, GraphQLISODateTime, ID, Int, ObjectType } from '@nestjs/g
 import type {
   LearningOwnedTestLibraryItem,
   LearningOwnedTestLibraryPage,
-} from '../../application/ports/learning-owned-test-library.reader.port';
+} from '../../application/ports/catalog/learning-owned-test-library.reader.port';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
 
 @ObjectType('LearningOwnedTestLibraryItem')

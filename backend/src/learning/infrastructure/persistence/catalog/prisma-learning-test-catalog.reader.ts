@@ -7,15 +7,15 @@ import type {
   LearningTestCatalogPage,
   LearningTestCatalogReaderPort,
   LearningTestCatalogSearch,
-} from '../../application/ports/learning-test-catalog.reader.port';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
-import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+} from '../../../application/ports/catalog/learning-test-catalog.reader.port';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { LEARNING_ENGLISH_LEVELS } from '../../../domain/enums/learning-english-level';
+import { LEARNING_TEST_VISIBILITY } from '../../../domain/enums/learning-test-visibility';
 import {
   LEARNING_TEST_CATALOG_LEVEL_FILTER,
   LEARNING_TEST_CATALOG_LIMITS,
   LEARNING_TEST_CATALOG_SORT,
-} from '../../domain/tests/learning-test-catalog-search';
+} from '../../../domain/tests/learning-test-catalog-search';
 
 const testCatalogRowSchema = z
   .object({

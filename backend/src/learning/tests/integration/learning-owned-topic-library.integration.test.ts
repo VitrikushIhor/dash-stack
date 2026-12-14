@@ -5,8 +5,8 @@ import {
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
-import type { LearningOwnedTopicLibrarySearch } from '../../application/ports/learning-owned-topic-library.reader.port';
-import { PrismaLearningOwnedTopicLibraryReader } from '../../infrastructure/persistence/prisma-learning-owned-topic-library.reader';
+import type { LearningOwnedTopicLibrarySearch } from '../../application/ports/catalog/learning-owned-topic-library.reader.port';
+import { PrismaLearningOwnedTopicLibraryReader } from '../../infrastructure/persistence/catalog/prisma-learning-owned-topic-library.reader';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Owned topic library');
 const emptyMaterialDocument = { schemaVersion: 1, type: 'doc', content: [] };

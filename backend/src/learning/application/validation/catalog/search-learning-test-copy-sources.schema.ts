@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { countTextGraphemes } from '../../domain/documents/count-text-graphemes';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+import { countTextGraphemes } from '../../../domain/documents/count-text-graphemes';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import {
   LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
   LEARNING_TEST_COPY_SOURCE_LIMITS,
   LEARNING_TEST_COPY_SOURCE_SORT,
-} from '../../domain/tests/learning-test-copy-source-search';
-import { isPersistableText } from './is-persistable-text';
+} from '../../../domain/tests/learning-test-copy-source-search';
+import { isPersistableText } from '../is-persistable-text';
 
 export const searchCommandSchema = z
   .object({

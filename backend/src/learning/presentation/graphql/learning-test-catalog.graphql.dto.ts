@@ -10,7 +10,7 @@ import {
 import type {
   LearningTestCatalogItem,
   LearningTestCatalogPage,
-} from '../../application/ports/learning-test-catalog.reader.port';
+} from '../../application/ports/catalog/learning-test-catalog.reader.port';
 import {
   LEARNING_TEST_CATALOG_LEVEL_FILTER,
   LEARNING_TEST_CATALOG_SORT,

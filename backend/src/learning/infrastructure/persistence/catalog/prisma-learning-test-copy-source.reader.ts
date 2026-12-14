@@ -3,20 +3,20 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
 import { z } from 'zod';
 import { InternalErrorException } from '@common/exceptions/domain.exception';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
-import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
-import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { LEARNING_TEST_COPY_SNAPSHOT } from '../../../domain/enums/learning-test-copy-snapshot';
+import { LEARNING_ENGLISH_LEVELS } from '../../../domain/enums/learning-english-level';
+import { LEARNING_TEST_VISIBILITY } from '../../../domain/enums/learning-test-visibility';
 import {
   LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,
   LEARNING_TEST_COPY_SOURCE_LIMITS,
   LEARNING_TEST_COPY_SOURCE_SORT,
-} from '../../domain/tests/learning-test-copy-source-search';
+} from '../../../domain/tests/learning-test-copy-source-search';
 import type {
   LearningTestCopySourceReaderPort,
   LearningTestCopySourceSearch,
   LearningTestCopySourcesPage,
-} from '../../application/ports/learning-test-copy-source.reader.port';
+} from '../../../application/ports/catalog/learning-test-copy-source.reader.port';
 
 // The totals row is always returned; when the page is empty its page columns are null.
 const resultRowSchema = z

@@ -48,14 +48,14 @@ import { PublishLearningTopicUseCase } from '../../application/use-cases/authori
 import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/authoring/remove-learning-topic-exercise.use-case';
 import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/authoring/restore-learning-topic-exercise.use-case';
 import { DeleteLearningTopicUseCase } from '../../application/use-cases/authoring/delete-learning-topic.use-case';
-import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
+import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/catalog/search-learning-test-copy-sources.use-case';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/authoring/change-learning-topic-visibility.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/player/issue-learning-topic-opening-ticket.use-case';
 import { OpenLearningTopicUseCase } from '../../application/use-cases/player/open-learning-topic.use-case';
 import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/player/issue-learning-topic-exercise-opening-ticket.use-case';
-import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/search-learning-topic-catalog.use-case';
-import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/search-learning-test-catalog.use-case';
-import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/search-learning-owned-test-library.use-case';
+import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/catalog/search-learning-topic-catalog.use-case';
+import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/catalog/search-learning-test-catalog.use-case';
+import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/catalog/search-learning-owned-test-library.use-case';
 import { ManageLearningPlatformRoleUseCase } from '../../application/use-cases/platform/manage-learning-platform-role.use-case';
 import { LearningPlatformRoleResolver } from '../../presentation/graphql/platform/learning-platform-role.resolver';
 import { ReviewLearningTestUseCase } from '../../application/use-cases/moderation/review-learning-test.use-case';
@@ -68,7 +68,7 @@ import { LearningTestLineageModerationResolver } from '../../presentation/graphq
 import { ResolveLearningModerationCaseUseCase } from '../../application/use-cases/moderation/resolve-learning-moderation-case.use-case';
 import { DeleteBlockedLearningTestUseCase } from '../../application/use-cases/authoring/delete-blocked-learning-test.use-case';
 import { PurgeLearningContentUseCase } from '../../application/use-cases/moderation/purge-learning-content.use-case';
-import { SearchLearningOwnedTopicLibraryUseCase } from '../../application/use-cases/search-learning-owned-topic-library.use-case';
+import { SearchLearningOwnedTopicLibraryUseCase } from '../../application/use-cases/catalog/search-learning-owned-topic-library.use-case';
 
 const authenticatedUser: AuthUser = {
   id: 'authenticated-owner',
