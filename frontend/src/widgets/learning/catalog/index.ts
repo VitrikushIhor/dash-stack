@@ -1,1 +1,2 @@
-export { LearningCatalog, toLearningCatalogQuery } from './ui/learning-catalog'
+export { toLearningCatalogQuery } from './model/learning-catalog-query'
+export { LearningCatalog } from './ui/learning-catalog'

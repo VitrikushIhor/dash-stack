@@ -6,7 +6,6 @@ import { Button } from '@/shared/ui/core/button'
 import {
   LearningConfirmationDialog,
   LearningVisibilityControl,
-  type topicAuthoringApi,
   useLearningConfirmation,
 } from '@/entities/learning'
 import {
@@ -21,86 +20,16 @@ import {
   useLearningTopicEditor,
   useLearningTopicVisibility,
 } from '@/features/learning/edit-topic'
-
-type TopicDraftView = Awaited<ReturnType<typeof topicAuthoringApi.getDraft>>
-type TopicEditor = ReturnType<typeof useLearningTopicEditor>
-
-function draftSaveStatus(
-  editor: TopicEditor,
-  isUploadingMedia: boolean
-): string {
-  if (isUploadingMedia) return 'Uploading image…'
-  if (editor.isReloadingLatest) return 'Loading latest draft…'
-  if (editor.isSaving) return 'Saving…'
-  return editor.dirty ? 'Unsaved changes' : 'Saved'
-}
-
-function publishButtonLabel(editor: TopicEditor): string {
-  if (editor.hasPendingPublication) return 'Retry publish'
-  return editor.isPublishing ? 'Publishing…' : 'Publish saved version'
-}
-
-function isFormLocked(editor: TopicEditor): boolean {
-  return [
-    editor.isSaving,
-    editor.isPublishing,
-    editor.isReloadingLatest,
-    editor.hasPendingPublication,
-    editor.pendingRestoration !== null,
-  ].some(Boolean)
-}
-
-function isReorderLocked(editor: TopicEditor): boolean {
-  return [
-    isFormLocked(editor),
-    editor.isCopying,
-    editor.isRemovingExercise,
-    editor.accessDenied,
-    editor.conflicted,
-    editor.pendingCopy !== null,
-    editor.pendingRemoval !== null,
-  ].some(Boolean)
-}
-
-// A pending restore can only be retried for its own exercise; a new restore needs a
-// saved draft.
-function isRestoreLocked(editor: TopicEditor, testId: string): boolean {
-  const pending = editor.pendingRestoration
-  const blockedByRestoration =
-    pending === null ? editor.dirty : pending.testId !== testId
-  return [
-    editor.isSaving,
-    editor.isPublishing,
-    editor.isReloadingLatest,
-    editor.hasPendingPublication,
-    editor.isCopying,
-    editor.isRemovingExercise,
-    editor.isRestoringExercise,
-    editor.conflicted,
-    editor.pendingCopy !== null,
-    editor.pendingRemoval !== null,
-    blockedByRestoration,
-  ].some(Boolean)
-}
-
-function isCopyLocked(editor: TopicEditor): boolean {
-  return [
-    isFormLocked(editor),
-    editor.conflicted,
-    editor.pendingRemoval !== null,
-  ].some(Boolean)
-}
-
-function isDeletionLocked(editor: TopicEditor): boolean {
-  return [
-    isFormLocked(editor),
-    editor.isCopying,
-    editor.isRemovingExercise,
-    editor.isRestoringExercise,
-    editor.pendingCopy !== null,
-    editor.pendingRemoval !== null,
-  ].some(Boolean)
-}
+import {
+  type TopicDraftView,
+  draftSaveStatus,
+  isCopyLocked,
+  isDeletionLocked,
+  isFormLocked,
+  isReorderLocked,
+  isRestoreLocked,
+  publishButtonLabel,
+} from '../model/topic-editor-state'
 
 export function LearningTopicEditorForm({
   topicId,
