@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PrismaService } from 'nestjs-prisma';
-import { PrismaLearningPlatformBootstrapRepository } from '../../infrastructure/persistence/platform/prisma-learning-platform-bootstrap.repository';
-import { PrismaLearningPlatformRoleManagementRepository } from '../../infrastructure/persistence/platform/prisma-learning-platform-role-management.repository';
+import { PrismaLearningPlatformBootstrapRepository } from '../../infrastructure/persistence/platform-administration/prisma-learning-platform-bootstrap.repository';
+import { PrismaLearningPlatformRoleManagementRepository } from '../../infrastructure/persistence/platform-administration/prisma-learning-platform-role-management.repository';
 import { ForbiddenException } from '../../../common/exceptions/domain.exception';
 import {
   createLearningPlatformAuditFixture,
