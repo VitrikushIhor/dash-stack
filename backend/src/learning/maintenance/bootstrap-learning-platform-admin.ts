@@ -2,8 +2,8 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaService } from 'nestjs-prisma';
 import { Pool } from 'pg';
-import { BootstrapLearningPlatformAdminUseCase } from '../application/use-cases/platform/bootstrap-learning-platform-admin.use-case';
-import { PrismaLearningPlatformBootstrapRepository } from '../infrastructure/persistence/platform/prisma-learning-platform-bootstrap.repository';
+import { BootstrapLearningPlatformAdminUseCase } from '../application/use-cases/platform-administration/bootstrap-learning-platform-admin.use-case';
+import { PrismaLearningPlatformBootstrapRepository } from '../infrastructure/persistence/platform-administration/prisma-learning-platform-bootstrap.repository';
 import { parseLearningPlatformBootstrapEnvironment } from './learning-platform-bootstrap-environment';
 import {
   buildLearningPlatformBootstrapPoolConfig,

@@ -56,18 +56,18 @@ import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../applicatio
 import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/catalog/search-learning-topic-catalog.use-case';
 import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/catalog/search-learning-test-catalog.use-case';
 import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/catalog/search-learning-owned-test-library.use-case';
-import { ManageLearningPlatformRoleUseCase } from '../../application/use-cases/platform/manage-learning-platform-role.use-case';
-import { LearningPlatformRoleResolver } from '../../presentation/graphql/platform/learning-platform-role.resolver';
-import { ReviewLearningTestUseCase } from '../../application/use-cases/moderation/review-learning-test.use-case';
-import { LearningTestModerationResolver } from '../../presentation/graphql/moderation/learning-test-moderation.resolver';
-import { ReviewLearningTopicUseCase } from '../../application/use-cases/moderation/review-learning-topic.use-case';
-import { LearningTopicModerationResolver } from '../../presentation/graphql/moderation/learning-topic-moderation.resolver';
-import { PreviewLearningTestLineageBlockImpactUseCase } from '../../application/use-cases/moderation/preview-learning-test-lineage-block-impact.use-case';
-import { BlockLearningTestLineageUseCase } from '../../application/use-cases/moderation/block-learning-test-lineage.use-case';
-import { LearningTestLineageModerationResolver } from '../../presentation/graphql/moderation/learning-test-lineage-moderation.resolver';
-import { ResolveLearningModerationCaseUseCase } from '../../application/use-cases/moderation/resolve-learning-moderation-case.use-case';
+import { ManageLearningPlatformRoleUseCase } from '../../application/use-cases/platform-administration/manage-learning-platform-role.use-case';
+import { LearningPlatformRoleResolver } from '../../presentation/graphql/platform-administration/learning-platform-role.resolver';
+import { ReviewLearningTestUseCase } from '../../application/use-cases/content-moderation/review-learning-test.use-case';
+import { LearningTestModerationResolver } from '../../presentation/graphql/content-moderation/learning-test-moderation.resolver';
+import { ReviewLearningTopicUseCase } from '../../application/use-cases/content-moderation/review-learning-topic.use-case';
+import { LearningTopicModerationResolver } from '../../presentation/graphql/content-moderation/learning-topic-moderation.resolver';
+import { PreviewLearningTestLineageBlockImpactUseCase } from '../../application/use-cases/content-moderation/preview-learning-test-lineage-block-impact.use-case';
+import { BlockLearningTestLineageUseCase } from '../../application/use-cases/content-moderation/block-learning-test-lineage.use-case';
+import { LearningTestLineageModerationResolver } from '../../presentation/graphql/content-moderation/learning-test-lineage-moderation.resolver';
+import { ResolveLearningModerationCaseUseCase } from '../../application/use-cases/content-moderation/resolve-learning-moderation-case.use-case';
 import { DeleteBlockedLearningTestUseCase } from '../../application/use-cases/authoring/delete-blocked-learning-test.use-case';
-import { PurgeLearningContentUseCase } from '../../application/use-cases/moderation/purge-learning-content.use-case';
+import { PurgeLearningContentUseCase } from '../../application/use-cases/content-moderation/purge-learning-content.use-case';
 import { SearchLearningOwnedTopicLibraryUseCase } from '../../application/use-cases/catalog/search-learning-owned-topic-library.use-case';
 
 const authenticatedUser: AuthUser = {

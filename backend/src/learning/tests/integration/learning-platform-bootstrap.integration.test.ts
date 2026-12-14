@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { addYears } from 'date-fns';
 import type { PrismaService } from 'nestjs-prisma';
-import { PrismaLearningPlatformBootstrapRepository } from '../../infrastructure/persistence/platform/prisma-learning-platform-bootstrap.repository';
+import { PrismaLearningPlatformBootstrapRepository } from '../../infrastructure/persistence/platform-administration/prisma-learning-platform-bootstrap.repository';
 import {
   createLearningPlatformTestAccount,
   useLearningPlatformIntegrationDatabase,

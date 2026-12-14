@@ -10,8 +10,8 @@ import {
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
-import type { PurgeLearningContentCommand } from '../../application/commands/moderation/purge-learning-content.command';
-import { PrismaLearningContentPurgeRepository } from '../../infrastructure/persistence/moderation/prisma-learning-content-purge.repository';
+import type { PurgeLearningContentCommand } from '../../application/commands/content-moderation/purge-learning-content.command';
+import { PrismaLearningContentPurgeRepository } from '../../infrastructure/persistence/content-moderation/prisma-learning-content-purge.repository';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Learning content purge');
 const DAY_MS = 24 * 60 * 60 * 1000;

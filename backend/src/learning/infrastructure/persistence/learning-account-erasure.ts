@@ -6,12 +6,12 @@ import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visib
 import { LEARNING_PLATFORM_ROLE } from '../../domain/platform/learning-platform-role';
 import { createLearningPrincipalKey } from '../security/learning-opening-identity';
 import { orderIdsForLocking } from './learning-lock-order';
-import { assertAnotherPlatformAdminExists } from './platform/learning-platform-role-lock';
+import { assertAnotherPlatformAdminExists } from './platform-administration/learning-platform-role-lock';
 import {
   lockLineageRootsForUpdate,
   lockTestsForUpdate,
   lockTopicsForUpdate,
-} from './moderation/learning-moderation-write';
+} from './content-moderation/learning-moderation-write';
 
 type TransactionClient = Prisma.TransactionClient;
 
