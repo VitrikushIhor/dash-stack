@@ -4,7 +4,7 @@ import type { LearningDocument } from '../../../domain/documents/learning-docume
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import type { SingleChoiceAnswer } from '../../../domain/questions/single-choice.types';
 import type { PublishedLearningTestContent } from '../../../domain/tests/learning-test-content.types';
-import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
+import { parseLearningTestDraft } from '../../../application/validation/authoring/learning-test-draft.schema';
 import { parseLearningTestAnswers } from '../../../application/validation/learning-test-answers.schema';
 import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';

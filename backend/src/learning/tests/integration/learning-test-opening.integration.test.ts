@@ -12,8 +12,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '../../../common/exceptions/domain.exception';
-import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
-import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/prisma-learning-test-publication.repository';
+import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-draft.repository';
+import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-publication.repository';
 import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/prisma-learning-test-opening.repository';
 import { LearningOperationTicketService } from '../../infrastructure/security/learning-operation-ticket.service';
 import type { LearningOperationTicketPort } from '../../application/ports/learning-operation-ticket.port';

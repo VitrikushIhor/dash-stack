@@ -11,8 +11,8 @@ import { STORAGE_PROVIDER } from '../../../../storage/interfaces/storage.interfa
 import { LearningMediaCleanupService } from '../../../infrastructure/maintenance/learning-media-cleanup.service';
 import { PrismaLearningMediaCleanupRepository } from '../../../infrastructure/persistence/prisma-learning-media-cleanup.repository';
 import { LearningMediaStorageAdapter } from '../../../infrastructure/media/learning-media-storage.adapter';
-import { CopyLearningTestToTopicUseCase } from '../../../application/use-cases/copy-learning-test-to-topic.use-case';
-import { PrismaLearningTopicExerciseCopyRepository } from '../../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
+import { CopyLearningTestToTopicUseCase } from '../../../application/use-cases/authoring/copy-learning-test-to-topic.use-case';
+import { PrismaLearningTopicExerciseCopyRepository } from '../../../infrastructure/persistence/authoring/prisma-learning-topic-exercise-copy.repository';
 import { OpenLearningTopicUseCase } from '../../../application/use-cases/open-learning-topic.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
 import { ManageLearningPlatformRoleUseCase } from '../../../application/use-cases/platform/manage-learning-platform-role.use-case';

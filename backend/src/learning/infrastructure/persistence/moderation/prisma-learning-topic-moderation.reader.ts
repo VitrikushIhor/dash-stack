@@ -8,7 +8,7 @@ import {
 import type { ReviewLearningTopicCommand } from '../../../application/commands/moderation/review-learning-topic.command';
 import type { ReviewedLearningTopic } from '../../../application/dto/moderation/reviewed-learning-topic';
 import type { LearningTopicModerationReaderPort } from '../../../application/ports/moderation/learning-topic-moderation-reader.port';
-import { parseLearningTopicDraft } from '../../../application/validation/learning-topic-draft.schema';
+import { parseLearningTopicDraft } from '../../../application/validation/authoring/learning-topic-draft.schema';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import type { LearningTestVisibility } from '../../../domain/enums/learning-test-visibility';
 import { LEARNING_MODERATION_CASE_STATE } from '../../../domain/moderation/learning-moderation';

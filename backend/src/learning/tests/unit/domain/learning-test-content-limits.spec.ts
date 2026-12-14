@@ -1,5 +1,5 @@
 import { BadRequestException } from '../../../../common/exceptions/domain.exception';
-import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
+import { parseLearningTestDraft } from '../../../application/validation/authoring/learning-test-draft.schema';
 import { validateLearningTestPublication } from '../../../domain/tests/validate-learning-test-publication';
 import { countTextGraphemes } from '../../../domain/documents/count-text-graphemes';
 import type { LearningDocument } from '../../../domain/documents/learning-document.types';

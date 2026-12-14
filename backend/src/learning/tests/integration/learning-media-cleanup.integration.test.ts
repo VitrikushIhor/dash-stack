@@ -6,8 +6,8 @@ import {
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
 import { PrismaLearningMediaCleanupRepository } from '../../infrastructure/persistence/prisma-learning-media-cleanup.repository';
-import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/prisma-learning-topic-creation.repository';
-import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persistence/prisma-learning-topic-draft.repository';
+import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-creation.repository';
+import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-draft.repository';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;

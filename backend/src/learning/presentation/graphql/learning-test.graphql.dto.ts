@@ -1,14 +1,14 @@
 import { Field, GraphQLISODateTime, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
-import type { CreatedLearningTest } from '../../application/ports/learning-test-creation.repository.port';
-import type { SavedLearningTestDraft } from '../../application/ports/learning-test-draft.repository.port';
-import type { PublishedLearningTest } from '../../application/ports/learning-test-publication.repository.port';
+import type { CreatedLearningTest } from '../../application/ports/authoring/learning-test-creation.repository.port';
+import type { SavedLearningTestDraft } from '../../application/ports/authoring/learning-test-draft.repository.port';
+import type { PublishedLearningTest } from '../../application/ports/authoring/learning-test-publication.repository.port';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
 import {
   LEARNING_TEST_VISIBILITY,
   type LearningTestVisibility,
 } from '../../domain/enums/learning-test-visibility';
-import type { ChangedLearningTestVisibility } from '../../application/ports/learning-test-visibility.repository.port';
-import type { DeletedBlockedLearningTest } from '../../application/dto/deleted-blocked-learning-test';
+import type { ChangedLearningTestVisibility } from '../../application/ports/authoring/learning-test-visibility.repository.port';
+import type { DeletedBlockedLearningTest } from '../../application/dto/authoring/deleted-blocked-learning-test';
 import type { OpenedLearningTest } from '../../application/dto/opened-learning-test';
 import type { LearningTestPlayerContent } from '../../application/dto/learning-test-player-content';
 import type { LearningSourceAttribution } from '../../domain/tests/learning-source-attribution';

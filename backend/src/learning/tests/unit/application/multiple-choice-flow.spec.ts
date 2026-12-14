@@ -1,7 +1,7 @@
 import { BadRequestException } from '../../../../common/exceptions/domain.exception';
 import { evaluateLearningTest } from '../../../application/evaluation/evaluate-learning-test';
 import { toLearningTestPlayer } from '../../../application/projections/to-learning-test-player';
-import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
+import { parseLearningTestDraft } from '../../../application/validation/authoring/learning-test-draft.schema';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';

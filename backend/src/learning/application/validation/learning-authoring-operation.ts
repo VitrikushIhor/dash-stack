@@ -2,7 +2,7 @@ import { BadRequestException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_IDENTIFIER_LIMITS } from '../../domain/constant/learning-identifier-limits';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
-import type { LearningAuthoringOperation } from '../ports/learning-authoring-ticket.port';
+import type { LearningAuthoringOperation } from '../ports/authoring/learning-authoring-ticket.port';
 import { LEARNING_OPERATION_NAME } from '../ports/learning-operation-ticket.port';
 
 const TOPIC_RESOURCE_ERRORS = {
