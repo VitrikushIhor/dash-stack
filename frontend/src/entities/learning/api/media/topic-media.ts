@@ -1,14 +1,10 @@
 import {
+  ACCEPTED_LEARNING_IMAGE_TYPES,
   LEARNING_MEDIA_LIMITS,
-  LEARNING_MEDIA_MIME_TYPES,
 } from '../../model/schemas/learning-media.schema'
 import { LearningApiError } from '../graphql'
 
 export const TOPIC_MEDIA_TICKET_HEADER = 'x-learning-topic-ticket'
-
-const acceptedTopicMediaTypes: ReadonlySet<string> = new Set(
-  LEARNING_MEDIA_MIME_TYPES
-)
 
 export function topicMediaPath(topicId: string, assetId: string): string {
   return `/api/proxy/learning/topics/${encodeURIComponent(topicId)}/media/${encodeURIComponent(assetId)}`
@@ -20,7 +16,7 @@ export async function readBoundedImage(response: Response): Promise<Blob> {
     ?.split(';', 1)[0]
     .trim()
     .toLowerCase()
-  if (!contentType || !acceptedTopicMediaTypes.has(contentType))
+  if (!contentType || !ACCEPTED_LEARNING_IMAGE_TYPES.has(contentType))
     throw new LearningApiError(
       'The topic image has an unsupported format.',
       'INVALID_RESPONSE',
