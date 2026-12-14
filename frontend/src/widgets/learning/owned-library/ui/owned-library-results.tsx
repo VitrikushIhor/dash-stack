@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/shared/ui/core/button'
 import { EmptyState, WidgetErrorState } from '@/shared/ui/feedback'
+import { PaginationBar } from '@/shared/ui/pagination-bar'
 import {
   CATALOG_PAGING,
   LearningCatalogSkeleton,
@@ -12,7 +13,6 @@ import {
   type OwnedLibraryQuery,
   type SetPage,
 } from '../model/owned-library-types'
-import { LibraryPagination } from './owned-library-pagination'
 
 // An empty page with items in the library means the library shrank after the
 // page was opened, so the owner is offered the last page; otherwise the
@@ -56,11 +56,11 @@ export function OwnedLibraryResults({
           {pluralizeCount(totalCount, noun)}
         </p>
         {children}
-        <LibraryPagination
-          noun={noun}
+        <PaginationBar
+          ariaLabel={`Your ${noun}s pages`}
           currentPage={currentPage}
           pageCount={pageCount}
-          setPage={setPage}
+          onPageChange={(page) => void setPage({ page })}
         />
       </>
     )

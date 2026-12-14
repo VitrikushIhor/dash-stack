@@ -144,8 +144,8 @@ describe('LearningTopicCatalogPage', () => {
     const user = userEvent.setup()
     render(<LearningTopicCatalogPage />)
 
-    expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(topicCatalogState.setParams).toHaveBeenCalledWith({ page: 2 })
   })
