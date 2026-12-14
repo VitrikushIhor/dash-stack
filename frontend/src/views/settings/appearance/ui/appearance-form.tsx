@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
-import { useTheme } from '@/shared/lib/providers'
+import { usePalette, useTheme } from '@/shared/lib/providers'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/core/button'
 import {
@@ -17,6 +17,7 @@ import {
   FormMessage,
 } from '@/shared/ui/core/form'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
+import { PALETTE_OPTIONS, PaletteSwatch } from '@/shared/ui/palette-swatch'
 import {
   type AppearanceFormValues,
   AppearanceTheme,
@@ -84,19 +85,23 @@ const themes = [
 
 export function AppearanceForm() {
   const { theme, setTheme } = useTheme()
+  const { palette, setPalette } = usePalette()
 
   const form = useForm<AppearanceFormValues>({
     resolver: zodResolver(appearanceFormSchema),
-    defaultValues: { theme },
+    defaultValues: { theme, palette },
   })
 
   useEffect(() => {
-    form.reset({ theme })
-  }, [theme, form])
+    form.reset({ theme, palette })
+  }, [theme, palette, form])
 
   function onSubmit(data: AppearanceFormValues) {
     if (data.theme !== theme) {
       setTheme(data.theme)
+    }
+    if (data.palette !== palette) {
+      setPalette(data.palette)
     }
     toast.success('Appearance preferences updated.')
   }
@@ -134,6 +139,48 @@ export function AppearanceForm() {
                       <div className='flex-1 overflow-hidden rounded-sm'>
                         {preview}
                       </div>
+                      <span className='block w-full p-2 text-center text-sm font-normal'>
+                        {label}
+                      </span>
+                    </label>
+                  ))}
+                </RadioGroup>
+              </FormControl>
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name='palette'
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Color</FormLabel>
+              <FormDescription>
+                Select the color palette. It works in both light and dark mode.
+              </FormDescription>
+              <FormMessage />
+              <FormControl>
+                <RadioGroup
+                  onValueChange={field.onChange}
+                  value={field.value}
+                  className='grid max-w-md grid-cols-3 gap-4 pt-2'
+                >
+                  {PALETTE_OPTIONS.map(({ value, label, swatches }) => (
+                    <label
+                      key={value}
+                      className={cn(
+                        'flex cursor-pointer flex-col rounded-md border-2 p-1 transition-colors',
+                        field.value === value
+                          ? 'border-primary'
+                          : 'border-muted hover:border-accent'
+                      )}
+                    >
+                      <RadioGroupItem value={value} className='sr-only' />
+                      <PaletteSwatch
+                        swatches={swatches}
+                        className='bg-card rounded-sm border'
+                      />
                       <span className='block w-full p-2 text-center text-sm font-normal'>
                         {label}
                       </span>

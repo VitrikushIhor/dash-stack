@@ -11,6 +11,10 @@ export const COOKIE_CONFIG = {
     name: 'dir',
     maxAge: 60 * 60 * 24 * 365, // 1 year
   },
+  PALETTE: {
+    name: 'palette',
+    maxAge: 60 * 60 * 24 * 365, // 1 year
+  },
   SIDEBAR_STATE: {
     name: 'sidebar_state',
     maxAge: 60 * 60 * 24 * 7, // 7 days

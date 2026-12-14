@@ -3,8 +3,10 @@ import { Item, Root as Radio } from '@radix-ui/react-radio-group'
 import { CircleCheck, RotateCcw, Settings } from 'lucide-react'
 import {
   type Collapsible,
+  isPalette,
   useDirection,
   useLayout,
+  usePalette,
   useTheme,
 } from '@/shared/lib/providers'
 import { cn } from '@/shared/lib/utils'
@@ -31,17 +33,20 @@ import {
   IconThemeLight,
   IconThemeSystem,
 } from './icons'
+import { PALETTE_OPTIONS, PaletteSwatch } from './palette-swatch'
 
 export function ConfigDrawer() {
   const { setOpen } = useSidebar()
   const { resetDir } = useDirection()
   const { resetTheme } = useTheme()
+  const { resetPalette } = usePalette()
   const { resetLayout } = useLayout()
 
   const handleReset = () => {
     setOpen(true)
     resetDir()
     resetTheme()
+    resetPalette()
     resetLayout()
   }
 
@@ -67,6 +72,7 @@ export function ConfigDrawer() {
         </SheetHeader>
         <div className='space-y-6 overflow-y-auto px-4'>
           <ThemeConfig />
+          <PaletteConfig />
           <SidebarConfig />
           <LayoutConfig />
           <DirConfig />
@@ -212,6 +218,64 @@ function ThemeConfig() {
       </Radio>
       <div id='theme-description' className='sr-only'>
         Choose between system preference, light mode, or dark mode
+      </div>
+    </div>
+  )
+}
+
+function PaletteConfig() {
+  const { defaultPalette, palette, setPalette, resetPalette } = usePalette()
+
+  const handleChange = (value: string) => {
+    if (isPalette(value)) {
+      setPalette(value)
+    }
+  }
+
+  return (
+    <div>
+      <SectionTitle
+        title='Color'
+        showReset={palette !== defaultPalette}
+        onReset={resetPalette}
+      />
+      <Radio
+        value={palette}
+        onValueChange={handleChange}
+        className='grid w-full max-w-md grid-cols-3 gap-4'
+        aria-label='Select color palette'
+        aria-describedby='palette-description'
+      >
+        {PALETTE_OPTIONS.map((item) => (
+          <Item
+            key={item.value}
+            value={item.value}
+            className='group outline-none'
+            aria-label={`Select ${item.label.toLowerCase()} palette`}
+          >
+            <div
+              className={cn(
+                'ring-border bg-card relative rounded-[6px] ring-[1px]',
+                'group-data-[state=checked]:ring-primary group-data-[state=checked]:shadow-2xl',
+                'group-focus-visible:ring-2'
+              )}
+            >
+              <CircleCheck
+                className={cn(
+                  'fill-primary size-6 stroke-white',
+                  'group-data-[state=unchecked]:hidden',
+                  'absolute top-0 right-0 translate-x-1/2 -translate-y-1/2'
+                )}
+                aria-hidden='true'
+              />
+              <PaletteSwatch swatches={item.swatches} />
+            </div>
+            <div className='mt-1 text-xs'>{item.label}</div>
+          </Item>
+        ))}
+      </Radio>
+      <div id='palette-description' className='sr-only'>
+        Choose the color palette used in light and dark mode
       </div>
     </div>
   )
