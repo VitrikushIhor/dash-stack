@@ -6,7 +6,7 @@ import {
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import { ForbiddenException } from '../../../common/exceptions/domain.exception';
-import { PrismaLearningModerationCaseResolverRepository } from '../../infrastructure/persistence/prisma-learning-moderation-case-resolver.repository';
+import { PrismaLearningModerationCaseResolverRepository } from '../../infrastructure/persistence/moderation/prisma-learning-moderation-case-resolver.repository';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Moderation case resolution');
 

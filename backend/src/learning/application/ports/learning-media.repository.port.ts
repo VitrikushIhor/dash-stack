@@ -1,4 +1,4 @@
-import type { LearningModerationMediaLookup } from '../commands/get-learning-media-for-moderation.command';
+import type { LearningModerationMediaLookup } from '../commands/moderation/get-learning-media-for-moderation.command';
 import type {
   LearningMediaAsset,
   LearningMediaMimeType,

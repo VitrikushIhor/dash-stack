@@ -16,7 +16,7 @@ import {
   lockLineageRootsForUpdate,
   lockTestsForUpdate,
   lockTopicsForUpdate,
-} from './learning-moderation-write';
+} from './moderation/learning-moderation-write';
 import {
   recordUserOperation,
   replayUserOperation,

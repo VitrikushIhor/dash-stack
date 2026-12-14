@@ -15,8 +15,8 @@ import { CopyLearningTestToTopicUseCase } from '../../../application/use-cases/c
 import { PrismaLearningTopicExerciseCopyRepository } from '../../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
 import { OpenLearningTopicUseCase } from '../../../application/use-cases/open-learning-topic.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
-import { ManageLearningPlatformRoleUseCase } from '../../../application/use-cases/manage-learning-platform-role.use-case';
-import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrastructure/persistence/prisma-learning-platform-role-management.repository';
+import { ManageLearningPlatformRoleUseCase } from '../../../application/use-cases/platform/manage-learning-platform-role.use-case';
+import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrastructure/persistence/platform/prisma-learning-platform-role-management.repository';
 import { LearningExpiredModerationEvidenceCleanupService } from '../../../infrastructure/maintenance/learning-expired-moderation-evidence-cleanup.service';
 import { LearningExpiredVersionMediaUseCleanupService } from '../../../infrastructure/maintenance/learning-expired-version-media-use-cleanup.service';
 

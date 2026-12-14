@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@common/exceptions/domain.exception';
 import { lockActiveUser } from '@common/persistence/lock-active-user';
-import type { LearningModerationMediaLookup } from '../../application/commands/get-learning-media-for-moderation.command';
+import type { LearningModerationMediaLookup } from '../../application/commands/moderation/get-learning-media-for-moderation.command';
 import type {
   CreateUploadingLearningMediaInput,
   LearningMediaRepositoryPort,
