@@ -2,52 +2,24 @@
 
 import { useLayoutEffect, useRef } from 'react'
 import { Button } from '@/shared/ui/core/button'
-import { Input } from '@/shared/ui/core/input'
-import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/core/select'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
-  CHOICE_OPTION_LIMITS,
   GAP_LIMITS,
   GAP_MODE,
   type LearningQuestion,
-  MAX_TEXT_ANSWER_ALTERNATIVES,
   QUESTION_KIND,
   applyGapPromptEdit,
-  createEmptyOption,
-  createEmptyOptions,
   gapIdsFromDocument,
   insertGapPlaceholder,
-  moveLearningItem,
   parseGapPrompt,
   renderGapPrompt,
 } from '@/entities/learning'
-import { LearningLabelEditor } from './learning-label-editor'
-
-type GapsQuestion = Extract<
-  LearningQuestion,
-  { kind: typeof QUESTION_KIND.GAPS }
->
-type GapDefinition = GapsQuestion['configuration']['gaps'][number]
-type GapSolution = GapsQuestion['solution']['gaps'][number]
-type SelectGap = Extract<GapDefinition, { mode: typeof GAP_MODE.SELECT }>
-type GapMode = GapDefinition['mode']
-
-function isGapMode(value: string): value is GapMode {
-  return Object.values<string>(GAP_MODE).includes(value)
-}
-
-function emptyGapSolution(gap: GapDefinition): GapSolution {
-  return gap.mode === GAP_MODE.TEXT
-    ? { gapId: gap.gapId, mode: gap.mode, acceptedAnswers: [''] }
-    : { gapId: gap.gapId, mode: gap.mode, correctOptionId: null }
-}
+import { GapDefinitionFields } from './gaps-question/gap-definition-fields'
+import {
+  type GapDefinition,
+  type GapsQuestion,
+  emptyGapSolution,
+} from './gaps-question/gap-model'
 
 export function GapsQuestionFields({
   question,
@@ -190,245 +162,6 @@ export function GapsQuestionFields({
           />
         )
       })}
-    </fieldset>
-  )
-}
-
-function GapDefinitionFields({
-  gap,
-  solution,
-  gapNumber,
-  onChange,
-}: {
-  gap: GapDefinition
-  solution: GapSolution
-  gapNumber: number
-  onChange: (gap: GapDefinition, solution: GapSolution) => void
-}) {
-  const changeMode = (mode: string) => {
-    if (!isGapMode(mode) || mode === gap.mode) return
-    const nextGap: GapDefinition =
-      mode === GAP_MODE.TEXT
-        ? { gapId: gap.gapId, mode }
-        : { gapId: gap.gapId, mode, options: createEmptyOptions() }
-    onChange(nextGap, emptyGapSolution(nextGap))
-  }
-
-  return (
-    <section className='bg-muted/30 space-y-3 rounded-lg p-4'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <h4 className='font-medium'>Gap {gapNumber}</h4>
-        <Select value={gap.mode} onValueChange={changeMode}>
-          <SelectTrigger aria-label={`Gap ${gapNumber} answer mode`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={GAP_MODE.TEXT}>Type an answer</SelectItem>
-            <SelectItem value={GAP_MODE.SELECT}>Choose an option</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <GapSolutionFields
-        gap={gap}
-        solution={solution}
-        gapNumber={gapNumber}
-        onChange={onChange}
-      />
-    </section>
-  )
-}
-
-function GapSolutionFields({
-  gap,
-  solution,
-  gapNumber,
-  onChange,
-}: {
-  gap: GapDefinition
-  solution: GapSolution
-  gapNumber: number
-  onChange: (gap: GapDefinition, solution: GapSolution) => void
-}) {
-  if (gap.mode === GAP_MODE.TEXT && solution.mode === GAP_MODE.TEXT)
-    return (
-      <TextGapSolutionFields
-        gapNumber={gapNumber}
-        answers={solution.acceptedAnswers}
-        onChange={(acceptedAnswers) =>
-          onChange(gap, { ...solution, acceptedAnswers })
-        }
-      />
-    )
-  if (gap.mode === GAP_MODE.SELECT && solution.mode === GAP_MODE.SELECT)
-    return (
-      <SelectGapSolutionFields
-        gap={gap}
-        gapNumber={gapNumber}
-        correctOptionId={solution.correctOptionId}
-        onChange={onChange}
-      />
-    )
-  return null
-}
-
-function TextGapSolutionFields({
-  gapNumber,
-  answers,
-  onChange,
-}: {
-  gapNumber: number
-  answers: string[]
-  onChange: (answers: string[]) => void
-}) {
-  return (
-    <div className='space-y-2'>
-      <p className='text-muted-foreground text-sm'>Accepted answers</p>
-      {answers.map((answer, index) => (
-        <div key={`${gapNumber}-${index}`} className='flex gap-2'>
-          <Input
-            aria-label={`Accepted answer ${index + 1} for gap ${gapNumber}`}
-            value={answer}
-            onChange={(event) =>
-              onChange(
-                answers.map((candidate, candidateIndex) =>
-                  candidateIndex === index ? event.target.value : candidate
-                )
-              )
-            }
-          />
-          <Button
-            type='button'
-            variant='outline'
-            aria-label={`Remove accepted answer ${index + 1} from gap ${gapNumber}`}
-            onClick={() =>
-              onChange(answers.filter((_, itemIndex) => itemIndex !== index))
-            }
-          >
-            Remove
-          </Button>
-        </div>
-      ))}
-      <Button
-        type='button'
-        variant='outline'
-        disabled={answers.length >= MAX_TEXT_ANSWER_ALTERNATIVES}
-        onClick={() => onChange([...answers, ''])}
-      >
-        Add accepted answer
-      </Button>
-    </div>
-  )
-}
-
-function SelectGapSolutionFields({
-  gap,
-  gapNumber,
-  correctOptionId,
-  onChange,
-}: {
-  gap: SelectGap
-  gapNumber: number
-  correctOptionId: string | null
-  onChange: (gap: GapDefinition, solution: GapSolution) => void
-}) {
-  const update = (
-    options: SelectGap['options'],
-    nextCorrectId = correctOptionId
-  ) =>
-    onChange(
-      { ...gap, options },
-      {
-        gapId: gap.gapId,
-        mode: GAP_MODE.SELECT,
-        correctOptionId: nextCorrectId,
-      }
-    )
-
-  return (
-    <fieldset className='space-y-2'>
-      <legend className='text-muted-foreground text-sm'>
-        Options for gap {gapNumber}. Select the correct answer.
-      </legend>
-      <RadioGroup
-        aria-label={`Correct option for gap ${gapNumber}`}
-        value={correctOptionId ?? ''}
-        onValueChange={(value) => update(gap.options, value)}
-      >
-        {gap.options.map((option, index) => (
-          <div
-            key={option.optionId}
-            className='flex flex-wrap items-center gap-2'
-          >
-            <RadioGroupItem
-              id={`gap-${gap.gapId}-${option.optionId}`}
-              value={option.optionId}
-              aria-label={`Correct option ${index + 1} for gap ${gapNumber}`}
-            />
-            <LearningLabelEditor
-              ariaLabel={`Option ${index + 1} for gap ${gapNumber}`}
-              label={option.label}
-              onChange={(label) =>
-                update(
-                  gap.options.map((candidate) =>
-                    candidate.optionId === option.optionId
-                      ? { ...candidate, label }
-                      : candidate
-                  )
-                )
-              }
-            />
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={index === 0}
-              aria-label={`Move gap ${gapNumber} option ${index + 1} up`}
-              onClick={() =>
-                update(moveLearningItem(gap.options, index, index - 1))
-              }
-            >
-              Move up
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={index === gap.options.length - 1}
-              aria-label={`Move gap ${gapNumber} option ${index + 1} down`}
-              onClick={() =>
-                update(moveLearningItem(gap.options, index, index + 1))
-              }
-            >
-              Move down
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              aria-label={`Remove gap ${gapNumber} option ${index + 1}`}
-              onClick={() => {
-                const options = gap.options.filter(
-                  (candidate) => candidate.optionId !== option.optionId
-                )
-                update(
-                  options,
-                  correctOptionId === option.optionId ? null : correctOptionId
-                )
-              }}
-            >
-              Remove
-            </Button>
-          </div>
-        ))}
-      </RadioGroup>
-      <Button
-        type='button'
-        variant='outline'
-        disabled={gap.options.length >= CHOICE_OPTION_LIMITS.MAX}
-        onClick={() => update([...gap.options, createEmptyOption()])}
-      >
-        Add option
-      </Button>
     </fieldset>
   )
 }

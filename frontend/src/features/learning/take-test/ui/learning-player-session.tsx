@@ -258,7 +258,7 @@ export function LearningPlayerSession({
       {authState.status === AUTH_STATE_STATUS.GUEST && (
         <p className='text-sm'>
           Want to sign in?{' '}
-          <Link href='/sign-in' className='underline'>
+          <Link href={ROUTES.signIn} className='underline'>
             Sign in
           </Link>
           . Guest answers and results are not transferred.
