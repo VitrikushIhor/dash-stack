@@ -1,6 +1,6 @@
 # TD-005: Learning frontend — виправлення після FSD-епіку
 
-- Статус: open — лишився пункт 2, решту закрито (після завершення [TD-004](TD-004-learning-frontend-fsd.md))
+- Статус: open — пункти 4, 7, 8 відкладено, решту закрито (після завершення [TD-004](TD-004-learning-frontend-fsd.md))
 - Область: frontend, learning
 - Виявлено: 2026-12-12, рев'ю (`origin/dev` @ `c022c822`)
 - Порушує правило проєкту: частково (позначено в кожному пункті)
@@ -10,7 +10,7 @@
 | # | Проблема | Де | Правило / смак |
 |---|---|---|---|
 | 1 | **Виправлено** (файл розбито на `learning-{document,question,draft,player,result}.schema.ts`; `learning-content.schema.ts` лишився тонким barrel-ом). Файл схем на 997 рядків змішує документ, питання, чернетку, плеєр і результат | `views/learning/model/learning-content.schema.ts` | смак / складність |
-| 2 | **Частково виправлено**: типи, константи й чисті функції винесено в `learning-topic-editor-operations.ts` (разом із `topicEditorGuards` + тести), повторюваний стан операцій — у `use-operation-slot.ts`; хук 595 → 489 рядків. Решта (спільний `reportFailure`/`feedback` між save, publish, copy, removal, restoration) залишається одним хуком: розбиття на під-хуки змінило б обробку помилок і потребує окремого дизайну. | `features/learning/edit-topic/model/use-learning-topic-editor.ts` | Sonar cognitive complexity |
+| 2 | **Виправлено**: хук розбито на `use-topic-editor-session` (feedback, слоти операцій, `reportFailure`), `use-topic-latest-draft` (перезавантаження чернетки), `use-topic-save/publication/copy/removal/restoration`; `use-learning-topic-editor.ts` 595 → ~200 рядків, лишилися лише guards і композиція. Поведінка не змінена. | `features/learning/edit-topic/model/` | Sonar cognitive complexity |
 | 3 | **Виправлено** (спільна фабрика `learning-material-block.schema.ts`). `LearningMaterialBlock` і `LearningMaterialInlineNode` визначені у двох схемах | `learning-topic-content.schema.ts`, `learning-topic-player.schema.ts` | DRY (frontend.md §6) |
 | 4 | **Частково виправлено** (тексти повідомлень винесено в `MESSAGE`; перевірка за текстом лишається як fallback, бо бекенд не завжди віддає `code`). Помилки впізнаються за текстом `error.message`, а не лише за `code` — крихко, магічні рядки | `views/learning/model/learning-errors.ts` | no magic strings |
 | 5 | **Виправлено** (`MAX_LEARNING_GROUPS`, `MAX_LEARNING_QUESTIONS`). Магічні ліміти `20` груп / `100` питань без констант | `views/learning/ui/learning-groups-editor.tsx` | no magic strings / Sonar |
