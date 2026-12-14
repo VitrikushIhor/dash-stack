@@ -5,7 +5,7 @@ import {
   createIsolatedPostgres,
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
-import { PrismaLearningMediaCleanupRepository } from '../../infrastructure/persistence/prisma-learning-media-cleanup.repository';
+import { PrismaLearningMediaCleanupRepository } from '../../infrastructure/persistence/media/prisma-learning-media-cleanup.repository';
 import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-creation.repository';
 import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-draft.repository';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';

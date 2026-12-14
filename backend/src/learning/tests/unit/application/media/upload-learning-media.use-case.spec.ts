@@ -1,7 +1,7 @@
-import type { LearningMediaRepositoryPort } from '../../../application/ports/learning-media.repository.port';
-import type { LearningMediaStoragePort } from '../../../application/ports/learning-media-storage.port';
-import type { LearningImageProcessorPort } from '../../../application/ports/learning-image-processor.port';
-import { UploadLearningMediaUseCase } from '../../../application/use-cases/upload-learning-media.use-case';
+import type { LearningMediaRepositoryPort } from '../../../../application/ports/media/learning-media.repository.port';
+import type { LearningMediaStoragePort } from '../../../../application/ports/media/learning-media-storage.port';
+import type { LearningImageProcessorPort } from '../../../../application/ports/media/learning-image-processor.port';
+import { UploadLearningMediaUseCase } from '../../../../application/use-cases/media/upload-learning-media.use-case';
 
 describe('UploadLearningMediaUseCase', () => {
   const now = new Date('2026-12-05T10:00:00.000Z');

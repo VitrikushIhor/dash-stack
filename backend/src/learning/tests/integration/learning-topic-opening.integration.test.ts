@@ -16,7 +16,7 @@ import { PrismaLearningTestDraftRepository } from '../../infrastructure/persiste
 import { PrismaLearningTopicExerciseCopyRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-exercise-copy.repository';
 import { PrismaLearningTopicExerciseRemovalRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-exercise-removal.repository';
 import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/player/prisma-learning-test-opening.repository';
-import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/prisma-learning-media.repository';
+import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/media/prisma-learning-media.repository';
 import { LearningOperationTicketService } from '../../infrastructure/security/learning-operation-ticket.service';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/player/issue-learning-topic-opening-ticket.use-case';
 import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/player/issue-learning-topic-exercise-opening-ticket.use-case';

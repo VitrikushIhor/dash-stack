@@ -1,4 +1,4 @@
-import { LEARNING_MEDIA_TOKENS } from './application/ports/learning-media-tokens';
+import { LEARNING_MEDIA_TOKENS } from './application/ports/media/learning-media-tokens';
 import { IssueLearningAuthoringTicketUseCase } from './application/use-cases/authoring/issue-learning-authoring-ticket.use-case';
 import { Module } from '@nestjs/common';
 import { PrismaService } from 'nestjs-prisma';
@@ -36,13 +36,13 @@ import { CreateLearningTopicUseCase } from './application/use-cases/authoring/cr
 import { GetLearningTopicDraftUseCase } from './application/use-cases/authoring/get-learning-topic-draft.use-case';
 import { SaveLearningTopicDraftUseCase } from './application/use-cases/authoring/save-learning-topic-draft.use-case';
 import { LearningMediaController } from './presentation/http/learning-media.controller';
-import { PrismaLearningMediaRepository } from './infrastructure/persistence/prisma-learning-media.repository';
+import { PrismaLearningMediaRepository } from './infrastructure/persistence/media/prisma-learning-media.repository';
 import { LearningMediaStorageAdapter } from './infrastructure/media/learning-media-storage.adapter';
 import { SharpLearningImageProcessor } from './infrastructure/media/sharp-learning-image-processor';
-import { UploadLearningMediaUseCase } from './application/use-cases/upload-learning-media.use-case';
-import { GetLearningMediaUseCase } from './application/use-cases/get-learning-media.use-case';
+import { UploadLearningMediaUseCase } from './application/use-cases/media/upload-learning-media.use-case';
+import { GetLearningMediaUseCase } from './application/use-cases/media/get-learning-media.use-case';
 import { GetLearningMediaForModerationUseCase } from './application/use-cases/moderation/get-learning-media-for-moderation.use-case';
-import { PrismaLearningMediaCleanupRepository } from './infrastructure/persistence/prisma-learning-media-cleanup.repository';
+import { PrismaLearningMediaCleanupRepository } from './infrastructure/persistence/media/prisma-learning-media-cleanup.repository';
 import { LearningMediaCleanupService } from './infrastructure/maintenance/learning-media-cleanup.service';
 import { PrismaLearningTopicExerciseCopyRepository } from './infrastructure/persistence/authoring/prisma-learning-topic-exercise-copy.repository';
 import { CopyLearningTestToTopicUseCase } from './application/use-cases/authoring/copy-learning-test-to-topic.use-case';
@@ -69,7 +69,7 @@ import { SearchLearningTestCatalogUseCase } from './application/use-cases/catalo
 import { PrismaLearningOwnedTestLibraryReader } from './infrastructure/persistence/catalog/prisma-learning-owned-test-library.reader';
 import { SearchLearningOwnedTestLibraryUseCase } from './application/use-cases/catalog/search-learning-owned-test-library.use-case';
 import { LearningTopicMediaController } from './presentation/http/learning-topic-media.controller';
-import { GetLearningTopicMediaUseCase } from './application/use-cases/get-learning-topic-media.use-case';
+import { GetLearningTopicMediaUseCase } from './application/use-cases/media/get-learning-topic-media.use-case';
 import { LearningPlatformRoleResolver } from './presentation/graphql/platform/learning-platform-role.resolver';
 import { PrismaLearningPlatformRoleManagementRepository } from './infrastructure/persistence/platform/prisma-learning-platform-role-management.repository';
 import { ManageLearningPlatformRoleUseCase } from './application/use-cases/platform/manage-learning-platform-role.use-case';

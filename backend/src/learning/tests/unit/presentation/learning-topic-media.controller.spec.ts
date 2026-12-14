@@ -1,6 +1,6 @@
 import { NotFoundException, StreamableFile } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import type { GetLearningTopicMediaUseCase } from '../../../application/use-cases/get-learning-topic-media.use-case';
+import type { GetLearningTopicMediaUseCase } from '../../../application/use-cases/media/get-learning-topic-media.use-case';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { LearningTopicMediaController } from '../../../presentation/http/learning-topic-media.controller';
 

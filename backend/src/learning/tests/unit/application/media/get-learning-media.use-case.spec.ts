@@ -1,8 +1,8 @@
-import { NotFoundException } from '../../../../common/exceptions/domain.exception';
-import type { LearningMediaRepositoryPort } from '../../../application/ports/learning-media.repository.port';
-import type { LearningMediaStoragePort } from '../../../application/ports/learning-media-storage.port';
-import { GetLearningMediaUseCase } from '../../../application/use-cases/get-learning-media.use-case';
-import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { NotFoundException } from '../../../../../common/exceptions/domain.exception';
+import type { LearningMediaRepositoryPort } from '../../../../application/ports/media/learning-media.repository.port';
+import type { LearningMediaStoragePort } from '../../../../application/ports/media/learning-media-storage.port';
+import { GetLearningMediaUseCase } from '../../../../application/use-cases/media/get-learning-media.use-case';
+import { LEARNING_ERRORS } from '../../../../domain/constant/learning-errors';
 
 describe('GetLearningMediaUseCase', () => {
   const input = { assetId: 'asset-1', actorUserId: 'user-1' };

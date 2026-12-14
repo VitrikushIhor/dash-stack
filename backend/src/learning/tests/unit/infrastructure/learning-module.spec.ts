@@ -1,4 +1,4 @@
-import { LEARNING_MEDIA_TOKENS } from '../../../application/ports/learning-media-tokens';
+import { LEARNING_MEDIA_TOKENS } from '../../../application/ports/media/learning-media-tokens';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -9,7 +9,7 @@ import { LearningModule } from '../../../learning.module';
 import { OpenLearningTestUseCase } from '../../../application/use-cases/player/open-learning-test.use-case';
 import { STORAGE_PROVIDER } from '../../../../storage/interfaces/storage.interface';
 import { LearningMediaCleanupService } from '../../../infrastructure/maintenance/learning-media-cleanup.service';
-import { PrismaLearningMediaCleanupRepository } from '../../../infrastructure/persistence/prisma-learning-media-cleanup.repository';
+import { PrismaLearningMediaCleanupRepository } from '../../../infrastructure/persistence/media/prisma-learning-media-cleanup.repository';
 import { LearningMediaStorageAdapter } from '../../../infrastructure/media/learning-media-storage.adapter';
 import { CopyLearningTestToTopicUseCase } from '../../../application/use-cases/authoring/copy-learning-test-to-topic.use-case';
 import { PrismaLearningTopicExerciseCopyRepository } from '../../../infrastructure/persistence/authoring/prisma-learning-topic-exercise-copy.repository';

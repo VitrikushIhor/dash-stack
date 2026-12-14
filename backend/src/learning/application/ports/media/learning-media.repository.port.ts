@@ -1,8 +1,8 @@
-import type { LearningModerationMediaLookup } from '../commands/moderation/get-learning-media-for-moderation.command';
+import type { LearningModerationMediaLookup } from '../../commands/moderation/get-learning-media-for-moderation.command';
 import type {
   LearningMediaAsset,
   LearningMediaMimeType,
-} from '../../domain/topics/learning-media.types';
+} from '../../../domain/topics/learning-media.types';
 
 export type CreateUploadingLearningMediaInput = {
   readonly id: string;

@@ -7,25 +7,25 @@ import {
   UnauthorizedException,
 } from '@common/exceptions/domain.exception';
 import { lockActiveUser } from '@common/persistence/lock-active-user';
-import type { LearningModerationMediaLookup } from '../../application/commands/moderation/get-learning-media-for-moderation.command';
+import type { LearningModerationMediaLookup } from '../../../application/commands/moderation/get-learning-media-for-moderation.command';
 import type {
   CreateUploadingLearningMediaInput,
   LearningMediaRepositoryPort,
-} from '../../application/ports/learning-media.repository.port';
+} from '../../../application/ports/media/learning-media.repository.port';
 import {
   LEARNING_MEDIA_STATE,
   type LearningMediaAsset,
   isLearningMediaMimeType,
-} from '../../domain/topics/learning-media.types';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
+} from '../../../domain/topics/learning-media.types';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import {
   LEARNING_OPERATION_PRINCIPAL_KIND,
   type LearningOperationTicketClaims,
-} from '../../application/ports/learning-operation-ticket.port';
-import type { LearningTopicMediaRepositoryPort } from '../../application/ports/learning-topic-media.repository.port';
-import { canOpenLearningTopic } from '../../domain/policies/learning-topic-opening.policy';
-import { parseLearningTopicOpeningReceiptOutcome } from './mappers/learning-receipt.persistence-mapper';
-import { readLearningAuthoringReceipt } from './learning-authoring-receipt';
+} from '../../../application/ports/learning-operation-ticket.port';
+import type { LearningTopicMediaRepositoryPort } from '../../../application/ports/media/learning-topic-media.repository.port';
+import { canOpenLearningTopic } from '../../../domain/policies/learning-topic-opening.policy';
+import { parseLearningTopicOpeningReceiptOutcome } from '../mappers/learning-receipt.persistence-mapper';
+import { readLearningAuthoringReceipt } from '../learning-authoring-receipt';
 
 const UNAVAILABLE_TOPIC = {
   OR: [{ deletedAt: { not: null } }, { restrictions: { some: { liftedAt: null } } }],

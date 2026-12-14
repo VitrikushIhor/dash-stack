@@ -1,5 +1,5 @@
-import type { IStorageProvider } from '../../../../storage/interfaces/storage.interface';
-import { LearningMediaStorageAdapter } from '../../../infrastructure/media/learning-media-storage.adapter';
+import type { IStorageProvider } from '../../../../../storage/interfaces/storage.interface';
+import { LearningMediaStorageAdapter } from '../../../../infrastructure/media/learning-media-storage.adapter';
 
 describe('LearningMediaStorageAdapter', () => {
   it('should_use_the_private_learning_namespace_without_returning_a_public_url', async () => {

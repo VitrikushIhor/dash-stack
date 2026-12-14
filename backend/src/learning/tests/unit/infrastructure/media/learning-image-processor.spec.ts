@@ -1,7 +1,7 @@
 import sharp from 'sharp';
-import { BadRequestException } from '../../../../common/exceptions/domain.exception';
-import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
-import { SharpLearningImageProcessor } from '../../../infrastructure/media/sharp-learning-image-processor';
+import { BadRequestException } from '../../../../../common/exceptions/domain.exception';
+import { LEARNING_ERRORS } from '../../../../domain/constant/learning-errors';
+import { SharpLearningImageProcessor } from '../../../../infrastructure/media/sharp-learning-image-processor';
 
 describe('SharpLearningImageProcessor', () => {
   const processor = new SharpLearningImageProcessor();
