@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
+import { parseAsBoolean, useQueryState } from 'nuqs'
 import { ROUTES } from '@/shared/config'
 import {
   TOPIC_DELETION_CHOICE,
@@ -20,6 +21,8 @@ type TopicDeletionOperation = {
   readonly expectedRevision: number
 }
 
+const DELETE_TOPIC_QUERY_KEY = 'learning-delete-topic'
+
 // An uncertain failure keeps the operation so a retry replays the same idempotent
 // request; a definitive failure releases it for a fresh choice and revision.
 export function useLearningTopicDeletion({
@@ -34,7 +37,11 @@ export function useLearningTopicDeletion({
   const router = useRouter()
   const queryClient = useQueryClient()
   const mutation = useDeleteLearningTopicMutation()
-  const [isOpen, setIsOpen] = useState(false)
+  const [openFlag, setOpenFlag] = useQueryState(
+    DELETE_TOPIC_QUERY_KEY,
+    parseAsBoolean
+  )
+  const isOpen = openFlag === true
   const [selectedChoice, setSelectedChoice] = useState<TopicDeletionChoice>(
     TOPIC_DELETION_CHOICE.KEEP_PRIVATE
   )
@@ -88,12 +95,12 @@ export function useLearningTopicDeletion({
   }
 
   const changeOpen = (open: boolean) => {
-    if (!mutation.isPending) setIsOpen(open)
+    if (!mutation.isPending) void setOpenFlag(open ? true : null)
   }
 
   return {
     isOpen,
-    open: () => setIsOpen(true),
+    open: () => void setOpenFlag(true),
     changeOpen,
     choice: pendingOperation?.choice ?? selectedChoice,
     selectChoice,
