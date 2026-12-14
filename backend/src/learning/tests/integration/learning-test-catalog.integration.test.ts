@@ -5,8 +5,8 @@ import {
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
-import type { LearningTestCatalogSearch } from '../../application/ports/learning-test-catalog.reader.port';
-import { PrismaLearningTestCatalogReader } from '../../infrastructure/persistence/prisma-learning-test-catalog.reader';
+import type { LearningTestCatalogSearch } from '../../application/ports/catalog/learning-test-catalog.reader.port';
+import { PrismaLearningTestCatalogReader } from '../../infrastructure/persistence/catalog/prisma-learning-test-catalog.reader';
 import {
   LEARNING_TEST_CATALOG_LEVEL_FILTER,
   LEARNING_TEST_CATALOG_SORT,

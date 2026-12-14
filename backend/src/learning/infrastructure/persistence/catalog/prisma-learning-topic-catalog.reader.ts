@@ -7,15 +7,15 @@ import type {
   LearningTopicCatalogReaderPort,
   LearningTopicCatalogSearch,
   LearningTopicCatalogPage,
-} from '../../application/ports/learning-topic-catalog.reader.port';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_ENGLISH_LEVELS } from '../../domain/enums/learning-english-level';
+} from '../../../application/ports/catalog/learning-topic-catalog.reader.port';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { LEARNING_ENGLISH_LEVELS } from '../../../domain/enums/learning-english-level';
 import {
   LEARNING_TOPIC_CATALOG_LEVEL_FILTER,
   LEARNING_TOPIC_CATALOG_LIMITS,
   LEARNING_TOPIC_CATALOG_SORT,
-} from '../../domain/topics/learning-topic-catalog-search';
-import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
+} from '../../../domain/topics/learning-topic-catalog-search';
+import { LEARNING_TEST_VISIBILITY } from '../../../domain/enums/learning-test-visibility';
 
 const topicCatalogRowSchema = z
   .object({

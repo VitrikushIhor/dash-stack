@@ -46,7 +46,7 @@ import {
 import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/authoring/restore-learning-topic-exercise.use-case';
 import { DeleteLearningTopicUseCase } from '../../application/use-cases/authoring/delete-learning-topic.use-case';
 import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/authoring/delete-learning-topic.command';
-import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
+import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/catalog/search-learning-test-copy-sources.use-case';
 import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-source.graphql.dto';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/authoring/change-learning-topic-visibility.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/player/issue-learning-topic-opening-ticket.use-case';
@@ -69,8 +69,8 @@ import {
   LEARNING_TOPIC_CATALOG_LIMITS,
   LEARNING_TOPIC_CATALOG_SORT,
 } from '../../domain/topics/learning-topic-catalog-search';
-import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/search-learning-topic-catalog.use-case';
-import { SearchLearningOwnedTopicLibraryUseCase } from '../../application/use-cases/search-learning-owned-topic-library.use-case';
+import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/catalog/search-learning-topic-catalog.use-case';
+import { SearchLearningOwnedTopicLibraryUseCase } from '../../application/use-cases/catalog/search-learning-owned-topic-library.use-case';
 import { LearningOwnedTopicLibraryPageGraphqlDto } from './learning-owned-topic-library.graphql.dto';
 import { LEARNING_TOPIC_LIBRARY_LIMITS } from '../../domain/topics/learning-topic-library';
 

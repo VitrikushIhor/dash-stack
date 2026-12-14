@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { LEARNING_TOPIC_LIBRARY_LIMITS } from '../../domain/topics/learning-topic-library';
+import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
+import { LEARNING_TOPIC_LIBRARY_LIMITS } from '../../../domain/topics/learning-topic-library';
 
 export const searchCommandSchema = z
   .object({

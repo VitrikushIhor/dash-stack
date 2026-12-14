@@ -1,5 +1,5 @@
-import type { LearningOwnedTopicLibraryReaderPort } from '../../../application/ports/learning-owned-topic-library.reader.port';
-import { SearchLearningOwnedTopicLibraryUseCase } from '../../../application/use-cases/search-learning-owned-topic-library.use-case';
+import type { LearningOwnedTopicLibraryReaderPort } from '../../../../application/ports/catalog/learning-owned-topic-library.reader.port';
+import { SearchLearningOwnedTopicLibraryUseCase } from '../../../../application/use-cases/catalog/search-learning-owned-topic-library.use-case';
 
 describe('SearchLearningOwnedTopicLibraryUseCase', () => {
   it('should_apply_default_pagination_for_the_authenticated_owner', async () => {

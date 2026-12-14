@@ -38,7 +38,7 @@ import type {
   LearningGraphqlContext,
 } from './learning-graphql-context';
 import { shouldExcludeFromLearningViewCount } from './learning-view-count-exclusion';
-import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/search-learning-test-catalog.use-case';
+import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/catalog/search-learning-test-catalog.use-case';
 import {
   LEARNING_TEST_CATALOG_LEVEL_FILTER,
   LEARNING_TEST_CATALOG_LIMITS,
@@ -46,7 +46,7 @@ import {
 } from '../../domain/tests/learning-test-catalog-search';
 import { LearningTestCatalogPageGraphqlDto } from './learning-test-catalog.graphql.dto';
 
-import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/search-learning-owned-test-library.use-case';
+import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/catalog/search-learning-owned-test-library.use-case';
 import { LEARNING_TEST_LIBRARY_LIMITS } from '../../domain/tests/learning-test-library';
 import { LearningOwnedTestLibraryPageGraphqlDto } from './learning-owned-test-library.graphql.dto';
 

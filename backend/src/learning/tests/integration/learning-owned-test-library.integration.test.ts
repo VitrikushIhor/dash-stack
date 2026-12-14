@@ -5,8 +5,8 @@ import {
   type IsolatedPostgres,
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
-import type { LearningOwnedTestLibrarySearch } from '../../application/ports/learning-owned-test-library.reader.port';
-import { PrismaLearningOwnedTestLibraryReader } from '../../infrastructure/persistence/prisma-learning-owned-test-library.reader';
+import type { LearningOwnedTestLibrarySearch } from '../../application/ports/catalog/learning-owned-test-library.reader.port';
+import { PrismaLearningOwnedTestLibraryReader } from '../../infrastructure/persistence/catalog/prisma-learning-owned-test-library.reader';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Owned test library');

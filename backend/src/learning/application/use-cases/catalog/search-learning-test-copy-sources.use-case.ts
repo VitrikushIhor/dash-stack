@@ -1,10 +1,10 @@
 import { BadRequestException } from '@common/exceptions/domain.exception';
-import type { LearningTestCopySourceReaderPort } from '../ports/learning-test-copy-source.reader.port';
+import type { LearningTestCopySourceReaderPort } from '../../ports/catalog/learning-test-copy-source.reader.port';
 import {
   searchCommandSchema,
   validationError,
-} from '../validation/search-learning-test-copy-sources.schema';
-import type { SearchLearningTestCopySourcesCommand } from '../commands/search-learning-test-copy-sources.command';
+} from '../../validation/catalog/search-learning-test-copy-sources.schema';
+import type { SearchLearningTestCopySourcesCommand } from '../../commands/catalog/search-learning-test-copy-sources.command';
 
 export class SearchLearningTestCopySourcesUseCase {
   constructor(private readonly reader: LearningTestCopySourceReaderPort) {}

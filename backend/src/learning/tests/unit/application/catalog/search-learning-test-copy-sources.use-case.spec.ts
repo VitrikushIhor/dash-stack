@@ -1,5 +1,5 @@
-import type { LearningTestCopySourceReaderPort } from '../../../application/ports/learning-test-copy-source.reader.port';
-import { SearchLearningTestCopySourcesUseCase } from '../../../application/use-cases/search-learning-test-copy-sources.use-case';
+import type { LearningTestCopySourceReaderPort } from '../../../../application/ports/catalog/learning-test-copy-source.reader.port';
+import { SearchLearningTestCopySourcesUseCase } from '../../../../application/use-cases/catalog/search-learning-test-copy-sources.use-case';
 
 describe('SearchLearningTestCopySourcesUseCase', () => {
   it('should_apply_public_catalog_defaults_and_return_the_reader_page', async () => {

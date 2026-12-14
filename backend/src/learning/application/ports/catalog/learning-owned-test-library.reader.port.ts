@@ -1,5 +1,5 @@
-import type { LearningEnglishLevel } from '../../domain/enums/learning-english-level';
-import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
+import type { LearningEnglishLevel } from '../../../domain/enums/learning-english-level';
+import type { LearningTestVisibility } from '../../../domain/enums/learning-test-visibility';
 
 export type LearningOwnedTestLibrarySearch = {
   readonly actorUserId: string;

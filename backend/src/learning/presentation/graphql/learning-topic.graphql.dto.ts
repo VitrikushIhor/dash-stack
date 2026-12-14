@@ -35,7 +35,7 @@ import {
 import type {
   LearningTopicCatalogItem,
   LearningTopicCatalogPage,
-} from '../../application/ports/learning-topic-catalog.reader.port';
+} from '../../application/ports/catalog/learning-topic-catalog.reader.port';
 import {
   LEARNING_TOPIC_CATALOG_LEVEL_FILTER,
   LEARNING_TOPIC_CATALOG_SORT,

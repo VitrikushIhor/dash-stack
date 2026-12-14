@@ -1,6 +1,6 @@
-import type { LearningTopicCatalogReaderPort } from '../../../application/ports/learning-topic-catalog.reader.port';
-import { SearchLearningTopicCatalogUseCase } from '../../../application/use-cases/search-learning-topic-catalog.use-case';
-import { LEARNING_TOPIC_CATALOG_SORT } from '../../../domain/topics/learning-topic-catalog-search';
+import type { LearningTopicCatalogReaderPort } from '../../../../application/ports/catalog/learning-topic-catalog.reader.port';
+import { SearchLearningTopicCatalogUseCase } from '../../../../application/use-cases/catalog/search-learning-topic-catalog.use-case';
+import { LEARNING_TOPIC_CATALOG_SORT } from '../../../../domain/topics/learning-topic-catalog-search';
 
 describe('SearchLearningTopicCatalogUseCase', () => {
   it('should_apply_public_catalog_defaults_and_return_the_reader_page', async () => {

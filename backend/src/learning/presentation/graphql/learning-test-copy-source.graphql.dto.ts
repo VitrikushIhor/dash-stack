@@ -2,7 +2,7 @@ import { Field, Float, ID, Int, ObjectType, registerEnumType } from '@nestjs/gra
 import type {
   LearningTestCopySource,
   LearningTestCopySourcesPage,
-} from '../../application/ports/learning-test-copy-source.reader.port';
+} from '../../application/ports/catalog/learning-test-copy-source.reader.port';
 import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
 import {
   LEARNING_TEST_COPY_SOURCE_LEVEL_FILTER,

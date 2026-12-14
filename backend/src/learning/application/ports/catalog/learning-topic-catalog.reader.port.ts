@@ -1,8 +1,8 @@
-import type { LearningEnglishLevel } from '../../domain/enums/learning-english-level';
+import type { LearningEnglishLevel } from '../../../domain/enums/learning-english-level';
 import type {
   LearningTopicCatalogLevelFilter,
   LearningTopicCatalogSort,
-} from '../../domain/topics/learning-topic-catalog-search';
+} from '../../../domain/topics/learning-topic-catalog-search';
 
 export type LearningTopicCatalogItem = {
   readonly topicId: string;
