@@ -4,12 +4,12 @@ import { learningErrorMessage } from '@/entities/learning'
 import {
   LearningEditorForm,
   LearningEditorSkeleton,
+  useLearningEditorPage,
 } from '@/features/learning/edit-test'
 import {
   LearningAuthGate,
   LearningPageError,
 } from '@/widgets/learning/page-state'
-import { useLearningEditorPage } from '../model/use-learning-editor-page'
 
 type EditorPage = ReturnType<typeof useLearningEditorPage>
 

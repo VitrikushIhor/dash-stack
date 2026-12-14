@@ -4,6 +4,7 @@ import {
   isLearningAccessDenied,
   learningErrorMessage,
 } from '@/entities/learning'
+import { useLearningTopicEditorPage } from '@/features/learning/edit-topic'
 import {
   LearningAuthGate,
   LearningPageError,
@@ -12,7 +13,6 @@ import {
   LearningTopicEditorForm,
   LearningTopicEditorSkeleton,
 } from '@/widgets/learning/topic-editor'
-import { useLearningTopicEditorPage } from '../model/use-learning-topic-editor-page'
 
 type TopicEditorPage = ReturnType<typeof useLearningTopicEditorPage>
 

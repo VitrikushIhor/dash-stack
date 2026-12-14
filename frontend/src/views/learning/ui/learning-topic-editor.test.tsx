@@ -4,10 +4,11 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { LearningApiError, type LearningTopicDraft } from '@/entities/learning'
 import { AUTH_STATE_STATUS } from '@/entities/user'
-import { useLearningTopicEditorPage } from '../model/use-learning-topic-editor-page'
+import { useLearningTopicEditorPage } from '@/features/learning/edit-topic'
 import { LearningTopicEditor } from './learning-topic-editor'
 
-vi.mock('../model/use-learning-topic-editor-page', () => ({
+vi.mock('@/features/learning/edit-topic', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/learning/edit-topic')>()),
   useLearningTopicEditorPage: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))

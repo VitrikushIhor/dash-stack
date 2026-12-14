@@ -4,3 +4,4 @@ export { LearningTestCopySourcePicker } from './ui/learning-test-copy-source-pic
 export { LearningTopicExerciseList } from './ui/learning-topic-exercise-list'
 export { LearningTopicMaterialsEditor } from './ui/learning-topic-materials-editor'
 export { LearningTopicMetadataFields } from './ui/learning-topic-metadata-fields'
+export { useLearningTopicEditorPage } from './model/use-learning-topic-editor-page'
