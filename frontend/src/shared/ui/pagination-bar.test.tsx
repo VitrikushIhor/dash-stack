@@ -41,4 +41,19 @@ describe('PaginationBar', () => {
 
     expect(onPageChange).toHaveBeenCalledWith(2)
   })
+
+  it('should_disable_both_buttons_while_pending', () => {
+    render(
+      <PaginationBar
+        ariaLabel='Results pages'
+        currentPage={2}
+        pageCount={3}
+        isPending
+        onPageChange={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
 })
