@@ -9,9 +9,9 @@ import { GqlOptionalJwtAuthGuard } from '../../../auth/presentation/guards/gql-o
 import { GqlThrottlerGuard } from '../../../auth/presentation/guards/gql-throttler.guard';
 import { getLearningRequestTracker } from '../../../common/throttling/learning-request-tracker';
 import { Throttle } from '@nestjs/throttler';
-import { CreateLearningTopicUseCase } from '../../application/use-cases/create-learning-topic.use-case';
-import { GetLearningTopicDraftUseCase } from '../../application/use-cases/get-learning-topic-draft.use-case';
-import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/save-learning-topic-draft.use-case';
+import { CreateLearningTopicUseCase } from '../../application/use-cases/authoring/create-learning-topic.use-case';
+import { GetLearningTopicDraftUseCase } from '../../application/use-cases/authoring/get-learning-topic-draft.use-case';
+import { SaveLearningTopicDraftUseCase } from '../../application/use-cases/authoring/save-learning-topic-draft.use-case';
 import { LearningJsonScalar } from './learning-json.scalar';
 import {
   CreatedLearningTopicGraphqlDto,
@@ -29,26 +29,26 @@ import {
   RestoredLearningTopicExerciseGraphqlDto,
   DeletedLearningTopicGraphqlDto,
 } from './learning-topic.graphql.dto';
-import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/copy-learning-test-to-topic.use-case';
-import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-cases/copy-published-topic-exercise-to-topic.use-case';
+import { CopyLearningTestToTopicUseCase } from '../../application/use-cases/authoring/copy-learning-test-to-topic.use-case';
+import { CopyPublishedTopicExerciseToTopicUseCase } from '../../application/use-cases/authoring/copy-published-topic-exercise-to-topic.use-case';
 import {
   LEARNING_TEST_COPY_SNAPSHOT,
   type LearningTestCopySnapshot,
 } from '../../domain/enums/learning-test-copy-snapshot';
-import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
-import { PublishLearningTopicUseCase } from '../../application/use-cases/publish-learning-topic.use-case';
+import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/authoring/issue-learning-authoring-ticket.use-case';
+import { PublishLearningTopicUseCase } from '../../application/use-cases/authoring/publish-learning-topic.use-case';
 import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
-import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/remove-learning-topic-exercise.use-case';
+import { RemoveLearningTopicExerciseUseCase } from '../../application/use-cases/authoring/remove-learning-topic-exercise.use-case';
 import {
   LEARNING_TOPIC_EXERCISE_REMOVAL,
   type LearningTopicExerciseRemovalChoice,
-} from '../../application/commands/remove-learning-topic-exercise.command';
-import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/restore-learning-topic-exercise.use-case';
-import { DeleteLearningTopicUseCase } from '../../application/use-cases/delete-learning-topic.use-case';
-import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/delete-learning-topic.command';
+} from '../../application/commands/authoring/remove-learning-topic-exercise.command';
+import { RestoreLearningTopicExerciseUseCase } from '../../application/use-cases/authoring/restore-learning-topic-exercise.use-case';
+import { DeleteLearningTopicUseCase } from '../../application/use-cases/authoring/delete-learning-topic.use-case';
+import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/authoring/delete-learning-topic.command';
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-source.graphql.dto';
-import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/change-learning-topic-visibility.use-case';
+import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/authoring/change-learning-topic-visibility.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
 import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learning-topic.use-case';
 import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';

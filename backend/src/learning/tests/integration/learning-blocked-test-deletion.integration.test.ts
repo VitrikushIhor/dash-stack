@@ -6,8 +6,8 @@ import {
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import { NotFoundException } from '../../../common/exceptions/domain.exception';
-import { PrismaLearningBlockedTestDeletionRepository } from '../../infrastructure/persistence/prisma-learning-blocked-test-deletion.repository';
-import { PrismaLearningTestDraftReader } from '../../infrastructure/persistence/prisma-learning-test-draft.reader';
+import { PrismaLearningBlockedTestDeletionRepository } from '../../infrastructure/persistence/authoring/prisma-learning-blocked-test-deletion.repository';
+import { PrismaLearningTestDraftReader } from '../../infrastructure/persistence/authoring/prisma-learning-test-draft.reader';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Blocked test deletion');
 

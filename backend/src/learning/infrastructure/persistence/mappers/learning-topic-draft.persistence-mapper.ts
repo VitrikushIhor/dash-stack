@@ -1,5 +1,5 @@
 import { InternalErrorException } from '@common/exceptions/domain.exception';
-import { parseLearningTopicDraft } from '../../../application/validation/learning-topic-draft.schema';
+import { parseLearningTopicDraft } from '../../../application/validation/authoring/learning-topic-draft.schema';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import type { LearningTopicDraftContent } from '../../../domain/topics/learning-topic-content.types';
 

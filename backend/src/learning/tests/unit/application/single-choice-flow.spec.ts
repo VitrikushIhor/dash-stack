@@ -1,6 +1,6 @@
 import { toSingleChoiceScoring } from '../../../application/projections/to-single-choice-scoring';
 import { parseSingleChoiceAnswer } from '../../../application/validation/single-choice-answer.schema';
-import { parseSingleChoiceDraft } from '../../../application/validation/single-choice-draft.schema';
+import { parseSingleChoiceDraft } from '../../../application/validation/authoring/single-choice-draft.schema';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import { publishSingleChoiceContent } from '../../../domain/questions/publish-single-choice-content';
 import { SingleChoiceEvaluator } from '../../../domain/questions/single-choice-evaluator';

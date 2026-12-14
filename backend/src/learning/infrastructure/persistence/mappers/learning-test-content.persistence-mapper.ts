@@ -5,7 +5,7 @@ import type {
   LearningTestDraftContent,
   PublishedLearningTestContent,
 } from '../../../domain/tests/learning-test-content.types';
-import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
+import { parseLearningTestDraft } from '../../../application/validation/authoring/learning-test-draft.schema';
 import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 

@@ -8,7 +8,7 @@ import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning
 import { ConflictException, NotFoundException } from '../../../common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
-import { PrismaLearningTopicVisibilityRepository } from '../../infrastructure/persistence/prisma-learning-topic-visibility.repository';
+import { PrismaLearningTopicVisibilityRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-visibility.repository';
 import { createAuthoringClaims } from '../fixtures/learning-operation-tickets';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Topic visibility');

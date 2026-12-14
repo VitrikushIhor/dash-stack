@@ -9,7 +9,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '../../../common/exceptions/domain.exception';
-import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
+import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-draft.repository';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 

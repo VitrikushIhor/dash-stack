@@ -10,8 +10,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '../../../common/exceptions/domain.exception';
-import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
-import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/prisma-learning-test-publication.repository';
+import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-draft.repository';
+import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-publication.repository';
 import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/prisma-learning-test-opening.repository';
 import { PrismaLearningTestSubmissionRepository } from '../../infrastructure/persistence/prisma-learning-test-submission.repository';
 import { PrismaLearningTestResultReader } from '../../infrastructure/persistence/prisma-learning-test-result.reader';

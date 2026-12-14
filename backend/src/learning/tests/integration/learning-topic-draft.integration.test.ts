@@ -11,9 +11,9 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '../../../common/exceptions/domain.exception';
-import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/prisma-learning-topic-creation.repository';
-import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/prisma-learning-topic-draft.reader';
-import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persistence/prisma-learning-topic-draft.repository';
+import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-creation.repository';
+import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/authoring/prisma-learning-topic-draft.reader';
+import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-draft.repository';
 import { LEARNING_MEDIA_STATE } from '../../domain/topics/learning-media.types';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';

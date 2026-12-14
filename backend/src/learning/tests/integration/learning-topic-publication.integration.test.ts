@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
-import { LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT } from '../../application/ports/learning-topic-exercise-removal.repository.port';
-import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT } from '../../application/ports/authoring/learning-topic-exercise-removal.repository.port';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/authoring/remove-learning-topic-exercise.command';
 import { PrismaService } from 'nestjs-prisma';
 import {
   createIsolatedPostgres,
@@ -12,22 +12,22 @@ import {
   ConflictException,
   ForbiddenException,
 } from '../../../common/exceptions/domain.exception';
-import { PrismaLearningTestCreationRepository } from '../../infrastructure/persistence/prisma-learning-test-creation.repository';
-import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
-import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/prisma-learning-topic-creation.repository';
-import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persistence/prisma-learning-topic-draft.repository';
-import { PrismaLearningTopicExerciseCopyRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-copy.repository';
-import { PrismaLearningTopicPublicationRepository } from '../../infrastructure/persistence/prisma-learning-topic-publication.repository';
+import { PrismaLearningTestCreationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-creation.repository';
+import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-draft.repository';
+import { PrismaLearningTopicCreationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-creation.repository';
+import { PrismaLearningTopicDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-draft.repository';
+import { PrismaLearningTopicExerciseCopyRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-exercise-copy.repository';
+import { PrismaLearningTopicPublicationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-publication.repository';
 import { createAuthoringClaims } from '../fixtures/learning-operation-tickets';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 import { QUESTION_TYPE } from '../../domain/enums/question-type';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
-import { parseLearningTopicDraft } from '../../application/validation/learning-topic-draft.schema';
-import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/learning-topic-draft-view';
+import { parseLearningTopicDraft } from '../../application/validation/authoring/learning-topic-draft.schema';
+import { LEARNING_TOPIC_DRAFT_EXERCISE_STATUS } from '../../application/dto/authoring/learning-topic-draft-view';
 import { LEARNING_OPERATION_NAME } from '../../application/ports/learning-operation-ticket.port';
-import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/prisma-learning-topic-draft.reader';
-import { PrismaLearningTopicExerciseRemovalRepository } from '../../infrastructure/persistence/prisma-learning-topic-exercise-removal.repository';
+import { PrismaLearningTopicDraftReader } from '../../infrastructure/persistence/authoring/prisma-learning-topic-draft.reader';
+import { PrismaLearningTopicExerciseRemovalRepository } from '../../infrastructure/persistence/authoring/prisma-learning-topic-exercise-removal.repository';
 import { PrismaLearningMediaRepository } from '../../infrastructure/persistence/prisma-learning-media.repository';
 
 const databaseUrl = process.env.LEARNING_TEST_DATABASE_URL;

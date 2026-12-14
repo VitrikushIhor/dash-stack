@@ -11,7 +11,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '../../../common/exceptions/domain.exception';
-import { PrismaLearningTestVisibilityRepository } from '../../infrastructure/persistence/prisma-learning-test-visibility.repository';
+import { PrismaLearningTestVisibilityRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-visibility.repository';
 import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Visibility');

@@ -12,8 +12,8 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '../../../common/exceptions/domain.exception';
-import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/prisma-learning-test-draft.repository';
-import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/prisma-learning-test-publication.repository';
+import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-draft.repository';
+import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-publication.repository';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
 import { learningTestDocument, singleChoiceTestDraft } from '../fixtures/single-choice-test-draft';
 

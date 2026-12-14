@@ -7,31 +7,31 @@ import {
   ObjectType,
   registerEnumType,
 } from '@nestjs/graphql';
-import type { CreatedLearningTopic } from '../../application/ports/learning-topic-creation.repository.port';
-import type { SavedLearningTopicDraft } from '../../application/ports/learning-topic-draft.repository.port';
+import type { CreatedLearningTopic } from '../../application/ports/authoring/learning-topic-creation.repository.port';
+import type { SavedLearningTopicDraft } from '../../application/ports/authoring/learning-topic-draft.repository.port';
 import {
   LEARNING_TOPIC_DRAFT_EXERCISE_STATUS,
   type LearningTopicDraftExerciseView,
   type LearningTopicDraftView,
-} from '../../application/dto/learning-topic-draft-view';
+} from '../../application/dto/authoring/learning-topic-draft-view';
 import type { LearningTopicDraftContent } from '../../domain/topics/learning-topic-content.types';
 import { LearningJsonScalar } from './learning-json.scalar';
-import type { CopiedLearningTestToTopic } from '../../application/ports/learning-topic-exercise-copy.repository.port';
+import type { CopiedLearningTestToTopic } from '../../application/ports/authoring/learning-topic-exercise-copy.repository.port';
 import { LEARNING_TEST_COPY_SNAPSHOT } from '../../domain/enums/learning-test-copy-snapshot';
-import type { PublishedLearningTopic } from '../../application/ports/learning-topic-publication.repository.port';
+import type { PublishedLearningTopic } from '../../application/ports/authoring/learning-topic-publication.repository.port';
 import type { IssuedLearningOperationTicket } from '../../application/ports/learning-operation-ticket.port';
-import type { ChangedLearningTopicVisibility } from '../../application/ports/learning-topic-visibility.repository.port';
+import type { ChangedLearningTopicVisibility } from '../../application/ports/authoring/learning-topic-visibility.repository.port';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import type { OpenedLearningTopic } from '../../application/dto/opened-learning-topic';
 import { LearningTestVisibilityGraphqlEnum } from './learning-test.graphql.dto';
-import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/remove-learning-topic-exercise.command';
-import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/delete-learning-topic.command';
-import type { DeletedLearningTopic } from '../../application/dto/deleted-learning-topic';
+import { LEARNING_TOPIC_EXERCISE_REMOVAL } from '../../application/commands/authoring/remove-learning-topic-exercise.command';
+import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/authoring/delete-learning-topic.command';
+import type { DeletedLearningTopic } from '../../application/dto/authoring/deleted-learning-topic';
 import {
   LEARNING_TOPIC_EXERCISE_REMOVAL_RESULT,
   type RemovedLearningTopicExercise,
   type RestoredLearningTopicExercise,
-} from '../../application/ports/learning-topic-exercise-removal.repository.port';
+} from '../../application/ports/authoring/learning-topic-exercise-removal.repository.port';
 import type {
   LearningTopicCatalogItem,
   LearningTopicCatalogPage,

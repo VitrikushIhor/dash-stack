@@ -1,7 +1,7 @@
 import type {
   LearningAuthoringOperation,
   LearningAuthoringTicketPort,
-} from '../../application/ports/learning-authoring-ticket.port';
+} from '../../application/ports/authoring/learning-authoring-ticket.port';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';

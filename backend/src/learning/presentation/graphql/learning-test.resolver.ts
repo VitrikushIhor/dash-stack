@@ -1,4 +1,4 @@
-import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/issue-learning-authoring-ticket.use-case';
+import { IssueLearningAuthoringTicketUseCase } from '../../application/use-cases/authoring/issue-learning-authoring-ticket.use-case';
 import { UseGuards } from '@nestjs/common';
 import { Args, Context, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Throttle } from '@nestjs/throttler';
@@ -6,12 +6,12 @@ import { GqlJwtAuthGuard } from '../../../auth/presentation/guards/gql-jwt-auth.
 import { GqlOptionalJwtAuthGuard } from '../../../auth/presentation/guards/gql-optional-jwt-auth.guard';
 import { GqlThrottlerGuard } from '../../../auth/presentation/guards/gql-throttler.guard';
 import { getLearningRequestTracker } from '../../../common/throttling/learning-request-tracker';
-import { CreateLearningTestUseCase } from '../../application/use-cases/create-learning-test.use-case';
-import { GetLearningTestDraftUseCase } from '../../application/use-cases/get-learning-test-draft.use-case';
-import { SaveLearningTestDraftUseCase } from '../../application/use-cases/save-learning-test-draft.use-case';
-import { PublishLearningTestUseCase } from '../../application/use-cases/publish-learning-test.use-case';
-import { ChangeLearningTestVisibilityUseCase } from '../../application/use-cases/change-learning-test-visibility.use-case';
-import { DeleteBlockedLearningTestUseCase } from '../../application/use-cases/delete-blocked-learning-test.use-case';
+import { CreateLearningTestUseCase } from '../../application/use-cases/authoring/create-learning-test.use-case';
+import { GetLearningTestDraftUseCase } from '../../application/use-cases/authoring/get-learning-test-draft.use-case';
+import { SaveLearningTestDraftUseCase } from '../../application/use-cases/authoring/save-learning-test-draft.use-case';
+import { PublishLearningTestUseCase } from '../../application/use-cases/authoring/publish-learning-test.use-case';
+import { ChangeLearningTestVisibilityUseCase } from '../../application/use-cases/authoring/change-learning-test-visibility.use-case';
+import { DeleteBlockedLearningTestUseCase } from '../../application/use-cases/authoring/delete-blocked-learning-test.use-case';
 import { IssueLearningTestOpeningTicketUseCase } from '../../application/use-cases/issue-learning-test-opening-ticket.use-case';
 import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
 import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';

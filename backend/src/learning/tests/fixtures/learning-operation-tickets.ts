@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { LearningOperationTicketService } from '../../infrastructure/security/learning-operation-ticket.service';
-import type { LearningAuthoringOperation } from '../../application/ports/learning-authoring-ticket.port';
+import type { LearningAuthoringOperation } from '../../application/ports/authoring/learning-authoring-ticket.port';
 
 export function createTestTicketService(): LearningOperationTicketService {
   return new LearningOperationTicketService(

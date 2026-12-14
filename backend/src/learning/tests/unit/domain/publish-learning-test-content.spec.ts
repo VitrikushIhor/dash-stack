@@ -2,7 +2,7 @@ import { BadRequestException } from '../../../../common/exceptions/domain.except
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import { publishLearningTestContent } from '../../../domain/tests/publish-learning-test-content';
 import type { LearningTestDraftContent } from '../../../domain/tests/learning-test-content.types';
-import { parseLearningTestDraft } from '../../../application/validation/learning-test-draft.schema';
+import { parseLearningTestDraft } from '../../../application/validation/authoring/learning-test-draft.schema';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { validateTextQuestionPublication } from '../../../domain/questions/validate-text-question-publication';
 import type { TextQuestionDraftContent } from '../../../domain/questions/text-answer.types';
