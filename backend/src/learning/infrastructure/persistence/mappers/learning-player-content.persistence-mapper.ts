@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { InternalErrorException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
-import type { LearningTestPlayerContent } from '../../../application/dto/learning-test-player-content';
+import type { LearningTestPlayerContent } from '../../../application/dto/player/learning-test-player-content';
 import { learningDocumentSchema } from '../../../application/validation/learning-document.schema';
 import { MATCHING_LIMITS } from '../../../domain/questions/matching.types';
 import { CHOICE_LIMITS } from '../../../domain/questions/choice-limits';

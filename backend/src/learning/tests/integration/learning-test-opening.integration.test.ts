@@ -14,12 +14,12 @@ import {
 } from '../../../common/exceptions/domain.exception';
 import { PrismaLearningTestDraftRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-draft.repository';
 import { PrismaLearningTestPublicationRepository } from '../../infrastructure/persistence/authoring/prisma-learning-test-publication.repository';
-import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/prisma-learning-test-opening.repository';
+import { PrismaLearningTestOpeningRepository } from '../../infrastructure/persistence/player/prisma-learning-test-opening.repository';
 import { LearningOperationTicketService } from '../../infrastructure/security/learning-operation-ticket.service';
 import type { LearningOperationTicketPort } from '../../application/ports/learning-operation-ticket.port';
 import type { LearningTestDraftContent } from '../../domain/tests/learning-test-content.types';
 import { singleChoiceTestDraft } from '../fixtures/single-choice-test-draft';
-import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
+import { OpenLearningTestUseCase } from '../../application/use-cases/player/open-learning-test.use-case';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Opening');
 

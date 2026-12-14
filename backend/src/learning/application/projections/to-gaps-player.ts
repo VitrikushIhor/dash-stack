@@ -1,5 +1,5 @@
 import type { PublishedGapsContent } from '../../domain/questions/gaps.types';
-import type { GapsPlayerContent } from '../dto/learning-test-player-content';
+import type { GapsPlayerContent } from '../dto/player/learning-test-player-content';
 
 export function toGapsPlayer(question: PublishedGapsContent): GapsPlayerContent {
   return {

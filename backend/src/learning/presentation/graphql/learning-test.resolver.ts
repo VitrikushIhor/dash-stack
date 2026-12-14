@@ -12,11 +12,11 @@ import { SaveLearningTestDraftUseCase } from '../../application/use-cases/author
 import { PublishLearningTestUseCase } from '../../application/use-cases/authoring/publish-learning-test.use-case';
 import { ChangeLearningTestVisibilityUseCase } from '../../application/use-cases/authoring/change-learning-test-visibility.use-case';
 import { DeleteBlockedLearningTestUseCase } from '../../application/use-cases/authoring/delete-blocked-learning-test.use-case';
-import { IssueLearningTestOpeningTicketUseCase } from '../../application/use-cases/issue-learning-test-opening-ticket.use-case';
-import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
-import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/issue-learning-test-submission-ticket.use-case';
-import { SubmitLearningTestUseCase } from '../../application/use-cases/submit-learning-test.use-case';
-import { GetLearningTestResultUseCase } from '../../application/use-cases/get-learning-test-result.use-case';
+import { IssueLearningTestOpeningTicketUseCase } from '../../application/use-cases/player/issue-learning-test-opening-ticket.use-case';
+import { OpenLearningTestUseCase } from '../../application/use-cases/player/open-learning-test.use-case';
+import { IssueLearningTestSubmissionTicketUseCase } from '../../application/use-cases/player/issue-learning-test-submission-ticket.use-case';
+import { SubmitLearningTestUseCase } from '../../application/use-cases/player/submit-learning-test.use-case';
+import { GetLearningTestResultUseCase } from '../../application/use-cases/player/get-learning-test-result.use-case';
 import {
   CreatedLearningTestGraphqlDto,
   LearningTestAuthoringTicketGraphqlDto,

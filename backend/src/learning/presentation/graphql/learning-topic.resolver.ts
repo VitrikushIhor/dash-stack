@@ -49,10 +49,10 @@ import { LEARNING_TOPIC_DELETION_CHOICE } from '../../application/commands/autho
 import { SearchLearningTestCopySourcesUseCase } from '../../application/use-cases/search-learning-test-copy-sources.use-case';
 import { LearningTestCopySourcesPageGraphqlDto } from './learning-test-copy-source.graphql.dto';
 import { ChangeLearningTopicVisibilityUseCase } from '../../application/use-cases/authoring/change-learning-topic-visibility.use-case';
-import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-opening-ticket.use-case';
-import { OpenLearningTopicUseCase } from '../../application/use-cases/open-learning-topic.use-case';
-import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/issue-learning-topic-exercise-opening-ticket.use-case';
-import { OpenLearningTestUseCase } from '../../application/use-cases/open-learning-test.use-case';
+import { IssueLearningTopicOpeningTicketUseCase } from '../../application/use-cases/player/issue-learning-topic-opening-ticket.use-case';
+import { OpenLearningTopicUseCase } from '../../application/use-cases/player/open-learning-topic.use-case';
+import { IssueLearningTopicExerciseOpeningTicketUseCase } from '../../application/use-cases/player/issue-learning-topic-exercise-opening-ticket.use-case';
+import { OpenLearningTestUseCase } from '../../application/use-cases/player/open-learning-test.use-case';
 import type { LearningTestVisibility } from '../../domain/enums/learning-test-visibility';
 import {
   LearningTestVisibilityGraphqlEnum,

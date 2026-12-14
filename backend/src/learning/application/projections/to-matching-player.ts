@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { MatchingDraftContent } from '../../domain/questions/matching.types';
-import type { MatchingPlayerContent } from '../dto/learning-test-player-content';
+import type { MatchingPlayerContent } from '../dto/player/learning-test-player-content';
 import {
   PRESENTATION_ALGORITHM,
   type PresentationAlgorithm,

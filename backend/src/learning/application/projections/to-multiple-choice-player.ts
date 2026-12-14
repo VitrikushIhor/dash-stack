@@ -1,5 +1,5 @@
 import type { PublishedMultipleChoiceContent } from '../../domain/questions/multiple-choice.types';
-import type { MultipleChoicePlayerContent } from '../dto/learning-test-player-content';
+import type { MultipleChoicePlayerContent } from '../dto/player/learning-test-player-content';
 
 export function toMultipleChoicePlayer(
   question: PublishedMultipleChoiceContent,

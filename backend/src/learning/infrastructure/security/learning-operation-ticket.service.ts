@@ -27,7 +27,7 @@ import {
   type LearningOperationTicketVerificationOptions,
   type NewLearningOperationTicket,
 } from '../../application/ports/learning-operation-ticket.port';
-import type { LearningTopicOpeningTicketPort } from '../../application/ports/learning-topic-opening-ticket.port';
+import type { LearningTopicOpeningTicketPort } from '../../application/ports/player/learning-topic-opening-ticket.port';
 
 const TICKET_NONCE_BYTES = 32;
 const TICKET_ADMISSION_WINDOW_MS = 12 * 60 * 60 * 1_000;

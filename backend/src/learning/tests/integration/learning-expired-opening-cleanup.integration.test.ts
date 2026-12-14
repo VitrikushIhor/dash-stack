@@ -6,7 +6,7 @@ import {
 } from '../../../common/testing/isolated-postgres';
 import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning-test-database';
 import { LEARNING_OPENING_LIFETIME_MS } from '../../domain/policies/learning-test-opening.policy';
-import { AUTHENTICATED_RESULT_LIFETIME_MS } from '../../infrastructure/persistence/prisma-learning-test-submission.repository';
+import { AUTHENTICATED_RESULT_LIFETIME_MS } from '../../infrastructure/persistence/player/prisma-learning-test-submission.repository';
 import { LearningExpiredOpeningCleanupService } from '../../infrastructure/maintenance/learning-expired-opening-cleanup.service';
 import {
   createLearningTestFixture,

@@ -2,11 +2,11 @@ import { InternalErrorException } from '@common/exceptions/domain.exception';
 import { z } from 'zod';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { LEARNING_ENGLISH_LEVELS } from '../../../domain/enums/learning-english-level';
-import type { OpenedLearningTopic } from '../../../application/dto/opened-learning-topic';
+import type { OpenedLearningTopic } from '../../../application/dto/player/opened-learning-topic';
 import {
   LEARNING_TOPIC_PLAYER_EXERCISE_STATUS,
   type LearningTopicPlayerExercise,
-} from '../../../application/dto/learning-topic-player-content';
+} from '../../../application/dto/player/learning-topic-player-content';
 import { LEARNING_TOPIC_DRAFT_SCHEMA_VERSION } from '../../../domain/topics/learning-topic-schema-version';
 import { parseLearningMaterialDocument } from '../../../application/validation/learning-material-document.schema';
 
