@@ -1,5 +1,7 @@
 'use client'
 
+import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
+import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/core/button'
 import { Checkbox } from '@/shared/ui/core/checkbox'
 import {
@@ -52,7 +54,11 @@ export function MultipleChoiceQuestionFields({
       {question.configuration.options.map((option, optionIndex) => (
         <div
           key={option.optionId}
-          className='flex flex-wrap items-center gap-3'
+          className={cn(
+            'flex flex-wrap items-center gap-3 rounded-md border p-2',
+            question.solution.correctOptionIds.includes(option.optionId) &&
+              'border-success bg-success/10'
+          )}
         >
           <Checkbox
             checked={question.solution.correctOptionIds.includes(
@@ -85,6 +91,7 @@ export function MultipleChoiceQuestionFields({
             }
           />
           <Button
+            className='size-8 p-0'
             type='button'
             size='sm'
             variant='outline'
@@ -96,9 +103,10 @@ export function MultipleChoiceQuestionFields({
               )
             }
           >
-            Move up
+            <ArrowUp className='size-4' aria-hidden='true' />
           </Button>
           <Button
+            className='size-8 p-0'
             type='button'
             size='sm'
             variant='outline'
@@ -110,12 +118,13 @@ export function MultipleChoiceQuestionFields({
               )
             }
           >
-            Move down
+            <ArrowDown className='size-4' aria-hidden='true' />
           </Button>
           <Button
+            className='border-destructive/40 text-destructive hover:text-destructive size-8 p-0'
             type='button'
             size='sm'
-            variant='ghost'
+            variant='outline'
             aria-label={`Remove option ${optionIndex + 1}`}
             onClick={() =>
               updateQuestion((current) =>
@@ -123,11 +132,12 @@ export function MultipleChoiceQuestionFields({
               )
             }
           >
-            Remove
+            <X className='size-4' aria-hidden='true' />
           </Button>
         </div>
       ))}
       <Button
+        className='border-dashed'
         type='button'
         size='sm'
         variant='outline'
@@ -141,8 +151,12 @@ export function MultipleChoiceQuestionFields({
           ])
         }
       >
+        <Plus className='size-4' aria-hidden='true' />
         Add option
       </Button>
+      <p className='text-muted-foreground text-xs'>
+        {CHOICE_OPTION_LIMITS.MIN}–{CHOICE_OPTION_LIMITS.MAX} options.
+      </p>
     </fieldset>
   )
 }
