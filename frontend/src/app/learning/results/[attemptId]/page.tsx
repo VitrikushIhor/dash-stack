@@ -1,7 +1,11 @@
 import type { Metadata } from 'next'
+import { NO_INDEX_ROBOTS } from '@/shared/config'
 import { LearningResultPage } from '@/views/learning'
 
-export const metadata: Metadata = { title: 'Learning test result' }
+export const metadata: Metadata = {
+  title: 'Learning test result',
+  robots: NO_INDEX_ROBOTS,
+}
 
 export default async function LearningTestResultRoute({
   params,
