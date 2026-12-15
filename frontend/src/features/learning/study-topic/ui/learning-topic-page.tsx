@@ -6,8 +6,12 @@ import { Button } from '@/shared/ui/core/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/core/tabs'
 import { ErrorFallback } from '@/shared/ui/error-state'
 import {
+  LEARNING_PILL_TONE,
+  LearningLevelPill,
+  LearningStatusPill,
   LearningTopicMaterials,
   type LearningTopicPlayerExercise,
+  toLearningEnglishLevel,
   useLearningPageLifetime,
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
@@ -24,9 +28,16 @@ function ExerciseCard({
   const title = exercise.title?.trim() || `Exercise ${exercise.position + 1}`
   const available = exercise.status === 'AVAILABLE'
   return (
-    <article className='flex flex-col gap-4 rounded-xl border p-5 sm:flex-row sm:items-center sm:justify-between'>
+    <article className='bg-card flex flex-col gap-4 rounded-xl border p-5 sm:flex-row sm:items-center sm:justify-between'>
       <div className='space-y-1'>
-        <h2 className='font-semibold'>{title}</h2>
+        <div className='flex flex-wrap items-center gap-2'>
+          <h2 className='font-semibold'>{title}</h2>
+          {!available && (
+            <LearningStatusPill tone={LEARNING_PILL_TONE.WARNING}>
+              Restricted
+            </LearningStatusPill>
+          )}
+        </div>
         {exercise.description && (
           <p className='text-muted-foreground text-sm'>
             {exercise.description}
@@ -92,16 +103,19 @@ function LearningTopicSession({ topicId }: { topicId: string }) {
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
       <header className='space-y-2'>
+        {content.englishLevel && (
+          <div>
+            <span className='sr-only'>English level: </span>
+            <LearningLevelPill
+              level={toLearningEnglishLevel(content.englishLevel)}
+            />
+          </div>
+        )}
         <p className='text-muted-foreground text-sm'>Learning topic</p>
         <h1 className='text-3xl font-semibold'>{content.title}</h1>
         {content.description && (
           <p className='text-muted-foreground max-w-2xl'>
             {content.description}
-          </p>
-        )}
-        {content.englishLevel && (
-          <p className='text-muted-foreground text-sm'>
-            English level: {content.englishLevel}
           </p>
         )}
       </header>

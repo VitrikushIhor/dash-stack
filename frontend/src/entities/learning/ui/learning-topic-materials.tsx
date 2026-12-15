@@ -3,12 +3,19 @@ import {
   type LearningMaterialInlineNode,
   type LearningMaterialList,
 } from '../model/learning-material-block.schema'
+import { LearningSectionCard } from './learning-section-card'
 import { LearningTopicFigure } from './learning-topic-figure'
 
 const headingTags: Readonly<Record<number, 'h2' | 'h3' | 'h4'>> = {
   1: 'h2',
   2: 'h3',
   3: 'h4',
+}
+
+const headingClassNames: Readonly<Record<number, string>> = {
+  1: 'text-2xl font-semibold',
+  2: 'text-xl font-semibold',
+  3: 'text-lg font-semibold',
 }
 
 function renderInlineNode(node: LearningMaterialInlineNode, key: string) {
@@ -90,7 +97,7 @@ function renderMaterialBlock(
     case 'heading': {
       const Tag = headingTags[block.level]
       return (
-        <Tag key={key} className='text-xl font-semibold'>
+        <Tag key={key} className={headingClassNames[block.level]}>
           {block.content.map((node, nodeIndex) =>
             renderInlineNode(node, `${key}-${nodeIndex}`)
           )}
@@ -102,7 +109,10 @@ function renderMaterialBlock(
       return renderList(block, key, media)
     case 'blockquote':
       return (
-        <blockquote key={key} className='border-l-2 pl-4 italic'>
+        <blockquote
+          key={key}
+          className='border-primary/40 bg-muted/50 rounded-r-md border-l-4 py-2 pl-4 italic'
+        >
           {block.content.map((paragraph, paragraphIndex) =>
             renderParagraph(paragraph, `${key}-${paragraphIndex}`)
           )}
@@ -138,10 +148,12 @@ export function LearningTopicMaterials({
     )
 
   return (
-    <article className='space-y-5'>
-      {content.map((block, index) =>
-        renderMaterialBlock(block, index, { topicId, ticket })
-      )}
-    </article>
+    <LearningSectionCard contentClassName='p-6 sm:p-8'>
+      <article className='max-w-prose space-y-5'>
+        {content.map((block, index) =>
+          renderMaterialBlock(block, index, { topicId, ticket })
+        )}
+      </article>
+    </LearningSectionCard>
   )
 }
