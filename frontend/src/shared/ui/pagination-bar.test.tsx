@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { PaginationBar } from './pagination-bar'
+import { PAGINATION_BAR_ALIGN, PaginationBar } from './pagination-bar'
 
 function renderBar(currentPage: number, pageCount: number) {
   const onPageChange = vi.fn<(page: number) => void>()
@@ -55,5 +55,29 @@ describe('PaginationBar', () => {
 
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('should_place_the_page_status_between_the_buttons_when_centered', () => {
+    render(
+      <PaginationBar
+        ariaLabel='Results pages'
+        currentPage={2}
+        pageCount={3}
+        align={PAGINATION_BAR_ALIGN.CENTER}
+        onPageChange={vi.fn<(page: number) => void>()}
+      />
+    )
+
+    const previous = screen.getByRole('button', { name: 'Previous' })
+    const status = screen.getByText('Page 2 of 3')
+    const next = screen.getByRole('button', { name: 'Next' })
+
+    expect(
+      previous.compareDocumentPosition(status) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
+      status.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
 })

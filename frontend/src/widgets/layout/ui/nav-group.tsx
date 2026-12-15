@@ -4,6 +4,7 @@ import { type ReactNode, isValidElement } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
+import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/core/badge'
 import {
   Collapsible,
@@ -27,6 +28,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarSeparator,
   useSidebar,
 } from '@/shared/ui/core/sidebar'
 import {
@@ -42,6 +44,10 @@ export function NavGroup({ title, items }: NavGroupProps) {
 
   return (
     <SidebarGroup>
+      <SidebarSeparator
+        aria-hidden='true'
+        className='my-1 hidden group-data-[collapsible=icon]:block'
+      />
       <SidebarGroupLabel>{title}</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
@@ -68,18 +74,31 @@ function NavBadge({ children }: { children: ReactNode }) {
   return <Badge className='rounded-full px-1 py-0 text-xs'>{children}</Badge>
 }
 
+function NavItemIcon({
+  icon: Icon,
+  isActive,
+}: {
+  icon?: React.ElementType
+  isActive: boolean
+}) {
+  if (!Icon) return null
+
+  return <Icon className={cn(isActive && 'text-sidebar-primary')} />
+}
+
 function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
   const { setOpenMobile } = useSidebar()
+  const isActive = checkIsActive(href, item)
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        asChild
-        isActive={checkIsActive(href, item)}
-        tooltip={item.title}
-      >
-        <Link href={item.url} onClick={() => setOpenMobile(false)}>
-          {item.icon && <item.icon />}
+      <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
+        <Link
+          aria-current={isActive ? 'page' : undefined}
+          href={item.url}
+          onClick={() => setOpenMobile(false)}
+        >
+          <NavItemIcon icon={item.icon} isActive={isActive} />
           <span>{item.title}</span>
           {item.badge && <NavBadge>{item.badge}</NavBadge>}
         </Link>
@@ -95,18 +114,14 @@ function SidebarMenuCollapsible({
   item: NavCollapsible
   href: string
 }) {
-  const { setOpenMobile } = useSidebar()
+  const isActive = checkIsActive(href, item)
 
   return (
-    <Collapsible
-      asChild
-      defaultOpen={checkIsActive(href, item, true)}
-      className='group/collapsible'
-    >
+    <Collapsible asChild defaultOpen={isActive} className='group/collapsible'>
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
           <SidebarMenuButton tooltip={item.title}>
-            {item.icon && <item.icon />}
+            <NavItemIcon icon={item.icon} isActive={isActive} />
             <span>{item.title}</span>
             {item.badge && <NavBadge>{item.badge}</NavBadge>}
             <ChevronRight className='ms-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 rtl:rotate-180' />
@@ -115,23 +130,47 @@ function SidebarMenuCollapsible({
         <CollapsibleContent className='CollapsibleContent'>
           <SidebarMenuSub>
             {item.items.map((subItem) => (
-              <SidebarMenuSubItem key={subItem.title}>
-                <SidebarMenuSubButton
-                  asChild
-                  isActive={checkIsActive(href, subItem)}
-                >
-                  <Link href={subItem.url} onClick={() => setOpenMobile(false)}>
-                    {subItem.icon && <subItem.icon />}
-                    <span>{subItem.title}</span>
-                    {subItem.badge && <NavBadge>{subItem.badge}</NavBadge>}
-                  </Link>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
+              <SidebarMenuSubLink
+                key={subItem.title}
+                item={subItem}
+                href={href}
+              />
             ))}
           </SidebarMenuSub>
         </CollapsibleContent>
       </SidebarMenuItem>
     </Collapsible>
+  )
+}
+
+function SidebarMenuSubLink({
+  item,
+  href,
+}: {
+  item: NavCollapsible['items'][number]
+  href: string
+}) {
+  const { setOpenMobile } = useSidebar()
+  const isActive = checkIsActive(href, item)
+
+  return (
+    <SidebarMenuSubItem>
+      <SidebarMenuSubButton
+        asChild
+        className='data-[active=true]:font-medium'
+        isActive={isActive}
+      >
+        <Link
+          aria-current={isActive ? 'page' : undefined}
+          href={item.url}
+          onClick={() => setOpenMobile(false)}
+        >
+          {item.icon && <item.icon />}
+          <span>{item.title}</span>
+          {item.badge && <NavBadge>{item.badge}</NavBadge>}
+        </Link>
+      </SidebarMenuSubButton>
+    </SidebarMenuSubItem>
   )
 }
 
@@ -142,15 +181,14 @@ function SidebarMenuCollapsedDropdown({
   item: NavCollapsible
   href: string
 }) {
+  const isActive = checkIsActive(href, item)
+
   return (
     <SidebarMenuItem>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <SidebarMenuButton
-            tooltip={item.title}
-            isActive={checkIsActive(href, item)}
-          >
-            {item.icon && <item.icon />}
+          <SidebarMenuButton tooltip={item.title} isActive={isActive}>
+            <NavItemIcon icon={item.icon} isActive={isActive} />
             <span>{item.title}</span>
             {item.badge && <NavBadge>{item.badge}</NavBadge>}
             <ChevronRight className='ms-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90' />
@@ -181,19 +219,12 @@ function SidebarMenuCollapsedDropdown({
   )
 }
 
-function checkIsActive(href: string, item: NavItem, mainNav = false) {
-  const isUrlMatch = item.url
-    ? href === item.url || href.split('?')[0] === item.url
-    : false
-  const isChildMatch =
-    'items' in item && Array.isArray(item.items)
-      ? item.items.some((i) => i.url === href)
-      : false
-  const isMainNavMatch =
-    mainNav &&
-    href.split('/')[1] !== '' &&
-    !!item.url &&
-    href.split('/')[1] === item.url.split('/')[1]
+function matchesUrl(href: string, url: string) {
+  return href === url || href.split('?')[0] === url
+}
 
-  return isUrlMatch || isChildMatch || isMainNavMatch
+function checkIsActive(href: string, item: NavItem) {
+  if (!item.items) return matchesUrl(href, item.url)
+
+  return item.items.some((subItem) => matchesUrl(href, subItem.url))
 }

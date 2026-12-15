@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { LearningPageHeader } from '@/entities/learning'
 
 export function LearningListPage({
   title,
@@ -12,13 +13,13 @@ export function LearningListPage({
   children: ReactNode
 }) {
   return (
-    <main className='mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6'>
-      <header className='space-y-2'>
-        <p className='text-muted-foreground text-sm'>Learning</p>
-        <h1 className='text-3xl font-semibold'>{title}</h1>
-        <p className='text-muted-foreground max-w-2xl'>{description}</p>
-        <div className='flex flex-wrap gap-2 pt-2'>{actions}</div>
-      </header>
+    <main className='mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8'>
+      <LearningPageHeader
+        eyebrow='Learning'
+        title={title}
+        description={description}
+        actions={actions}
+      />
       {children}
     </main>
   )

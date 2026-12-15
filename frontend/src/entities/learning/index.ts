@@ -188,6 +188,27 @@ export { LearningSignInState } from './ui/learning-sign-in-state'
 export { LearningSourceAttribution } from './ui/learning-source-attribution'
 export { LearningTestResult } from './ui/learning-test-result'
 export { LearningTopicMaterials } from './ui/learning-topic-materials'
-export { LearningVisibilityControl } from './ui/learning-visibility-control'
+export {
+  LearningVisibilityControl,
+  VISIBILITY_CONTROL_LAYOUT,
+} from './ui/learning-visibility-control'
 export { LearningCatalogSkeleton } from './ui/learning-catalog-skeleton'
+export {
+  LearningLevelPill,
+  toLearningEnglishLevel,
+} from './ui/learning-level-pill'
+export { LearningPageHeader } from './ui/learning-page-header'
+export { LearningErrorState } from './ui/learning-error-state'
+export {
+  LEARNING_STATE_CARD_HEADING,
+  LEARNING_STATE_CARD_VARIANT,
+  LearningStateCard,
+} from './ui/learning-state-card'
+export { LearningPointsPill } from './ui/learning-points-pill'
+export { LearningSectionCard } from './ui/learning-section-card'
+export {
+  LEARNING_PILL_TONE,
+  LearningStatusPill,
+} from './ui/learning-status-pill'
+export type { LearningPillTone } from './ui/learning-status-pill'
 export { LearningQuestionSkeleton } from './ui/learning-question-skeleton'
