@@ -17,6 +17,8 @@ import type { useLearningTopicDeletion } from '../model/use-learning-topic-delet
 
 export type TopicDeletion = ReturnType<typeof useLearningTopicDeletion>
 
+const RADIO_CARD_CLASS_NAME =
+  'has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/10 flex items-start gap-3 rounded-md border-2 px-4 py-3'
 const KEEP_PRIVATE_ID = 'learning-topic-delete-keep-private'
 const DELETE_EXERCISES_ID = 'learning-topic-delete-delete-exercises'
 
@@ -50,26 +52,33 @@ export function LearningTopicDeletionDialogContent({
           onValueChange={deletion.selectChoice}
           disabled={deletion.isChoiceLocked}
         >
-          <div className='flex items-start gap-3 rounded-md border p-3'>
+          <div className={RADIO_CARD_CLASS_NAME}>
             <RadioGroupItem
               id={KEEP_PRIVATE_ID}
               value={TOPIC_DELETION_CHOICE.KEEP_PRIVATE}
             />
-            <Label htmlFor={KEEP_PRIVATE_ID}>
+            <Label htmlFor={KEEP_PRIVATE_ID} className='flex-1 cursor-pointer'>
               Keep exercises private in my library
             </Label>
           </div>
-          <div className='flex items-start gap-3 rounded-md border p-3'>
+          <div className={RADIO_CARD_CLASS_NAME}>
             <RadioGroupItem
               id={DELETE_EXERCISES_ID}
               value={TOPIC_DELETION_CHOICE.DELETE}
             />
-            <Label htmlFor={DELETE_EXERCISES_ID}>
+            <Label
+              htmlFor={DELETE_EXERCISES_ID}
+              className='flex-1 cursor-pointer'
+            >
               Delete the topic exercises too
             </Label>
           </div>
         </RadioGroup>
-        {deletion.error && <p role='alert'>{deletion.error}</p>}
+        {deletion.error && (
+          <p role='alert' className='text-destructive text-sm'>
+            {deletion.error}
+          </p>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={deletion.isPending}>
             Cancel

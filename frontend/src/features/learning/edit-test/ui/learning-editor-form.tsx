@@ -1,12 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { Loader2, TriangleAlert } from 'lucide-react'
+import { Loader2, ShieldAlert, TriangleAlert } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import {
+  LEARNING_PILL_TONE,
+  LEARNING_STATE_CARD_HEADING,
   LearningConfirmationDialog,
   LearningSectionCard,
+  LearningStateCard,
   LearningVisibilityControl,
   VISIBILITY_CONTROL_LAYOUT,
   useLearningConfirmation,
@@ -73,13 +76,21 @@ export function LearningEditorForm({
   } = editor
   if (accessDenied) {
     return (
-      <main className='mx-auto max-w-4xl space-y-4 p-6'>
+      <main className='mx-auto max-w-2xl px-4 py-12 sm:px-8'>
         <LearningConfirmationDialog confirmation={confirmation} />
-        <h1 className='text-2xl font-semibold'>Draft access unavailable</h1>
-        <p role='alert'>{error}</p>
-        <Button variant='outline' onClick={() => void reloadLatest()}>
-          Check access and reload
-        </Button>
+        <LearningStateCard
+          icon={ShieldAlert}
+          tone={LEARNING_PILL_TONE.WARNING}
+          heading={LEARNING_STATE_CARD_HEADING.H1}
+          title='Draft access unavailable'
+          description={error ?? undefined}
+          descriptionIsAlert
+          actions={
+            <Button variant='outline' onClick={() => void reloadLatest()}>
+              Check access and reload
+            </Button>
+          }
+        />
       </main>
     )
   }

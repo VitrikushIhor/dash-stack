@@ -4,9 +4,9 @@ import Link from 'next/link'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/core/tabs'
-import { ErrorFallback } from '@/shared/ui/error-state'
 import {
   LEARNING_PILL_TONE,
+  LearningErrorState,
   LearningLevelPill,
   LearningStatusPill,
   LearningTopicMaterials,
@@ -65,8 +65,8 @@ export function LearningTopicPage({ topicId }: { topicId: string }) {
     return <LearningTopicPlayerSkeleton />
   if (session.authState.status === AUTH_STATE_STATUS.ERROR)
     return (
-      <main className='mx-auto max-w-4xl px-4 py-8 sm:px-6'>
-        <ErrorFallback
+      <main className='mx-auto max-w-2xl px-4 py-12 sm:px-8'>
+        <LearningErrorState
           title='Session unavailable'
           message={session.authState.message}
           reset={() => void session.refetch()}
@@ -90,8 +90,8 @@ function LearningTopicSession({ topicId }: { topicId: string }) {
   if (opening.isLoading) return <LearningTopicPlayerSkeleton />
   if (opening.error || !opening.opened)
     return (
-      <main className='mx-auto max-w-4xl px-4 py-8 sm:px-6'>
-        <ErrorFallback
+      <main className='mx-auto max-w-2xl px-4 py-12 sm:px-8'>
+        <LearningErrorState
           title='Topic unavailable'
           message={opening.error ?? 'This topic could not be opened.'}
           reset={opening.retry}

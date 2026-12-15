@@ -4,6 +4,7 @@ import { Input } from '@/shared/ui/core/input'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
   LEARNING_ENGLISH_LEVELS,
+  LearningSectionCard,
   type LearningTopicDraftContent,
 } from '@/entities/learning'
 
@@ -25,8 +26,10 @@ export function LearningTopicMetadataFields({
   ) => void
 }) {
   return (
-    <section className='space-y-4 rounded-xl border p-5'>
-      <h2 className='text-xl font-semibold'>Topic details</h2>
+    <LearningSectionCard
+      header={<h2 className='text-lg font-semibold'>Topic details</h2>}
+      contentClassName='space-y-4 p-5'
+    >
       <label className='block space-y-1.5 text-sm font-medium'>
         Title
         <Input
@@ -63,6 +66,6 @@ export function LearningTopicMetadataFields({
           <option value='C2'>C2</option>
         </select>
       </label>
-    </section>
+    </LearningSectionCard>
   )
 }
