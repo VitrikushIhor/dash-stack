@@ -1,5 +1,6 @@
 'use client'
 
+import { Plus, X } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
 import { Textarea } from '@/shared/ui/core/textarea'
 import {
@@ -73,6 +74,7 @@ export function TextQuestionFields({
             )}
           </div>
           <Button
+            className='border-destructive/40 text-destructive hover:text-destructive size-8 p-0'
             type='button'
             size='sm'
             variant='outline'
@@ -93,11 +95,12 @@ export function TextQuestionFields({
               )
             }
           >
-            Remove
+            <X className='size-4' aria-hidden='true' />
           </Button>
         </div>
       ))}
       <Button
+        className='border-dashed'
         type='button'
         size='sm'
         variant='outline'
@@ -118,6 +121,7 @@ export function TextQuestionFields({
           )
         }
       >
+        <Plus className='size-4' aria-hidden='true' />
         Add accepted answer
       </Button>
     </fieldset>
