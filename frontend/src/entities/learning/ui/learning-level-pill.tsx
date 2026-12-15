@@ -1,4 +1,7 @@
-import { type LearningEnglishLevel } from '../model/learning-english-level'
+import {
+  LEARNING_ENGLISH_LEVELS,
+  type LearningEnglishLevel,
+} from '../model/learning-english-level'
 import { LearningPill } from './learning-pill'
 
 const NO_LEVEL_LABEL = 'No level'
@@ -25,4 +28,10 @@ export function LearningLevelPill({
       {level ?? NO_LEVEL_LABEL}
     </LearningPill>
   )
+}
+
+export function toLearningEnglishLevel(
+  value: string | null
+): LearningEnglishLevel | null {
+  return LEARNING_ENGLISH_LEVELS.find((level) => level === value) ?? null
 }

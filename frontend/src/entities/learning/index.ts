@@ -190,7 +190,10 @@ export { LearningTestResult } from './ui/learning-test-result'
 export { LearningTopicMaterials } from './ui/learning-topic-materials'
 export { LearningVisibilityControl } from './ui/learning-visibility-control'
 export { LearningCatalogSkeleton } from './ui/learning-catalog-skeleton'
-export { LearningLevelPill } from './ui/learning-level-pill'
+export {
+  LearningLevelPill,
+  toLearningEnglishLevel,
+} from './ui/learning-level-pill'
 export { LearningPageHeader } from './ui/learning-page-header'
 export { LearningPointsPill } from './ui/learning-points-pill'
 export { LearningSectionCard } from './ui/learning-section-card'
