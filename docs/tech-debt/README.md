@@ -21,6 +21,7 @@
 | [TD-005](TD-005-learning-followups.md) | Learning: виправлення після FSD-епіку | frontend learning | open (відкладено п. 4, 7, 8) | рев'ю, 2026-12-12 |
 | [TD-006](TD-006-vocab-review-remainder.md) | Vocab: залишок рев'ю (Unsplash-виняток, контролери/DTO, репозиторії, фронт-фічі) | backend + frontend vocab | open | рев'ю Vocab, 2026-12-13 |
 | [TD-007](TD-007-learning-ttl-data-to-redis.md) | Learning: TTL-дані й cron-очищення в Postgres замінити на Redis | backend learning | needs-decision | рев'ю backend learning, 2026-12-14 |
+| [TD-008](TD-008-module-layout-inconsistencies.md) | Розкладка backend-модулів: `dto`/`dtos`, `constant`/`constants`, два `maintenance` | backend (learning, vocab) | needs-decision | опис правил розкладки, 2026-12-15 |
 
 ## Шаблон запису
 
