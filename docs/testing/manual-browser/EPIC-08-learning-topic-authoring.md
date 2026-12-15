@@ -36,7 +36,7 @@
 | E08-03-03 | P1 | У абзаці: bold, italic, underline, посилання (Link URL `https://example.com`), Line break. | Збережено. У перегляді теми (E09) відображено правильно. Посилання відкривається в новій вкладці з `noopener`. |
 | E08-03-04 | P0 | Посилання `javascript:alert(1)` і `data:…`. | Відхилено. Нічого не виконується. |
 | E08-03-05 | P1 | Список: **Add list item**, «Remove list item», «Add list text». Цитата: «Add quote paragraph», «Remove quote paragraph». | Структура зберігається після reload. |
-| E08-03-06 | P1 | **Move up** / **Move down** для блоків. «Remove» блоку. | Порядок і видалення збережено після Save draft. |
+| E08-03-06 | P1 | Кнопки-іконки блоку: «Move material block N up» / «Move material block N down» (стрілки), «Remove material block N» (×). | Порядок і видалення збережено після Save draft. Після переміщення фокус лишається на кнопці переміщеного блоку. |
 | E08-03-07 | P1 | Вставка з буфера HTML зі стилями та скриптом. | Тост «Some pasted formatting was removed. Text and supported formatting were kept.» Скрипт не виконується. |
 | E08-03-08 | P2 | Матеріали понад 100000 символів. | Збереження або публікація відхилені з поясненням, без мовчазного обрізання. |
 
@@ -75,7 +75,7 @@
 
 | ID | P | Кроки | Очікуваний результат |
 |---|---|---|---|
-| E08-06-01 | P0 | **Move up** / **Move down** вправ. Save draft. | Порядок збережено. |
+| E08-06-01 | P0 | Кнопки-стрілки вправ «Move <назва вправи> up» / «Move <назва вправи> down». Save draft. | Порядок збережено. |
 | E08-06-02 | P0 | «Edit exercise» на вправі. | Відкривається редактор тесту в контексті теми: «This exercise belongs to a topic…», є «Back to topic», немає окремої публікації. |
 | E08-06-03 | P0 | Змінити питання у вправі, Save draft у редакторі вправи. Не публікувати тему. Відкрити тему гостем. | Гість бачить стару опубліковану версію вправи. |
 | E08-06-04 | P0 | **Remove from draft** для ніколи не опублікованої вправи. | Вибір: «Keep this exercise as a private test?» (**Keep private**) або «Delete this exercise copy?» (**Delete copy**). Обидва описують, що джерело й інші копії не зміняться. |

@@ -20,6 +20,8 @@
 | E09-01-07 | P1 | `[A11Y]` Перемикання вкладок стрілками клавіатури. | Tabs керуються клавіатурою, `aria-selected` змінюється. |
 | E09-01-08 | P1 | Неіснуючий topicId. | «Topic unavailable» / «This topic could not be opened.» |
 | E09-01-09 | P1 | `[NET]` Помилка відкриття теми. | «The topic could not be opened.» з можливістю повторити. |
+| E09-01-10 | P0 | Як автор A відкрити свою опубліковану тему `TOP-PUBLIC`. | Праворуч від заголовка кнопка **Edit topic**. Вона веде на `/learning/topics/<id>/edit`. |
+| E09-01-11 | P0 | `[GUEST]` і B відкривають `TOP-PUBLIC`. | Кнопки **Edit topic** немає. Відповідь `openLearningTopic` у Network містить `viewerCanEdit: false`. |
 
 ## E09-02 Вправа в темі
 

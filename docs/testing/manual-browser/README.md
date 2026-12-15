@@ -5,6 +5,7 @@
 > **Обсяг:** усе, що описано в [карті логіки фронтенду](../../design-system/ui-logic-map.md): `(auth)`, `/user/settings/*`, `/vocab/*`, `/learning/*`, кореневий layout.
 > **Поза обсягом:** `(dashboard)` (organizations, tasks, calendar, labels), `(marketing)` (лендінг), Angular-модуль модерації (його ще немає), операції без UI (видалення акаунта, призначення платформних ролей, permanent purge адміном).
 > **Ітерації:** Run 1 на поточному згенерованому UI → редизайн (Claude Design, логіка без змін) → оновлення назв у цьому плані → Run 2 (фінальний прогін на новому UI).
+> **Статус:** редизайн злитий у `dev` (PR #187–#212), назви в плані оновлено. Перелік змін — у [§9](#9-зміни-ui-після-редизайну).
 
 ---
 
@@ -14,7 +15,7 @@
 
 | Епік | Файл | Що покриває |
 |---|---|---|
-| E01 | [EPIC-01-shell-and-auth.md](EPIC-01-shell-and-auth.md) | Кореневий layout, захист маршрутів, sign-in/up, відновлення пароля, верифікація email, OAuth, сесія |
+| E01 | [EPIC-01-shell-and-auth.md](EPIC-01-shell-and-auth.md) | Кореневий layout, захист маршрутів, sign-in/up, відновлення пароля, верифікація email, OAuth, сесія, шапка Learning і бічна панель |
 | E02 | [EPIC-02-user-settings.md](EPIC-02-user-settings.md) | Profile, Appearance, Display, Notifications, Active sessions, Connected accounts |
 | E03 | [EPIC-03-vocab-decks.md](EPIC-03-vocab-decks.md) | Каталог колод, My decks, створення, редактор, картки, імпорт/експорт, публікація, видимість |
 | E04 | [EPIC-04-vocab-study.md](EPIC-04-vocab-study.md) | Перегляд колоди, фільтри Due/Starred, Flashcards, Learn, Match, гість і зареєстрований користувач |
@@ -25,7 +26,7 @@
 | E09 | [EPIC-09-learning-topic-study-access.md](EPIC-09-learning-topic-study-access.md) | Перегляд теми гостем/читачем, вкладки, вправи в темі, межі доступу (private/unlisted/public), зміни доступу під час проходження |
 | E10 | [EPIC-10-cross-cutting.md](EPIC-10-cross-cutting.md) | Доступність (клавіатура, ARIA), адаптивність, темна тема, мережеві помилки, безпека (XSS, URL-схеми), консоль/мережа, продуктивність |
 
-**Обсяг:** 513 тест-кейсів (P0 — 188, P1 — 265, P2 — 60).
+**Обсяг:** 521 тест-кейс (P0 — 192, P1 — 267, P2 — 62).
 
 Звіт про прогін заповнюється за шаблоном [RUN-REPORT-TEMPLATE.md](RUN-REPORT-TEMPLATE.md).
 
@@ -172,12 +173,12 @@ WHERE id = '<attemptId з URL /learning/results/<attemptId>>';
 
 Записати як спостереження, без дефекту, якщо поведінка збігається з описаною:
 
-- У шапці vocab немає посилання на `/learning`. Learning відкривається прямим URL.
+- У шапці vocab немає посилання на `/learning` (лише Catalog / My decks / Create deck). Зворотний шлях є: у шапці Learning пункт **Decks** веде на `/vocab/catalog`. Бічна панель із посиланнями Learning є лише в `(dashboard)`.
 - Кнопки «Add to my topic» на сторінці вправи публічної теми (FR-LEARN-004) в UI ще немає.
 - В UI немає видалення акаунта, призначення платформних ролей і модерації (лише бекенд).
 - У редакторі тесту немає learner preview і drag-and-drop (лише кнопки Move), а також вставки зображень у питання (вимоги є у FR-LEARN-001, у UI ще ні).
 - Режиму `test` у vocab немає в UI (`/vocab/decks/<id>/test` → очікувано помилка або 404).
-- Два бренди: «Dash Stack» (auth) і «Dash English» (vocab).
+- Два бренди: «Dash Stack» (auth і шапка Learning) і «Dash English» (vocab, title вкладки «Vocabulary | Dash English»).
 
 ---
 
@@ -187,3 +188,23 @@ WHERE id = '<attemptId з URL /learning/results/<attemptId>>';
 - Немає відкритих дефектів Blocker або Major на P0-кейсах.
 - Звіт за [шаблоном](RUN-REPORT-TEMPLATE.md) містить зведення, список дефектів і URL фікстур.
 - Тестові дані з префіксом прогону видалені або перелічені у звіті.
+
+---
+
+## 9. Зміни UI після редизайну
+
+Редизайн змінив вигляд, а не логіку. Майже всі тексти й доступні імена (aria-label) збережено. Нижче — усе, що змінилось у тому, як знайти елемент або що перевіряти.
+
+| Де | Було | Стало | Кейси |
+|---|---|---|---|
+| `/learning/*` | Без спільної шапки | Верхня шапка: логотип «Dash Stack» (веде на `/learning/tests`), навігація «Main navigation»: **Decks**, **Tests**, **Topics**; активний пункт з `aria-current="page"`; праворуч перемикач теми, меню користувача або **Sign in**; на мобільному кнопка «Open menu» → «Learning mobile navigation» | E01-07 |
+| Title вкладки Learning | «Learning tests» тощо | Шаблон «<сторінка> \| Dash Stack», наприклад «Learning tests \| Dash Stack» | E01-07-05 |
+| Бічна панель `(dashboard)` | Групи General / Pages (Auth: Sign In, Sign Up, Forgot Password, OTP) / Other | Групи **Study** (Vocabulary: My Decks, Catalog, Create deck; Learning: Tests, My tests, Topics, My topics), **Workspace** (Organizations, Tasks, Calendar), **Account** (Settings); у футері меню користувача. Посилань на auth-сторінки більше немає | E01-07-06 |
+| Редактор матеріалів теми | Текстові кнопки **Move up** / **Move down** / **Remove** | Іконки-стрілки та «×». Доступні імена: «Move material block N up», «Move material block N down», «Remove material block N» | E08-03-06 |
+| Вправи в редакторі теми | Текстові кнопки **Move up** / **Move down** | Іконки-стрілки. Доступні імена: «Move <назва вправи> up» / «… down» | E08-06-01 |
+| Сторінка теми | Немає посилання на редагування | **Edit topic** (outline, праворуч від заголовка) лише для автора теми. Поле API `OpenedLearningTopic.viewerCanEdit` (PR #214) | E09-01-10, E09-01-11 |
+| Результат тесту | Текст «N / M points» | Кільце з відсотком і заголовок рівня 2 «N / M points» (текст той самий) | E06-03-01 |
+| Плеєр | Кнопки й підказки під питаннями | Права колонка: картка з **Submit test** / **Retry same submission** / **Clear answers** та картка з **View latest result** або підказкою гостю; пігулка «This opening is valid for 24 hours» біля заголовка | E06 |
+| Пігулки рівня і статусу | Текстові бейджі | Кольорові пігулки (рівень A1–C2, Draft / Published, Restricted); тексти ті самі | E07, E09-02-06 |
+| Палітра Blue (за замовчуванням) | `--primary` #4880FF, `--muted-foreground` #B3B3B3 | #2F66E8 і #5F6670 (світла); у темній: primary #8DB2FF з темним текстом на кнопках, muted #CFCFCF (PR #213) | E10-01-05, E10-03-01 |
+
