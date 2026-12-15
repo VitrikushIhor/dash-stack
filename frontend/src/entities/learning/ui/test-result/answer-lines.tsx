@@ -20,7 +20,7 @@ export function AnswerLines({
       <p
         className={
           isCorrect
-            ? 'whitespace-pre-wrap text-emerald-700 dark:text-emerald-400'
+            ? 'text-success-foreground whitespace-pre-wrap'
             : 'text-destructive whitespace-pre-wrap'
         }
       >

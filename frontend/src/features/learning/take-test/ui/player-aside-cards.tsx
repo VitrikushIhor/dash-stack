@@ -123,7 +123,7 @@ export function PlayerAccountCard({
           </>
         )}
         {showGuestNotice && (
-          <div className='bg-warning/20 flex items-start gap-2 rounded-lg p-3 text-sm text-amber-800 dark:text-amber-300'>
+          <div className='bg-warning/20 text-warning-foreground flex items-start gap-2 rounded-lg p-3 text-sm'>
             <TriangleAlert
               className='mt-0.5 size-4 shrink-0'
               aria-hidden='true'
