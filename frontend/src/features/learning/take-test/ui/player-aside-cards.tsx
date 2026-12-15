@@ -22,7 +22,10 @@ function getSubmitLabel({
   return 'Submit test'
 }
 
-function SubmitIcon({ isSubmitting, isWaitingForConnection }: SubmitState) {
+function SubmitIcon({
+  isSubmitting,
+  isWaitingForConnection,
+}: Pick<SubmitState, 'isSubmitting' | 'isWaitingForConnection'>) {
   if (isWaitingForConnection)
     return <WifiOff className='size-4' aria-hidden='true' />
   if (isSubmitting)
