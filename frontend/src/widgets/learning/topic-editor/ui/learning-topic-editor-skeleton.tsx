@@ -7,7 +7,7 @@ export function LearningTopicEditorSkeleton() {
         Loading topic editor…
       </output>
       <main
-        className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'
+        className='mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8'
         aria-busy='true'
       >
         <div aria-hidden='true' className='space-y-6'>
@@ -18,18 +18,23 @@ export function LearningTopicEditorSkeleton() {
             </div>
             <Skeleton className='h-9 w-36' />
           </div>
-          <section className='space-y-4 rounded-xl border p-5'>
-            <Skeleton className='h-7 w-40' />
-            <Skeleton className='h-4 w-24' />
-            <Skeleton className='h-9 w-full' />
-            <Skeleton className='h-4 w-32' />
-            <Skeleton className='h-24 w-full' />
-          </section>
-          <section className='space-y-4 rounded-xl border p-5'>
-            <Skeleton className='h-7 w-48' />
-            <Skeleton className='h-32 w-full' />
-            <Skeleton className='h-32 w-full' />
-          </section>
+          <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start'>
+            <div className='space-y-6'>
+              <section className='space-y-4 rounded-xl border p-5'>
+                <Skeleton className='h-7 w-40' />
+                <Skeleton className='h-4 w-24' />
+                <Skeleton className='h-9 w-full' />
+                <Skeleton className='h-4 w-32' />
+                <Skeleton className='h-24 w-full' />
+              </section>
+              <section className='space-y-4 rounded-xl border p-5'>
+                <Skeleton className='h-7 w-48' />
+                <Skeleton className='h-32 w-full' />
+                <Skeleton className='h-32 w-full' />
+              </section>
+            </div>
+            <Skeleton className='h-64 w-full rounded-xl' />
+          </div>
         </div>
       </main>
     </>
