@@ -113,6 +113,7 @@ describe('PrismaLearningTopicOpeningRepository', () => {
           },
         ],
       },
+      viewerCanEdit: false,
     });
     expect(tx.learningReceipt.create).toHaveBeenCalledTimes(1);
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
@@ -121,7 +122,7 @@ describe('PrismaLearningTopicOpeningRepository', () => {
   it('should_not_count_author_preview_or_prefetch_openings', async () => {
     const { repository, tx } = setup();
 
-    await repository.openPublishedTopic({
+    const opened = await repository.openPublishedTopic({
       topicId,
       actorUserId: 'owner-1',
       excludeFromViewCount: false,
@@ -133,6 +134,24 @@ describe('PrismaLearningTopicOpeningRepository', () => {
     });
 
     expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(opened.viewerCanEdit).toBe(true);
+  });
+
+  it('should_not_let_a_signed_in_non_owner_edit_the_topic', async () => {
+    const { repository } = setup();
+
+    const opened = await repository.openPublishedTopic({
+      topicId,
+      actorUserId: 'reader-1',
+      excludeFromViewCount: false,
+      claims: ticketService.verifyTopicOpeningTicket(
+        ticketService.issueTopicOpeningTicket(topicId, 'reader-1').ticket,
+        topicId,
+        'reader-1',
+      ),
+    });
+
+    expect(opened.viewerCanEdit).toBe(false);
   });
 
   it('should_redact_an_exercise_detached_from_the_current_topic', async () => {

@@ -1755,11 +1755,12 @@ describe('Learning GraphQL operations', () => {
           },
         ],
       },
+      viewerCanEdit: false,
     };
     openTopicExecute.mockResolvedValue(openedTopic);
 
     const response = await execute(
-      'mutation { openLearningTopic(topicId: "topic-public", ticket: "topic-opening-ticket") { topicId versionNumber content } }',
+      'mutation { openLearningTopic(topicId: "topic-public", ticket: "topic-opening-ticket") { topicId versionNumber content viewerCanEdit } }',
       undefined,
       false,
     );
@@ -1788,6 +1789,7 @@ describe('Learning GraphQL operations', () => {
         materials: { schemaVersion: 1, type: 'doc', content: [] },
         exercises: [],
       },
+      viewerCanEdit: false,
     });
 
     const response = await execute(

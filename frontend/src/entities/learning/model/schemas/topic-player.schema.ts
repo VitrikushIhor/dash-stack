@@ -18,4 +18,5 @@ export const openedTopicSchema = z.object({
   topicId: z.string().min(1),
   versionNumber: z.number().int().positive(),
   content: z.unknown(),
+  viewerCanEdit: z.boolean(),
 })

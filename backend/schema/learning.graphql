@@ -507,6 +507,11 @@ type OpenedLearningTopic {
   content: LearningJSON!
   topicId: ID!
   versionNumber: Int!
+
+  """
+  True when the viewer owns this topic and may open its editor.
+  """
+  viewerCanEdit: Boolean!
 }
 
 type PublishedLearningTest {

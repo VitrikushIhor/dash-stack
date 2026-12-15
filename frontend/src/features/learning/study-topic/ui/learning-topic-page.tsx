@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { Pencil } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/core/tabs'
@@ -99,24 +100,34 @@ function LearningTopicSession({ topicId }: { topicId: string }) {
       </main>
     )
 
-  const { content } = opening.opened
+  const { content, viewerCanEdit } = opening.opened
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
-      <header className='space-y-2'>
-        {content.englishLevel && (
-          <div>
-            <span className='sr-only'>English level: </span>
-            <LearningLevelPill
-              level={toLearningEnglishLevel(content.englishLevel)}
-            />
-          </div>
-        )}
-        <p className='text-muted-foreground text-sm'>Learning topic</p>
-        <h1 className='text-3xl font-semibold'>{content.title}</h1>
-        {content.description && (
-          <p className='text-muted-foreground max-w-2xl'>
-            {content.description}
-          </p>
+      <header className='flex flex-wrap items-start justify-between gap-4'>
+        <div className='space-y-2'>
+          {content.englishLevel && (
+            <div>
+              <span className='sr-only'>English level: </span>
+              <LearningLevelPill
+                level={toLearningEnglishLevel(content.englishLevel)}
+              />
+            </div>
+          )}
+          <p className='text-muted-foreground text-sm'>Learning topic</p>
+          <h1 className='text-3xl font-semibold'>{content.title}</h1>
+          {content.description && (
+            <p className='text-muted-foreground max-w-2xl'>
+              {content.description}
+            </p>
+          )}
+        </div>
+        {viewerCanEdit && (
+          <Button variant='outline' asChild>
+            <Link href={ROUTES.learningTopicEdit(topicId)}>
+              <Pencil className='size-4' aria-hidden='true' />
+              Edit topic
+            </Link>
+          </Button>
         )}
       </header>
 

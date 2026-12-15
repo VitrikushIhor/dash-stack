@@ -485,6 +485,7 @@ export type OpenLearningTopicMutation = {
     topicId: string
     versionNumber: number
     content: unknown
+    viewerCanEdit: boolean
   }
 }
 
@@ -1052,6 +1053,7 @@ export const OpenLearningTopicDocument = new TypedDocumentString(`
     topicId
     versionNumber
     content
+    viewerCanEdit
   }
 }
     `) as unknown as TypedDocumentString<

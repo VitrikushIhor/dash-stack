@@ -66,7 +66,7 @@ describe('LearningTopicPage', () => {
     currentUser.value = { status: 'GUEST' }
   })
 
-  function stubTopicOpening() {
+  function stubTopicOpening(viewerCanEdit = false) {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(
@@ -86,6 +86,7 @@ describe('LearningTopicPage', () => {
               topicId: 'topic-1',
               versionNumber: 4,
               content,
+              viewerCanEdit,
             },
           },
         })
@@ -93,6 +94,23 @@ describe('LearningTopicPage', () => {
     vi.stubGlobal('fetch', fetch)
     return fetch
   }
+
+  it('should_show_edit_topic_link_when_the_viewer_can_edit', async () => {
+    stubTopicOpening(true)
+    render(<LearningTopicPage topicId='topic-1' />)
+
+    expect(
+      await screen.findByRole('link', { name: 'Edit topic' })
+    ).toHaveAttribute('href', '/learning/topics/topic-1/edit')
+  })
+
+  it('should_hide_edit_topic_link_when_the_viewer_cannot_edit', async () => {
+    stubTopicOpening(false)
+    render(<LearningTopicPage topicId='topic-1' />)
+
+    await screen.findByRole('heading', { name: 'Future forms' })
+    expect(screen.queryByRole('link', { name: 'Edit topic' })).toBeNull()
+  })
 
   it('should_list_available_exercises_without_linking_restricted_ones', async () => {
     stubTopicOpening()
@@ -163,6 +181,7 @@ describe('LearningTopicPage', () => {
             openLearningTopic: {
               topicId: 'topic-1',
               versionNumber: 4,
+              viewerCanEdit: false,
               content,
             },
           },
@@ -200,6 +219,7 @@ describe('LearningTopicPage', () => {
           openLearningTopic: {
             topicId: 'topic-1',
             versionNumber: 5,
+            viewerCanEdit: false,
             content: { ...content, title: 'Owner topic version' },
           },
         },
