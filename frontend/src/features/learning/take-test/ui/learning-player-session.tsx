@@ -1,8 +1,16 @@
 'use client'
 
 import Link from 'next/link'
-import { ChevronLeft, Clock, Loader2, TriangleAlert } from 'lucide-react'
+import {
+  AlertCircle,
+  ChevronLeft,
+  Clock,
+  Loader2,
+  TriangleAlert,
+  WifiOff,
+} from 'lucide-react'
 import { ROUTES } from '@/shared/config'
+import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/core/button'
 import { Card, CardContent } from '@/shared/ui/core/card'
 import { ErrorFallback } from '@/shared/ui/error-state'
@@ -18,6 +26,7 @@ import { AUTH_STATE_STATUS, type useCurrentUserState } from '@/entities/user'
 import { useLearningPlayer } from '../model/use-learning-player'
 import { LearningPlayerContent } from './learning-player-content'
 import { LearningPlayerSkeleton } from './learning-player-skeleton'
+import { PlayerAlert } from './player-alert'
 
 export function LearningPlayerSession({
   testId,
@@ -68,10 +77,17 @@ export function LearningPlayerSession({
     )
   if (resultExpired) {
     return (
-      <main className='mx-auto max-w-4xl space-y-4 p-6'>
+      <main className='mx-auto max-w-xl px-4 py-12 sm:px-8'>
         <LearningConfirmationDialog confirmation={confirmation} />
-        <h1 className='text-2xl font-semibold'>This result has expired</h1>
-        <Button onClick={startAgain}>Take the test again</Button>
+        <div className='bg-card flex flex-col items-center gap-4 rounded-xl border p-8 text-center'>
+          <span className='bg-warning/20 flex size-12 items-center justify-center rounded-full text-amber-800 dark:text-amber-300'>
+            <Clock className='size-6' aria-hidden='true' />
+          </span>
+          <h1 className='text-2xl font-semibold'>This result has expired</h1>
+          <Button variant='outline' onClick={startAgain}>
+            Take the test again
+          </Button>
+        </div>
       </main>
     )
   }
@@ -136,21 +152,13 @@ export function LearningPlayerSession({
       <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start'>
         <div className='min-w-0 space-y-6'>
           {openingError && (
-            <section
-              className='border-destructive/40 rounded-lg border p-4'
-              role='alert'
+            <PlayerAlert
+              icon={AlertCircle}
+              actionLabel='Retry opening'
+              onAction={retryOpening}
             >
-              <p>{openingError}</p>
-              <Button
-                className='mt-3'
-                variant='outline'
-                onClick={() => {
-                  retryOpening()
-                }}
-              >
-                Retry opening
-              </Button>
-            </section>
+              {openingError}
+            </PlayerAlert>
           )}
           {opened && (
             <>
@@ -165,53 +173,33 @@ export function LearningPlayerSession({
                 />
               )}
               {expired && !hasPendingSubmission && (
-                <p
-                  role='alert'
-                  className='border-destructive/40 rounded-lg border p-3'
+                <PlayerAlert
+                  icon={Clock}
+                  actionLabel='Open a new attempt'
+                  onAction={() => void startAgain()}
                 >
                   This opening expired after 24 hours. Open the test again to
                   start a new attempt.
-                  <Button
-                    className='ml-3'
-                    variant='outline'
-                    onClick={() => void startAgain()}
-                  >
-                    Open a new attempt
-                  </Button>
-                </p>
+                </PlayerAlert>
               )}
               {expired && hasPendingSubmission && (
-                <p
-                  role='alert'
-                  className='border-destructive/40 rounded-lg border p-3'
-                >
+                <PlayerAlert icon={Clock}>
                   This opening expired. Retry the same submission to recover a
                   result that may already have been saved.
-                </p>
+                </PlayerAlert>
               )}
               {recoveryExpired && (
-                <p
-                  role='alert'
-                  className='border-destructive/40 rounded-lg border p-3'
+                <PlayerAlert
+                  icon={Clock}
+                  actionLabel='Open a new attempt'
+                  onAction={() => void startAgain()}
                 >
                   The result recovery window expired. Open a new attempt to
                   continue.
-                  <Button
-                    className='ml-3'
-                    variant='outline'
-                    onClick={() => void startAgain()}
-                  >
-                    Open a new attempt
-                  </Button>
-                </p>
+                </PlayerAlert>
               )}
               {submissionError && (
-                <p
-                  role='alert'
-                  className='border-destructive/40 rounded-lg border p-3 text-sm'
-                >
-                  {submissionError}
-                </p>
+                <PlayerAlert icon={AlertCircle}>{submissionError}</PlayerAlert>
               )}
               {hasPendingSubmission && !accessDenied && (
                 <output className='block text-sm'>
@@ -228,7 +216,6 @@ export function LearningPlayerSession({
               <Card className='gap-3 py-0 shadow-none'>
                 <CardContent className='space-y-3 p-4'>
                   <Button
-                    className='w-full'
                     onClick={submit}
                     disabled={
                       !opened ||
@@ -236,12 +223,28 @@ export function LearningPlayerSession({
                       isSubmitting
                     }
                     aria-busy={isSubmitting}
+                    variant={
+                      hasPendingSubmission && !isSubmitting
+                        ? 'outline'
+                        : 'default'
+                    }
+                    className={cn(
+                      'w-full',
+                      hasPendingSubmission &&
+                        !isSubmitting &&
+                        'border-primary text-primary',
+                      isWaitingForConnection && 'bg-muted text-muted-foreground'
+                    )}
                   >
-                    {isSubmitting && (
-                      <Loader2
-                        className='size-4 animate-spin'
-                        aria-hidden='true'
-                      />
+                    {isWaitingForConnection ? (
+                      <WifiOff className='size-4' aria-hidden='true' />
+                    ) : (
+                      isSubmitting && (
+                        <Loader2
+                          className='size-4 animate-spin'
+                          aria-hidden='true'
+                        />
+                      )
                     )}
                     {isWaitingForConnection
                       ? 'Waiting for connection…'
