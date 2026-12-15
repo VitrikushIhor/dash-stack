@@ -72,6 +72,14 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn<(path: string) => void>(),
 }))
 
+function findScoreHeading(score: string) {
+  return screen.findByRole('heading', { name: score, level: 2 })
+}
+
+function getScoreHeading(score: string) {
+  return screen.getByRole('heading', { name: score, level: 2 })
+}
+
 const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1_000).toISOString()
 
 vi.mock('sonner', () => ({
@@ -517,9 +525,7 @@ describe('LearningPlayer', () => {
       screen.getByRole('button', { name: 'Retry same submission' })
     )
     await waitFor(() =>
-      expect(
-        screen.getByRole('heading', { name: '1 / 1 points', level: 2 })
-      ).toBeInTheDocument()
+      expect(getScoreHeading('1 / 1 points')).toBeInTheDocument()
     )
     expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
     expect(mocks.submitTest.mock.calls[1]).toEqual(
@@ -574,9 +580,7 @@ describe('LearningPlayer', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Retry same submission' })
     )
-    expect(
-      await screen.findByRole('heading', { name: '1 / 1 points', level: 2 })
-    ).toBeInTheDocument()
+    expect(await findScoreHeading('1 / 1 points')).toBeInTheDocument()
     expect(mocks.submitTest.mock.calls[1]).toEqual(
       mocks.submitTest.mock.calls[0]
     )
@@ -621,9 +625,7 @@ describe('LearningPlayer', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Retry same submission' })
       )
-      expect(
-        await screen.findByRole('heading', { name: '0 / 1 points', level: 2 })
-      ).toBeInTheDocument()
+      expect(await findScoreHeading('0 / 1 points')).toBeInTheDocument()
       expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
       expect(mocks.submitTest.mock.calls[1]).toEqual(
         mocks.submitTest.mock.calls[0]
@@ -723,9 +725,7 @@ describe('LearningPlayer', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Retry same submission' })
     )
-    expect(
-      await screen.findByRole('heading', { name: '2 / 2 points', level: 2 })
-    ).toBeInTheDocument()
+    expect(await findScoreHeading('2 / 2 points')).toBeInTheDocument()
     expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
     expect(mocks.submitTest.mock.calls[1]).toEqual(
       mocks.submitTest.mock.calls[0]
@@ -870,9 +870,7 @@ describe('LearningPlayer', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Retry same submission' })
     )
-    expect(
-      await screen.findByRole('heading', { name: '1 / 2 points', level: 2 })
-    ).toBeInTheDocument()
+    expect(await findScoreHeading('1 / 2 points')).toBeInTheDocument()
     expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
     expect(mocks.submitTest.mock.calls[1]).toEqual(
       mocks.submitTest.mock.calls[0]
@@ -1083,9 +1081,7 @@ describe('LearningPlayer', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Retry same submission' })
     )
-    expect(
-      await screen.findByRole('heading', { name: '0 / 1 points', level: 2 })
-    ).toBeInTheDocument()
+    expect(await findScoreHeading('0 / 1 points')).toBeInTheDocument()
     expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
     expect(mocks.submitTest.mock.calls[1]).toEqual(
       mocks.submitTest.mock.calls[0]
@@ -1187,9 +1183,7 @@ describe('LearningPlayer', () => {
     expect(retry).toBeEnabled()
     fireEvent.click(retry)
 
-    expect(
-      await screen.findByRole('heading', { name: '1 / 1 points', level: 2 })
-    ).toBeInTheDocument()
+    expect(await findScoreHeading('1 / 1 points')).toBeInTheDocument()
     expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(1)
     expect(mocks.submitTest).toHaveBeenCalledTimes(2)
   })
@@ -1284,9 +1278,7 @@ describe('LearningPlayer', () => {
     ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
 
-    expect(
-      await screen.findByRole('heading', { name: '1 / 1 points', level: 2 })
-    ).toBeInTheDocument()
+    expect(await findScoreHeading('1 / 1 points')).toBeInTheDocument()
     expect(mocks.issueSubmissionTicket).toHaveBeenCalledTimes(2)
     expect(mocks.submitTest.mock.calls[1]?.[1]).toBe('fresh-ticket')
   })
@@ -1379,7 +1371,7 @@ describe('LearningPlayer', () => {
     expect(mocks.submitTest).not.toHaveBeenCalled()
 
     act(() => onlineManager.setOnline(true))
-    await screen.findByRole('heading', { name: '1 / 1 points', level: 2 })
+    await findScoreHeading('1 / 1 points')
     expect(mocks.submitTest).toHaveBeenCalledTimes(1)
   })
 
@@ -1506,7 +1498,7 @@ describe('LearningPlayer', () => {
     const { client, unmount } = renderPlayer()
     fireEvent.click(await screen.findByLabelText('A. First'))
     fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
-    await screen.findByRole('heading', { name: '1 / 1 points', level: 2 })
+    await findScoreHeading('1 / 1 points')
 
     unmount()
 

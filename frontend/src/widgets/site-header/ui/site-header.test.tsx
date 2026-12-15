@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { type User } from '@/entities/user'
-import { type SiteHeaderNavItem } from '../model/site-header.types'
 import { SiteHeader } from './site-header'
+import { SITE_HEADER_VARIANT } from './site-header-variants'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
@@ -14,33 +14,14 @@ vi.mock('@/shared/ui/theme-switch', () => ({
   ThemeSwitch: () => <div>Theme switch</div>,
 }))
 
-const items: SiteHeaderNavItem[] = [
-  {
-    label: 'Tests',
-    href: '/learning/tests',
-    match: (pathname) => pathname.startsWith('/learning/tests'),
-  },
-  {
-    label: 'Topics',
-    href: '/learning/topics',
-    match: (pathname) => pathname.startsWith('/learning/topics'),
-  },
-  {
-    label: 'Mine',
-    href: '/learning/tests/mine',
-    match: () => false,
-    requiresUser: true,
-  },
-]
-
 function renderHeader(user: User | null) {
   return render(
     <SiteHeader
       brand={{ label: 'Dash Stack', href: '/learning' }}
-      items={items}
       mobileMenuTitle='Learning'
       navLabel='Learning navigation'
       user={user}
+      variant={SITE_HEADER_VARIANT.LEARNING}
     />
   )
 }
@@ -63,7 +44,6 @@ describe('SiteHeader', () => {
     expect(screen.getByRole('link', { name: 'Topics' })).not.toHaveAttribute(
       'aria-current'
     )
-    expect(screen.queryByRole('link', { name: 'Mine' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
       '/sign-in'

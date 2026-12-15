@@ -4,8 +4,8 @@ import Link from 'next/link'
 import { Button } from '@/shared/ui/core/button'
 import { type User } from '@/entities/user'
 import { getVisibleNavItems } from '../model/get-visible-nav-items'
-import { type SiteHeaderNavItem } from '../model/site-header.types'
 import { useSiteHeaderActiveItem } from '../model/use-site-header-active-item'
+import { getSiteHeaderNavItems } from './site-header-nav-items'
 import {
   SITE_HEADER_VARIANT,
   type SiteHeaderVariant,
@@ -14,17 +14,16 @@ import {
 
 type SiteNavigationProps = {
   user: User | null
-  items: SiteHeaderNavItem[]
   label: string
   variant?: SiteHeaderVariant
 }
 
 export function SiteNavigation({
   user,
-  items,
   label,
   variant = SITE_HEADER_VARIANT.VOCABULARY,
 }: SiteNavigationProps) {
+  const items = getSiteHeaderNavItems(variant)
   const activeHref = useSiteHeaderActiveItem(items)
 
   return (
