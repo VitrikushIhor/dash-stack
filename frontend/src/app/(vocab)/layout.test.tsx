@@ -15,7 +15,7 @@ vi.mock('@/entities/user/server', () => ({
   getCurrentUser: vi.fn(),
   requireAuthenticatedUser: vi.fn(),
 }))
-vi.mock('@/widgets/vocabulary-header', () => ({
+vi.mock('@/widgets/site-header', () => ({
   VocabularyHeader: ({ user }: { user: { firstName: string } | null }) => (
     <div>
       {user ? `${user.firstName} vocabulary header` : 'Guest vocabulary header'}

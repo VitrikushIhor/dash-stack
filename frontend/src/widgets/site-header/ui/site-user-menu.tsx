@@ -19,11 +19,11 @@ import {
 import { type User } from '@/entities/user'
 import { useLogout } from '@/features/auth'
 
-type VocabularyUserMenuProps = {
+type SiteUserMenuProps = {
   user: User
 }
 
-export function VocabularyUserMenu({ user }: VocabularyUserMenuProps) {
+export function SiteUserMenu({ user }: SiteUserMenuProps) {
   const { isPending, handleLogout } = useLogout()
   const displayName = getUserDisplayName(
     user.firstName,
