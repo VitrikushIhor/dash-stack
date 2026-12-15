@@ -21,6 +21,7 @@ export function RestoreButton({
       type='button'
       variant='outline'
       size='sm'
+      className='border-primary text-primary hover:text-primary'
       disabled={isRestoreLocked(exercise.testId)}
       onClick={() => onRestore(exercise.testId)}
     >

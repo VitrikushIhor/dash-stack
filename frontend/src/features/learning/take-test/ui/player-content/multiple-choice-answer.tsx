@@ -1,6 +1,9 @@
 import { Checkbox } from '@/shared/ui/core/checkbox'
 import { LearningFormattedLabel, type QUESTION_KIND } from '@/entities/learning'
-import { optionLetter } from './player-content-helpers'
+import {
+  ANSWER_OPTION_CARD_CLASS_NAME,
+  optionLetter,
+} from './player-content-helpers'
 import { type AnswerProps, type PlayerQuestion } from './player-content-types'
 
 export function MultipleChoiceAnswer({
@@ -28,7 +31,7 @@ export function MultipleChoiceAnswer({
           <label
             key={option.optionId}
             htmlFor={`answer-${question.questionId}-${option.optionId}`}
-            className='hover:bg-accent/50 flex cursor-pointer items-start gap-3 rounded-md border p-3'
+            className={ANSWER_OPTION_CARD_CLASS_NAME}
           >
             <Checkbox
               id={`answer-${question.questionId}-${option.optionId}`}
