@@ -198,6 +198,12 @@ export {
   toLearningEnglishLevel,
 } from './ui/learning-level-pill'
 export { LearningPageHeader } from './ui/learning-page-header'
+export { LearningErrorState } from './ui/learning-error-state'
+export {
+  LEARNING_STATE_CARD_HEADING,
+  LEARNING_STATE_CARD_VARIANT,
+  LearningStateCard,
+} from './ui/learning-state-card'
 export { LearningPointsPill } from './ui/learning-points-pill'
 export { LearningSectionCard } from './ui/learning-section-card'
 export {

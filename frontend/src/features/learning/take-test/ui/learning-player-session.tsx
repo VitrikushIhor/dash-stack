@@ -13,11 +13,13 @@ import { ROUTES } from '@/shared/config'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/core/button'
 import { Card, CardContent } from '@/shared/ui/core/card'
-import { ErrorFallback } from '@/shared/ui/error-state'
 import {
   LEARNING_PILL_TONE,
+  LEARNING_STATE_CARD_HEADING,
   LearningConfirmationDialog,
+  LearningErrorState,
   LearningSourceAttribution,
+  LearningStateCard,
   LearningStatusPill,
   LearningTestResult,
   useLearningConfirmation,
@@ -67,8 +69,8 @@ export function LearningPlayerSession({
   if (isOpening) return <LearningPlayerSkeleton />
   if (openingError && !opened)
     return (
-      <main className='mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'>
-        <ErrorFallback
+      <main className='mx-auto max-w-2xl px-4 py-12 sm:px-8'>
+        <LearningErrorState
           title='Test unavailable'
           message={openingError}
           reset={retryOpening}
@@ -77,17 +79,19 @@ export function LearningPlayerSession({
     )
   if (resultExpired) {
     return (
-      <main className='mx-auto max-w-xl px-4 py-12 sm:px-8'>
+      <main className='mx-auto max-w-2xl px-4 py-12 sm:px-8'>
         <LearningConfirmationDialog confirmation={confirmation} />
-        <div className='bg-card flex flex-col items-center gap-4 rounded-xl border p-8 text-center'>
-          <span className='bg-warning/20 flex size-12 items-center justify-center rounded-full text-amber-800 dark:text-amber-300'>
-            <Clock className='size-6' aria-hidden='true' />
-          </span>
-          <h1 className='text-2xl font-semibold'>This result has expired</h1>
-          <Button variant='outline' onClick={startAgain}>
-            Take the test again
-          </Button>
-        </div>
+        <LearningStateCard
+          icon={Clock}
+          tone={LEARNING_PILL_TONE.WARNING}
+          heading={LEARNING_STATE_CARD_HEADING.H1}
+          title='This result has expired'
+          actions={
+            <Button variant='outline' onClick={startAgain}>
+              Take the test again
+            </Button>
+          }
+        />
       </main>
     )
   }
