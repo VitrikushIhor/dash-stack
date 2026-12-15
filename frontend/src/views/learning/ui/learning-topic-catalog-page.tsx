@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { Plus } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { CATALOG_PAGING, useLearningTopicCatalog } from '@/entities/learning'
@@ -22,11 +23,14 @@ export function LearningTopicCatalogPage() {
       description='Browse public topics and their learning materials and exercises.'
       actions={
         <>
-          <Button asChild>
-            <Link href={ROUTES.learningTopicNew}>Create a topic</Link>
-          </Button>
           <Button asChild variant='outline'>
             <Link href={ROUTES.learningTopicsMine}>My topics</Link>
+          </Button>
+          <Button asChild>
+            <Link href={ROUTES.learningTopicNew}>
+              <Plus aria-hidden='true' />
+              Create a topic
+            </Link>
           </Button>
         </>
       }

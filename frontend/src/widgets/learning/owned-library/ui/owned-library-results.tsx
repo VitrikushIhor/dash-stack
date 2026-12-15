@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/shared/ui/core/button'
 import { EmptyState, WidgetErrorState } from '@/shared/ui/feedback'
-import { PaginationBar } from '@/shared/ui/pagination-bar'
+import { PAGINATION_BAR_ALIGN, PaginationBar } from '@/shared/ui/pagination-bar'
 import {
   CATALOG_PAGING,
   LearningCatalogSkeleton,
@@ -58,6 +58,7 @@ export function OwnedLibraryResults({
         {children}
         <PaginationBar
           ariaLabel={`Your ${noun}s pages`}
+          align={PAGINATION_BAR_ALIGN.CENTER}
           currentPage={currentPage}
           pageCount={pageCount}
           onPageChange={(page) => void setPage({ page })}
