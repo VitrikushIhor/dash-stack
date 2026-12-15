@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidebar — expanded, dark, Indigo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; display: flex; background: #16152B; font-family: Inter, system-ui, sans-serif; color: #FFFFFF; overflow: hidden">
+  <aside aria-label="Sidebar" style="width: 256px; flex-shrink: 0; background: #16152B; color: #FFFFFF; border-right: 1px solid #34315A; display: flex; flex-direction: column">
+    <div style="padding: 8px">
+      <button type="button" aria-label="Switch workspace" style="width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left">
+        <span style="width: 32px; height: 32px; border-radius: 8px; background: #8F84FF; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+          <svg width="18" height="18" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="2" y="14" width="5" height="12" rx="1" fill="#16152B"/><rect x="9" y="9" width="5" height="17" rx="1" fill="#16152B" opacity="0.85"/><rect x="16" y="5" width="5" height="21" rx="1" fill="#16152B" opacity="0.7"/><rect x="23" y="2" width="2" height="24" rx="1" fill="#16152B" opacity="0.5"/></svg>
+        </span>
+        <sc-if value="{{expanded}}" hint-placeholder-val="{{true}}">
+          <span style="flex: 1 1 auto; display: flex; flex-direction: column; line-height: 1.2">
+            <strong style="font-size: 14px; font-weight: 600">Dash Stack</strong>
+            <span style="font-size: 12px; color: #B8B6D6">Personal workspace</span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>
+        </sc-if>
+      </button>
+    </div>
+
+    <nav aria-label="Main" style="flex: 1 1 auto; overflow: hidden; padding: 0 8px; display: flex; flex-direction: column; gap: 12px">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <sc-if value="{{expanded}}" hint-placeholder-val="{{true}}">
+            <span style="height: 32px; display: flex; align-items: center; padding: 0 8px; font-size: 12px; font-weight: 500; color: #B8B6D6">{{g.title}}</span>
+          </sc-if>
+          <sc-if value="{{collapsed}}" hint-placeholder-val="{{false}}">
+            <span aria-hidden="true" style="height: 1px; margin: 4px 8px; background: #34315A"></span>
+          </sc-if>
+          <sc-for list="{{g.items}}" as="i" hint-placeholder-count="2">
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <a href="#" aria-current="{{i.current}}" title="{{i.title}}" style="height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 8px; font-size: 14px; font-weight: {{i.weight}}; background: {{i.bg}}; color: {{i.color}}; justify-content: {{justify}}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{i.iconColor}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="{{i.d}}"/></svg>
+                <sc-if value="{{expanded}}" hint-placeholder-val="{{true}}">
+                  <span style="flex: 1 1 auto">{{i.title}}</span>
+                  <sc-if value="{{i.hasBadge}}" hint-placeholder-val="{{false}}">
+                    <span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 9999px; background: #8F84FF; color: #16152B; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{i.badge}}</span>
+                  </sc-if>
+                  <sc-if value="{{i.hasSub}}" hint-placeholder-val="{{false}}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="transform: rotate(90deg); opacity: .7"><path d="m9 18 6-6-6-6"/></svg>
+                  </sc-if>
+                </sc-if>
+              </a>
+              <sc-if value="{{i.showSub}}" hint-placeholder-val="{{false}}">
+                <div style="margin-left: 16px; padding-left: 10px; border-left: 1px solid #34315A; display: flex; flex-direction: column; gap: 1px">
+                  <sc-for list="{{i.sub}}" as="s" hint-placeholder-count="3">
+                    <a href="#" aria-current="{{s.current}}" style="height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; font-size: 13px; font-weight: {{s.weight}}; background: {{s.bg}}; color: {{s.color}}">
+                      <span style="flex: 1 1 auto">{{s.title}}</span>
+                      <sc-if value="{{s.hasBadge}}" hint-placeholder-val="{{false}}">
+                        <span style="min-width: 20px; height: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 9999px; background: #8F84FF; color: #16152B; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{s.badge}}</span>
+                      </sc-if>
+                    </a>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </nav>
+
+    <div style="padding: 8px; border-top: 1px solid #34315A">
+      <button type="button" aria-label="Account menu: Olena Koval" style="width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left">
+        <span style="width: 32px; height: 32px; border-radius: 8px; background: #34315A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0">OK</span>
+        <sc-if value="{{expanded}}" hint-placeholder-val="{{true}}">
+          <span style="flex: 1 1 auto; display: flex; flex-direction: column; line-height: 1.25; min-width: 0">
+            <strong style="font-size: 14px; font-weight: 600">Olena Koval</strong>
+            <span style="font-size: 12px; color: #B8B6D6">olena@example.com</span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>
+        </sc-if>
+      </button>
+    </div>
+  </aside>
+
+  <div style="flex: 1 1 auto; display: flex; flex-direction: column; position: relative; min-width: 0">
+    <header style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid #34315A">
+      <button type="button" aria-label="Toggle sidebar" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+      </button>
+      <span aria-hidden="true" style="width: 1px; height: 20px; background: #34315A"></span>
+      <nav aria-label="Breadcrumb" style="font-size: 14px; color: #B8B6D6">Learning <span aria-hidden="true">/</span> <strong style="color: #FFFFFF; font-weight: 500">Tests</strong></nav>
+      <button type="button" style="margin-left: auto; width: 260px; height: 34px; border-radius: 8px; border: 1px solid #34315A; background: #232140; color: #B8B6D6; display: flex; align-items: center; gap: 8px; padding: 0 10px; font: 400 13px Inter, sans-serif">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        Search
+        <kbd style="margin-left: auto; font: 500 11px Inter, sans-serif; padding: 2px 6px; border-radius: 4px; border: 1px solid #34315A">⌘K</kbd>
+      </button>
+    </header>
+    <main style="padding: 28px; display: flex; flex-direction: column; gap: 20px">
+      <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Tests</h1>
+      <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+        <div style="height: 150px; border-radius: 14px; border: 1px solid #34315A; background: #232140"></div>
+        <div style="height: 150px; border-radius: 14px; border: 1px solid #34315A; background: #232140"></div>
+        <div style="height: 150px; border-radius: 14px; border: 1px solid #34315A; background: #232140"></div>
+      </div>
+    </main>
+
+    <sc-if value="{{collapsed}}" hint-placeholder-val="{{false}}">
+      <div role="menu" aria-label="Learning" style="position: absolute; left: 8px; top: 0px; width: 200px; background: #232140; color: #FFFFFF; border: 1px solid #34315A; border-radius: 10px; padding: 4px; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -2px rgba(0,0,0,.1)">
+        <div style="padding: 6px 8px; font-size: 12px; font-weight: 600; color: #B8B6D6">Learning</div>
+        <a role="menuitem" href="#" style="display: block; padding: 6px 8px; border-radius: 6px; font-size: 13px; background: #34315A; color: #FFFFFF; font-weight: 500">Tests</a>
+        <a role="menuitem" href="#" style="display: block; padding: 6px 8px; border-radius: 6px; font-size: 13px">My tests</a>
+        <a role="menuitem" href="#" style="display: block; padding: 6px 8px; border-radius: 6px; font-size: 13px">Topics</a>
+        <a role="menuitem" href="#" style="display: block; padding: 6px 8px; border-radius: 6px; font-size: 13px">My topics</a>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const collapsed = false;
+    const T = { accent: '#34315A', accentFg: '#FFFFFF', fg: '#FFFFFF', primary: '#8F84FF', muted: '#B8B6D6' };
+    const ICON = {
+      vocab: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20',
+      learn: 'M22 10 12 5 2 10l10 5 10-5ZM6 12v5c3 3 9 3 12 0v-5',
+      org: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+      tasks: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+      cal: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
+      settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z'
+    };
+    const item = (title, icon, opts = {}) => {
+      const active = Boolean(opts.active);
+      const sub = (opts.sub || []).map(([t, a, b]) => ({ title: t, current: a ? 'page' : 'false', weight: a ? 600 : 400,
+        bg: a ? T.accent : 'transparent', color: a ? T.accentFg : T.fg, badge: b || '', hasBadge: Boolean(b) }));
+      const childActive = sub.some((s) => s.current === 'page');
+      const hi = active || (collapsed && childActive);
+      return { title, current: active ? 'page' : 'false', weight: hi || childActive ? 600 : 500,
+        bg: hi ? T.accent : 'transparent', color: hi ? T.accentFg : T.fg,
+        iconColor: hi || childActive ? T.primary : T.fg,
+        d: ICON[icon],
+        badge: opts.badge || '', hasBadge: Boolean(opts.badge) && !collapsed,
+        sub, hasSub: sub.length > 0, showSub: sub.length > 0 && !collapsed };
+    };
+    const groups = [
+      { title: 'Study', items: [
+        item('Vocabulary', 'vocab', { sub: [['My decks', false, '12'], ['Catalog'], ['Create deck']] }),
+        item('Learning', 'learn', { sub: [['Tests', true], ['My tests'], ['Topics'], ['My topics']] })
+      ] },
+      { title: 'Workspace', items: [item('Organizations', 'org'), item('Tasks', 'tasks'), item('Calendar', 'cal')] },
+      { title: 'Account', items: [item('Settings', 'settings')] }
+    ];
+    return { groups, expanded: !collapsed, collapsed, justify: collapsed ? 'center' : 'flex-start' };
+  }
+}
+</script>
+</body>
+</html>
