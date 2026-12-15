@@ -88,7 +88,7 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
 
   if (block.type === 'blockquote') {
     return (
-      <div className='space-y-3 border-l-2 pl-4'>
+      <div className='border-primary/40 bg-muted/50 space-y-3 rounded-r-md border-l-4 py-2 pl-4'>
         {block.content.map((paragraph, index) => (
           <section key={`quote-${index}`} className='space-y-2'>
             <ParagraphFields

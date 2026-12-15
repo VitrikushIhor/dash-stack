@@ -21,11 +21,13 @@ export function PlayerQuestionFieldset({
           onAnswer={props.onAnswer}
         />
       ) : (
-        <legend className='font-semibold whitespace-pre-wrap'>
+        <legend className='float-left w-full px-0 font-semibold whitespace-pre-wrap'>
           {props.number}. {promptTextOf(question)}
         </legend>
       )}
-      <QuestionAnswerControl question={question} {...props} />
+      <div className='clear-both'>
+        <QuestionAnswerControl question={question} {...props} />
+      </div>
     </fieldset>
   )
 }

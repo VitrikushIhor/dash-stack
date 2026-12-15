@@ -6,6 +6,15 @@ import {
   type useLearningConfirmation,
 } from '../model/use-learning-confirmation'
 
+const DESTRUCTIVE_ACTIONS: ReadonlySet<string | undefined> = new Set([
+  'remove-group',
+  'remove-question',
+])
+
+function isDestructive(action: string | undefined): boolean {
+  return DESTRUCTIVE_ACTIONS.has(action)
+}
+
 export function LearningConfirmationDialog({
   confirmation,
 }: {
@@ -17,6 +26,7 @@ export function LearningConfirmationDialog({
       enabled={confirmation.isOpen}
       handleConfirm={confirmation.confirm}
       onClose={confirmation.cancel}
+      destructive={isDestructive(confirmation.pending?.action)}
     >
       <UrlConfirmDialog.Header>
         <UrlConfirmDialog.Title>
