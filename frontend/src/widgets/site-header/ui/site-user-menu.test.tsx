@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { type User } from '@/entities/user'
 import { useLogout } from '@/features/auth'
-import { VocabularyUserMenu } from './vocabulary-user-menu'
+import { SiteUserMenu } from './site-user-menu'
 
 vi.mock('@/features/auth', () => ({
   useLogout: vi.fn(),
@@ -16,7 +16,7 @@ const user = {
   email: 'admin@example.test',
 } satisfies User
 
-describe('VocabularyUserMenu', () => {
+describe('SiteUserMenu', () => {
   it('should_expose_profile_and_sign_out_from_the_user_menu', async () => {
     const handleLogout = vi.fn()
     vi.mocked(useLogout).mockReturnValue({
@@ -24,7 +24,7 @@ describe('VocabularyUserMenu', () => {
       isPending: false,
     })
 
-    render(<VocabularyUserMenu user={user} />)
+    render(<SiteUserMenu user={user} />)
 
     await userEvent.click(
       screen.getByRole('button', {

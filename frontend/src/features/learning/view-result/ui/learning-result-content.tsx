@@ -118,11 +118,15 @@ export function LearningResultContent({
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
       <h1 className='text-3xl font-semibold'>{result.content.title}</h1>
-      <LearningTestResult result={result} />
-      <LearningResultActions
-        testHref={testHref}
-        topicHref={topicHref}
-        testLabel='Take the test again'
+      <LearningTestResult
+        result={result}
+        actions={
+          <LearningResultActions
+            testHref={testHref}
+            topicHref={topicHref}
+            testLabel='Take the test again'
+          />
+        }
       />
     </main>
   )

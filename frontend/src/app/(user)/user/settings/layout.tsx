@@ -3,7 +3,7 @@ import { ROUTES } from '@/shared/config'
 import { Separator } from '@/shared/ui/core/separator'
 import { SidebarNav } from '@/shared/ui/sidebar-nav'
 import { requireAuthenticatedUser } from '@/entities/user/server'
-import { VocabularyHeader } from '@/widgets/vocabulary-header'
+import { VocabularyHeader } from '@/widgets/site-header'
 
 export const dynamic = 'force-dynamic'
 

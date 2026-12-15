@@ -2,7 +2,7 @@
 
 import { type ReactNode, useSyncExternalStore } from 'react'
 
-type VocabularyHeaderActionsProps = {
+type SiteHeaderActionsProps = {
   children: ReactNode
   fallback: ReactNode
 }
@@ -11,10 +11,10 @@ const subscribe = () => () => undefined
 const getClientSnapshot = () => true
 const getServerSnapshot = () => false
 
-export function VocabularyHeaderActions({
+export function SiteHeaderActions({
   children,
   fallback,
-}: VocabularyHeaderActionsProps) {
+}: SiteHeaderActionsProps) {
   const isHydrated = useSyncExternalStore(
     subscribe,
     getClientSnapshot,

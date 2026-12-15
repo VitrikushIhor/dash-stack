@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import { ImageIcon } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
 import {
   LEARNING_MEDIA_MIME_TYPES,
@@ -74,10 +75,12 @@ export function LearningMaterialImageUpload({
       <Button
         type='button'
         variant='outline'
+        size='sm'
         disabled={disabled || isUploading}
         aria-busy={isUploading}
         onClick={() => inputRef.current?.click()}
       >
+        <ImageIcon className='size-4' aria-hidden='true' />
         {isUploading ? 'Uploading image…' : label}
       </Button>
       {error && (

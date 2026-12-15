@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type User } from '@/entities/user'
-import { VocabularyNavigation } from './vocabulary-navigation'
+import { SiteNavigation } from './site-navigation'
 
 const navigation = vi.hoisted(() => ({
   pathname: '/vocab/catalog',
@@ -22,14 +22,14 @@ const user = {
   email: 'admin@example.test',
 } satisfies User
 
-describe('VocabularyNavigation', () => {
+describe('SiteNavigation', () => {
   beforeEach(() => {
     navigation.pathname = '/vocab/catalog'
     navigation.createDeck = null
   })
 
   it('should_highlight_catalog_on_the_catalog_page', () => {
-    render(<VocabularyNavigation user={user} />)
+    render(<SiteNavigation label='Vocabulary navigation' user={user} />)
 
     expect(screen.getByRole('link', { name: 'Catalog' })).toHaveAttribute(
       'aria-current',
@@ -44,7 +44,7 @@ describe('VocabularyNavigation', () => {
     navigation.pathname = '/vocab/decks'
     navigation.createDeck = 'true'
 
-    render(<VocabularyNavigation user={user} />)
+    render(<SiteNavigation label='Vocabulary navigation' user={user} />)
 
     expect(screen.getByRole('link', { name: 'Create deck' })).toHaveAttribute(
       'aria-current',

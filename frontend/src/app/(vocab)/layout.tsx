@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { getCurrentUser } from '@/entities/user/server'
-import { VocabularyHeader } from '@/widgets/vocabulary-header'
+import { VocabularyHeader } from '@/widgets/site-header'
 
 export const dynamic = 'force-dynamic'
 

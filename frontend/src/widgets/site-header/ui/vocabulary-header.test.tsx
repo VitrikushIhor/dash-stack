@@ -9,11 +9,11 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/vocab/catalog',
   useSearchParams: () => new URLSearchParams(),
 }))
-vi.mock('./vocabulary-mobile-menu', () => ({
-  VocabularyMobileMenu: () => <div>Mobile menu</div>,
+vi.mock('./site-mobile-menu', () => ({
+  SiteMobileMenu: () => <div>Mobile menu</div>,
 }))
-vi.mock('./vocabulary-user-menu', () => ({
-  VocabularyUserMenu: ({ user }: { user: User }) => (
+vi.mock('./site-user-menu', () => ({
+  SiteUserMenu: ({ user }: { user: User }) => (
     <button aria-label={`User menu: ${user.firstName} User, ${user.email}`}>
       {user.firstName}
     </button>
@@ -33,8 +33,8 @@ const navigationState = vi.hoisted(() => ({
   shouldSuspend: false,
 }))
 
-vi.mock('./vocabulary-navigation', () => ({
-  VocabularyNavigation: ({ user }: { user: User | null }) => {
+vi.mock('./site-navigation', () => ({
+  SiteNavigation: ({ user }: { user: User | null }) => {
     if (navigationState.shouldSuspend) {
       throw new Promise<never>(() => undefined)
     }

@@ -1,5 +1,6 @@
 'use client'
 
+import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
 import {
   Select,
@@ -63,17 +64,19 @@ export function MatchingQuestionFields({
         Matching pairs. Add text to both sides and connect each left item to one
         right item. The learner sees the right side shuffled.
       </legend>
-      <MatchingSideFields
-        side={MATCHING_SIDE.LEFT}
-        elements={question.configuration.left}
-        onChange={onChange}
-      />
-      <MatchingSideFields
-        side={MATCHING_SIDE.RIGHT}
-        elements={question.configuration.right}
-        onChange={onChange}
-      />
-      <MatchingPairFields question={question} onChange={onChange} />
+      <div className='grid gap-5 md:grid-cols-3'>
+        <MatchingSideFields
+          side={MATCHING_SIDE.LEFT}
+          elements={question.configuration.left}
+          onChange={onChange}
+        />
+        <MatchingSideFields
+          side={MATCHING_SIDE.RIGHT}
+          elements={question.configuration.right}
+          onChange={onChange}
+        />
+        <MatchingPairFields question={question} onChange={onChange} />
+      </div>
     </fieldset>
   )
 }
@@ -117,6 +120,7 @@ function MatchingSideFields({
             }
           />
           <Button
+            className='size-8 p-0'
             type='button'
             size='sm'
             variant='outline'
@@ -124,9 +128,10 @@ function MatchingSideFields({
             disabled={index === 0}
             onClick={() => move(index, index - 1)}
           >
-            Move up
+            <ArrowUp className='size-4' aria-hidden='true' />
           </Button>
           <Button
+            className='size-8 p-0'
             type='button'
             size='sm'
             variant='outline'
@@ -134,12 +139,13 @@ function MatchingSideFields({
             disabled={index === elements.length - 1}
             onClick={() => move(index, index + 1)}
           >
-            Move down
+            <ArrowDown className='size-4' aria-hidden='true' />
           </Button>
           <Button
+            className='border-destructive/40 text-destructive hover:text-destructive size-8 p-0'
             type='button'
             size='sm'
-            variant='ghost'
+            variant='outline'
             aria-label={`Remove ${side} item ${index + 1}`}
             onClick={() =>
               changeMatching(onChange, (current) =>
@@ -147,7 +153,7 @@ function MatchingSideFields({
               )
             }
           >
-            Remove
+            <X className='size-4' aria-hidden='true' />
           </Button>
         </div>
       ))}
