@@ -95,7 +95,7 @@ export function LearningEditorForm({
     )
   }
   const issuesCallout = publishIssues.length > 0 && (
-    <div className='bg-warning/20 rounded-lg p-3 text-sm text-amber-800 dark:text-amber-300'>
+    <div className='bg-warning/20 text-warning-foreground rounded-lg p-3 text-sm'>
       <h2 className='flex items-center gap-2 font-semibold'>
         <TriangleAlert className='size-4 shrink-0' aria-hidden='true' />
         Complete these items before publishing

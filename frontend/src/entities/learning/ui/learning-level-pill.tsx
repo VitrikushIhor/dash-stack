@@ -8,8 +8,8 @@ const NO_LEVEL_LABEL = 'No level'
 const NO_LEVEL_CLASS_NAME = 'bg-muted text-muted-foreground'
 
 const LEVEL_CLASS_NAMES: Record<LearningEnglishLevel, string> = {
-  A1: 'bg-success/10 text-emerald-700 dark:text-emerald-400',
-  A2: 'bg-success/10 text-emerald-700 dark:text-emerald-400',
+  A1: 'bg-success/10 text-success-foreground',
+  A2: 'bg-success/10 text-success-foreground',
   B1: 'bg-primary/10 text-primary',
   B2: 'bg-primary/10 text-primary',
   C1: 'bg-chart-4/15 text-purple-700 dark:text-purple-300',

@@ -13,8 +13,8 @@ export type LearningPillTone =
   (typeof LEARNING_PILL_TONE)[keyof typeof LEARNING_PILL_TONE]
 
 const TONE_CLASS_NAMES: Record<LearningPillTone, string> = {
-  success: 'bg-success/10 text-emerald-700 dark:text-emerald-400',
-  warning: 'bg-warning/20 text-amber-800 dark:text-amber-300',
+  success: 'bg-success/10 text-success-foreground',
+  warning: 'bg-warning/20 text-warning-foreground',
   destructive: 'bg-destructive/10 text-destructive',
   neutral: 'bg-muted text-muted-foreground',
   primary: 'bg-primary/10 text-primary',
