@@ -316,6 +316,28 @@ describe('LearningPlayer', () => {
     expect(screen.getByText('Created by')).toBeInTheDocument()
   })
 
+  it('should_show_the_opening_validity_note_and_place_submit_after_the_questions', async () => {
+    mocks.openTest.mockResolvedValue({
+      openingId: 'opening-1',
+      openingCapability: 'guest-opening-capability',
+      expiresAt,
+      content: playerContent,
+      sourceAttribution: { displayName: 'Ada Author', avatarKey: null },
+    })
+
+    renderPlayer()
+
+    expect(
+      await screen.findByText('This opening is valid for 24 hours')
+    ).toBeInTheDocument()
+    const submit = screen.getByRole('button', { name: 'Submit test' })
+    const firstQuestion = screen.getAllByRole('group')[0]
+    expect(
+      firstQuestion.compareDocumentPosition(submit) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
   it('should_show_deleted_user_without_an_avatar', async () => {
     mocks.openTest.mockResolvedValue({
       openingId: 'opening-1',
