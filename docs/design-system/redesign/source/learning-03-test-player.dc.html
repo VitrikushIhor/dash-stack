@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test player</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6FA}
+a{color:#2F66E8;text-decoration:none}a:hover{color:#1E4FC2}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #202224; background: #F5F6FA; min-height: 1780px">
+  <header style="background: #FFFFFF; border-bottom: 1px solid #E0E0E0">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 0 32px; height: 64px; display: flex; align-items: center; gap: 32px; flex-wrap: wrap">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #202224; font-weight: 700; font-size: 18px">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="2" y="14" width="5" height="12" rx="1" fill="#4880FF"/><rect x="9" y="9" width="5" height="17" rx="1" fill="#4880FF" opacity="0.8"/><rect x="16" y="5" width="5" height="21" rx="1" fill="#4880FF" opacity="0.6"/><rect x="23" y="2" width="2" height="24" rx="1" fill="#4880FF" opacity="0.3"/></svg>
+        Dash Stack
+      </a>
+      <nav aria-label="Main navigation" style="display: flex; gap: 4px; flex: 1 1 auto">
+        <a href="#" style="padding: 8px 12px; border-radius: 8px; color: #5F6670; font-size: 14px; font-weight: 500">Decks</a>
+        <a href="#" aria-current="page" style="padding: 8px 12px; border-radius: 8px; background: #EEF3FF; color: #2F66E8; font-size: 14px; font-weight: 600">Tests</a>
+        <a href="#" style="padding: 8px 12px; border-radius: 8px; color: #5F6670; font-size: 14px; font-weight: 500">Topics</a>
+      </nav>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <button aria-label="Toggle theme" style="width: 36px; height: 36px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#202224" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <button aria-label="User menu: Olena Koval" style="display: flex; align-items: center; gap: 8px; border: 0; background: transparent; cursor: pointer; font: 500 14px Inter, sans-serif; color: #202224">
+          <span style="width: 32px; height: 32px; border-radius: 9999px; background: #4880FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">OK</span>
+          Olena
+        </button>
+      </div>
+    </div>
+  </header>
+<main style="max-width: 1280px; margin: 0 auto; padding: 24px 32px 64px; display: flex; flex-direction: column; gap: 24px">
+    <a href="Topic.dc.html" style="display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; width: fit-content">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      Back to topic
+    </a>
+    <div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-end">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 14px; color: #5F6670">Learning test</span>
+        <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.025em">Present perfect vs past simple</h1>
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5F6670">
+          <span style="width: 24px; height: 24px; border-radius: 9999px; background: #4880FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600">MK</span>
+          by <strong style="color: #202224; font-weight: 600">Maria Kovalenko</strong>
+        </div>
+      </div>
+      <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #5F6670; padding: 6px 12px; border-radius: 9999px; background: #FFFFFF; border: 1px solid #E0E0E0">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        This opening is valid for 24 hours
+      </span>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <form style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+        <section aria-labelledby="g1" style="display: flex; flex-direction: column; gap: 14px">
+          <h2 id="g1" style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">Part 1 · Choose the tense</h2>
+          <p style="margin: 0; font-size: 15px; line-height: 22px">Read the dialogue, then answer questions 1–2.</p>
+          <div style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 12px; padding: 16px 20px; font-size: 15px; line-height: 24px; color: #3A3F47">
+            <strong style="color: #202224">Anna:</strong> Have you ever been to London?<br>
+            <strong style="color: #202224">Tom:</strong> Yes, I went there last spring. My sister has been three times this year!
+          </div>
+
+          <fieldset aria-label="Answer for question 1" style="margin: 0; border: 1px solid #E0E0E0; border-radius: 14px; background: #FFFFFF; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+            <legend style="float: left; width: 100%; padding: 0; font-size: 17px; line-height: 26px; font-weight: 600">1. She ___ to London three times this year.</legend>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+              <label style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #E0E0E0; border-radius: 10px; font-size: 15px"><input type="radio" name="q1" style="width: 16px; height: 16px; accent-color: #2F66E8"> went</label>
+              <label style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 2px solid #2F66E8; background: #EEF3FF; border-radius: 10px; font-size: 15px; font-weight: 500"><input type="radio" name="q1" checked style="width: 16px; height: 16px; accent-color: #2F66E8"> has been</label>
+              <label style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #E0E0E0; border-radius: 10px; font-size: 15px"><input type="radio" name="q1" style="width: 16px; height: 16px; accent-color: #2F66E8"> was going</label>
+              <label style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #E0E0E0; border-radius: 10px; font-size: 15px"><input type="radio" name="q1" style="width: 16px; height: 16px; accent-color: #2F66E8"> goes</label>
+            </div>
+          </fieldset>
+
+          <fieldset aria-label="Answer for question 2" style="margin: 0; border: 1px solid #E0E0E0; border-radius: 14px; background: #FFFFFF; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+            <legend style="float: left; width: 100%; padding: 0; display: flex; flex-direction: column; gap: 4px">
+              <span style="font-size: 17px; line-height: 26px; font-weight: 600">2. Which sentences are correct?</span>
+              <span style="font-size: 14px; color: #5F6670">Select all that apply for question 2</span>
+            </legend>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <label style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 2px solid #2F66E8; background: #EEF3FF; border-radius: 10px; font-size: 15px"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #2F66E8"> I have lived here since 2019.</label>
+              <label style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #E0E0E0; border-radius: 10px; font-size: 15px"><input type="checkbox" style="width: 16px; height: 16px; accent-color: #2F66E8"> I have seen him yesterday.</label>
+              <label style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 2px solid #2F66E8; background: #EEF3FF; border-radius: 10px; font-size: 15px"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #2F66E8"> She finished the report an hour ago.</label>
+            </div>
+          </fieldset>
+        </section>
+
+        <section aria-labelledby="g2" style="display: flex; flex-direction: column; gap: 14px">
+          <h2 id="g2" style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">Part 2 · Write and match</h2>
+          <fieldset aria-label="Answer for question 3" style="margin: 0; border: 1px solid #E0E0E0; border-radius: 14px; background: #FFFFFF; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+            <legend style="float: left; width: 100%; padding: 0; font-size: 17px; line-height: 26px; font-weight: 600">3. Write the past participle of <em>write</em>.</legend>
+            <input aria-label="Text answer for question 3" placeholder="Type your answer" style="box-sizing: border-box; width: 100%; max-width: 420px; height: 44px; border: 1px solid #E0E0E0; border-radius: 8px; padding: 0 14px; font: 400 15px Inter, sans-serif; color: #202224">
+          </fieldset>
+
+          <fieldset aria-label="Answer for question 4" style="margin: 0; border: 1px solid #E0E0E0; border-radius: 14px; background: #FFFFFF; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+            <legend style="float: left; width: 100%; padding: 0; font-size: 17px; line-height: 26px; font-weight: 600">4. Complete the message.</legend>
+            <p style="margin: 0; font-size: 16px; line-height: 42px">
+              Hi Tom! I
+              <input aria-label="Answer for gap 1 in question 4" value="haven't seen" style="width: 140px; height: 34px; border: 1px solid #2F66E8; background: #FFFFFF; border-radius: 8px; padding: 0 8px; font: 500 15px Inter, sans-serif; color: #202224">
+              you for ages. We
+              <select aria-label="Answer for gap 2 in question 4" style="height: 34px; border: 1px solid #E0E0E0; border-radius: 8px; padding: 0 8px; font: 500 15px Inter, sans-serif; color: #5F6670; background: #FFFFFF"><option>Choose…</option><option>met</option><option>have met</option></select>
+              last summer, right? Since then I
+              <input aria-label="Answer for gap 3 in question 4" style="width: 140px; height: 34px; border: 1px solid #E0E0E0; background: #FFFFFF; border-radius: 8px; padding: 0 8px; font: 500 15px Inter, sans-serif; color: #202224">
+              three new jobs.
+            </p>
+            <span style="font-size: 12px; color: #5F6670">Each gap is either typed or chosen from a list — a question can mix both.</span>
+          </fieldset>
+
+          <fieldset aria-label="Answer for question 5" style="margin: 0; border: 1px solid #E0E0E0; border-radius: 14px; background: #FFFFFF; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+            <legend style="float: left; width: 100%; padding: 0; font-size: 17px; line-height: 26px; font-weight: 600">5. Match the pairs</legend>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <sc-for list="{{pairs}}" as="p" hint-placeholder-count="3">
+                <div style="display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 8px 8px 14px; border: 1px solid #E0E0E0; border-radius: 10px">
+                  <span style="font-size: 15px; font-weight: 500">{{p.left}}</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6670" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                  <select aria-label="Choose a match for {{p.left}}" style="height: 36px; border: 1px solid #E0E0E0; border-radius: 8px; padding: 0 10px; font: 400 14px Inter, sans-serif; color: {{p.color}}; background: #FFFFFF">
+                    <option>{{p.value}}</option><option>Unanswered</option><option>Present perfect</option><option>Past simple</option>
+                  </select>
+                </div>
+              </sc-for>
+            </div>
+          </fieldset>
+        </section>
+      </form>
+
+      <aside style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 16px">
+        <section aria-label="Submit" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <a href="Result.dc.html" style="height: 44px; border-radius: 8px; background: #2F66E8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600">Submit test</a>
+          <p style="margin: 0; font-size: 13px; line-height: 18px; color: #5F6670">Unanswered questions will be marked incorrect.</p>
+          <button type="button" style="height: 36px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 500 14px Inter, sans-serif; color: #202224; cursor: pointer">Clear answers</button>
+        </section>
+        <section aria-label="Latest result" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <a href="Result.dc.html" style="height: 36px; border-radius: 8px; border: 1px solid #E0E0E0; color: #202224; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500">View latest result</a>
+          <div style="display: flex; gap: 10px; padding: 12px; border-radius: 10px; background: #FFF6DE">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A5A00" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 2px"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            <p style="margin: 0; font-size: 13px; line-height: 18px; color: #8A5A00">Guest: this guest result will be lost when you leave or reload this page.</p>
+          </div>
+          <p style="margin: 0; font-size: 14px; color: #5F6670">Want to sign in? <a href="#" style="font-weight: 600">Sign in</a></p>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1780}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pairs = [
+      ['since 2019', 'Present perfect'],
+      ['last Monday', 'Past simple'],
+      ['two days ago', 'Choose a match']
+    ].map(([left, value]) => ({ left, value, color: value === 'Choose a match' ? '#5F6670' : '#202224' }));
+    return { pairs };
+  }
+}
+</script>
+</body>
+</html>

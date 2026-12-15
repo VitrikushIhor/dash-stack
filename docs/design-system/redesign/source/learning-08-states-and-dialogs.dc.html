@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learning states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6FA}
+a{color:#2F66E8;text-decoration:none}a:hover{color:#1E4FC2}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #202224; background: #F5F6FA; min-height: 1850px">
+
+<div style="width: 1440px; box-sizing: border-box; padding: 48px; display: flex; flex-direction: column; gap: 24px">
+    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.025em">Learning — states and dialogs</h1>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start">
+
+      <section aria-label="Auth gate" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+        <span style="width: 48px; height: 48px; border-radius: 9999px; background: #EEF3FF; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F66E8" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+        <h2 style="margin: 0; font-size: 18px; font-weight: 600">My tests</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #5F6670">Sign in to view and edit the tests you created.</p>
+        <a href="#" style="height: 36px; padding: 0 18px; border-radius: 8px; background: #2F66E8; color: #FFFFFF; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600">Sign in</a>
+      </section>
+
+      <section aria-label="Submit button states" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #5F6670">Submit button</h2>
+        <button type="button" style="height: 44px; border-radius: 8px; border: 0; background: #2F66E8; color: #FFFFFF; font: 600 15px Inter, sans-serif">Submit test</button>
+        <button type="button" disabled aria-busy="true" style="height: 44px; border-radius: 8px; border: 0; background: #2F66E8; opacity: .6; color: #FFFFFF; font: 600 15px Inter, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Submitting…</button>
+        <button type="button" disabled style="height: 44px; border-radius: 8px; border: 0; background: #EEF0F4; color: #5F6670; font: 600 15px Inter, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.5M10.7 5a15 15 0 0 1 11.3 3.8M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M12 20h.01"/></svg>Waiting for connection…</button>
+        <p style="margin: 0; font-size: 13px; color: #5F6670">The submission will continue when the connection returns.</p>
+        <button type="button" style="height: 44px; border-radius: 8px; border: 1px solid #2F66E8; background: #FFFFFF; color: #2F66E8; font: 600 15px Inter, sans-serif">Retry same submission</button>
+      </section>
+
+      <section aria-label="Attempt alerts" style="display: flex; flex-direction: column; gap: 12px">
+        <div role="alert" style="background: #FFFFFF; border: 1px solid #F5C9C3; border-radius: 10px; padding: 14px 16px; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 12px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <strong style="font-size: 14px; color: #B42318">This opening expired after 24 hours.</strong>
+          <span style="grid-column: 2; font-size: 13px; color: #5F6670">Start a fresh attempt to answer again.</span>
+          <button type="button" style="grid-column: 2; justify-self: start; margin-top: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 600 13px Inter, sans-serif">Open a new attempt</button>
+        </div>
+        <div role="alert" style="background: #FFFFFF; border: 1px solid #F5C9C3; border-radius: 10px; padding: 14px 16px; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 12px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          <strong style="font-size: 14px; color: #B42318">The result recovery window expired.</strong>
+          <button type="button" style="grid-column: 2; justify-self: start; margin-top: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 600 13px Inter, sans-serif">Open a new attempt</button>
+        </div>
+        <div role="alert" style="background: #FFFFFF; border: 1px solid #F5C9C3; border-radius: 10px; padding: 14px 16px; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 12px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          <strong style="font-size: 14px; color: #B42318">We couldn’t open this test.</strong>
+          <button type="button" style="grid-column: 2; justify-self: start; margin-top: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 600 13px Inter, sans-serif">Retry opening</button>
+        </div>
+      </section>
+
+      <section aria-label="Result expired" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+        <span style="width: 48px; height: 48px; border-radius: 9999px; background: #FFF6DE; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8A5A00" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+        <h2 style="margin: 0; font-size: 18px; font-weight: 600">This result has expired</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #5F6670">Results are kept for a limited time after submission.</p>
+        <a href="TestPlayer.dc.html" style="height: 36px; padding: 0 18px; border-radius: 8px; border: 1px solid #E0E0E0; color: #202224; display: inline-flex; align-items: center; font-size: 14px; font-weight: 500">Take the test again</a>
+      </section>
+
+      <section aria-label="Draft access unavailable" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+        <span style="width: 48px; height: 48px; border-radius: 9999px; background: #F5F6FA; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5F6670" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg></span>
+        <h2 style="margin: 0; font-size: 18px; font-weight: 600">Draft access unavailable</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #5F6670">Only the test author can change its draft.</p>
+        <button type="button" style="height: 36px; padding: 0 18px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 500 14px Inter, sans-serif">Check access and reload</button>
+      </section>
+
+      <section aria-label="Empty library" style="background: #FFFFFF; border: 1px dashed #C9CDD6; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+        <span style="width: 48px; height: 48px; border-radius: 9999px; background: #EEF3FF; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F66E8" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+        <h2 style="margin: 0; font-size: 18px; font-weight: 600">No tests yet</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #5F6670">Create a test to start building your library.</p>
+        <div style="display: flex; gap: 8px"><a href="TestEditor.dc.html" style="height: 36px; padding: 0 16px; border-radius: 8px; background: #2F66E8; color: #FFFFFF; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600">Create a test</a><a href="Main.dc.html" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #E0E0E0; color: #202224; display: inline-flex; align-items: center; font-size: 14px; font-weight: 500">Browse tests</a></div>
+      </section>
+
+      <section aria-label="Loading" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+        <output style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Loading learning test…</output>
+        <div style="display: flex; justify-content: space-between"><div style="width: 40px; height: 20px; border-radius: 6px; background: #EEF0F4"></div><div style="width: 64px; height: 16px; border-radius: 6px; background: #EEF0F4"></div></div>
+        <div style="width: 75%; height: 20px; border-radius: 6px; background: #EEF0F4"></div>
+        <div style="width: 100%; height: 14px; border-radius: 6px; background: #F3F4F7"></div>
+        <div style="width: 85%; height: 14px; border-radius: 6px; background: #F3F4F7"></div>
+        <div style="display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid #EEF0F4"><div style="width: 90px; height: 16px; border-radius: 6px; background: #EEF0F4"></div><div style="width: 80px; height: 32px; border-radius: 8px; background: #EEF0F4"></div></div>
+      </section>
+
+      <section role="dialog" aria-labelledby="dt" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 24px; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -4px rgba(0,0,0,.1); display: flex; flex-direction: column; gap: 12px">
+        <h2 id="dt" style="margin: 0; font-size: 18px; font-weight: 600">Delete this topic?</h2>
+        <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+          <legend style="font-size: 14px; font-weight: 500; padding: 0; margin-bottom: 8px">What should happen to this topic’s exercises?</legend>
+          <label style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 2px solid #2F66E8; background: #EEF3FF; border-radius: 10px; font-size: 14px"><input type="radio" name="del" checked style="accent-color: #2F66E8"> Keep exercises private in my library</label>
+          <label style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #E0E0E0; border-radius: 10px; font-size: 14px"><input type="radio" name="del" style="accent-color: #2F66E8"> Delete the topic exercises too</label>
+        </fieldset>
+        <p style="margin: 0; font-size: 13px; color: #5F6670">Unsaved changes to this topic will be discarded.</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px">
+          <button type="button" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 500 14px Inter, sans-serif">Cancel</button>
+          <button type="button" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 0; background: #DC2F1E; color: #FFFFFF; font: 600 14px Inter, sans-serif">Delete topic</button>
+        </div>
+      </section>
+
+      <section role="dialog" aria-labelledby="rx" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 24px; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1); display: flex; flex-direction: column; gap: 10px">
+        <h2 id="rx" style="margin: 0; font-size: 18px; font-weight: 600">Remove exercise from the draft?</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 21px; color: #5F6670">The current published topic keeps showing this exercise. It becomes private only after you publish the topic without it.</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px">
+          <button type="button" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 500 14px Inter, sans-serif">Cancel</button>
+          <button type="button" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 0; background: #2F66E8; color: #FFFFFF; font: 600 14px Inter, sans-serif">Remove from draft</button>
+        </div>
+      </section>
+
+      <section aria-label="Page states" style="display: flex; flex-direction: column; gap: 12px">
+        <div style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px">
+          <strong style="font-size: 15px">Session unavailable</strong>
+          <span style="font-size: 13px; color: #5F6670">Shown when the account session can’t be checked.</span>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px">
+          <strong style="font-size: 15px">Test unavailable · Topic unavailable</strong>
+          <span style="font-size: 13px; color: #5F6670">This topic could not be opened.</span>
+        </div>
+        <div role="status" style="background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 14px">The catalog changed after this page was opened.</span>
+          <div style="display: flex; gap: 8px"><button type="button" style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 500 13px Inter, sans-serif">Go to last page</button><button type="button" style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 500 13px Inter, sans-serif">Clear filters</button></div>
+        </div>
+      </section>
+
+      <section role="dialog" aria-labelledby="ae" style="grid-column: 1 / -1; background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 14px; padding: 24px; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1); display: flex; flex-direction: column; gap: 14px">
+        <h2 id="ae" style="margin: 0; font-size: 18px; font-weight: 600">Add an exercise</h2>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end">
+          <label style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Search tests<input placeholder="Title or description" style="height: 36px; border: 1px solid #E0E0E0; border-radius: 8px; padding: 0 12px; font: 400 14px Inter, sans-serif"></label>
+          <label style="flex: 0 1 180px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">English level<select aria-label="Filter by English level" style="height: 36px; border: 1px solid #E0E0E0; border-radius: 8px; font: 400 14px Inter, sans-serif; background: #FFFFFF"><option>All levels</option><option>No level</option></select></label>
+          <label style="flex: 0 1 180px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Sort by<select aria-label="Sort tests" style="height: 36px; border: 1px solid #E0E0E0; border-radius: 8px; font: 400 14px Inter, sans-serif; background: #FFFFFF"><option>Newest</option><option>Most viewed</option><option>Title</option></select></label>
+        </div>
+        <ul style="list-style: none; margin: 0; padding: 0; border: 1px solid #E0E0E0; border-radius: 10px">
+          <li style="display: flex; gap: 12px; align-items: center; padding: 12px; border-bottom: 1px solid #EEF0F4"><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">Since or for?</strong><span style="font-size: 13px; color: #5F6670">Fill the gaps in short messages.</span><span style="font-size: 12px; color: #5F6670">Your test · Current draft · B1</span></div><button type="button" style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #E0E0E0; background: #FFFFFF; font: 500 13px Inter, sans-serif">Add exercise</button></li>
+          <li style="display: flex; gap: 12px; align-items: center; padding: 12px"><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">Irregular verbs quiz</strong><span style="font-size: 13px; color: #5F6670">No description</span><span style="font-size: 12px; color: #5F6670">Public test · Published version · No level</span></div><button type="button" disabled style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #E0E0E0; background: #F5F6FA; color: #5F6670; font: 500 13px Inter, sans-serif">Copying exercise…</button></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1850}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
