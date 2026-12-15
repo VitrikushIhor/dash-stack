@@ -16,14 +16,14 @@ export function PendingCopyNotice({
   if (!pendingCopy) return null
   if (isCopying) {
     return (
-      <output className='text-muted-foreground flex items-center gap-2 text-sm'>
+      <output className='bg-primary/10 text-primary flex items-center gap-2 rounded-md px-3 py-2 text-sm'>
         <Loader2 className='size-4 animate-spin' aria-hidden='true' />
         Copying exercise…
       </output>
     )
   }
   return (
-    <div className='flex items-center justify-between gap-3 rounded-md border p-3'>
+    <div className='bg-primary/10 flex items-center justify-between gap-3 rounded-md p-3'>
       <output className='text-muted-foreground text-sm'>
         The previous copy did not receive a response. Retry the same operation
         to safely check its result.

@@ -119,7 +119,7 @@ export function LearningQuestionEditor({
   )
 
   return (
-    <article className='bg-muted/30 space-y-4 rounded-lg p-4'>
+    <article className='space-y-4 border-t pt-5 first:border-t-0 first:pt-0'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <div className='flex flex-wrap items-center gap-3'>
           <h3 className='font-semibold'>Question {index + 1}</h3>
@@ -176,6 +176,7 @@ export function LearningQuestionEditor({
             type='button'
             size='sm'
             variant='outline'
+            className='border-destructive/40 text-destructive hover:text-destructive'
             onClick={() => void remove()}
           >
             Remove

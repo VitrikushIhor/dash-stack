@@ -1,4 +1,4 @@
-import { ErrorFallback } from '@/shared/ui/error-state'
+import { LearningErrorState } from '@/entities/learning'
 
 export function LearningPageError({
   title,
@@ -10,8 +10,8 @@ export function LearningPageError({
   reset?: () => void
 }) {
   return (
-    <main className='mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'>
-      <ErrorFallback title={title} message={message} reset={reset} />
+    <main className='mx-auto max-w-2xl px-4 py-12 sm:px-8'>
+      <LearningErrorState title={title} message={message} reset={reset} />
     </main>
   )
 }

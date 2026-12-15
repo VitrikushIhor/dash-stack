@@ -1,5 +1,10 @@
 import Link from 'next/link'
+import { Lock } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
+import {
+  LEARNING_STATE_CARD_HEADING,
+  LearningStateCard,
+} from './learning-state-card'
 
 export function LearningSignInState({
   title,
@@ -9,12 +14,18 @@ export function LearningSignInState({
   description: string
 }) {
   return (
-    <main className='mx-auto max-w-4xl space-y-4 px-4 py-8 sm:px-6'>
-      <h1 className='text-3xl font-semibold'>{title}</h1>
-      <p className='text-muted-foreground'>{description}</p>
-      <Button asChild>
-        <Link href='/sign-in'>Sign in</Link>
-      </Button>
+    <main className='mx-auto max-w-2xl px-4 py-12 sm:px-8'>
+      <LearningStateCard
+        icon={Lock}
+        title={title}
+        description={description}
+        heading={LEARNING_STATE_CARD_HEADING.H1}
+        actions={
+          <Button asChild>
+            <Link href='/sign-in'>Sign in</Link>
+          </Button>
+        }
+      />
     </main>
   )
 }

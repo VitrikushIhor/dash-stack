@@ -112,6 +112,19 @@ describe('LearningTopicPage', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('should_mark_restricted_exercises_with_a_pill_and_show_the_topic_level', async () => {
+    stubTopicOpening()
+    render(<LearningTopicPage topicId='topic-1' />)
+
+    await screen.findByRole('heading', { name: 'Future forms' })
+
+    expect(screen.getByText('Restricted')).toBeInTheDocument()
+    expect(screen.getByText('English level:')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Edit topic' })
+    ).not.toBeInTheDocument()
+  })
+
   it('should_switch_between_materials_and_exercises_without_reopening_the_topic', async () => {
     const fetch = stubTopicOpening()
     const user = userEvent.setup()

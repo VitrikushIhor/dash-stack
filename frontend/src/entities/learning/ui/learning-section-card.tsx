@@ -6,17 +6,21 @@ export function LearningSectionCard({
   header,
   footer,
   className,
+  contentClassName,
   children,
   ...props
 }: Omit<ComponentProps<typeof Card>, 'children'> & {
   header?: ReactNode
   footer?: ReactNode
+  contentClassName?: string
   children: ReactNode
 }) {
   return (
     <Card className={cn('gap-0 py-0 shadow-none', className)} {...props}>
       {header && <div className='border-b px-4 py-3'>{header}</div>}
-      <CardContent className='p-4'>{children}</CardContent>
+      <CardContent className={cn('p-4', contentClassName)}>
+        {children}
+      </CardContent>
       {footer && (
         <CardFooter className='border-t px-4 py-3 [.border-t]:pt-3'>
           {footer}

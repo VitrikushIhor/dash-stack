@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { LearningEnglishLevel } from '../model/learning-english-level'
-import { LearningLevelPill } from './learning-level-pill'
+import {
+  LearningLevelPill,
+  toLearningEnglishLevel,
+} from './learning-level-pill'
 import { LearningPointsPill } from './learning-points-pill'
 import {
   LEARNING_PILL_TONE,
@@ -71,5 +74,15 @@ describe('LearningPointsPill', () => {
     render(<LearningPointsPill earned={0} max={2} />)
 
     expect(screen.getByText('0 / 2 points')).toHaveClass('bg-destructive/10')
+  })
+})
+
+describe('toLearningEnglishLevel', () => {
+  it('should_return_a_known_level', () => {
+    expect(toLearningEnglishLevel('C1')).toBe('C1')
+  })
+
+  it.each([null, 'D9', ''])('should_return_null_for_%s', (value) => {
+    expect(toLearningEnglishLevel(value)).toBeNull()
   })
 })
