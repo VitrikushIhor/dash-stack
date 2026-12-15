@@ -7,4 +7,5 @@ export {
 } from './constants/constants'
 export { ROUTES } from './constants/routes'
 export { SERVER_CACHE_TAGS } from './constants/cache-tags'
+export { NO_INDEX_ROBOTS } from './constants/seo'
 export { env } from './env'

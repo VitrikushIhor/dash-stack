@@ -12,6 +12,7 @@ import { useOrgSlug } from '@/entities/organization'
 import { GlobalDueCount } from '@/features/study-vocab'
 import { getSidebarData } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
+import { NavUser } from './nav-user'
 
 export function AppSidebar({
   teamSwitcher,
@@ -31,7 +32,9 @@ export function AppSidebar({
           <NavGroup key={props.title} {...props} />
         ))}
       </SidebarContent>
-      <SidebarFooter />
+      <SidebarFooter>
+        <NavUser />
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )

@@ -1,8 +1,5 @@
-'use client'
-
 import { ROUTES } from '@/shared/config'
 import { type User } from '@/entities/user'
-import { VOCABULARY_NAV_ITEMS } from '../model/vocabulary-nav-items'
 import { SiteHeader } from './site-header'
 
 type VocabularyHeaderProps = {
@@ -15,7 +12,6 @@ export function VocabularyHeader({ user }: VocabularyHeaderProps) {
   return (
     <SiteHeader
       brand={VOCABULARY_BRAND}
-      items={VOCABULARY_NAV_ITEMS}
       mobileMenuTitle='Vocabulary'
       navLabel='Vocabulary navigation'
       user={user}

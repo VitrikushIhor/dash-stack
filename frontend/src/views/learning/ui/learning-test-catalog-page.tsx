@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { Plus } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { CATALOG_PAGING, useLearningTestCatalog } from '@/entities/learning'
@@ -22,17 +23,20 @@ export function LearningTestCatalogPage() {
       description='Browse public tests, create your own, or explore tests in a topic.'
       actions={
         <>
-          <Button asChild>
-            <Link href={ROUTES.learningTestNew}>Create a test</Link>
-          </Button>
-          <Button asChild variant='outline'>
-            <Link href={ROUTES.learningTopicNew}>Create a topic</Link>
-          </Button>
           <Button asChild variant='outline'>
             <Link href={ROUTES.learningTopics}>Browse topics</Link>
           </Button>
           <Button asChild variant='outline'>
             <Link href={ROUTES.learningTestsMine}>My tests</Link>
+          </Button>
+          <Button asChild variant='outline'>
+            <Link href={ROUTES.learningTopicNew}>Create a topic</Link>
+          </Button>
+          <Button asChild>
+            <Link href={ROUTES.learningTestNew}>
+              <Plus aria-hidden='true' />
+              Create a test
+            </Link>
           </Button>
         </>
       }

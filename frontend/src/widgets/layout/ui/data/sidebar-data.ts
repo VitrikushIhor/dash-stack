@@ -1,11 +1,10 @@
 import { type ReactNode } from 'react'
 import {
+  BookOpen,
   Calendar,
   ClipboardList,
-  Compass,
-  Library,
+  GraduationCap,
   Settings,
-  ShieldCheck,
   UsersRound,
 } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
@@ -17,7 +16,53 @@ export const getSidebarData = (
 ): SidebarData => ({
   navGroups: [
     {
-      title: 'General',
+      title: 'Study',
+      items: [
+        {
+          title: 'Vocabulary',
+          icon: BookOpen,
+          items: [
+            {
+              title: 'My Decks',
+              badge: dueBadge,
+              url: ROUTES.vocabDecks,
+            },
+            {
+              title: 'Catalog',
+              url: ROUTES.vocabCatalog,
+            },
+            {
+              title: 'Create deck',
+              url: ROUTES.vocabCreateDeck,
+            },
+          ],
+        },
+        {
+          title: 'Learning',
+          icon: GraduationCap,
+          items: [
+            {
+              title: 'Tests',
+              url: ROUTES.learningTests,
+            },
+            {
+              title: 'My tests',
+              url: ROUTES.learningTestsMine,
+            },
+            {
+              title: 'Topics',
+              url: ROUTES.learningTopics,
+            },
+            {
+              title: 'My topics',
+              url: ROUTES.learningTopicsMine,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Workspace',
       items: [
         {
           title: 'Organizations',
@@ -40,53 +85,8 @@ export const getSidebarData = (
           : []),
       ],
     },
-
     {
-      title: 'Vocabulary',
-      items: [
-        {
-          title: 'My Decks',
-          badge: dueBadge,
-          url: ROUTES.vocabDecks,
-          icon: Library,
-        },
-        {
-          title: 'Catalog',
-          url: ROUTES.vocabCatalog,
-          icon: Compass,
-        },
-      ],
-    },
-
-    {
-      title: 'Pages',
-      items: [
-        {
-          title: 'Auth',
-          icon: ShieldCheck,
-          items: [
-            {
-              title: 'Sign In',
-              url: ROUTES.signIn,
-            },
-            {
-              title: 'Sign Up',
-              url: ROUTES.signUp,
-            },
-            {
-              title: 'Forgot Password',
-              url: ROUTES.forgotPassword,
-            },
-            {
-              title: 'OTP',
-              url: '/otp',
-            },
-          ],
-        },
-      ],
-    },
-    {
-      title: 'Other',
+      title: 'Account',
       items: [
         {
           title: 'Settings',

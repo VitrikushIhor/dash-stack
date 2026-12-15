@@ -9,12 +9,14 @@ import {
   CardHeader,
 } from '@/shared/ui/core/card'
 import {
+  LEARNING_PILL_TONE,
   LEARNING_TEST_VISIBILITY_LABEL,
+  LearningLevelPill,
+  LearningStatusPill,
   pluralizeCount,
+  toLearningEnglishLevel,
 } from '@/entities/learning'
 import { type OwnedLibraryItem } from '../model/owned-library-types'
-
-const BADGE_CLASS = 'bg-muted rounded-full px-2.5 py-1 text-xs font-medium'
 
 export function OwnedLibraryCard({
   item,
@@ -28,33 +30,43 @@ export function OwnedLibraryCard({
   readonly editLabel: string
 }) {
   return (
-    <Card className='h-full gap-0 py-0'>
-      <CardHeader className='gap-2 p-5'>
+    <Card className='h-full gap-0 py-0 shadow-none'>
+      <CardHeader className='flex-1 gap-2 p-5 pb-3'>
         <h2 className='text-lg font-semibold'>
           {item.title.trim() || untitledLabel}
         </h2>
         {item.description && (
-          <p className='text-muted-foreground text-sm'>{item.description}</p>
+          <p className='text-muted-foreground line-clamp-3 text-sm'>
+            {item.description}
+          </p>
         )}
       </CardHeader>
-      <CardContent className='flex flex-wrap gap-2 px-5 pb-4'>
-        <span className={BADGE_CLASS}>
+      <CardContent className='flex flex-wrap items-center gap-2 px-5 pb-4'>
+        <LearningStatusPill tone={LEARNING_PILL_TONE.NEUTRAL}>
           {item.visibility === null
             ? 'Visibility unavailable'
             : LEARNING_TEST_VISIBILITY_LABEL[item.visibility]}
-        </span>
-        <span className={BADGE_CLASS}>
-          {item.publishedAt ? 'Published' : 'Draft'}
-        </span>
-        {item.englishLevel && (
-          <span className={BADGE_CLASS}>{item.englishLevel}</span>
+        </LearningStatusPill>
+        {item.publishedAt ? (
+          <LearningStatusPill tone={LEARNING_PILL_TONE.SUCCESS}>
+            Published
+          </LearningStatusPill>
+        ) : (
+          <LearningStatusPill tone={LEARNING_PILL_TONE.WARNING}>
+            Draft
+          </LearningStatusPill>
         )}
-        <span className='text-muted-foreground px-1 py-1 text-xs'>
+        {item.englishLevel && (
+          <LearningLevelPill
+            level={toLearningEnglishLevel(item.englishLevel)}
+          />
+        )}
+        <span className='text-muted-foreground text-xs'>
           {pluralizeCount(item.pageOpenCount, 'view')}
         </span>
       </CardContent>
-      <CardFooter className='border-t p-4'>
-        <Button asChild variant='outline'>
+      <CardFooter className='border-t px-5 py-3 [.border-t]:pt-3'>
+        <Button asChild variant='outline' size='sm'>
           <Link href={editHref}>{editLabel}</Link>
         </Button>
       </CardFooter>
