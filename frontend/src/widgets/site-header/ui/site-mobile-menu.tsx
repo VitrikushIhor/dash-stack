@@ -15,14 +15,25 @@ import { type User } from '@/entities/user'
 import { getVisibleNavItems } from '../model/get-visible-nav-items'
 import { type SiteHeaderNavItem } from '../model/site-header.types'
 import { useSiteHeaderActiveItem } from '../model/use-site-header-active-item'
+import {
+  SITE_HEADER_VARIANT,
+  type SiteHeaderVariant,
+  getNavItemStyles,
+} from './site-header-variants'
 
 type SiteMobileMenuProps = {
   user: User | null
   items: SiteHeaderNavItem[]
   title: string
+  variant?: SiteHeaderVariant
 }
 
-export function SiteMobileMenu({ user, items, title }: SiteMobileMenuProps) {
+export function SiteMobileMenu({
+  user,
+  items,
+  title,
+  variant = SITE_HEADER_VARIANT.VOCABULARY,
+}: SiteMobileMenuProps) {
   const activeHref = useSiteHeaderActiveItem(items)
 
   return (
@@ -45,13 +56,14 @@ export function SiteMobileMenu({ user, items, title }: SiteMobileMenuProps) {
         >
           {getVisibleNavItems(items, user).map((item) => {
             const isActive = item.href === activeHref
+            const styles = getNavItemStyles(variant, isActive, 'justify-start')
 
             return (
               <SheetClose asChild key={item.href}>
                 <Button
                   asChild
-                  className='justify-start'
-                  variant={isActive ? 'secondary' : 'ghost'}
+                  className={styles.className}
+                  variant={styles.buttonVariant}
                 >
                   <Link
                     aria-current={isActive ? 'page' : undefined}

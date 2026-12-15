@@ -18,12 +18,20 @@ import {
 } from '@/shared/ui/core/dropdown-menu'
 import { type User } from '@/entities/user'
 import { useLogout } from '@/features/auth'
+import {
+  SITE_HEADER_VARIANT,
+  type SiteHeaderVariant,
+} from './site-header-variants'
 
 type SiteUserMenuProps = {
   user: User
+  variant?: SiteHeaderVariant
 }
 
-export function SiteUserMenu({ user }: SiteUserMenuProps) {
+export function SiteUserMenu({
+  user,
+  variant = SITE_HEADER_VARIANT.VOCABULARY,
+}: SiteUserMenuProps) {
   const { isPending, handleLogout } = useLogout()
   const displayName = getUserDisplayName(
     user.firstName,
@@ -32,6 +40,7 @@ export function SiteUserMenu({ user }: SiteUserMenuProps) {
   )
   const initials = getUserInitials(user.firstName, user.lastName, user.email)
   const avatarUrl = getFileUrl(user.avatar) ?? undefined
+  const isCompact = variant === SITE_HEADER_VARIANT.LEARNING
 
   return (
     <DropdownMenu>
@@ -41,22 +50,39 @@ export function SiteUserMenu({ user }: SiteUserMenuProps) {
           className='h-auto min-w-0 justify-start gap-2 px-1.5 py-1'
           variant='ghost'
         >
-          <Avatar className='size-9 rounded-lg'>
+          <Avatar
+            className={isCompact ? 'size-8 rounded-full' : 'size-9 rounded-lg'}
+          >
             <AvatarImage src={avatarUrl} alt={displayName} />
-            <AvatarFallback className='rounded-lg'>{initials}</AvatarFallback>
+            <AvatarFallback
+              className={isCompact ? 'rounded-full text-xs' : 'rounded-lg'}
+            >
+              {initials}
+            </AvatarFallback>
           </Avatar>
-          <span className='hidden min-w-0 text-start leading-tight sm:grid'>
-            <span className='truncate text-sm font-semibold'>
-              {displayName}
+          {isCompact ? (
+            <span className='hidden text-sm font-medium sm:inline'>
+              {user.firstName || displayName}
             </span>
-            <span className='text-muted-foreground truncate text-xs font-normal'>
-              {user.email}
-            </span>
-          </span>
-          <ChevronsUpDown className='size-4 shrink-0' />
+          ) : (
+            <>
+              <span className='hidden min-w-0 text-start leading-tight sm:grid'>
+                <span className='truncate text-sm font-semibold'>
+                  {displayName}
+                </span>
+                <span className='text-muted-foreground truncate text-xs font-normal'>
+                  {user.email}
+                </span>
+              </span>
+              <ChevronsUpDown className='size-4 shrink-0' />
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className='min-w-56 rounded-lg' align='start'>
+      <DropdownMenuContent
+        className='min-w-56 rounded-lg'
+        align={isCompact ? 'end' : 'start'}
+      >
         <DropdownMenuLabel className='font-normal'>
           <div className='grid text-sm leading-tight'>
             <span className='truncate font-semibold'>{displayName}</span>
