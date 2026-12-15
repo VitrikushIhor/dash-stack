@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react'
 import {
   Select,
   SelectContent,
@@ -48,11 +49,15 @@ export function MatchingAnswer({
         return (
           <div
             key={leftElement.elementId}
-            className='grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center'
+            className='grid gap-2 rounded-md border px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-3'
           >
             <p className='font-normal'>
               {index + 1}. <LearningFormattedLabel label={leftElement.label} />
             </p>
+            <ArrowRight
+              className='text-muted-foreground hidden size-4 sm:block'
+              aria-hidden='true'
+            />
             <Select
               value={selectedRightIds[leftElement.elementId] ?? unansweredValue}
               onValueChange={(rightId) =>

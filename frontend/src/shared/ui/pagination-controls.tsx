@@ -1,3 +1,4 @@
+import { type ReactNode } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from './core/button'
@@ -9,6 +10,7 @@ interface PaginationActionsProps {
   isPending: boolean
   onPreviousPage: () => void
   onNextPage: () => void
+  status?: ReactNode
 }
 
 interface PaginationLinksProps {
@@ -71,6 +73,7 @@ export function PaginationControls(props: PaginationControlsProps) {
     isPending,
     onPreviousPage,
     onNextPage,
+    status,
   } = props
 
   return (
@@ -85,6 +88,8 @@ export function PaginationControls(props: PaginationControlsProps) {
         <ChevronLeft className='h-3.5 w-3.5' />
         <span>Previous</span>
       </Button>
+
+      {status}
 
       <Button
         variant='outline'

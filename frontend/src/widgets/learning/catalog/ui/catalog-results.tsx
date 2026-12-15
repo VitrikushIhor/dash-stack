@@ -2,7 +2,7 @@
 
 import { Button } from '@/shared/ui/core/button'
 import { EmptyState, WidgetErrorState } from '@/shared/ui/feedback'
-import { PaginationBar } from '@/shared/ui/pagination-bar'
+import { PAGINATION_BAR_ALIGN, PaginationBar } from '@/shared/ui/pagination-bar'
 import {
   CATALOG_PAGING,
   CATALOG_SORT,
@@ -84,7 +84,7 @@ export function CatalogResults({
       <p className='text-muted-foreground text-sm' aria-live='polite'>
         {pluralizeCount(totalCount, CATALOG_RESOURCE[resource].singular)}
       </p>
-      <ul className='grid gap-4 md:grid-cols-2'>
+      <ul className='grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4'>
         {items.map((item) => (
           <li key={item.id}>
             <CatalogCard resource={resource} item={item} />
@@ -93,6 +93,7 @@ export function CatalogResults({
       </ul>
       <PaginationBar
         ariaLabel={`${CATALOG_RESOURCE[resource].label} catalog pages`}
+        align={PAGINATION_BAR_ALIGN.CENTER}
         currentPage={currentPage}
         pageCount={pageCount}
         onPageChange={(page) => void setFilters({ page })}
