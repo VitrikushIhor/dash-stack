@@ -2,6 +2,7 @@
 
 import { Input } from '@/shared/ui/core/input'
 import { Textarea } from '@/shared/ui/core/textarea'
+import { LearningSectionCard } from '@/entities/learning'
 
 export function LearningMetadataFields({
   title,
@@ -15,8 +16,10 @@ export function LearningMetadataFields({
   onDescriptionChange: (value: string) => void
 }) {
   return (
-    <section className='space-y-4 rounded-xl border p-5'>
-      <h2 className='text-xl font-semibold'>Test details</h2>
+    <LearningSectionCard
+      header={<h2 className='text-lg font-semibold'>Test details</h2>}
+      contentClassName='space-y-4 p-5'
+    >
       <label className='block space-y-1.5 text-sm font-medium'>
         Title
         <Input
@@ -32,6 +35,6 @@ export function LearningMetadataFields({
           rows={3}
         />
       </label>
-    </section>
+    </LearningSectionCard>
   )
 }

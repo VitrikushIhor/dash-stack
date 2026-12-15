@@ -188,7 +188,10 @@ export { LearningSignInState } from './ui/learning-sign-in-state'
 export { LearningSourceAttribution } from './ui/learning-source-attribution'
 export { LearningTestResult } from './ui/learning-test-result'
 export { LearningTopicMaterials } from './ui/learning-topic-materials'
-export { LearningVisibilityControl } from './ui/learning-visibility-control'
+export {
+  LearningVisibilityControl,
+  VISIBILITY_CONTROL_LAYOUT,
+} from './ui/learning-visibility-control'
 export { LearningCatalogSkeleton } from './ui/learning-catalog-skeleton'
 export {
   LearningLevelPill,
