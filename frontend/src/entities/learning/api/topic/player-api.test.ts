@@ -129,6 +129,7 @@ describe('Learning topic player API', () => {
             topicId: 'topic-1',
             versionNumber: 3,
             content: topicContent,
+            viewerCanEdit: false,
           },
         },
       })
@@ -141,6 +142,7 @@ describe('Learning topic player API', () => {
       topicId: 'topic-1',
       versionNumber: 3,
       content: topicContent,
+      viewerCanEdit: false,
     })
   })
 
@@ -224,6 +226,7 @@ describe('Learning topic player API', () => {
               topicId: 'topic-1',
               versionNumber: 3,
               content: { ...topicContent, exercises: [{ testId: 'test-1' }] },
+              viewerCanEdit: false,
             },
           },
         })

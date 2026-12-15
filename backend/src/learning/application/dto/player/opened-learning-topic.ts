@@ -4,4 +4,5 @@ export type OpenedLearningTopic = {
   readonly topicId: string;
   readonly versionNumber: number;
   readonly content: LearningTopicPlayerContent;
+  readonly viewerCanEdit: boolean;
 };

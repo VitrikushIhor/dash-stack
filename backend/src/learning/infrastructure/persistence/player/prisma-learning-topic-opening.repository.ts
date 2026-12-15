@@ -57,6 +57,7 @@ export class PrismaLearningTopicOpeningRepository implements LearningTopicOpenin
       LEARNING_ERRORS.LEARNING_TOPIC_NOT_OPENABLE,
     );
     const topic = await this.lockOpenableTopic(tx, input);
+    const isAuthor = isLearningTopicAuthor(topic, input.actorUserId);
     const receipt = await readLearningAuthoringReceipt(tx, input.claims);
     if (receipt !== null) {
       const { topicVersionId } = parseLearningTopicOpeningReceiptOutcome(receipt);
@@ -64,7 +65,7 @@ export class PrismaLearningTopicOpeningRepository implements LearningTopicOpenin
       if (version === null) {
         throw new UnauthorizedException(LEARNING_ERRORS.INVALID_STORED_LEARNING_RECEIPT);
       }
-      return toOpenedLearningTopicFromPersistence(input.topicId, version);
+      return toOpenedLearningTopicFromPersistence(input.topicId, version, isAuthor);
     }
     if (input.claims.admissionDeadline <= Date.now()) {
       throw new UnauthorizedException(LEARNING_ERRORS.INVALID_OPERATION_TICKET);
@@ -76,11 +77,11 @@ export class PrismaLearningTopicOpeningRepository implements LearningTopicOpenin
     }
     await writeLearningAuthoringReceipt(tx, input.claims, { topicVersionId: version.id });
     const countsAsOpening = shouldCountLearningTopicOpening({
-      isAuthorPreview: isLearningTopicAuthor(topic, input.actorUserId),
+      isAuthorPreview: isAuthor,
       excludeFromViewCount: input.excludeFromViewCount,
     });
     if (countsAsOpening) await this.countOpening(tx, input.topicId);
-    return toOpenedLearningTopicFromPersistence(input.topicId, version);
+    return toOpenedLearningTopicFromPersistence(input.topicId, version, isAuthor);
   }
 
   private async lockOpenableTopic(tx: Prisma.TransactionClient, input: OpenLearningTopicInput) {

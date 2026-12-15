@@ -99,6 +99,11 @@ export class OpenedLearningTopicGraphqlDto implements OpenedLearningTopic {
 
   @Field(() => LearningJsonScalar)
   content!: OpenedLearningTopic['content'];
+
+  @Field(() => Boolean, {
+    description: 'True when the viewer owns this topic and may open its editor.',
+  })
+  viewerCanEdit!: boolean;
 }
 
 registerEnumType(LEARNING_TEST_COPY_SNAPSHOT, { name: 'LearningTestCopySnapshot' });

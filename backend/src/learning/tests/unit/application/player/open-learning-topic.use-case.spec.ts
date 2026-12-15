@@ -45,6 +45,7 @@ describe('OpenLearningTopicUseCase', () => {
         materials: { schemaVersion: 1 as const, type: 'doc' as const, content: [] },
         exercises: [],
       },
+      viewerCanEdit: false,
     };
     repository.openPublishedTopic.mockResolvedValue(opened);
 

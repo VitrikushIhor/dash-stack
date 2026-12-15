@@ -94,6 +94,7 @@ function toPlayerExercise(
 export function toOpenedLearningTopicFromPersistence(
   topicId: string,
   input: unknown,
+  viewerCanEdit: boolean,
 ): OpenedLearningTopic {
   const parsed = topicVersionSchema.safeParse(input);
   if (!parsed.success) {
@@ -112,6 +113,7 @@ export function toOpenedLearningTopicFromPersistence(
         materials: parseLearningMaterialDocument(parsed.data.materials),
         exercises: parsed.data.exercises.map((exercise) => toPlayerExercise(exercise, topicId)),
       },
+      viewerCanEdit,
     };
   } catch (error: unknown) {
     if (error instanceof InternalErrorException) throw error;

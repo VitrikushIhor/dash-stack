@@ -27,6 +27,7 @@ describe('useLearningTopicOpening', () => {
           openLearningTopic: {
             topicId: 'topic-1',
             versionNumber: 2,
+            viewerCanEdit: false,
             content: {
               schemaVersion: 1,
               title: 'Future forms',
@@ -79,6 +80,7 @@ describe('useLearningTopicOpening', () => {
           openLearningTopic: {
             topicId: 'topic-1',
             versionNumber: 2,
+            viewerCanEdit: false,
             content: {
               schemaVersion: 1,
               title: 'Future forms',
@@ -154,6 +156,7 @@ describe('useLearningTopicOpening', () => {
             openLearningTopic: {
               topicId: 'topic-1',
               versionNumber: 2,
+              viewerCanEdit: false,
               content: {
                 schemaVersion: 1,
                 title: 'Future forms',
