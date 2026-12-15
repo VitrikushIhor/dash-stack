@@ -33,7 +33,7 @@ export const getSidebarData = (
             },
             {
               title: 'Create deck',
-              url: `${ROUTES.vocabDecks}?create-deck=true`,
+              url: ROUTES.vocabCreateDeck,
             },
           ],
         },
