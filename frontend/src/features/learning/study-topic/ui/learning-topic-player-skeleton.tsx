@@ -11,8 +11,8 @@ export function LearningTopicPlayerSkeleton() {
       <Skeleton className='h-10 w-3/5' />
       <Skeleton className='h-5 w-full max-w-2xl' />
       <Skeleton className='h-9 w-56 rounded-lg' />
-      <Skeleton className='h-28 w-full rounded-xl' />
-      <Skeleton className='h-28 w-full rounded-xl' />
+      <Skeleton className='h-24 w-full rounded-xl' />
+      <Skeleton className='h-24 w-full rounded-xl' />
     </main>
   )
 }
