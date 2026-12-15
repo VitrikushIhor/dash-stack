@@ -19,7 +19,7 @@ export function TextAnswer({
 }) {
   const textAnswer = readAnswerValue(answers, question.questionId)
   return (
-    <div className='space-y-1'>
+    <div className='max-w-[420px] space-y-1'>
       <Textarea
         aria-label={`Text answer for question ${number}`}
         disabled={disabled}

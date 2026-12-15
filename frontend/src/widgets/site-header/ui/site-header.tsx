@@ -1,5 +1,3 @@
-'use client'
-
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { ROUTES } from '@/shared/config'
@@ -8,7 +6,6 @@ import { Skeleton } from '@/shared/ui/core/skeleton'
 import { LogoIcon } from '@/shared/ui/icons'
 import { ThemeSwitch } from '@/shared/ui/theme-switch'
 import { type User } from '@/entities/user'
-import { type SiteHeaderNavItem } from '../model/site-header.types'
 import { SiteHeaderActions } from './site-header-actions'
 import {
   SITE_HEADER_VARIANT,
@@ -24,7 +21,6 @@ type SiteHeaderProps = {
   brand: { label: string; href: string }
   navLabel: string
   mobileMenuTitle: string
-  items: SiteHeaderNavItem[]
   variant?: SiteHeaderVariant
 }
 
@@ -33,7 +29,6 @@ export function SiteHeader({
   brand,
   navLabel,
   mobileMenuTitle,
-  items,
   variant = SITE_HEADER_VARIANT.VOCABULARY,
 }: SiteHeaderProps) {
   const config = getSiteHeaderVariant(variant)
@@ -57,12 +52,7 @@ export function SiteHeader({
           </Link>
         )}
         <Suspense fallback={<Skeleton className='h-10 w-40 rounded-md' />}>
-          <SiteNavigation
-            items={items}
-            label={navLabel}
-            user={user}
-            variant={variant}
-          />
+          <SiteNavigation label={navLabel} user={user} variant={variant} />
         </Suspense>
         <div className='ms-auto flex items-center gap-2'>
           <SiteHeaderActions
@@ -76,7 +66,6 @@ export function SiteHeader({
           >
             <Suspense fallback={<Skeleton className='h-10 w-40 rounded-md' />}>
               <SiteMobileMenu
-                items={items}
                 title={mobileMenuTitle}
                 user={user}
                 variant={variant}
