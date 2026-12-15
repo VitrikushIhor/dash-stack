@@ -9,7 +9,10 @@ export function PlayerQuestionFieldset({
   ...props
 }: AnswerProps & { question: PlayerQuestion }) {
   return (
-    <fieldset className='space-y-3 border-t pt-4' disabled={props.disabled}>
+    <fieldset
+      className='bg-card space-y-3 rounded-xl border p-5'
+      disabled={props.disabled}
+    >
       {question.kind === QUESTION_KIND.GAPS ? (
         <GapsQuestionPrompt
           question={question}
@@ -18,7 +21,7 @@ export function PlayerQuestionFieldset({
           onAnswer={props.onAnswer}
         />
       ) : (
-        <legend className='font-medium whitespace-pre-wrap'>
+        <legend className='font-semibold whitespace-pre-wrap'>
           {props.number}. {promptTextOf(question)}
         </legend>
       )}
