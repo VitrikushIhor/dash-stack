@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
 import {
   type LearningMaterialBlock,
@@ -144,7 +145,7 @@ export function LearningTopicMaterialsEditor({
     }
 
   return (
-    <section className='space-y-5 rounded-xl border p-5'>
+    <section className='bg-card space-y-5 rounded-xl border p-5'>
       <div>
         <h2 className='text-xl font-semibold'>Learning materials</h2>
         <p className='text-muted-foreground mt-1 text-sm'>
@@ -175,41 +176,47 @@ export function LearningTopicMaterialsEditor({
             const blockId = blockIds[index] ?? `material-${index}`
 
             return (
-              <li key={blockId} className='rounded-lg border p-4'>
+              <li
+                key={blockId}
+                className='focus-within:ring-primary/40 rounded-lg border p-4 focus-within:ring-2'
+              >
                 <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
                   <h3 className='font-medium'>{blockLabel(block)}</h3>
                   <div className='flex gap-1'>
                     <Button
+                      className='size-8 p-0'
                       type='button'
                       size='sm'
-                      variant='ghost'
+                      variant='outline'
                       aria-label={`Move material block ${index + 1} up`}
                       disabled={index === 0}
                       ref={setMoveButtonRef(blockId, 'up')}
                       onClick={() => moveBlock(index, -1)}
                     >
-                      Move up
+                      <ArrowUp className='size-4' aria-hidden='true' />
                     </Button>
                     <Button
+                      className='size-8 p-0'
                       type='button'
                       size='sm'
-                      variant='ghost'
+                      variant='outline'
                       aria-label={`Move material block ${index + 1} down`}
                       disabled={index === materials.content.length - 1}
                       ref={setMoveButtonRef(blockId, 'down')}
                       onClick={() => moveBlock(index, 1)}
                     >
-                      Move down
+                      <ArrowDown className='size-4' aria-hidden='true' />
                     </Button>
                     <Button
+                      className='border-destructive/40 text-destructive hover:text-destructive size-8 p-0'
                       type='button'
                       size='sm'
-                      variant='ghost'
+                      variant='outline'
                       aria-label={`Remove material block ${index + 1}`}
                       ref={setMoveButtonRef(blockId, 'remove')}
                       onClick={() => removeBlock(index)}
                     >
-                      Remove
+                      <X className='size-4' aria-hidden='true' />
                     </Button>
                   </div>
                 </div>
@@ -240,6 +247,7 @@ export function LearningTopicMaterialsEditor({
           <Button
             type='button'
             variant='outline'
+            size='sm'
             ref={addHeadingButtonRef}
             onClick={() =>
               addBlock({
@@ -254,6 +262,7 @@ export function LearningTopicMaterialsEditor({
           <Button
             type='button'
             variant='outline'
+            size='sm'
             onClick={() =>
               addBlock({
                 type: 'paragraph',
@@ -266,6 +275,7 @@ export function LearningTopicMaterialsEditor({
           <Button
             type='button'
             variant='outline'
+            size='sm'
             onClick={() =>
               addBlock({
                 type: 'bulletList',
@@ -283,6 +293,7 @@ export function LearningTopicMaterialsEditor({
           <Button
             type='button'
             variant='outline'
+            size='sm'
             onClick={() =>
               addBlock({
                 type: 'orderedList',
@@ -300,6 +311,7 @@ export function LearningTopicMaterialsEditor({
           <Button
             type='button'
             variant='outline'
+            size='sm'
             onClick={() =>
               addBlock({
                 type: 'blockquote',

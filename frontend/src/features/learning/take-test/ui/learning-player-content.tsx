@@ -20,10 +20,7 @@ export function LearningPlayerContent({
   return (
     <div className='space-y-5'>
       {content.groups.map((group, groupIndex) => (
-        <section
-          key={group.groupId}
-          className='space-y-4 rounded-xl border p-5'
-        >
+        <section key={group.groupId} className='space-y-4'>
           {group.title && (
             <h2 className='text-xl font-semibold'>{group.title}</h2>
           )}
@@ -33,7 +30,7 @@ export function LearningPlayerContent({
             </p>
           )}
           {textFromDocument(group.material) && (
-            <div className='bg-muted/50 rounded-lg p-4 whitespace-pre-wrap'>
+            <div className='bg-card rounded-xl border p-4 whitespace-pre-wrap'>
               {textFromDocument(group.material)}
             </div>
           )}

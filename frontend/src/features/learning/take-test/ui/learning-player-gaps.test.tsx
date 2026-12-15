@@ -244,7 +244,9 @@ describe('LearningPlayer GAPS submission', () => {
       answers,
       'opening-capability'
     )
-    expect(await screen.findByText('2 / 2 points')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: '2 / 2 points', level: 2 })
+    ).toBeInTheDocument()
     expect(screen.getByText(/Gap 1: would stay · Correct/u)).toBeInTheDocument()
     expect(screen.getByText(/Gap 2: had · Correct/u)).toBeInTheDocument()
   })
