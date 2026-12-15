@@ -28,7 +28,7 @@ export function OwnedLibraryAccessState({
   }
   if (authState.status === AUTH_STATE_STATUS.ERROR) {
     return (
-      <main className='mx-auto max-w-6xl px-4 py-8 sm:px-6'>
+      <main className='mx-auto max-w-7xl px-4 py-8 sm:px-8'>
         <ErrorFallback
           title='Session unavailable'
           message={authState.message}

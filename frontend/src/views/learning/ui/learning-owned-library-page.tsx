@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from 'react'
 import Link from 'next/link'
+import { Plus } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
 import { EmptyState } from '@/shared/ui/feedback'
 import { clampOwnedLibraryPage } from '@/entities/learning'
@@ -63,11 +64,14 @@ function LearningOwnedLibrarySession<TItem extends OwnedLibraryCardItem>({
       description={resource.description}
       actions={
         <>
-          <Button asChild>
-            <Link href={resource.create.href}>{resource.create.label}</Link>
-          </Button>
           <Button asChild variant='outline'>
             <Link href={resource.browse.href}>{resource.browse.label}</Link>
+          </Button>
+          <Button asChild>
+            <Link href={resource.create.href}>
+              <Plus aria-hidden='true' />
+              {resource.create.label}
+            </Link>
           </Button>
         </>
       }
@@ -89,7 +93,7 @@ function LearningOwnedLibrarySession<TItem extends OwnedLibraryCardItem>({
           />
         }
       >
-        <ul className='grid gap-4 md:grid-cols-2'>
+        <ul className='grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4'>
           {library.data?.items.map((item) => {
             const id = resource.itemId(item)
             return (
