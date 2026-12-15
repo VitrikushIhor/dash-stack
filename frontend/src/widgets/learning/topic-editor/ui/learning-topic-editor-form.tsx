@@ -1,10 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertCircle, Loader2 } from 'lucide-react'
+import { AlertCircle, Loader2, ShieldAlert } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
 import {
+  LEARNING_PILL_TONE,
+  LEARNING_STATE_CARD_HEADING,
   LearningConfirmationDialog,
+  LearningStateCard,
   LearningVisibilityControl,
   VISIBILITY_CONTROL_LAYOUT,
   useLearningConfirmation,
@@ -67,18 +70,26 @@ export function LearningTopicEditorForm({
 
   if (editor.accessDenied) {
     return (
-      <main className='mx-auto max-w-4xl space-y-4 p-6'>
-        <h1 className='text-2xl font-semibold'>Draft access unavailable</h1>
-        <p role='alert'>{editor.error}</p>
-        <Button
-          variant='outline'
-          disabled={editor.isReloadingLatest}
-          onClick={() => void editor.checkAccessAndReload()}
-        >
-          {editor.isReloadingLatest
-            ? 'Checking access…'
-            : 'Check access and reload'}
-        </Button>
+      <main className='mx-auto max-w-2xl px-4 py-12 sm:px-8'>
+        <LearningStateCard
+          icon={ShieldAlert}
+          tone={LEARNING_PILL_TONE.WARNING}
+          heading={LEARNING_STATE_CARD_HEADING.H1}
+          title='Draft access unavailable'
+          description={editor.error ?? undefined}
+          descriptionIsAlert
+          actions={
+            <Button
+              variant='outline'
+              disabled={editor.isReloadingLatest}
+              onClick={() => void editor.checkAccessAndReload()}
+            >
+              {editor.isReloadingLatest
+                ? 'Checking access…'
+                : 'Check access and reload'}
+            </Button>
+          }
+        />
       </main>
     )
   }
