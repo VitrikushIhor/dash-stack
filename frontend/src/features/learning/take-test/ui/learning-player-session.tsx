@@ -95,14 +95,24 @@ export function LearningPlayerSession({
     return (
       <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
         <LearningConfirmationDialog confirmation={confirmation} />
-        {topicId && (
-          <Button variant='link' asChild>
-            <Link href={ROUTES.learningTopic(topicId)}>Back to topic</Link>
-          </Button>
-        )}
         <h1 className='text-3xl font-semibold'>{result.content.title}</h1>
-        <LearningTestResult result={result} />
-        <Button onClick={startAgain}>Take the test again</Button>
+        <LearningTestResult
+          result={result}
+          actions={
+            <>
+              <Button variant='outline' onClick={startAgain}>
+                Take the test again
+              </Button>
+              {topicId && (
+                <Button variant='outline' asChild>
+                  <Link href={ROUTES.learningTopic(topicId)}>
+                    Back to topic
+                  </Link>
+                </Button>
+              )}
+            </>
+          }
+        />
         {authState.status === AUTH_STATE_STATUS.GUEST && (
           <p className='text-muted-foreground text-sm'>
             This guest result will be lost when you leave or reload this page.
