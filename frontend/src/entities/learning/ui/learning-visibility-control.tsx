@@ -1,6 +1,7 @@
 'use client'
 
 import { Loader2 } from 'lucide-react'
+import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/core/button'
 import {
   Select,
@@ -14,6 +15,14 @@ import {
   LEARNING_TEST_VISIBILITY_LABEL,
   type LearningTestVisibility,
 } from '../model/learning-test-visibility'
+
+export const VISIBILITY_CONTROL_LAYOUT = {
+  INLINE: 'inline',
+  STACKED: 'stacked',
+} as const
+
+export type VisibilityControlLayout =
+  (typeof VISIBILITY_CONTROL_LAYOUT)[keyof typeof VISIBILITY_CONTROL_LAYOUT]
 
 const VISIBILITY_OPTIONS = Object.values(LEARNING_TEST_VISIBILITY)
 const VISIBILITY_VALUES: ReadonlySet<string> = new Set(VISIBILITY_OPTIONS)
@@ -39,6 +48,7 @@ export function LearningVisibilityControl({
   isChangingVisibility,
   hasPendingVisibility,
   onChangeVisibility,
+  layout = VISIBILITY_CONTROL_LAYOUT.INLINE,
 }: {
   visibility: LearningTestVisibility | ''
   onVisibilityChange: (visibility: LearningTestVisibility) => void
@@ -47,9 +57,12 @@ export function LearningVisibilityControl({
   isChangingVisibility: boolean
   hasPendingVisibility: boolean
   onChangeVisibility: () => void
+  layout?: VisibilityControlLayout
 }) {
+  const stacked = layout === VISIBILITY_CONTROL_LAYOUT.STACKED
   return (
-    <>
+    <div className={cn(stacked ? 'flex flex-col gap-2' : 'contents')}>
+      {stacked && <p className='text-sm font-medium'>Visibility</p>}
       <Select
         disabled={selectDisabled}
         value={visibility}
@@ -57,7 +70,10 @@ export function LearningVisibilityControl({
           if (isLearningVisibility(value)) onVisibilityChange(value)
         }}
       >
-        <SelectTrigger aria-label='Set visibility'>
+        <SelectTrigger
+          aria-label='Set visibility'
+          className={cn(stacked && 'w-full')}
+        >
           <SelectValue placeholder='Set visibility' />
         </SelectTrigger>
         <SelectContent>
@@ -71,6 +87,7 @@ export function LearningVisibilityControl({
       <Button
         type='button'
         variant='outline'
+        className={cn(stacked && 'w-full')}
         disabled={!canChangeVisibility}
         onClick={onChangeVisibility}
         aria-busy={isChangingVisibility}
@@ -80,6 +97,6 @@ export function LearningVisibilityControl({
         )}
         {changeButtonLabel(isChangingVisibility, hasPendingVisibility)}
       </Button>
-    </>
+    </div>
   )
 }

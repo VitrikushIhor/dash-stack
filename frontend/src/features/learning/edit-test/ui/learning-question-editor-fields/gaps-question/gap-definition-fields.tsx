@@ -37,7 +37,7 @@ export function GapDefinitionFields({
   }
 
   return (
-    <section className='bg-muted/30 space-y-3 rounded-lg p-4'>
+    <section className='bg-card space-y-3 rounded-lg border p-4'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <h4 className='font-medium'>Gap {gapNumber}</h4>
         <Select value={gap.mode} onValueChange={changeMode}>
