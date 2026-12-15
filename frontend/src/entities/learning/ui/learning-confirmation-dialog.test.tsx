@@ -4,14 +4,20 @@ import { describe, expect, it, vi } from 'vitest'
 import { useLearningConfirmation } from '../model/use-learning-confirmation'
 import { LearningConfirmationDialog } from './learning-confirmation-dialog'
 
-function Harness({ onConfirm }: { onConfirm: () => void }) {
+function Harness({
+  onConfirm,
+  action = 'publish',
+}: {
+  onConfirm: () => void
+  action?: 'publish' | 'remove-question'
+}) {
   const confirmation = useLearningConfirmation()
   return (
     <>
       <button
         onClick={() =>
           confirmation.request({
-            action: 'publish',
+            action,
             title: 'Publish test',
             description: 'Publish the saved version?',
             onConfirm,
@@ -25,7 +31,10 @@ function Harness({ onConfirm }: { onConfirm: () => void }) {
   )
 }
 
-function setup(searchParams = '?page=2') {
+function setup(
+  searchParams = '?page=2',
+  action: 'publish' | 'remove-question' = 'publish'
+) {
   const onConfirm = vi.fn()
   const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>()
   const view = render(
@@ -34,7 +43,7 @@ function setup(searchParams = '?page=2') {
       onUrlUpdate={onUrlUpdate}
       hasMemory
     >
-      <Harness onConfirm={onConfirm} />
+      <Harness onConfirm={onConfirm} action={action} />
     </NuqsTestingAdapter>
   )
   return { ...view, onConfirm, onUrlUpdate }
@@ -87,5 +96,20 @@ describe('Learning URL confirmation', () => {
 
     await Promise.resolve()
     expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('should_style_the_confirm_button_as_destructive_only_for_delete_actions', async () => {
+    const first = setup('?page=2', 'remove-question')
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    expect(await screen.findByRole('button', { name: 'Continue' })).toHaveClass(
+      'bg-destructive'
+    )
+    first.unmount()
+
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    expect(
+      await screen.findByRole('button', { name: 'Continue' })
+    ).not.toHaveClass('bg-destructive')
   })
 })

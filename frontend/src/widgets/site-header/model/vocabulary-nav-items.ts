@@ -4,9 +4,12 @@ import {
   type SiteHeaderSearchParams,
 } from './site-header.types'
 
+const CREATE_DECK_SEARCH_PARAM = 'create-deck'
+
 function isCreateDeck(pathname: string, searchParams: SiteHeaderSearchParams) {
   return (
-    pathname === ROUTES.vocabDecks && searchParams.get('create-deck') === 'true'
+    pathname === ROUTES.vocabDecks &&
+    searchParams.get(CREATE_DECK_SEARCH_PARAM) === 'true'
   )
 }
 
@@ -26,7 +29,7 @@ export const VOCABULARY_NAV_ITEMS: SiteHeaderNavItem[] = [
   },
   {
     label: 'Create deck',
-    href: `${ROUTES.vocabDecks}?create-deck=true`,
+    href: ROUTES.vocabCreateDeck,
     match: isCreateDeck,
     requiresUser: true,
   },
