@@ -59,6 +59,7 @@ Implementation backlog for the design handoff in [`docs/design-system/redesign/`
 - **"Decks" link** in the Learning header points to `ROUTES.vocabCatalog`, which works for guests and signed-in users.
 - **"Edit topic" on the topic page (learning.md §5)** is out of scope: `OpenedLearningTopic` does not say whether the viewer is the author. See R6-T3.
 - **Moderation UI** is not part of this backlog.
+- **On hold until the redesign is finished:** R6-T1 (Blue palette contrast) and R6-T3 ("Edit topic" link). Do not start them, and do not work around them in other cards. The product owner decides after R6-T2.
 
 ---
 
@@ -66,12 +67,12 @@ Implementation backlog for the design handoff in [`docs/design-system/redesign/`
 
 | Epic | Cards | Points | Depends on |
 |---|---|---|---|
-| R1 App shell and navigation | R1-T1, R1-F1, R1-F2, R1-F3 | 9 | — |
+| R1 App shell and navigation | R1-T1, R1-F1, R1-F2, R1-F3, R1-T2 | 10 | — |
 | R2 Learning foundations and discovery | R2-T1, R2-F1, R2-F2 | 7 | R1-F1 |
 | R3 Learning study: player, result, topic | R3-F1 … R3-F5 | 13 | R2-T1 |
 | R4 Learning authoring: test and topic editors | R4-F1 … R4-F6 | 16 | R2-T1 |
 | R5 Shared states, dialogs, skeletons | R5-F1, R5-F2, R5-F3 | 6 | R3, R4 |
-| R6 Quality, tokens and follow-ups | R6-T1, R6-T2, R6-T3 | 5 (+2 deferred) | all |
+| R6 Quality, tokens and follow-ups | R6-T2 (R6-T1, R6-T3 **on hold**) | 2 (+3 on hold) | all |
 
 R3 and R4 can run in parallel after R2-T1. Inside an epic, follow card order.
 
@@ -99,6 +100,7 @@ Give Learning a proper page frame with navigation to Decks, Tests and Topics, fo
 - [ ] `[FEAT] R1-F1 Add Top Header Layout to Learning Routes (2SP)`
 - [ ] `[FEAT] R1-F2 Restructure Sidebar Navigation Groups With Learning Links (3SP)`
 - [ ] `[FEAT] R1-F3 Restyle Sidebar States and Add NavUser Footer (2SP)`
+- [ ] `[TECH] R1-T2 Add Learning Metadata Template and Robots Rules (1SP)`
 
 ### 📚 Specifications & Architecture References
 - `docs/design-system/redesign/sidebar.md`, `screens/sidebar-0*.png`, `screens/learning-01-catalog.png` (header)
@@ -238,6 +240,33 @@ As a **signed-in user**, I want **clear active states and my account in the side
 
 ### 📚 Tech Details & References
 - **Target Files:** `widgets/layout/ui/app-sidebar.tsx`, `nav-group.tsx`, `nav-user.tsx`; `shared/ui/core/sidebar.tsx` (read only unless a token class is missing)
+
+---
+
+## `[TECH] R1-T2 Add Learning Metadata Template and Robots Rules (1SP)`
+**Labels:** `⚙️ Tech Task`, `🎨 Frontend`
+
+### ⚙️ Technical Goal & Context
+Learning pages export only a bare `title`. There is no title template, no description and no robots rule, so private pages (`/mine`, `/new`, `/edit`, `/results`) may be indexed. The Vocabulary layout already sets a title template, description, Open Graph and robots. Do the same for Learning in the routing layer only.
+
+### 📌 Prerequisites
+- [ ] R1-F1 merged (`app/learning/layout.tsx` exists)
+
+### 📋 Acceptance Criteria
+- [ ] `app/learning/layout.tsx` exports `metadata` with `title: { default: 'Learning | Dash Stack', template: '%s | Dash Stack' }`, a description, `openGraph` (`siteName: 'Dash Stack'`, type `website`) and `twitter: { card: 'summary' }`, following `app/(vocab)/layout.tsx`.
+- [ ] Public pages stay indexable: `/learning/tests`, `/learning/topics` (with a description each), `/learning/tests/[testId]`, `/learning/topics/[topicId]`, `/learning/topics/[topicId]/exercises/[testId]`.
+- [ ] Private pages set `robots: { index: false, follow: false }`: `/learning/tests/mine`, `/tests/new`, `/tests/[testId]/edit`, `/topics/mine`, `/topics/new`, `/topics/[topicId]/edit`, `/results/[attemptId]`.
+- [ ] Existing page titles keep their text; the template adds the suffix.
+- [ ] No data fetching for metadata. Per-resource titles need a server read that does not exist yet (an opening is a mutation), so they are out of scope.
+- [ ] Verified in the rendered `<head>` (View Source) for one public and one private route.
+
+### 🛠️ Implementation Plan
+- [ ] Add `metadata` to `app/learning/layout.tsx`.
+- [ ] Add `robots` and descriptions to the listed `page.tsx` files.
+
+### 📚 Tech Details & References
+- **Target Files:** `app/learning/layout.tsx`, `app/learning/**/page.tsx`
+- **Reference:** `app/(vocab)/layout.tsx`
 
 ---
 
@@ -804,13 +833,15 @@ As a **user on a slow connection**, I want **loading placeholders shaped like th
 **Labels:** `🏔️ Epic`, `🎨 Frontend`, `🧪 QA / Tests`
 
 ### 🧩 Story & Task Decomposition
-- [ ] `[TECH] R6-T1 Raise Blue Palette Contrast for Muted Text and Primary (1SP)`: **needs design approval** before starting
+- [ ] `[TECH] R6-T1 Raise Blue Palette Contrast for Muted Text and Primary (1SP)`: **ON HOLD** until the redesign is finished; needs product approval
 - [ ] `[TECH] R6-T2 Run Visual and Accessibility Regression Pass on Redesigned Screens (2SP)`
-- [ ] `[TECH] R6-T3 Expose Viewer Edit Permission on Opened Topic for "Edit topic" Link (2SP)`: **deferred, not UI-only**
+- [ ] `[TECH] R6-T3 Expose Viewer Edit Permission on Opened Topic for "Edit topic" Link (2SP)`: **ON HOLD** until the redesign is finished; not UI-only
 
 ---
 
 ## `[TECH] R6-T1 Raise Blue Palette Contrast for Muted Text and Primary (1SP)`
+> **Status: ON HOLD.** Do not implement during the redesign.
+
 **Labels:** `⚙️ Tech Task`, `🎨 Frontend`
 
 ### ⚙️ Technical Goal & Context
@@ -848,6 +879,8 @@ Confirm the redesign changed only the look.
 ---
 
 ## `[TECH] R6-T3 Expose Viewer Edit Permission on Opened Topic for "Edit topic" Link (2SP)`
+> **Status: ON HOLD.** Do not implement during the redesign.
+
 **Labels:** `⚙️ Tech Task`, `🛠️ Backend`, `🎨 Frontend`
 
 ### ⚙️ Technical Goal & Context
