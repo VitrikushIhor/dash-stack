@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type User } from '@/entities/user'
-import { VOCABULARY_NAV_ITEMS } from '../model/vocabulary-nav-items'
 import { SiteMobileMenu } from './site-mobile-menu'
 
 const navigation = vi.hoisted(() => ({
@@ -26,13 +25,7 @@ describe('SiteMobileMenu', () => {
   })
 
   it('should_expose_owner_navigation_in_the_mobile_menu', async () => {
-    render(
-      <SiteMobileMenu
-        items={VOCABULARY_NAV_ITEMS}
-        title='Vocabulary'
-        user={user}
-      />
-    )
+    render(<SiteMobileMenu title='Vocabulary' user={user} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
 

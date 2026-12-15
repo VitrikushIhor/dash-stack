@@ -2,10 +2,14 @@
 
 import type { ComponentProps } from 'react'
 import Link from 'next/link'
-import { Plus } from 'lucide-react'
+import { CircleCheck, Plus } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
-import { EmptyState } from '@/shared/ui/feedback'
-import { clampOwnedLibraryPage } from '@/entities/learning'
+import {
+  LEARNING_PILL_TONE,
+  LEARNING_STATE_CARD_VARIANT,
+  LearningStateCard,
+  clampOwnedLibraryPage,
+} from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useLearningOwnedLibrarySearchParams } from '@/features/learning/catalog-filters'
 import {
@@ -82,11 +86,14 @@ function LearningOwnedLibrarySession<TItem extends OwnedLibraryCardItem>({
         currentPage={currentPage}
         setPage={setFilters}
         emptyState={
-          <EmptyState
+          <LearningStateCard
+            icon={CircleCheck}
+            tone={LEARNING_PILL_TONE.SUCCESS}
+            variant={LEARNING_STATE_CARD_VARIANT.DASHED}
             title={resource.emptyTitle}
             description={resource.emptyDescription}
-            action={
-              <Button asChild variant='outline'>
+            actions={
+              <Button asChild>
                 <Link href={resource.create.href}>{resource.create.label}</Link>
               </Button>
             }

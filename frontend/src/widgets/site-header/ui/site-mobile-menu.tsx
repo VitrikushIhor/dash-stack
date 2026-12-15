@@ -13,8 +13,8 @@ import {
 } from '@/shared/ui/core/sheet'
 import { type User } from '@/entities/user'
 import { getVisibleNavItems } from '../model/get-visible-nav-items'
-import { type SiteHeaderNavItem } from '../model/site-header.types'
 import { useSiteHeaderActiveItem } from '../model/use-site-header-active-item'
+import { getSiteHeaderNavItems } from './site-header-nav-items'
 import {
   SITE_HEADER_VARIANT,
   type SiteHeaderVariant,
@@ -23,17 +23,16 @@ import {
 
 type SiteMobileMenuProps = {
   user: User | null
-  items: SiteHeaderNavItem[]
   title: string
   variant?: SiteHeaderVariant
 }
 
 export function SiteMobileMenu({
   user,
-  items,
   title,
   variant = SITE_HEADER_VARIANT.VOCABULARY,
 }: SiteMobileMenuProps) {
+  const items = getSiteHeaderNavItems(variant)
   const activeHref = useSiteHeaderActiveItem(items)
 
   return (
