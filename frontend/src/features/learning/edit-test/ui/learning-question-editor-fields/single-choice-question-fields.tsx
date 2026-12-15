@@ -1,5 +1,7 @@
 'use client'
 
+import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
+import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/core/button'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/core/radio-group'
 import {
@@ -46,7 +48,11 @@ export function SingleChoiceQuestionFields({
           {question.options.map((option, optionIndex) => (
             <div
               key={option.optionId}
-              className='flex flex-wrap items-center gap-3'
+              className={cn(
+                'flex flex-wrap items-center gap-3 rounded-md border p-2',
+                option.optionId === question.solution.correctOptionId &&
+                  'border-success bg-success/10'
+              )}
             >
               <RadioGroupItem
                 value={option.optionId}
@@ -74,6 +80,7 @@ export function SingleChoiceQuestionFields({
                 }
               />
               <Button
+                className='size-8 p-0'
                 type='button'
                 size='sm'
                 variant='outline'
@@ -94,9 +101,10 @@ export function SingleChoiceQuestionFields({
                   )
                 }
               >
-                Move up
+                <ArrowUp className='size-4' aria-hidden='true' />
               </Button>
               <Button
+                className='size-8 p-0'
                 type='button'
                 size='sm'
                 variant='outline'
@@ -117,12 +125,13 @@ export function SingleChoiceQuestionFields({
                   )
                 }
               >
-                Move down
+                <ArrowDown className='size-4' aria-hidden='true' />
               </Button>
               <Button
+                className='border-destructive/40 text-destructive hover:text-destructive size-8 p-0'
                 type='button'
                 size='sm'
-                variant='ghost'
+                variant='outline'
                 aria-label={`Remove option ${optionIndex + 1}`}
                 onClick={() =>
                   onChange((current) =>
@@ -132,13 +141,14 @@ export function SingleChoiceQuestionFields({
                   )
                 }
               >
-                Remove
+                <X className='size-4' aria-hidden='true' />
               </Button>
             </div>
           ))}
         </RadioGroup>
       </fieldset>
       <Button
+        className='border-dashed'
         type='button'
         size='sm'
         variant='outline'
@@ -160,8 +170,12 @@ export function SingleChoiceQuestionFields({
           )
         }
       >
+        <Plus className='size-4' aria-hidden='true' />
         Add option
       </Button>
+      <p className='text-muted-foreground text-xs'>
+        {CHOICE_OPTION_LIMITS.MIN}–{CHOICE_OPTION_LIMITS.MAX} options.
+      </p>
     </>
   )
 }

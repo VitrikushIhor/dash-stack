@@ -2,9 +2,14 @@
 
 import type { ComponentProps } from 'react'
 import Link from 'next/link'
+import { CircleCheck, Plus } from 'lucide-react'
 import { Button } from '@/shared/ui/core/button'
-import { EmptyState } from '@/shared/ui/feedback'
-import { clampOwnedLibraryPage } from '@/entities/learning'
+import {
+  LEARNING_PILL_TONE,
+  LEARNING_STATE_CARD_VARIANT,
+  LearningStateCard,
+  clampOwnedLibraryPage,
+} from '@/entities/learning'
 import { AUTH_STATE_STATUS, useCurrentUserState } from '@/entities/user'
 import { useLearningOwnedLibrarySearchParams } from '@/features/learning/catalog-filters'
 import {
@@ -63,11 +68,14 @@ function LearningOwnedLibrarySession<TItem extends OwnedLibraryCardItem>({
       description={resource.description}
       actions={
         <>
-          <Button asChild>
-            <Link href={resource.create.href}>{resource.create.label}</Link>
-          </Button>
           <Button asChild variant='outline'>
             <Link href={resource.browse.href}>{resource.browse.label}</Link>
+          </Button>
+          <Button asChild>
+            <Link href={resource.create.href}>
+              <Plus aria-hidden='true' />
+              {resource.create.label}
+            </Link>
           </Button>
         </>
       }
@@ -78,18 +86,21 @@ function LearningOwnedLibrarySession<TItem extends OwnedLibraryCardItem>({
         currentPage={currentPage}
         setPage={setFilters}
         emptyState={
-          <EmptyState
+          <LearningStateCard
+            icon={CircleCheck}
+            tone={LEARNING_PILL_TONE.SUCCESS}
+            variant={LEARNING_STATE_CARD_VARIANT.DASHED}
             title={resource.emptyTitle}
             description={resource.emptyDescription}
-            action={
-              <Button asChild variant='outline'>
+            actions={
+              <Button asChild>
                 <Link href={resource.create.href}>{resource.create.label}</Link>
               </Button>
             }
           />
         }
       >
-        <ul className='grid gap-4 md:grid-cols-2'>
+        <ul className='grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4'>
           {library.data?.items.map((item) => {
             const id = resource.itemId(item)
             return (

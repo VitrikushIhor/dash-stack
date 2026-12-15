@@ -126,42 +126,45 @@ export function GapsQuestionFields({
       <Button
         type='button'
         variant='outline'
+        className='border-primary text-primary hover:text-primary'
         disabled={question.configuration.gaps.length >= GAP_LIMITS.MAX}
         onClick={addGap}
       >
         Insert gap
       </Button>
-      {promptGapIds.map((gapId, index) => {
-        const gap = definitionsById.get(gapId)
-        const solution = solutionsById.get(gapId)
-        if (!gap || !solution) return null
-        return (
-          <GapDefinitionFields
-            key={gapId}
-            gap={gap}
-            solution={solution}
-            gapNumber={index + 1}
-            onChange={(nextGap, nextSolution) =>
-              onChange((current) => {
-                if (current.kind !== QUESTION_KIND.GAPS) return current
-                return {
-                  ...current,
-                  configuration: {
-                    gaps: current.configuration.gaps.map((candidate) =>
-                      candidate.gapId === gapId ? nextGap : candidate
-                    ),
-                  },
-                  solution: {
-                    gaps: current.solution.gaps.map((candidate) =>
-                      candidate.gapId === gapId ? nextSolution : candidate
-                    ),
-                  },
-                }
-              })
-            }
-          />
-        )
-      })}
+      <div className='grid gap-4 md:grid-cols-2'>
+        {promptGapIds.map((gapId, index) => {
+          const gap = definitionsById.get(gapId)
+          const solution = solutionsById.get(gapId)
+          if (!gap || !solution) return null
+          return (
+            <GapDefinitionFields
+              key={gapId}
+              gap={gap}
+              solution={solution}
+              gapNumber={index + 1}
+              onChange={(nextGap, nextSolution) =>
+                onChange((current) => {
+                  if (current.kind !== QUESTION_KIND.GAPS) return current
+                  return {
+                    ...current,
+                    configuration: {
+                      gaps: current.configuration.gaps.map((candidate) =>
+                        candidate.gapId === gapId ? nextGap : candidate
+                      ),
+                    },
+                    solution: {
+                      gaps: current.solution.gaps.map((candidate) =>
+                        candidate.gapId === gapId ? nextSolution : candidate
+                      ),
+                    },
+                  }
+                })
+              }
+            />
+          )
+        })}
+      </div>
     </fieldset>
   )
 }

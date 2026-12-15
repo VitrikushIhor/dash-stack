@@ -1,8 +1,8 @@
 'use client'
 
-import { ErrorFallback } from '@/shared/ui/error-state'
 import {
   LearningCatalogSkeleton,
+  LearningErrorState,
   LearningSignInState,
 } from '@/entities/learning'
 import { AUTH_STATE_STATUS, type AuthState } from '@/entities/user'
@@ -28,8 +28,8 @@ export function OwnedLibraryAccessState({
   }
   if (authState.status === AUTH_STATE_STATUS.ERROR) {
     return (
-      <main className='mx-auto max-w-6xl px-4 py-8 sm:px-6'>
-        <ErrorFallback
+      <main className='mx-auto max-w-2xl px-4 py-12 sm:px-8'>
+        <LearningErrorState
           title='Session unavailable'
           message={authState.message}
           reset={onRetry}
