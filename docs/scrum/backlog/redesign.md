@@ -67,7 +67,7 @@ Implementation backlog for the design handoff in [`docs/design-system/redesign/`
 
 | Epic | Cards | Points | Depends on |
 |---|---|---|---|
-| R1 App shell and navigation | R1-T1, R1-F1, R1-F2, R1-F3, R1-F4 | 10 | — |
+| R1 App shell and navigation | R1-T1, R1-F1, R1-F2, R1-F3, R1-T2 | 10 | — |
 | R2 Learning foundations and discovery | R2-T1, R2-F1, R2-F2 | 7 | R1-F1 |
 | R3 Learning study: player, result, topic | R3-F1 … R3-F5 | 13 | R2-T1 |
 | R4 Learning authoring: test and topic editors | R4-F1 … R4-F6 | 16 | R2-T1 |
@@ -100,7 +100,7 @@ Give Learning a proper page frame with navigation to Decks, Tests and Topics, fo
 - [ ] `[FEAT] R1-F1 Add Top Header Layout to Learning Routes (2SP)`
 - [ ] `[FEAT] R1-F2 Restructure Sidebar Navigation Groups With Learning Links (3SP)`
 - [ ] `[FEAT] R1-F3 Restyle Sidebar States and Add NavUser Footer (2SP)`
-- [ ] `[TECH] R1-F4 Add Learning Metadata Template and Robots Rules (1SP)`
+- [ ] `[TECH] R1-T2 Add Learning Metadata Template and Robots Rules (1SP)`
 
 ### 📚 Specifications & Architecture References
 - `docs/design-system/redesign/sidebar.md`, `screens/sidebar-0*.png`, `screens/learning-01-catalog.png` (header)
@@ -243,7 +243,7 @@ As a **signed-in user**, I want **clear active states and my account in the side
 
 ---
 
-## `[TECH] R1-F4 Add Learning Metadata Template and Robots Rules (1SP)`
+## `[TECH] R1-T2 Add Learning Metadata Template and Robots Rules (1SP)`
 **Labels:** `⚙️ Tech Task`, `🎨 Frontend`
 
 ### ⚙️ Technical Goal & Context
