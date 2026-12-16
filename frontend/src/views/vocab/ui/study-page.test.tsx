@@ -118,9 +118,14 @@ describe('study route composition', () => {
     vi.mocked(getStudyCardsQuery).mockResolvedValue({
       ok: false,
       error: {
-        code: QUERY_ERROR_CODES.UNAUTHORIZED,
+        code: QUERY_ERROR_CODES.UNKNOWN,
         message: 'Personalized study filters require authentication',
       },
+    })
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      data: null,
+      error: 'Unauthorized',
+      statusCode: 401,
     })
     render(
       <NuqsTestingAdapter>
@@ -141,6 +146,26 @@ describe('study route composition', () => {
     expect(
       screen.getByRole('link', { name: 'Study all cards' })
     ).toHaveAttribute('href', '/vocab/decks/deck/flashcards')
+  })
+
+  it('should_show_the_study_error_when_a_signed_in_user_fails_to_load_filtered_cards', async () => {
+    vi.mocked(getStudyCardsQuery).mockResolvedValue({
+      ok: false,
+      error: { code: QUERY_ERROR_CODES.UNKNOWN, message: 'Study cards failed' },
+    })
+    render(
+      <NuqsTestingAdapter>
+        {await StudyModePage({
+          params: Promise.resolve({ id: 'deck', mode: 'flashcards' }),
+          searchParams: Promise.resolve({ onlyDue: 'true' }),
+        })}
+      </NuqsTestingAdapter>
+    )
+
+    expect(screen.getByText('Study cards failed')).toBeVisible()
+    expect(
+      screen.queryByRole('link', { name: 'Study all cards' })
+    ).not.toBeInTheDocument()
   })
 
   it('should_not_render_a_study_header_for_empty_selection', async () => {

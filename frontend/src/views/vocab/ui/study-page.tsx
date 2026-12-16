@@ -1,5 +1,5 @@
-import { QUERY_ERROR_CODES } from '@/shared/api'
 import { PageErrorHandler } from '@/shared/ui/error-state'
+import { getCurrentUser } from '@/entities/user/server'
 import { StudyMode } from '@/entities/vocab'
 import {
   MIN_MATCH_CARDS,
@@ -29,10 +29,11 @@ export async function StudyPage(
   const sessionKey = getStudySessionKey(deck.id, route.mode, route.filters)
 
   if (!route.cards.ok) {
-    const needsSignIn =
-      route.cards.error.code === QUERY_ERROR_CODES.UNAUTHORIZED &&
-      (route.filters.onlyDue || route.filters.onlyStarred)
-    if (needsSignIn)
+    const usesPersonalFilters =
+      route.filters.onlyDue || route.filters.onlyStarred
+    const isGuest =
+      usesPersonalFilters && (await getCurrentUser()).statusCode === 401
+    if (isGuest)
       return (
         <StudySignInState
           deckId={deck.id}
