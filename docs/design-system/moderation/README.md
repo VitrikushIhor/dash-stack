@@ -18,13 +18,13 @@ Mockup-only helper variables and their classes (same map as [`../redesign/README
 | --- | --- |
 | `--ground` (page background behind cards) | `bg-muted/40` |
 | `--primary-soft`, `--primary-text` | `bg-primary/10`, `text-primary` |
-| `--success-soft`, `--success-text` | `bg-success/10`, `text-emerald-700 dark:text-emerald-400` |
-| `--warning-soft`, `--warning-text` | `bg-warning/20`, `text-amber-800 dark:text-amber-300` |
+| `--success-soft`, `--success-text` | `bg-success/10`, `text-success-foreground` |
+| `--warning-soft`, `--warning-text` | `bg-warning/20`, `text-warning-foreground` |
 | `--destructive-soft`, `--destructive-text` | `bg-destructive/10`, `text-destructive` |
 | `--destructive-fill` | Button `variant="destructive"` (`bg-destructive`, `dark:bg-destructive/60`) |
 | `--overlay` | Dialog backdrop (`bg-black/50`) |
 
-Artboards show Blue light, Indigo dark and Teal light. The light Blue values in the mockups (`--primary #2F66E8`, `--muted-foreground #5F6670`, `--destructive #D92D20`) are the AA-passing values proposed in the redesign tech task; with today's Blue values (`#4880FF`, `#B3B3B3`, `#EF3826`) white button text and grey text fall below 4.5:1.
+Artboards show Blue light, Indigo dark and Teal light. The light Blue values in the mockups (`--primary #2F66E8`, `--muted-foreground #5F6670`) are the AA-passing values shipped in #213, together with the `success-foreground` and `warning-foreground` tokens used above. The mockups' `--destructive #D92D20` (4.83:1 with white text) is **not** shipped yet: today's light Blue `--destructive` is `#EF3826`, 3.99:1 with white button text, below AA. Fix it in the main app's `theme.css`; the console inherits the token.
 
 ## Spartan components used
 

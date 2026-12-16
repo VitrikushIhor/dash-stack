@@ -22,6 +22,7 @@
 | [TD-006](TD-006-vocab-review-remainder.md) | Vocab: залишок рев'ю (Unsplash-виняток, контролери/DTO, репозиторії, фронт-фічі) | backend + frontend vocab | open | рев'ю Vocab, 2026-12-13 |
 | [TD-007](TD-007-learning-ttl-data-to-redis.md) | Learning: TTL-дані й cron-очищення в Postgres замінити на Redis | backend learning | needs-decision | рев'ю backend learning, 2026-12-14 |
 | [TD-008](TD-008-module-layout-inconsistencies.md) | Розкладка backend-модулів: `dto`/`dtos`, `constant`/`constants`, два `maintenance` | backend (learning, vocab) | needs-decision | опис правил розкладки, 2026-12-15 |
+| [TD-009](TD-009-admin-moderation-workspace-integration.md) | `admin-moderation` у pnpm workspace без CI, pre-commit, Docker, prod-auth (G6); токени й Zod-схеми скопійовано з `frontend` | admin-moderation, CI, root tooling | open | планування Angular-консолі, 2026-12-16 |
 
 ## Шаблон запису
 
