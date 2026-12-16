@@ -47,7 +47,7 @@
 
 | ID | P | Кроки | Очікуваний результат |
 |---|---|---|---|
-| E04-04-01 | P0 | Запустити **Learn**. | Екран вибору «Learn Mode»: **Multiple Choice** («Fast recognition») і **Typing Recall** («Active recall»), кнопки **Start Session** і **Back to Decks**. |
+| E04-04-01 | P0 | Запустити **Learn**. | Одразу стартує адаптивна сесія без екрана вибору режиму: лічильник «Mastery progress: 0 / N steps», перше питання Multiple Choice (або Written answer, якщо варіантів замало). |
 | E04-04-02 | P0 | Multiple Choice → правильна відповідь. | Фідбек «Correct!» (зелений). Перехід далі. Картка просувається до етапу typing. |
 | E04-04-03 | P0 | Неправильна відповідь. | «Incorrect» (`role='alert'`) і «Correct answer: …». Картка повторюється пізніше. |
 | E04-04-04 | P0 | Typing Recall: ввести term у «Type the term...», Enter. | Правильна → «Correct!». Майже правильна (одна літера) → «Almost correct!» (якщо підтримано). Неправильна → «Incorrect». |

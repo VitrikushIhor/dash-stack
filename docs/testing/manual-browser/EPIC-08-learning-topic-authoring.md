@@ -124,7 +124,7 @@
 
 | ID | P | Кроки | Очікуваний результат |
 |---|---|---|---|
-| E08-10-01 | P0 | Як B відкрити `/learning/topics/<TOP-PUBLIC>/edit`. | «Sign in to edit this topic» / «Only the topic author can change its draft.» або «Draft access unavailable». Чернетки не видно (перевірити Network). |
+| E08-10-01 | P0 | Як B відкрити `/learning/topics/<TOP-PUBLIC>/edit`. | «Draft unavailable» / «… not found» (або «Sign in to edit this topic» для гостя). Існування чернетки не розкривається, вмісту не видно (перевірити Network). |
 | E08-10-02 | P0 | `[GUEST]` Той самий URL. | Auth-gate з **Sign in**. |
 | E08-10-03 | P1 | Неіснуючий topicId. | «Topic draft unavailable» без стеку. |
 | E08-10-04 | P1 | `[2TAB]` Конфлікт чернетки теми (як E05-13). | Банер «This draft changed elsewhere», «Load latest topic draft» з підтвердженням «Load the latest saved topic draft and discard the edits in this tab?» |
