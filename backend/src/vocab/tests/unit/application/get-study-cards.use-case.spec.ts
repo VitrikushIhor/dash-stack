@@ -1,6 +1,7 @@
 import { GetStudyCardsUseCase } from '../../../application/use-cases/get-study-cards.use-case';
 import { DeckRepositoryPort } from '../../../application/ports/deck-repository.port';
 import { VocabProgressRepositoryPort } from '../../../application/ports/vocab-progress-repository.port';
+import { UnauthorizedException } from '../../../../common/exceptions/domain.exception';
 import { Deck } from '../../../domain/entities/deck.entity';
 import {
   DeckStatus,
@@ -11,6 +12,7 @@ import {
 import {
   DeckNotFoundException,
   DeckAccessForbiddenException,
+  PersonalizedStudyFilterAuthRequiredException,
 } from '../../../domain/exceptions/vocab-domain.exceptions';
 import { StudyCardReadModel } from '../../../application/read-models/study-card.read-model';
 
@@ -182,7 +184,10 @@ describe('GetStudyCardsUseCase', () => {
 
     await expect(
       useCase.execute({ userId: null, deckId: 'deck-1', onlyDue: true }),
-    ).rejects.toThrow('Personalized study filters require authentication');
+    ).rejects.toBeInstanceOf(PersonalizedStudyFilterAuthRequiredException);
+    await expect(
+      useCase.execute({ userId: null, deckId: 'deck-1', onlyDue: true }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('does not reveal a private deck through a guest personalized filter', async () => {

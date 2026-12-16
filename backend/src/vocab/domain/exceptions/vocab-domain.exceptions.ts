@@ -2,6 +2,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  UnauthorizedException,
   ConflictException,
   InternalErrorException,
 } from '../../../common/exceptions/domain.exception';
@@ -61,7 +62,7 @@ export class InvalidVocabProgressDataException extends BadRequestException {
   }
 }
 
-export class PersonalizedStudyFilterAuthRequiredException extends BadRequestException {
+export class PersonalizedStudyFilterAuthRequiredException extends UnauthorizedException {
   constructor() {
     super(VOCAB_ERRORS.PERSONALIZED_STUDY_FILTER_AUTH_REQUIRED);
   }
