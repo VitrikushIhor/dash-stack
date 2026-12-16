@@ -65,7 +65,7 @@ export function LearningMaterialBlockEditor<T extends LearningMaterialBlock>({
           <span>Heading level</span>
           <select
             aria-label='Heading level'
-            className='border-input bg-background h-9 rounded-md border px-2'
+            className='border-input dark:bg-input/30 h-9 rounded-md border bg-transparent px-2'
             value={block.level}
             onChange={(event) =>
               onChange({ ...block, level: Number(event.target.value) })

@@ -2,6 +2,7 @@
 
 import type { ComponentProps, ReactNode } from 'react'
 import { parseAsString, useQueryState } from 'nuqs'
+import { useRestoreFocus } from '@/shared/lib'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -41,6 +42,7 @@ function Root({
   children,
 }: UrlConfirmDialogRootProps) {
   const [value, setValue] = useQueryState(queryKey, parseAsString)
+  const restoreFocus = useRestoreFocus()
 
   const handleOpenChange = (open: boolean) => {
     if (open || isLoading) return
@@ -54,7 +56,7 @@ function Root({
       open={enabled && value !== null && value !== ''}
       onOpenChange={handleOpenChange}
     >
-      <AlertDialogContent className={className}>
+      <AlertDialogContent className={className} {...restoreFocus}>
         {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>

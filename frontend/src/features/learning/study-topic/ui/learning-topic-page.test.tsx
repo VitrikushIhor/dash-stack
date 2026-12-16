@@ -112,6 +112,15 @@ describe('LearningTopicPage', () => {
     expect(screen.queryByRole('link', { name: 'Edit topic' })).toBeNull()
   })
 
+  it('should_link_back_to_all_topics', async () => {
+    stubTopicOpening(false)
+    render(<LearningTopicPage topicId='topic-1' />)
+
+    expect(
+      await screen.findByRole('link', { name: 'All topics' })
+    ).toHaveAttribute('href', '/learning/topics')
+  })
+
   it('should_list_available_exercises_without_linking_restricted_ones', async () => {
     stubTopicOpening()
     render(<LearningTopicPage topicId='topic-1' />)

@@ -59,7 +59,7 @@ export function TeamSwitcherUI({ activeOrg, memberships }: Props) {
                 name={currentOrg.name}
                 logo={currentOrg.logo}
                 size={32}
-                className='bg-sidebar-primary text-sidebar-primary-foreground aspect-square size-8 rounded-lg text-xs'
+                className='bg-sidebar-primary text-sidebar-primary-foreground aspect-square size-8 shrink-0 rounded-lg text-xs'
               />
               <div className='grid flex-1 text-start text-sm leading-tight'>
                 <span className='truncate font-semibold'>

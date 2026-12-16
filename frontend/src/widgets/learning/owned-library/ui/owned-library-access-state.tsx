@@ -1,7 +1,7 @@
 'use client'
 
 import {
-  LearningCatalogSkeleton,
+  LearningCatalogPageSkeleton,
   LearningErrorState,
   LearningSignInState,
 } from '@/entities/learning'
@@ -24,7 +24,7 @@ export function OwnedLibraryAccessState({
   readonly signInDescription: string
 }) {
   if (authState.status === AUTH_STATE_STATUS.LOADING) {
-    return <LearningCatalogSkeleton resource={`your ${noun}s`} />
+    return <LearningCatalogPageSkeleton resource={`your ${noun}s`} />
   }
   if (authState.status === AUTH_STATE_STATUS.ERROR) {
     return (

@@ -21,7 +21,7 @@ function LearningResultActions({
   return (
     <>
       {testHref && (
-        <Button asChild variant='outline'>
+        <Button asChild>
           <Link prefetch={false} href={testHref}>
             {testLabel}
           </Link>
@@ -117,7 +117,10 @@ export function LearningResultContent({
 
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
-      <h1 className='text-3xl font-semibold'>{result.content.title}</h1>
+      <header className='space-y-1'>
+        <p className='text-muted-foreground text-sm'>Learning test</p>
+        <h1 className='text-3xl font-semibold'>{result.content.title}</h1>
+      </header>
       <LearningTestResult
         result={result}
         actions={

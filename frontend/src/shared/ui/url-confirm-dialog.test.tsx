@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { parseAsString, useQueryState } from 'nuqs'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { UrlConfirmDialog } from './url-confirm-dialog'
@@ -79,4 +81,40 @@ describe('UrlConfirmDialog', () => {
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByRole('alertdialog')).toBeVisible()
   })
+
+  it('should_return_focus_to_the_opener_when_closed', async () => {
+    const user = userEvent.setup()
+    render(
+      <NuqsTestingAdapter hasMemory>
+        <FocusReturnHarness />
+      </NuqsTestingAdapter>
+    )
+    const opener = screen.getByRole('button', { name: 'Delete item' })
+
+    await user.click(opener)
+    expect(await screen.findByRole('alertdialog')).toBeVisible()
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+    expect(opener).toHaveFocus()
+  })
 })
+
+function FocusReturnHarness() {
+  const [, setValue] = useQueryState('delete-item', parseAsString)
+
+  return (
+    <>
+      <button type='button' onClick={() => void setValue('123')}>
+        Delete item
+      </button>
+      <UrlConfirmDialog.Root queryKey='delete-item' handleConfirm={vi.fn()}>
+        <UrlConfirmDialog.Header>
+          <UrlConfirmDialog.Title>Delete item?</UrlConfirmDialog.Title>
+        </UrlConfirmDialog.Header>
+      </UrlConfirmDialog.Root>
+    </>
+  )
+}

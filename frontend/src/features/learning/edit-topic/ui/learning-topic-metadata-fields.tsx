@@ -48,7 +48,7 @@ export function LearningTopicMetadataFields({
       <label className='block space-y-1.5 text-sm font-medium'>
         <span>English level</span>
         <select
-          className='border-input bg-background h-9 w-full rounded-md border px-3'
+          className='border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-3'
           value={englishLevel ?? 'unspecified'}
           onChange={(event) => {
             const value = event.target.value

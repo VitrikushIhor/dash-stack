@@ -193,6 +193,7 @@ export {
   VISIBILITY_CONTROL_LAYOUT,
 } from './ui/learning-visibility-control'
 export { LearningCatalogSkeleton } from './ui/learning-catalog-skeleton'
+export { LearningCatalogPageSkeleton } from './ui/learning-catalog-page-skeleton'
 export {
   LearningLevelPill,
   toLearningEnglishLevel,
