@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QUERY_ERROR_CODES } from '@/shared/api'
 import { getDeckQuery } from '@/entities/deck/server'
 import { userKeys } from '@/entities/user'
 import { getCurrentUser } from '@/entities/user/server'
@@ -112,6 +113,35 @@ describe('study route composition', () => {
       })
     }
   )
+
+  it('should_offer_sign_in_or_all_cards_when_a_guest_uses_personalized_filters', async () => {
+    vi.mocked(getStudyCardsQuery).mockResolvedValue({
+      ok: false,
+      error: {
+        code: QUERY_ERROR_CODES.UNAUTHORIZED,
+        message: 'Personalized study filters require authentication',
+      },
+    })
+    render(
+      <NuqsTestingAdapter>
+        {await StudyModePage({
+          params: Promise.resolve({ id: 'deck', mode: 'flashcards' }),
+          searchParams: Promise.resolve({ onlyDue: 'true' }),
+        })}
+      </NuqsTestingAdapter>
+    )
+
+    expect(
+      screen.getByRole('heading', { name: 'Sign in to use study filters' })
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/sign-in?redirect=%2Fvocab%2Fdecks%2Fdeck%2Fflashcards%3FonlyDue%3Dtrue'
+    )
+    expect(
+      screen.getByRole('link', { name: 'Study all cards' })
+    ).toHaveAttribute('href', '/vocab/decks/deck/flashcards')
+  })
 
   it('should_not_render_a_study_header_for_empty_selection', async () => {
     vi.mocked(getCurrentUser).mockClear()

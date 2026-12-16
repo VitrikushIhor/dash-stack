@@ -1,3 +1,4 @@
+import { QUERY_ERROR_CODES } from '@/shared/api'
 import { PageErrorHandler } from '@/shared/ui/error-state'
 import { StudyMode } from '@/entities/vocab'
 import {
@@ -11,6 +12,7 @@ import {
   getStudySessionKey,
 } from '../model/study-route'
 import { StudyModeContent } from './study-mode-content'
+import { StudySignInState } from './study-sign-in-state'
 
 export async function StudyPage(
   props: StudyRouteProps & {
@@ -26,8 +28,20 @@ export async function StudyPage(
   const deck = route.deck.data
   const sessionKey = getStudySessionKey(deck.id, route.mode, route.filters)
 
-  if (!route.cards.ok)
+  if (!route.cards.ok) {
+    const needsSignIn =
+      route.cards.error.code === QUERY_ERROR_CODES.UNAUTHORIZED &&
+      (route.filters.onlyDue || route.filters.onlyStarred)
+    if (needsSignIn)
+      return (
+        <StudySignInState
+          deckId={deck.id}
+          mode={route.mode}
+          filters={route.filters}
+        />
+      )
     return <PageErrorHandler error={route.cards.error} withContainer={false} />
+  }
 
   if (route.mode === StudyMode.MATCH) {
     if (route.cards.data.length === 0) {
