@@ -3,7 +3,11 @@ import { QUESTION_TYPE } from '../../../../domain/enums/question-type';
 import { LEARNING_ERRORS } from '../../../../domain/constant/learning-errors';
 import { parseStoredLearningTestPlayerContent } from '../../../../infrastructure/persistence/mappers/learning-player-content.persistence-mapper';
 import type { LearningTestPlayerContent } from '../../../../application/dto/player/learning-test-player-content';
-import type { LearningDocument } from '../../../../domain/documents/learning-document.types';
+import { GAP_MODE } from '../../../../domain/enums/gap-mode';
+import type {
+  GapLearningDocument,
+  LearningDocument,
+} from '../../../../domain/documents/learning-document.types';
 
 function document(text = ''): LearningDocument {
   return {
@@ -184,5 +188,38 @@ describe('parseStoredLearningTestPlayerContent', () => {
         new InternalErrorException(LEARNING_ERRORS.INVALID_STORED_LEARNING_ATTEMPT),
       );
     }
+  });
+
+  it('should_keep_gap_nodes_in_a_stored_gaps_prompt', () => {
+    const gapsPrompt: GapLearningDocument = {
+      schemaVersion: 1,
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'I ' },
+            { type: 'gap', gapId: 'gap-1' },
+            { type: 'text', text: ' go.' },
+          ],
+        },
+      ],
+    };
+    const stored: LearningTestPlayerContent = {
+      ...presentation(),
+      groups: presentation().groups.map((group) => ({
+        ...group,
+        questions: [
+          {
+            questionId: 'q-gaps',
+            kind: QUESTION_TYPE.GAPS,
+            prompt: gapsPrompt,
+            configuration: { gaps: [{ gapId: 'gap-1', mode: GAP_MODE.TEXT }] },
+          },
+        ],
+      })),
+    };
+
+    expect(parseStoredLearningTestPlayerContent(stored)).toEqual(stored);
   });
 });

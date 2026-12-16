@@ -3,7 +3,10 @@ import { InternalErrorException } from '@common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { QUESTION_TYPE } from '../../../domain/enums/question-type';
 import type { LearningTestPlayerContent } from '../../../application/dto/player/learning-test-player-content';
-import { learningDocumentSchema } from '../../../application/validation/learning-document.schema';
+import {
+  gapLearningDocumentSchema,
+  learningDocumentSchema,
+} from '../../../application/validation/learning-document.schema';
 import { MATCHING_LIMITS } from '../../../domain/questions/matching.types';
 import { CHOICE_LIMITS } from '../../../domain/questions/choice-limits';
 import { GAPS_LIMITS } from '../../../domain/questions/gaps.types';
@@ -55,7 +58,7 @@ const playerQuestionSchema = z.discriminatedUnion('kind', [
     .object({
       questionId: identifierSchema,
       kind: z.literal(QUESTION_TYPE.GAPS),
-      prompt: learningDocumentSchema,
+      prompt: gapLearningDocumentSchema,
       configuration: z
         .object({ gaps: z.array(gapDefinitionSchema).max(GAPS_LIMITS.MAX_GAPS) })
         .strict(),
