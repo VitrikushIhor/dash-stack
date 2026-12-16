@@ -44,8 +44,8 @@ export function useCreateDeckForm() {
       }
 
       toast.success('Deck created successfully!')
-      setParams({ 'create-deck': false })
       form.reset()
+      await setParams({ 'create-deck': false })
       router.push(ROUTES.vocabDeckEdit(res.data.id))
     })
   }
