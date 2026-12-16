@@ -59,4 +59,10 @@ describe('LearningResultPage', () => {
       '/learning/topics/topic-1'
     )
   })
+
+  it('should_label_the_result_as_a_learning_test', () => {
+    render(<LearningResultPage attemptId='attempt-1' testId='test-1' />)
+
+    expect(screen.getByText('Learning test')).toBeVisible()
+  })
 })

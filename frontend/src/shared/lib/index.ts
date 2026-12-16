@@ -8,6 +8,7 @@ export { useAttachments } from './hooks/use-attachments'
 export { default as useDialogState } from './hooks/use-dialog-state'
 export { useIsMobile } from './hooks/use-mobile'
 export { useDebounce } from './hooks/use-debounce'
+export { useRestoreFocus } from './hooks/use-restore-focus'
 export { logger } from './logger'
 export {
   cn,

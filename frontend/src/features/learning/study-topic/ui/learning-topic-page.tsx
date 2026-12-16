@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Pencil } from 'lucide-react'
+import { ChevronLeft, Pencil } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/core/tabs'
@@ -103,6 +103,13 @@ function LearningTopicSession({ topicId }: { topicId: string }) {
   const { content, viewerCanEdit } = opening.opened
   return (
     <main className='mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6'>
+      <Link
+        href={ROUTES.learningTopics}
+        className='text-primary focus-visible:ring-ring inline-flex items-center gap-1 rounded-sm text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none'
+      >
+        <ChevronLeft className='size-4' aria-hidden='true' />
+        All topics
+      </Link>
       <header className='flex flex-wrap items-start justify-between gap-4'>
         <div className='space-y-2'>
           {content.englishLevel && (

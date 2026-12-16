@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { LearningTopicCatalogPage } from '@/views/learning'
-import { LearningCatalogSkeleton } from '@/views/learning/loading'
+import { LearningCatalogPageSkeleton } from '@/views/learning/loading'
 
 export const metadata: Metadata = {
   title: 'Learning topics',
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function LearningTopicsRoute() {
   return (
-    <Suspense fallback={<LearningCatalogSkeleton resource='topics' />}>
+    <Suspense fallback={<LearningCatalogPageSkeleton resource='topics' />}>
       <LearningTopicCatalogPage />
     </Suspense>
   )

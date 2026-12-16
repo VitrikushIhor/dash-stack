@@ -1,5 +1,6 @@
 'use client'
 
+import { useRestoreFocus } from '@/shared/lib'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -29,9 +30,10 @@ export function LearningTopicDeletionDialogContent({
   readonly deletion: TopicDeletion
   readonly discardsUnsavedChanges: boolean
 }) {
+  const restoreFocus = useRestoreFocus()
   return (
     <AlertDialog open={deletion.isOpen} onOpenChange={deletion.changeOpen}>
-      <AlertDialogContent>
+      <AlertDialogContent {...restoreFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this topic?</AlertDialogTitle>
           <AlertDialogDescription>
