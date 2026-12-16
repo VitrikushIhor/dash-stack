@@ -171,7 +171,7 @@
 
 | ID | P | Кроки | Очікуваний результат |
 |---|---|---|---|
-| E05-14-01 | P0 | Як B відкрити `/learning/tests/<T-MIXED>/edit`. | «Draft access unavailable» / «Only the test author can change its draft.» Вміст чернетки не видно (перевірити відповідь у Network). |
+| E05-14-01 | P0 | Як B відкрити `/learning/tests/<T-MIXED>/edit`. | «Draft unavailable» / «Learning test draft not found». Існування чернетки не розкривається, вмісту не видно (перевірити відповідь у Network). |
 | E05-14-02 | P0 | `[GUEST]` Відкрити той самий URL. | Редірект на вхід. |
 | E05-14-03 | P1 | Відкрити `/learning/tests/does-not-exist/edit` як A. | «Draft unavailable» без стеку помилки. |
 | E05-14-04 | P1 | Редактор вправи, що належить темі (з E08). | Повідомлення «This exercise belongs to a topic. Save changes here; publish the…». Блоку «Publish and access» немає. Є посилання «Back to topic». |

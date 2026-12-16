@@ -68,7 +68,7 @@
 | E06-04-04 | P0 | Повернутися на сторінку тесту як A, натиснути **View latest result**. | Відкривається остання спроба. Під час завантаження «Loading result…». |
 | E06-04-05 | P1 | Новий користувач без спроб натискає **View latest result**. | Тост «You do not have a saved result for this test yet.» |
 | E06-04-06 | P0 | На сторінці результату натиснути **Take the test again**. | Нове відкриття тесту з порожніми відповідями. Попередній результат лишається доступним за своїм URL. |
-| E06-04-07 | P1 | Відкрити `/learning/results/does-not-exist`. | «Result unavailable» / «The result could not be loaded.» без стеку. |
+| E06-04-07 | P1 | Відкрити `/learning/results/does-not-exist`. | «Result unavailable» з коротким поясненням (фактично «Learning not found») без стеку. |
 | E06-04-08 | P1 | `[DB]` Зсунути `submitted_at` спроби на 4 дні (README §6). Відкрити URL результату як A. | «This result has expired», без балів і відповідей, з посиланням назад до тесту («Take the test again» / «Return to exercise»). |
 | E06-04-09 | P1 | `[2USER]` B проходить Public-тест A і зберігає URL результату. A змінює видимість тесту на Private. B відкриває URL результату. | Доступ відмовлено (поточний доступ перевіряється при читанні). Після повернення Public результат B знову доступний (якщо не минуло 3 дні). |
 
