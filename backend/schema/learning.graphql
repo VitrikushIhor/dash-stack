@@ -211,6 +211,7 @@ type LearningTestDraft {
   revision: Int!
   testId: ID!
   topicId: ID
+  visibility: LearningTestVisibility
 }
 
 type LearningTestLineageImpactEntry {
@@ -308,6 +309,7 @@ type LearningTopicDraft {
   exercises: [LearningTopicDraftExercise!]!
   revision: Int!
   topicId: ID!
+  visibility: LearningTestVisibility!
 }
 
 type LearningTopicDraftExercise {

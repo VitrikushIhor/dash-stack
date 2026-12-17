@@ -7,6 +7,7 @@ const topicDraft: LearningTopicDraft = {
   topicId: 'topic-1',
   revision: 3,
   accessRevision: 2,
+  visibility: 'PRIVATE' as const,
   content: {
     schemaVersion: 1,
     title: 'Future forms',

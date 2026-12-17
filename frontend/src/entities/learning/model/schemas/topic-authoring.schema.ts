@@ -79,6 +79,7 @@ export const topicDraftResponseSchema = z.object({
   topicId: z.string(),
   revision: z.number().int(),
   accessRevision: z.number().int(),
+  visibility: z.enum(LEARNING_TEST_VISIBILITY),
   content: z.unknown(),
   exercises: z.array(
     z.object({

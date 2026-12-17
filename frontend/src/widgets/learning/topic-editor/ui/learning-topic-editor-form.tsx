@@ -62,6 +62,7 @@ export function LearningTopicEditorForm({
   const access = useLearningTopicVisibility({
     topicId,
     initialAccessRevision: initialDraft.accessRevision,
+    initialVisibility: initialDraft.visibility,
     loadAccessRevision: () =>
       loadLatest().then((latest) => latest?.accessRevision),
     requestConfirmation: confirmation.request,

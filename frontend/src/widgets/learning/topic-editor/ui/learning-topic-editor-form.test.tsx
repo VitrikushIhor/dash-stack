@@ -31,6 +31,7 @@ const initialDraft: LearningTopicDraft = {
   topicId: 'topic-1',
   revision: 4,
   accessRevision: 1,
+  visibility: 'PRIVATE' as const,
   content: {
     schemaVersion: 1,
     title: 'Initial topic',
@@ -106,6 +107,17 @@ describe('LearningTopicEditorForm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Change visibility' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     }
+
+    it('should_show_the_current_topic_visibility_and_disable_changing_to_it', () => {
+      renderEditor({ draft: { ...initialDraft, visibility: 'UNLISTED' } })
+
+      expect(
+        screen.getByRole('combobox', { name: 'Set visibility' })
+      ).toHaveTextContent('Unlisted')
+      expect(
+        screen.getByRole('button', { name: 'Change visibility' })
+      ).toBeDisabled()
+    })
 
     it('should_change_topic_visibility_after_confirmation_with_the_access_revision', async () => {
       const issueTicket = vi

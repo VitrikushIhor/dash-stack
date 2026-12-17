@@ -55,6 +55,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        visibility: 'PRIVATE' as const,
         topicId: null,
         content: draftContent,
       })
@@ -62,6 +63,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 5,
         accessRevision: 2,
+        visibility: 'PRIVATE' as const,
         topicId: null,
         content: { ...draftContent, title: 'Updated by another editor' },
       })
@@ -74,13 +76,16 @@ describe('LearningEditor', () => {
   })
 
   it('should_hide_standalone_publish_and_visibility_controls_for_a_topic_exercise', async () => {
-    vi.mocked(learningApi.getDraft).mockReset().mockResolvedValue({
-      testId: 'test-1',
-      revision: 4,
-      accessRevision: 2,
-      topicId: 'topic-1',
-      content: draftContent,
-    })
+    vi.mocked(learningApi.getDraft)
+      .mockReset()
+      .mockResolvedValue({
+        testId: 'test-1',
+        revision: 4,
+        accessRevision: 2,
+        visibility: 'PRIVATE' as const,
+        topicId: 'topic-1',
+        content: draftContent,
+      })
 
     renderEditor()
 
@@ -156,6 +161,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        visibility: 'PRIVATE' as const,
         topicId: null,
         content: draftContent,
       })
@@ -186,6 +192,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 5,
         accessRevision: 3,
+        visibility: 'PRIVATE' as const,
         topicId: null,
         content: { ...draftContent, title: 'Latest saved title' },
       })
@@ -203,6 +210,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        visibility: 'PRIVATE' as const,
         topicId: null,
         content: {
           ...draftContent,
@@ -347,6 +355,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        visibility: 'PRIVATE' as const,
         topicId: null,
         content: draftContent,
       })
@@ -405,6 +414,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        visibility: 'PRIVATE' as const,
         topicId: null,
         content: draftContent,
       })
@@ -452,6 +462,7 @@ describe('LearningEditor', () => {
         testId: 'test-1',
         revision: 4,
         accessRevision: 2,
+        visibility: 'PRIVATE' as const,
         topicId: null,
         content: { ...draftContent, title: '' },
       })

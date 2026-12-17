@@ -55,6 +55,7 @@ export type LearningTestDraftQuery = {
     testId: string
     revision: number
     accessRevision: number
+    visibility: LearningTestVisibility | null
     topicId: string | null
     content: unknown
   }
@@ -285,6 +286,7 @@ export type LearningTopicDraftQuery = {
     topicId: string
     revision: number
     accessRevision: number
+    visibility: LearningTestVisibility
     content: unknown
     exercises: Array<{
       testId: string
@@ -555,6 +557,7 @@ export const LearningTestDraftDocument = new TypedDocumentString(`
     testId
     revision
     accessRevision
+    visibility
     topicId
     content
   }
@@ -817,6 +820,7 @@ export const LearningTopicDraftDocument = new TypedDocumentString(`
     topicId
     revision
     accessRevision
+    visibility
     content
     exercises {
       testId

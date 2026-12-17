@@ -32,6 +32,7 @@ describe('useLearningPublication', () => {
       () =>
         useLearningPublication({
           testId: 'test-1',
+          initialVisibility: null,
           onPublished,
           onFailure,
           isActive: () => true,
@@ -74,6 +75,7 @@ describe('useLearningPublication', () => {
       () =>
         useLearningPublication({
           testId: 'test-1',
+          initialVisibility: null,
           onPublished: vi.fn(),
           onFailure,
           isActive: () => true,
@@ -98,5 +100,66 @@ describe('useLearningPublication', () => {
       ['test-1', 2, 'PUBLIC', 'access-ticket'],
       ['test-1', 2, 'PUBLIC', 'access-ticket'],
     ])
+  })
+
+  describe('current visibility', () => {
+    function renderPublication(initialVisibility: LearningVisibility | null) {
+      return renderHook(
+        () =>
+          useLearningPublication({
+            testId: 'test-1',
+            initialVisibility,
+            onPublished: vi.fn(),
+            onFailure: vi.fn(),
+            isActive: () => true,
+            onVisibilityChanged: async () => undefined,
+          }),
+        { wrapper: Wrapper }
+      )
+    }
+
+    it('should_show_the_draft_visibility_without_reporting_a_change', () => {
+      const { result } = renderPublication('UNLISTED')
+
+      expect(result.current.visibility).toBe('UNLISTED')
+      expect(result.current.hasVisibilityChange).toBe(false)
+    })
+
+    it('should_show_an_empty_selection_when_the_draft_has_no_visibility', () => {
+      const { result } = renderPublication(null)
+
+      expect(result.current.visibility).toBe('')
+      expect(result.current.hasVisibilityChange).toBe(false)
+    })
+
+    it('should_report_a_change_only_when_another_visibility_is_selected', () => {
+      const { result } = renderPublication('PRIVATE')
+
+      act(() => result.current.setVisibility('PRIVATE'))
+      expect(result.current.hasVisibilityChange).toBe(false)
+
+      act(() => result.current.setVisibility('PUBLIC'))
+      expect(result.current.hasVisibilityChange).toBe(true)
+    })
+
+    it('should_keep_the_new_visibility_as_current_after_a_successful_change', async () => {
+      vi.spyOn(learningApi, 'issueVisibilityTicket').mockResolvedValue({
+        ticket: 'access-ticket',
+      })
+      vi.spyOn(learningApi, 'changeVisibility').mockResolvedValue({
+        testId: 'test-1',
+        visibility: 'PUBLIC',
+        accessRevision: 3,
+      })
+      const { result } = renderPublication('PRIVATE')
+
+      act(() => result.current.setVisibility('PUBLIC'))
+      act(() =>
+        result.current.changeVisibility({ revision: 2, target: 'PUBLIC' })
+      )
+
+      await waitFor(() => expect(result.current.visibility).toBe('PUBLIC'))
+      expect(result.current.hasVisibilityChange).toBe(false)
+    })
   })
 })

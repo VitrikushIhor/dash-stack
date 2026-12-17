@@ -9,6 +9,8 @@ import {
   type LearningTopicDraftView,
 } from '../../../application/dto/authoring/learning-topic-draft-view';
 import type { LearningTopicDraftReaderPort } from '../../../application/ports/authoring/learning-topic-draft-reader.port';
+import { LEARNING_TEST_VISIBILITY } from '../../../domain/enums/learning-test-visibility';
+import { isReviewableVisibility } from '../../../domain/moderation/learning-moderation-review.policy';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { isActiveTopicOwnedBy } from '../learning-topic-ownership';
 import { toLearningTopicDraftContentFromPersistence } from '../mappers/learning-topic-draft.persistence-mapper';
@@ -139,6 +141,7 @@ export class PrismaLearningTopicDraftReader implements LearningTopicDraftReaderP
             ownerUserId: true,
             deletedAt: true,
             accessRevision: true,
+            visibility: true,
             currentVersionId: true,
           },
         });
@@ -186,6 +189,9 @@ export class PrismaLearningTopicDraftReader implements LearningTopicDraftReaderP
           topicId: input.topicId,
           revision: draft.revision,
           accessRevision: topic.accessRevision,
+          visibility: isReviewableVisibility(topic.visibility)
+            ? topic.visibility
+            : LEARNING_TEST_VISIBILITY.PRIVATE,
           content,
           exercises,
         };

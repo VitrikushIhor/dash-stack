@@ -20,19 +20,26 @@ import {
 export function useLearningTopicVisibility({
   topicId,
   initialAccessRevision,
+  initialVisibility,
   loadAccessRevision,
   requestConfirmation,
   blocked,
 }: {
   topicId: string
   initialAccessRevision: number
+  initialVisibility: LearningTestVisibility
   loadAccessRevision: () => Promise<number | undefined>
   requestConfirmation: RequestLearningConfirmation
   blocked: boolean
 }) {
   const { isActive } = useLearningPageLifetime()
   const [accessRevision, setAccessRevision] = useState(initialAccessRevision)
-  const [visibility, setVisibility] = useState<LearningTestVisibility | ''>('')
+  const [currentVisibility, setCurrentVisibility] =
+    useState<LearningTestVisibility>(initialVisibility)
+  const [selectedVisibility, setSelectedVisibility] = useState<
+    LearningTestVisibility | ''
+  >('')
+  const visibility = selectedVisibility || currentVisibility
   const [pendingOperation, setPendingOperation] =
     useState<LearningTopicVisibilityOperation | null>(null)
   const changeLock = useRef(false)
@@ -54,7 +61,8 @@ export function useLearningTopicVisibility({
     onSuccess: (result) => {
       if (!isActive()) return
       setPendingOperation(null)
-      setVisibility('')
+      setCurrentVisibility(result.visibility)
+      setSelectedVisibility('')
       setAccessRevision(result.accessRevision)
       toast.success(`Visibility changed to ${result.visibility.toLowerCase()}.`)
     },
@@ -74,7 +82,7 @@ export function useLearningTopicVisibility({
   const canChangeVisibility =
     !blocked &&
     !mutation.isPending &&
-    (hasPendingVisibility || visibility !== '')
+    (hasPendingVisibility || visibility !== currentVisibility)
 
   const changeVisibility = () => {
     if (!canChangeVisibility || changeLock.current) return
@@ -83,7 +91,6 @@ export function useLearningTopicVisibility({
       mutation.mutate(pendingOperation)
       return
     }
-    if (visibility === '') return
     const target = visibility
     requestConfirmation({
       action: 'visibility',
@@ -98,7 +105,7 @@ export function useLearningTopicVisibility({
 
   return {
     visibility,
-    setVisibility,
+    setVisibility: setSelectedVisibility,
     isChangingVisibility: mutation.isPending,
     hasPendingVisibility,
     canChangeVisibility,

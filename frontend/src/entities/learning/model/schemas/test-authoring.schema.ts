@@ -11,6 +11,7 @@ export const draftSchema = z.object({
   testId: z.string(),
   revision: z.number().int(),
   accessRevision: z.number().int(),
+  visibility: z.enum(['PRIVATE', 'UNLISTED', 'PUBLIC']).nullable(),
   topicId: z.string().nullable(),
   content: z.unknown(),
 })

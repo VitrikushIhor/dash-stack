@@ -10,6 +10,7 @@ query LearningTopicDraft($topicId: ID!) {
     topicId
     revision
     accessRevision
+    visibility
     content
     exercises {
       testId

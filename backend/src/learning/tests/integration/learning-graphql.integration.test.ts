@@ -1264,6 +1264,7 @@ describe('Learning GraphQL operations', () => {
       topicId: 'topic-2',
       revision: 3,
       accessRevision: 0,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       content: {
         schemaVersion: 1,
         title: 'Future forms',
@@ -1885,6 +1886,7 @@ describe('Learning GraphQL operations', () => {
       testId: 'test-2',
       revision: 4,
       accessRevision: 2,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       topicId: null,
       content: { schemaVersion: 1, title: 'Draft', description: '', groups: [] },
     };
