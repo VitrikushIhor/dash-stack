@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ROUTES } from '@/shared/config'
+import { Alert, AlertDescription } from '@/shared/ui/core/alert'
 import {
   Card,
   CardContent,
@@ -12,9 +13,10 @@ import { SignInForm } from '@/features/auth'
 
 interface SignInProps {
   redirectTo?: string
+  oauthFailed?: boolean
 }
 
-export function SignIn({ redirectTo }: SignInProps) {
+export function SignIn({ redirectTo, oauthFailed = false }: SignInProps) {
   return (
     <Card className='gap-4'>
       <CardHeader>
@@ -24,7 +26,15 @@ export function SignIn({ redirectTo }: SignInProps) {
           log into your account
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className='flex flex-col gap-4'>
+        {oauthFailed && (
+          <Alert variant='destructive' role='alert'>
+            <AlertDescription>
+              We could not sign you in with that provider. Try again or use your
+              email and password.
+            </AlertDescription>
+          </Alert>
+        )}
         <SignInForm redirectTo={redirectTo} />
       </CardContent>
       <CardFooter className='flex flex-col gap-4'>
