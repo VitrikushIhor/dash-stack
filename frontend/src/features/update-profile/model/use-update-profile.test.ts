@@ -172,4 +172,30 @@ describe('useUpdateProfile', () => {
     expect(success).toBe(false)
     expect(handleServerError).toHaveBeenCalledWith('Profile update failed')
   })
+
+  it('reports a network failure when the server action rejects', async () => {
+    vi.mocked(updateProfileAction).mockRejectedValue(
+      new TypeError('Failed to fetch')
+    )
+
+    const { result } = renderHook(() => useUpdateProfile())
+
+    let success = true
+
+    await act(async () => {
+      success = await result.current.updateProfile(baseUser, {
+        firstName: 'Alice New',
+        lastName: 'Smith',
+        bio: 'Old bio',
+        avatar: { kind: 'none' },
+        urls: [{ value: 'https://old.com' }],
+      })
+    })
+
+    expect(success).toBe(false)
+    expect(handleServerError).toHaveBeenCalledWith(
+      'Could not reach the server. Check your connection and try again.'
+    )
+    expect(result.current.isPending).toBe(false)
+  })
 })
