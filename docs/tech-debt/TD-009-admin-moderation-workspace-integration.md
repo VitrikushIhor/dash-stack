@@ -17,7 +17,7 @@
 4. **Production auth (logic map §11 G6).** In development the console relies on the main app's `localhost` cookies through the dev-server proxy. Production needs one of these: a shared parent domain with cookies scoped to it, its own sign-in flow, or a backend-issued token exchange. Each option needs matching CORS (`backend` `cors` config) and CSRF review.
 5. **Design tokens.** `styles.css` imports `../../frontend/src/shared/styles/theme.css` and `palettes.css` through a cross-package relative path.
 6. **Duplicated runtime schemas.** The Zod schemas for `LearningJSON` content (question types, groups, materials) are copied from `frontend/src/entities/learning/model/`.
-7. **Two codegen outputs.** `frontend` and `admin-moderation` each generate GraphQL types from `backend/schema/learning.graphql`.
+7. **Two codegen outputs.** `frontend` and `admin-moderation` each generate GraphQL types from `backend/schema/learning.graphql`. Both pin the same codegen versions (ADR-0011); an upgrade must change both packages in one PR.
 8. **Node version.** Angular 22 needs Node `^22.22.3` or `^24.15`. The repo has no root `engines` or `.nvmrc`, so a developer on an older 22.x gets install or runtime errors only in this package.
 9. **Root scripts.** `pnpm lint` and `pnpm knip` at the root do not cover the app.
 

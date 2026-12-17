@@ -19,7 +19,7 @@ The owner wants the app placed next to `frontend/` and `backend/` now. Deploymen
 4. **Tables and lists.** **TanStack Table v9** (`@tanstack/angular-table`, `injectTable`, signal-backed state) for every data table, styled with Helm table parts. **CDK virtual scroll** for lists that can grow without bound (audit log, lineage preview, role assignments).
 5. **Architecture.** **Domain-driven design** in one app: `shell/`, `domains/<bounded-context>/{feature-*,ui,data,model}` and `shared/`. Layer and domain boundaries are enforced with **Sheriff** (`@softarc/eslint-plugin-sheriff`).
 6. **State.** **NgRx SignalStore** (`@ngrx/signals` 22): one store per feature. A shell-level `AccessStore` holds the signed-in staff role. `rxMethod` handles mutation flows.
-7. **API.** **GraphQL without Apollo**, following ADR-0011. GraphQL Code Generator (`typescript-operations` + `typed-document-node`) validates `.graphql` operations against `backend/schema/learning.graphql` and generates typed documents. A thin `GraphqlClient` runs over `HttpClient` (`withFetch()`). Reads use `httpResource` with a POST request. Mutations go through the client inside stores. `LearningJSON` content is validated at runtime with Zod. Errors are mapped from `extensions.code` to typed domain errors.
+7. **API.** **GraphQL without Apollo**, following ADR-0011. GraphQL Code Generator (`typescript-operations` + `typed-document-node`, same pinned versions and `documentMode: 'string'` as `frontend`) validates `.graphql` operations against `backend/schema/learning.graphql` and generates typed string documents, so no GraphQL parser or printer ships to the browser. A thin `GraphqlClient` runs over `HttpClient` (`withFetch()`). Reads use `httpResource` with a POST request. Mutations go through the client inside stores. `LearningJSON` content is validated at runtime with Zod. Errors are mapped from `extensions.code` to typed domain errors.
 8. **Tests.** Vitest (Angular CLI default) with `@testing-library/angular`; Playwright for E2E, like the rest of the repo.
 9. **Agent tooling.** The official `angular-developer` and `angular-new-app` skills (angular/skills), the official `spartan` skill and the Angular CLI and Spartan MCP servers are installed for agents working in this package (local agent config, like the existing frontend and backend rules).
 
@@ -34,9 +34,9 @@ The owner wants the app placed next to `frontend/` and `backend/` now. Deploymen
 
 ## Consequences
 
-- **Node.** Angular 22 needs Node `^22.22.3`, `^24.15.0` or `>=26`. GraphQL Code Generator 8 needs `>=22.18`. The local machine runs 22.12 and must be upgraded before AM0-T1. CI uses `'22'` (latest 22.x) and is unaffected.
+- **Node.** Angular 22 needs Node `^22.22.3`, `^24.15.0` or `>=26`. The local machine runs 22.12 and must be upgraded before AM0-T1. CI uses `'22'` (latest 22.x) and is unaffected.
 - **Missing API.** The console cannot learn the staff role up front (logic map §11 G1). Card AM-B1 adds `myLearningPlatformRole` to the backend before the shell is built.
-- **Session.** In development the app proxies `/graphql` and `/api` to the backend, so the main app's `localhost` cookies authenticate it. Production auth across domains (G6) is deferred to TD-009.
+- **Session.** In development the app proxies `/graphql` and `/api` to the backend, so the main app's `localhost` cookies authenticate it. The backend `CsrfOriginGuard` checks `Origin` on every POST, so `CORS_ORIGINS` must include `http://localhost:4200` in development. Production auth across domains (G6) is deferred to TD-009.
 - **Two copies of generated types.** `frontend` and `admin-moderation` generate separately from the same SDL. `pnpm --filter backend learning:schema` stays the single source, and drift fails each package's `graphql:check`.
 - **Unverified interop.** Two integrations need a spike before feature work (AM0-T4):
   - Signal Forms `[formField]` with Spartan Brain checkbox, select and radio group;

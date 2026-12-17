@@ -13,14 +13,15 @@ Versions were checked on npm on 2026-12-16. Pin the majors below and take the la
 
 | Concern | Choice | Version | Notes |
 |---|---|---|---|
-| Framework | Angular (`@angular/core`, `@angular/cli`, `@angular/build`) | 22.x (22.3) | Standalone only. Zoneless and OnPush are the defaults. TypeScript `>=6.0 <6.1` (peer of `@angular/build`) |
+| Framework | Angular (`@angular/core`, `@angular/cli`, `@angular/build`) | 22.x (22.3) | Standalone only. Zoneless and OnPush are the defaults. TypeScript pinned to `6.0.x` (peer of `@angular/build` is `>=6.0 <6.1`; npm `latest` is already 7.x, so never install it unpinned) |
 | UI kit | Spartan UI: `@spartan-ng/brain` npm package plus Helm components copied in by `@spartan-ng/cli` | 1.x (1.11.3) | Peer `@angular/* >=21 <23`, Tailwind `>=4` |
 | Styling | Tailwind CSS + `tw-animate-css` | 4.x | Tokens from the main app (§8) |
+| Dates | `luxon` | 3.x | Required peer of `@spartan-ng/brain` |
 | Icons | `@ng-icons/core` + `@ng-icons/lucide` | 36.x | Spartan convention |
 | CDK | `@angular/cdk` (overlay via Spartan, `scrolling`) | 22.x | Virtual scroll |
 | Tables | `@tanstack/angular-table` | 9.x (9.3.2) | `injectTable`, signal-backed atoms |
 | State | `@ngrx/signals` | 22.x | SignalStore, `rxMethod` |
-| GraphQL | `@graphql-codegen/cli` + `typescript-operations` + `typed-document-node`, `@graphql-typed-document-node/core`, `graphql` 16 | codegen 8.x | Codegen 8 needs Node `>=22.18` |
+| GraphQL | `@graphql-codegen/cli` + `typescript-operations` + `typed-document-node`, `@graphql-typed-document-node/core`, `graphql` 16 | Same pins as `frontend` (ADR-0011): cli 7.4.6, operations 6.2.0, typed-document-node 7.2.0, core 3.2.0, graphql 16.14.2 | Dev dependencies only. Upgrade both packages together, never one |
 | Validation | `zod` | 4.x | Only for `LearningJSON` content and envelopes |
 | Unit tests | Vitest (Angular CLI builder) + `@testing-library/angular` | Vitest 5, ATL 19.x | Zoneless `TestBed` by default |
 | E2E | Playwright | repo version | Same as `frontend/` |
@@ -128,19 +129,25 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 ### 5.1 GraphQL contracts
 
 - Operations live in `domains/<domain>/data/operations/*.graphql`; the role query lives in `shell/data/operations/`. Name each operation after its screen use: `ReviewLearningTestForModeration`, not `Query1`.
-- `codegen.ts` reads the schema from `../backend/schema/learning.graphql`, matches `src/app/**/*.graphql` and writes `src/app/shared/generated/graphql.ts`. Use the `typescript-operations` and `typed-document-node` plugins, not the client preset. Map scalars `LearningJSON` → `unknown` and `DateTime` → `string`. Commit the generated file.
+- `codegen.ts` reads the schema from `../backend/schema/learning.graphql`, matches `src/app/**/*.graphql` and writes `src/app/shared/generated/graphql.ts`. Use the `typescript-operations` and `typed-document-node` plugins, not the client preset, with the same `config` as `frontend/codegen.ts`: `documentMode: 'string'`, `useTypeImports`, `enumsAsTypes`, `strictScalars`, `defaultScalarType: 'unknown'`, scalars `ID` → `string`, `LearningJSON` → `unknown`, `DateTime` → `string`. Commit the generated file.
 - Scripts:
   - `graphql:generate` exports the backend schema (`pnpm --filter backend learning:schema`) and then runs codegen.
   - `graphql:check` fails on drift.
 
 ### 5.2 Transport
 
-- **`GraphqlClient`** (`shared/api/graphql-client.ts`, `providedIn: 'root'`): `request<TResult, TVariables>(document: TypedDocumentNode<TResult, TVariables>, variables): Observable<TResult>`. It POSTs `{ query: print(document), variables, operationName }` to `/graphql` (the backend serves GraphQL without the `/api` prefix that REST uses) through `HttpClient` (`provideHttpClient(withFetch(), withInterceptors([...]))`).
+- **`GraphqlClient`** (`shared/api/graphql-client.ts`, `providedIn: 'root'`): `request<TResult, TVariables>(document: TypedDocumentString<TResult, TVariables>, variables): Observable<TResult>`. It POSTs `{ query: document.toString(), variables }` to `/graphql` (the backend serves GraphQL without the `/api` prefix that REST uses) through `HttpClient` (`provideHttpClient(withFetch(), withInterceptors([...]))`).
+  - No `graphql` package and no AST printer in the browser bundle: string documents only, as in ADR-0011.
+  - Every request has a 35 s timeout (`timeout()` from RxJS), the same as the main app's client.
 - **Envelope handling.**
   - `errors[]` becomes an `ApiError` with `code = errors[0].extensions.code`.
   - Partial data with errors is a failure.
   - A missing `data` is a failure.
-- **Reads:** `gqlResource(document, () => variables | undefined)` wraps `httpResource` with `{ url: '/graphql', method: 'POST', body }` and a `parse` function that runs the same envelope handling. When the variables are `undefined`, the request is skipped, which is how a form gates the review until a reason is entered. Results come back as `value()`, `status()`, `error()` and `isLoading()` signals.
+- **Reads:** `gqlResource(document, () => variables | undefined)` wraps `httpResource` with `{ url: '/graphql', method: 'POST', body }` and a `parse` function that runs the same envelope handling. When the variables are `undefined`, the request is skipped. Results come back as `value()`, `status()`, `error()` and `isLoading()` signals.
+- **Reviews are audited reads.** `reviewLearningTest` and `reviewLearningTopic` are queries, but every call records an audit event (`MODERATION_TEST_REVIEWED`, logic map §4). `httpResource` re-runs whenever a signal it reads changes, so each extra run is an extra audit entry. Rules:
+  - the variables depend only on the route ID and the **submitted** reason, never on the live value of a form field;
+  - the reason is optional (only an Admin needs it, for private content); it is committed by the "Review with reason" button or arrives in navigation state from Find content;
+  - no automatic refetch: no polling, no reload on focus or reconnect. Reload only on an explicit user action.
 - **Writes:** mutations run only inside stores through `withMutation` (§6). Writes are never fired from components.
 - **Media:** content images use `POST /api/learning/media/:assetId/review/topics/:topicId` with `{ reason }`. The response becomes a blob in an object URL, with `revokeObjectURL` on destroy. The UI states are loading, unavailable and the image.
 
@@ -150,15 +157,17 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 - Each domain owns a `copy` map from code to `{ title, detail?, action? }`. The text is the one in the design README; do not invent new copy.
 - Role errors (`MODERATION_ROLE_REQUIRED`, `PLATFORM_ADMIN_REQUIRED`, `SENIOR_MODERATION_ROLE_REQUIRED*`) arriving mid-session are reported to `AccessStore.downgrade(code)` by the error interceptor. The store hides navigation, closes privileged routes and shows the banner (§8.3). The session is not touched.
 - `UNAUTHENTICATED`: refresh once via `POST /api/auth/refresh`, then replay the request. If the refresh fails too, redirect to the main app's sign-in page with a return URL (G6, see TD-009).
+  - **Single flight.** Parallel requests that get `UNAUTHENTICATED` share one refresh (`shareReplay` of one in-flight call); each replays after it. Never more than one refresh at a time, and never a second refresh for the same request.
 
 ### 5.4 Writes: reason, confirmation, idempotency (§9)
 
 - `reasonRules`: trim, 8–500 characters, message "Reason must be 8 to 500 characters." One shared Signal Forms validator.
 - Confirmation constants are sent only after the Alert Dialog is confirmed. They are not user input.
 - **Idempotency key lifecycle** (`shared/api/idempotency.ts`):
-  - a new `crypto.randomUUID()` when the confirm dialog opens;
-  - the same key is reused on **Retry** after a network failure;
-  - a new key is created when any form value changes.
+  - the key belongs to a **snapshot of the submitted values** (target, reason, confirmation, expected revision), not to the dialog;
+  - the first confirm creates `crypto.randomUUID()` for that snapshot;
+  - Retry, or closing and reopening the dialog with the same values, reuses the key, so a request that reached the server before the network failed is not applied twice;
+  - a new key is created only when a submitted value changes or after a success receipt.
 - **Double submit:** `withMutation` uses `exhaustMap`, and the button is disabled with `aria-busy` while the mutation is in flight.
 
 ### 5.5 Runtime validation
@@ -201,7 +210,7 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 - IDs use a monospace font with an ellipsis; the copy button copies the full ID.
 
 **Large lists**: CDK virtual scroll
-- `shared/ui/virtual-table` wraps `cdk-virtual-scroll-viewport` (fixed row height 44 px) and renders `table.getRowModel().rows` with `*cdkVirtualFor`. It sets `role="table"`, `aria-rowcount` = loaded + (hasNextPage ? unknown : 0) and `aria-rowindex` per row. The header stays sticky.
+- `shared/ui/virtual-table` wraps `cdk-virtual-scroll-viewport` (fixed row height 44 px) and renders `table.getRowModel().rows` with `*cdkVirtualFor`. It sets `role="table"`, `aria-rowcount` = the loaded row count when `!hasNextPage`, otherwise `-1` (ARIA's value for an unknown total) and `aria-rowindex` per row. The header stays sticky.
 - **Use it when a list can exceed about 100 loaded rows**: audit log, role assignments, lineage preview. Otherwise use the plain `data-table`.
 - "Load more" stays a visible button below the viewport (design m08, m17, m19). Do not auto-load on scroll, because keyboard and screen-reader users need the explicit control.
 
@@ -242,7 +251,7 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 
 - **Unit (Vitest + Testing Library)**, alongside code as `*.spec.ts`:
   - `model/`: pure functions such as the content-reference parser, reason rules and the lineage hidden-count, tested with tables of cases.
-  - **Stores**: through `TestBed` with a fake `GraphqlClient`, the only mock boundary. Cover success, every mapped error code, retry with the same idempotency key, and a new key after a form change.
+  - **Stores**: through `TestBed` with a fake `GraphqlClient`, the only mock boundary. Cover success, every mapped error code, retry with the same idempotency key (also after the dialog is reopened), and a new key after a form change.
   - **Components**: Testing Library queries by role and label. No `By.css`, no test IDs unless unavoidable.
 - **No `any` in tests**; fixtures are typed with the generated types.
 - **E2E (Playwright)**, added in AM7-T2: seeded staff accounts per role against the local backend, covering the happy path per domain plus access denied and access lost.
@@ -253,6 +262,7 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 ## 11. Development setup
 
 - `proxy.conf.json` forwards `/graphql` and `/api` to `http://localhost:8000`. In development, cookies set by the main app on `localhost:3000` are sent to `localhost:4200` too (cookies are not port-scoped), so signing in on the main app authenticates the console.
+- **Allowed origin.** The global `CsrfOriginGuard` checks every non-GET request, and every GraphQL call is a POST, reads included. The browser sends `Origin: http://localhost:4200`, and the proxy does not rewrite it. So `CORS_ORIGINS` in `backend/.env` must contain `http://localhost:4200` (it is in `.env.example`). Without it, every request fails with 403 "Request origin is not trusted".
 - **Staff role:** use `pnpm --filter backend learning:platform:bootstrap-admin` for the first admin, then assign Moderator and Senior roles from the console or via seed (AM7-T2).
 - **Agent tooling** (local, not committed, like the existing `.claude/` setup):
   - skills `angular-developer`, `angular-new-app`, `spartan`;

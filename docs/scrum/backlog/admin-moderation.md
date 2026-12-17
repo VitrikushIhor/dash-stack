@@ -113,9 +113,12 @@ Create the package exactly as described in ARCHITECTURE.md §1–§2 and §11. F
   - Flags: `--routing --style=css --prefix=am --ssr=false --ai-config=none --package-manager=pnpm --skip-git --interactive=false`.
   - The app is zoneless (no `zone.js` in polyfills) and has strict TypeScript.
   - Vitest is the unit runner.
+  - TypeScript is pinned to `6.0.x` (Angular 22 does not support 7.x).
+  - `luxon` 3.x is installed (peer of `@spartan-ng/brain`).
 - [ ] `pnpm-workspace.yaml` lists `admin-moderation`. `pnpm install` at the root succeeds and the lockfile is updated.
 - [ ] `package.json` has `name: "admin-moderation"`, `engines.node` and the scripts `start`, `build`, `test`, `type-check`, `lint`, `format:check`, `validate`. `.nvmrc` contains `22`.
 - [ ] `proxy.conf.json` forwards `/graphql` and `/api` to `http://localhost:8000`, and `ng serve` uses it on port 4200.
+- [ ] The local `backend/.env` has `http://localhost:4200` in `CORS_ORIGINS` (as in `.env.example`); otherwise `CsrfOriginGuard` rejects every GraphQL POST with 403. The README of the package says so.
 - [ ] Empty folder skeleton with `index.ts` placeholders for `shell/`, `domains/*`, `shared/*` per §2.
 - [ ] `pnpm --filter admin-moderation build` and `test` pass.
 
@@ -187,9 +190,11 @@ Two integrations in ADR-0013 are unverified. Prove them before feature cards dep
 - [ ] `error-codes.ts` contains every code from the design README as a `const` map plus a union type.
 - [ ] The auth interceptor follows §5.3:
   - one refresh on `UNAUTHENTICATED`, then the request is replayed;
+  - parallel `UNAUTHENTICATED` responses share a single refresh call;
+  - a 35 s timeout per request;
   - if the refresh fails, the app redirects to the main app's sign-in page with a return URL;
   - role codes are forwarded to the access port.
-- [ ] Specs use `HttpTestingController`: success, GraphQL error, partial data, network error, refresh-and-replay, refresh failure.
+- [ ] Specs use `HttpTestingController`: success, GraphQL error, partial data, network error, timeout, refresh-and-replay, two parallel requests with one refresh, refresh failure.
 
 ## `[TECH] AM1-T2 Add SignalStore Features for Request Status, Mutations and Cursor Pages (3SP)`
 **Labels:** `⚙️ Tech Task`, `🎨 Frontend`
@@ -198,7 +203,7 @@ Two integrations in ADR-0013 are unverified. Prove them before feature cards dep
 - [ ] `withRequestStatus`, `withMutation` and `withCursorPagination` match ARCHITECTURE.md §6.
 - [ ] `withMutation`:
   - uses `exhaustMap`, so a double call does not fire twice;
-  - keeps the idempotency key across `retry()`;
+  - keys the idempotency key to the submitted values: the same key on `retry()` and after the dialog is reopened with unchanged values, a new key after a value changes or after success;
   - takes a new key on `resetKey()`, which forms call on any value change;
   - exposes `receipt`, `error`, `status`.
 - [ ] `reasonRules` and the shared Signal Forms validators (`reason`, `entityId`, `typedConfirmation`, `acknowledge`) exist with table-driven specs. Boundary cases: 7, 8, 500, 501 characters, whitespace-only input, trimming.
@@ -300,6 +305,7 @@ As a **staff member opening the console**, I want **the console to know my platf
 
 ### 📋 Acceptance Criteria
 - [ ] `reviewLearningTest` runs through `gqlResource`, and the content is validated with Zod.
+- [ ] The resource variables read only `testId` and the submitted reason. Typing in the reason field does not send a request; a spec proves one open of the page sends exactly one review request (each one is an audit event).
 - [ ] Header:
   - title;
   - Public/Unlisted/Private, `Version N` and Restricted badges;
