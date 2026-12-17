@@ -12,17 +12,17 @@ export function DeckLevelBadge({ level, className }: DeckLevelBadgeProps) {
 
   const colorStyles: Record<CEFRLevelEnum, string> = {
     [CEFRLevelEnum.A1]:
-      'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400',
+      'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-400',
     [CEFRLevelEnum.A2]:
-      'bg-teal-500/10 text-teal-600 border-teal-500/20 dark:text-teal-400',
+      'bg-teal-500/10 text-teal-700 border-teal-500/20 dark:text-teal-400',
     [CEFRLevelEnum.B1]:
-      'bg-sky-500/10 text-sky-600 border-sky-500/20 dark:text-sky-400',
+      'bg-sky-500/10 text-sky-700 border-sky-500/20 dark:text-sky-400',
     [CEFRLevelEnum.B2]:
-      'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-400',
+      'bg-blue-500/10 text-blue-700 border-blue-500/20 dark:text-blue-400',
     [CEFRLevelEnum.C1]:
-      'bg-indigo-500/10 text-indigo-600 border-indigo-500/20 dark:text-indigo-400',
+      'bg-indigo-500/10 text-indigo-700 border-indigo-500/20 dark:text-indigo-400',
     [CEFRLevelEnum.C2]:
-      'bg-purple-500/10 text-purple-600 border-purple-500/20 dark:text-purple-400',
+      'bg-purple-500/10 text-purple-700 border-purple-500/20 dark:text-purple-400',
   }
 
   return (
