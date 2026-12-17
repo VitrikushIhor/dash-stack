@@ -204,7 +204,6 @@ Two integrations in ADR-0013 are unverified. Prove them before feature cards dep
 - [ ] `withMutation`:
   - uses `exhaustMap`, so a double call does not fire twice;
   - keys the idempotency key to the submitted values: the same key on `retry()` and after the dialog is reopened with unchanged values, a new key after a value changes or after success;
-  - takes a new key on `resetKey()`, which forms call on any value change;
   - exposes `receipt`, `error`, `status`.
 - [ ] `reasonRules` and the shared Signal Forms validators (`reason`, `entityId`, `typedConfirmation`, `acknowledge`) exist with table-driven specs. Boundary cases: 7, 8, 500, 501 characters, whitespace-only input, trimming.
 - [ ] Store-feature specs run with a fake `GraphqlClient`.
