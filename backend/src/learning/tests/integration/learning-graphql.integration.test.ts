@@ -1906,6 +1906,7 @@ describe('Learning GraphQL operations', () => {
               testId: z.string(),
               revision: z.number(),
               accessRevision: z.number(),
+              visibility: z.string().nullable(),
               topicId: z.string().nullable(),
               content: z.unknown(),
             }),
