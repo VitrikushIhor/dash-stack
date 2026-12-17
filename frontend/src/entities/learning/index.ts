@@ -50,6 +50,7 @@ export {
   isLearningAccessDenied,
   isLearningOpeningTicketExpired,
   isLearningOperationTerminal,
+  isLearningOpeningExpired,
   isLearningReceiptExpired,
   isLearningTestCopySourceConflict,
   learningErrorMessage,

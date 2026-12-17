@@ -18,6 +18,7 @@ import {
   type LearningSourceAttributionData,
   QUESTION_KIND,
   documentFromText,
+  isLearningOpeningExpired,
   isLearningOperationTerminal,
   isLearningReceiptExpired,
   textFromDocument,
@@ -1311,6 +1312,30 @@ describe('LearningPlayer', () => {
     expect(
       screen.getByRole('button', { name: 'Open a new attempt' })
     ).toBeInTheDocument()
+  })
+
+  it('should_offer_a_new_attempt_and_block_submitting_when_the_server_reports_the_opening_expired', async () => {
+    const openingError = new LearningApiError(
+      'Learning test opening has expired',
+      'UNAUTHORIZED'
+    )
+    expect(isLearningOpeningExpired(openingError)).toBe(true)
+    mocks.issueSubmissionTicket.mockResolvedValue({
+      ticket: 'submission-ticket',
+    })
+    mocks.submitTest.mockReset().mockRejectedValue(openingError)
+
+    renderPlayer()
+    fireEvent.click(await screen.findByLabelText('A. First'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+
+    expect(
+      await screen.findByText(/This opening expired after 24 hours/u)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Open a new attempt' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit test' })).toBeDisabled()
   })
 
   it('should_hide_protected_questions_and_notify_when_ticket_issuance_revokes_access', async () => {

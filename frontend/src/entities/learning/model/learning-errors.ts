@@ -56,6 +56,14 @@ export function isLearningReceiptExpired(error: unknown): boolean {
   )
 }
 
+export function isLearningOpeningExpired(error: unknown): boolean {
+  return hasLearningError(
+    error,
+    ['LEARNING_OPENING_EXPIRED'],
+    [MESSAGE.OPENING_EXPIRED]
+  )
+}
+
 export function isLearningOpeningTicketExpired(error: unknown): boolean {
   return hasLearningError(
     error,
