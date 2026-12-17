@@ -1285,7 +1285,7 @@ describe('Learning GraphQL operations', () => {
     getTopicDraftExecute.mockResolvedValue(draft);
 
     const response = await execute(
-      'query ReadTopicDraft($topicId: ID!) { learningTopicDraft(topicId: $topicId) { topicId revision accessRevision content exercises { testId title draftPosition publishedPosition status } } }',
+      'query ReadTopicDraft($topicId: ID!) { learningTopicDraft(topicId: $topicId) { topicId revision accessRevision visibility content exercises { testId title draftPosition publishedPosition status } } }',
       { topicId: 'topic-2' },
     );
 
@@ -1893,7 +1893,7 @@ describe('Learning GraphQL operations', () => {
     getDraftExecute.mockResolvedValue(draft);
 
     const response = await execute(
-      'query ReadDraft($testId: ID!) { learningTestDraft(testId: $testId) { testId revision accessRevision topicId content } }',
+      'query ReadDraft($testId: ID!) { learningTestDraft(testId: $testId) { testId revision accessRevision visibility topicId content } }',
       { testId: 'test-2' },
     );
 
