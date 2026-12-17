@@ -1,0 +1,282 @@
+# admin-moderation: architecture
+
+Architecture of the Learning moderation console, the Angular app in `admin-moderation/`. The decision record is [ADR-0013](../adr/0013-admin-moderation-angular-app.md). Behaviour comes from the [logic map](../design-system/moderation-ui-logic-map.md) (§ numbers below point to it), and the look comes from the [design handoff](../design-system/moderation/README.md) (artboards `m01`–`m22`). The work is split into cards in the [backlog](../scrum/backlog/admin-moderation.md).
+
+- **Audience:** agents and developers implementing or reviewing the console.
+- **Status:** planned. No code exists yet. Card AM0-T1 creates the package.
+
+---
+
+## 1. Stack
+
+Versions were checked on npm on 2026-12-16. Pin the majors below and take the latest minor when scaffolding.
+
+| Concern | Choice | Version | Notes |
+|---|---|---|---|
+| Framework | Angular (`@angular/core`, `@angular/cli`, `@angular/build`) | 22.x (22.3) | Standalone only. Zoneless and OnPush are the defaults. TypeScript pinned to `6.0.x` (peer of `@angular/build` is `>=6.0 <6.1`; npm `latest` is already 7.x, so never install it unpinned) |
+| UI kit | Spartan UI: `@spartan-ng/brain` npm package plus Helm components copied in by `@spartan-ng/cli` | 1.x (1.11.3) | Peer `@angular/* >=21 <23`, Tailwind `>=4` |
+| Styling | Tailwind CSS + `tw-animate-css` | 4.x | Tokens from the main app (§8) |
+| Dates | `luxon` | 3.x | Required peer of `@spartan-ng/brain` |
+| Icons | `@ng-icons/core` + `@ng-icons/lucide` | 36.x | Spartan convention |
+| CDK | `@angular/cdk` (overlay via Spartan, `scrolling`) | 22.x | Virtual scroll |
+| Tables | `@tanstack/angular-table` | 9.x (9.3.2) | `injectTable`, signal-backed atoms |
+| State | `@ngrx/signals` | 22.x | SignalStore, `rxMethod` |
+| GraphQL | `@graphql-codegen/cli` + `typescript-operations` + `typed-document-node`, `@graphql-typed-document-node/core`, `graphql` 16 | Same pins as `frontend` (ADR-0011): cli 7.4.6, operations 6.2.0, typed-document-node 7.2.0, core 3.2.0, graphql 16.14.2 | Dev dependencies only. Upgrade both packages together, never one |
+| Validation | `zod` | 4.x | Only for `LearningJSON` content and envelopes |
+| Unit tests | Vitest (Angular CLI builder) + `@testing-library/angular` | Vitest 5, ATL 19.x | Zoneless `TestBed` by default |
+| E2E | Playwright | repo version | Same as `frontend/` |
+| Lint | `angular-eslint` 22 + `typescript-eslint` + `@softarc/eslint-plugin-sheriff` 0.20 + Prettier | — | Sheriff enforces §3 |
+
+**Node:** Angular 22 needs `^22.22.3`, `^24.15.0` or `>=26`. Add `"engines"` to `admin-moderation/package.json` and an `.nvmrc` with `22`.
+
+**Package manager:** the app is a pnpm workspace member (`pnpm --filter admin-moderation <script>`). See [TD-009](../tech-debt/TD-009-admin-moderation-workspace-integration.md) for what is intentionally not wired yet.
+
+---
+
+## 2. Folder layout
+
+```
+admin-moderation/
+  package.json, angular.json, tsconfig*.json, sheriff.config.ts, eslint.config.js,
+  codegen.ts, proxy.conf.json, components.json (Spartan), .nvmrc
+  src/
+    main.ts, styles.css, index.html
+    app/
+      app.ts, app.config.ts, app.routes.ts
+      shell/                       layout, navigation, access handling (bounded context "access")
+        feature-layout/            sidebar, header, breadcrumb, theme/palette, access-lost banner
+        feature-access-denied/
+        data/                      my-role operation, access-store.ts
+        model/                     PlatformRole, capability matrix (§1)
+      domains/
+        content-review/            §3–§5   m01–m07
+          feature-find-content/
+          feature-test-review/
+          feature-topic-review/
+          ui/                      read-only renderers: question types, groups, materials, media
+          data/                    *.graphql, review-api.ts, media-api.ts
+          model/                   content-reference parser, review models, Zod content schemas
+        lineage-moderation/        §6–§7   m08–m12
+          feature-lineage-block/   preview + block dialog + receipt
+          ui/  data/  model/
+        moderation-cases/          §8.1    m13–m14
+          feature-resolve-case/
+          ui/  data/  model/
+        content-deletion/          §8.2    m15–m16
+          feature-purge/
+          ui/  data/  model/
+        platform-admin/            §10     m17–m19
+          feature-roles/
+          feature-audit/
+          ui/  data/  model/
+      shared/
+        api/                       graphql-client.ts, gql-resource.ts, api-error.model.ts,
+                                   error-codes.ts, idempotency.ts, auth-interceptor.ts
+        state/                     with-request-status.ts, with-mutation.ts (SignalStore features)
+        ui/                        helm/ (Spartan copies), data-table/, virtual-table/, copy-id/,
+                                   receipt-card/, reason-field/, confirm-dialog/, state-panel/
+        util/                      reason-rules.ts, clipboard.ts, relative-time.ts, ids.ts
+        generated/                 graphql.ts (codegen output, committed)
+      testing/                     test helpers, GraphqlClient fakes, fixtures
+```
+
+Inside a domain, folders are **layers**. Domains are **bounded contexts**: each one owns its operations, models and screens.
+
+---
+
+## 3. Dependency rules
+
+```
+shell        → domains/*/feature-* (routes only), shared/*
+feature-*    → ui, data, model (same domain), shared/*
+ui           → model (same domain), shared/ui, shared/util
+data         → model (same domain), shared/api, shared/state, shared/generated, shared/util
+model        → shared/util
+shared/ui    → shared/util
+shared/api   → shared/generated, shared/util
+shared/state → shared/api, shared/util
+```
+
+- **No domain imports another domain.** Cross-domain journeys go through the router only, for example test review → `/tests/:testId/lineage`, or audit row → `/cases/resolve?caseId=…`.
+- `shell/data/access-store` is the only global store. Domains read the role through `shared/api`'s access port (an `InjectionToken`), not by importing `shell`.
+- Each domain and folder exposes a public `index.ts`. Deep imports are forbidden.
+- **Enforcement.** `sheriff.config.ts` tags modules `domain:<name>`, `type:feature|ui|data|model|shell|shared`. The ESLint rules `@softarc/sheriff/dependency-rule` and `@softarc/sheriff/deep-import` run in `lint`.
+
+---
+
+## 4. Domains and routes
+
+All routes are lazy (`loadChildren`/`loadComponent`). Guards are `canMatch` with the role capability (§1). A hidden route never matches, so the router falls through to the access-denied or not-found page.
+
+| Domain | Route | Roles | Operations | Artboards |
+|---|---|---|---|---|
+| content-review | `/` | all | — (local parser) | m01–m03 |
+| content-review | `/tests/:testId` | all | `reviewLearningTest` | m04, m05 |
+| content-review | `/topics/:topicId` | all | `reviewLearningTopic`, `POST /api/learning/media/:assetId/review/topics/:topicId` | m06, m07 |
+| lineage-moderation | `/tests/:testId/lineage` | Senior, Admin | `previewLearningTestLineageBlockImpact`, `blockLearningTestLineage` | m08–m12 |
+| moderation-cases | `/cases/resolve` | Senior, Admin | `resolveLearningModerationCase` | m13, m14 |
+| content-deletion | `/deletion` | Admin | `purgeLearningContent` | m15, m16 |
+| platform-admin | `/roles` | Admin | `learningPlatformRoleAssignments`, `changeLearningPlatformRole`, `revokeLearningPlatformRole` | m17, m18 |
+| platform-admin | `/audit` | Admin | `learningPlatformAuditEvents` | m19 |
+| shell | `/denied` | — | — | m20 |
+
+Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content › Test review › Lineage block`. Hidden navigation items are removed, not disabled (design README).
+
+---
+
+## 5. Data access
+
+### 5.1 GraphQL contracts
+
+- Operations live in `domains/<domain>/data/operations/*.graphql`; the role query lives in `shell/data/operations/`. Name each operation after its screen use: `ReviewLearningTestForModeration`, not `Query1`.
+- `codegen.ts` reads the schema from `../backend/schema/learning.graphql`, matches `src/app/**/*.graphql` and writes `src/app/shared/generated/graphql.ts`. Use the `typescript-operations` and `typed-document-node` plugins, not the client preset, with the same `config` as `frontend/codegen.ts`: `documentMode: 'string'`, `useTypeImports`, `enumsAsTypes`, `strictScalars`, `defaultScalarType: 'unknown'`, scalars `ID` → `string`, `LearningJSON` → `unknown`, `DateTime` → `string`. Commit the generated file.
+- Scripts:
+  - `graphql:generate` exports the backend schema (`pnpm --filter backend learning:schema`) and then runs codegen.
+  - `graphql:check` fails on drift.
+
+### 5.2 Transport
+
+- **`GraphqlClient`** (`shared/api/graphql-client.ts`, `providedIn: 'root'`): `request<TResult, TVariables>(document: TypedDocumentString<TResult, TVariables>, variables): Observable<TResult>`. It POSTs `{ query: document.toString(), variables }` to `/graphql` (the backend serves GraphQL without the `/api` prefix that REST uses) through `HttpClient` (`provideHttpClient(withFetch(), withInterceptors([...]))`).
+  - No `graphql` package and no AST printer in the browser bundle: string documents only, as in ADR-0011.
+  - Every request has a 35 s timeout (`timeout()` from RxJS), the same as the main app's client.
+- **Envelope handling.**
+  - `errors[]` becomes an `ApiError` with `code = errors[0].extensions.code`.
+  - Partial data with errors is a failure.
+  - A missing `data` is a failure.
+- **Reads:** `gqlResource(document, () => variables | undefined)` wraps `httpResource` with `{ url: '/graphql', method: 'POST', body }` and a `parse` function that runs the same envelope handling. When the variables are `undefined`, the request is skipped. Results come back as `value()`, `status()`, `error()` and `isLoading()` signals.
+- **Reviews are audited reads.** `reviewLearningTest` and `reviewLearningTopic` are queries, but every call records an audit event (`MODERATION_TEST_REVIEWED`, logic map §4). `httpResource` re-runs whenever a signal it reads changes, so each extra run is an extra audit entry. Rules:
+  - the variables depend only on the route ID and the **submitted** reason, never on the live value of a form field;
+  - the reason is optional (only an Admin needs it, for private content); it is committed by the "Review with reason" button or arrives in navigation state from Find content;
+  - no automatic refetch: no polling, no reload on focus or reconnect. Reload only on an explicit user action.
+- **Writes:** mutations run only inside stores through `withMutation` (§6). Writes are never fired from components.
+- **Media:** content images use `POST /api/learning/media/:assetId/review/topics/:topicId` with `{ reason }`. The response becomes a blob in an object URL, with `revokeObjectURL` on destroy. The UI states are loading, unavailable and the image.
+
+### 5.3 Errors
+
+- `shared/api/error-codes.ts` holds a `const` map of the backend codes from the design README's "Error codes and copy". The union type is derived from it; `enum` is not used.
+- Each domain owns a `copy` map from code to `{ title, detail?, action? }`. The text is the one in the design README; do not invent new copy.
+- Role errors (`MODERATION_ROLE_REQUIRED`, `PLATFORM_ADMIN_REQUIRED`, `SENIOR_MODERATION_ROLE_REQUIRED*`) arriving mid-session are reported to `AccessStore.downgrade(code)` by the error interceptor. The store hides navigation, closes privileged routes and shows the banner (§8.3). The session is not touched.
+- `UNAUTHENTICATED`: refresh once via `POST /api/auth/refresh`, then replay the request. If the refresh fails too, redirect to the main app's sign-in page with a return URL (G6, see TD-009).
+  - **Single flight.** Parallel requests that get `UNAUTHENTICATED` share one refresh (`shareReplay` of one in-flight call); each replays after it. Never more than one refresh at a time, and never a second refresh for the same request.
+
+### 5.4 Writes: reason, confirmation, idempotency (§9)
+
+- `reasonRules`: trim, 8–500 characters, message "Reason must be 8 to 500 characters." One shared Signal Forms validator.
+- Confirmation constants are sent only after the Alert Dialog is confirmed. They are not user input.
+- **Idempotency key lifecycle** (`shared/api/idempotency.ts`):
+  - the key belongs to a **snapshot of the submitted values** (target, reason, confirmation, expected revision), not to the dialog;
+  - the first confirm creates `crypto.randomUUID()` for that snapshot;
+  - Retry, or closing and reopening the dialog with the same values, reuses the key, so a request that reached the server before the network failed is not applied twice;
+  - a new key is created only when a submitted value changes or after a success receipt.
+- **Double submit:** `withMutation` uses `exhaustMap`, and the button is disabled with `aria-busy` while the mutation is in flight.
+
+### 5.5 Runtime validation
+
+Generated types describe the GraphQL shape, but `LearningJSON` (test and topic content) is `unknown`. Each domain's `model/` has Zod schemas for the content it renders: question types, groups, materials. They mirror `frontend/src/entities/learning/model/*.schema.ts`. Do not import from `frontend/`; copy, and log the duplication in TD-009.
+
+---
+
+## 6. State: NgRx SignalStore
+
+- **One store per feature**, provided in the feature route (`providers: [LineageBlockStore]`). Stores die with the route, so access loss clears privileged data automatically.
+- **Shared store features** in `shared/state/`:
+  - `withRequestStatus()` adds `status: 'idle' | 'pending' | 'success' | 'error'` and `error: ApiError | null`, plus the computed flags `isPending` and `isError`.
+  - `withMutation(name, { run, onSuccess })` adds a typed `rxMethod` with `exhaustMap`. It manages the idempotency key, maps errors and stores the receipt.
+  - `withCursorPagination({ load, pageSize })` adds `items`, `hasNextPage`, `endCursor`, `loadMore()` and `reset()`. Used by lineage preview, roles and audit.
+- **Store shape**: plain serialisable state, `withComputed` for derived values. For example, lineage summary: `hiddenCount = totalTestCount − entries.length`, which is known only once `!hasNextPage`.
+- **Lineage specifics**: keep `scopeRevision` from the first page. If a later page returns a different one, set `lineageChanged` and stop appending; Refresh calls `reset()`.
+- **Components** read stores through `inject(Store)` and signals; they never subscribe manually. Use `effect()` only for DOM or browser side effects: focus after a receipt, writing to `localStorage` for "Recently opened".
+
+---
+
+## 7. Components, forms, tables
+
+**Components**
+- Standalone, OnPush (default), `inject()`, `input()`/`input.required()`, `output()`, `model()`, `viewChild()`.
+- Use `@if`, `@for` (with `track`), `@switch` and `@defer` for heavy review renderers. No NgModules, no constructor injection, no `@Input()` decorators.
+- **Naming** follows the Angular v20+ style guide used by `ng new`: `test-review.ts` with `class TestReview`, `lineage-block-store.ts` with `LineageBlockStore`, `*.model.ts` for types, `*.spec.ts` for tests. Component selector prefix `am-`.
+- **Feature components** (smart) own the store and routing params. **`ui/` components** (dumb) take inputs, emit outputs and have no `inject()` of data services.
+- Host bindings go in the `host: {}` metadata, not in `@HostBinding`.
+
+**Forms**: Signal Forms (`@angular/forms/signals`)
+- Model is a `signal()`, schema via `form(model, path => { required(...); validate(...) })`, controls bound with `[formField]`.
+- Layout uses Spartan `hlmField` / `hlmFieldLabel` / `hlmFieldError` / `hlmFieldDescription`. Test/Topic toggles use `hlm-toggle-group`.
+- Shared validators: `reason` (8–500 after trim), `entityId` (non-empty, ≤128), `typedConfirmation('DELETE')`, `acknowledge` (checkbox must be true).
+- AM0-T4 verifies `[formField]` on Spartan checkbox, select and radio group before feature cards rely on it. If a control lacks support, wrap it once in `shared/ui` as a `FormValueControl`.
+
+**Tables**: TanStack Table v9
+- `shared/ui/data-table` takes `injectTable` options from the feature: columns, data signal, `getRowId`. It renders Helm table markup with `<caption class="sr-only">` and `<th scope="col">`.
+- Columns are defined in the domain `ui/` as typed `ColumnDef<Row>` arrays. Cells render small components, for example the copy-ID button and badges.
+- IDs use a monospace font with an ellipsis; the copy button copies the full ID.
+
+**Large lists**: CDK virtual scroll
+- `shared/ui/virtual-table` wraps `cdk-virtual-scroll-viewport` (fixed row height 44 px) and renders `table.getRowModel().rows` with `*cdkVirtualFor`. It sets `role="table"`, `aria-rowcount` = the loaded row count when `!hasNextPage`, otherwise `-1` (ARIA's value for an unknown total) and `aria-rowindex` per row. The header stays sticky.
+- **Use it when a list can exceed about 100 loaded rows**: audit log, role assignments, lineage preview. Otherwise use the plain `data-table`.
+- "Load more" stays a visible button below the viewport (design m08, m17, m19). Do not auto-load on scroll, because keyboard and screen-reader users need the explicit control.
+
+---
+
+## 8. Styling and themes
+
+- `styles.css`: `@import 'tailwindcss'`, Spartan's `hlm-tailwind-preset.css`, `tw-animate-css`, then the main app's tokens:
+  `@import '../../frontend/src/shared/styles/theme.css'` and `palettes.css`.
+  This is a cross-package relative import, recorded in TD-009. It keeps one source of truth until the tokens move into a shared package.
+- Use semantic classes only: `bg-card`, `text-muted-foreground`, `bg-sidebar-accent`.
+  - Success and warning text use `text-success-foreground` / `text-warning-foreground` (tokens added in #213), not raw `emerald` or `amber` classes. This replaces the older advice in the design README.
+  - The design README's helper-variable map applies otherwise.
+- Theme (light or dark) and palette (Blue, Indigo, Teal) are a `ThemeStore` in `shell`, persisted to `localStorage` and applied as `class="dark"` and `data-palette` on `<html>`, the same mechanism as the main app.
+- Layout:
+  - desktop-first at 1280–1440 px;
+  - at 768 px the sidebar is an off-canvas sheet, and tables scroll sideways inside their card (m22).
+
+---
+
+## 9. Access model (§1, §8.3)
+
+- `AccessStore` state: `role: PlatformRole | null`, `status: 'unknown' | 'ready' | 'denied'`, `accessChanged: boolean`.
+- Capabilities are derived with `computed`:
+  - `canReview`: all roles;
+  - `canPreviewLineage`, `canBlock`, `canResolve`: Senior and Admin;
+  - `canPurge`, `canManageRoles`, `canReadAudit`: Admin.
+- **Startup:** an `APP_INITIALIZER`-style `provideAppInitializer` loads `myLearningPlatformRole` (AM-B1).
+  - No session leads to sign-in (§5.3).
+  - No role leads to `/denied`.
+  - **Until AM-B1 ships, do not guess from 403s.** The backlog orders AM-B1 before the shell card.
+- **Mid-session downgrade:** `downgrade(code)` re-reads the role. Then navigation recomputes, guards re-run with `router.navigateByUrl(currentUrl)`, privileged stores are destroyed with their routes, and the banner shows.
+- **Self-moderation** codes are not access loss. They render the per-screen "Another staff member must handle this" state.
+
+---
+
+## 10. Testing
+
+- **Unit (Vitest + Testing Library)**, alongside code as `*.spec.ts`:
+  - `model/`: pure functions such as the content-reference parser, reason rules and the lineage hidden-count, tested with tables of cases.
+  - **Stores**: through `TestBed` with a fake `GraphqlClient`, the only mock boundary. Cover success, every mapped error code, retry with the same idempotency key (also after the dialog is reopened), and a new key after a form change.
+  - **Components**: Testing Library queries by role and label. No `By.css`, no test IDs unless unavoidable.
+- **No `any` in tests**; fixtures are typed with the generated types.
+- **E2E (Playwright)**, added in AM7-T2: seeded staff accounts per role against the local backend, covering the happy path per domain plus access denied and access lost.
+- `validate` script = `type-check` + `lint` (with Sheriff) + `format:check` + `graphql:check` + `test` + `build`.
+
+---
+
+## 11. Development setup
+
+- `proxy.conf.json` forwards `/graphql` and `/api` to `http://localhost:8000`. In development, cookies set by the main app on `localhost:3000` are sent to `localhost:4200` too (cookies are not port-scoped), so signing in on the main app authenticates the console.
+- **Allowed origin.** The global `CsrfOriginGuard` checks every non-GET request, and every GraphQL call is a POST, reads included. The browser sends `Origin: http://localhost:4200`, and the proxy does not rewrite it. So `CORS_ORIGINS` in `backend/.env` must contain `http://localhost:4200` (it is in `.env.example`). Without it, every request fails with 403 "Request origin is not trusted".
+- **Staff role:** use `pnpm --filter backend learning:platform:bootstrap-admin` for the first admin, then assign Moderator and Senior roles from the console or via seed (AM7-T2).
+- **Agent tooling** (local, not committed, like the existing `.claude/` setup):
+  - skills `angular-developer`, `angular-new-app`, `spartan`;
+  - MCP `angular-cli` (`ng mcp`) and `spartan-ui` (`@spartan-ng/mcp`);
+  - rule file `.agents/rules/admin-moderation.md`, scoped to `admin-moderation/**`.
+
+---
+
+## 12. Open points
+
+| # | Topic | Where it is handled |
+|---|---|---|
+| 1 | Role query (G1) | AM-B1, before AM2 |
+| 2 | Production auth, domain, CORS (G6) | TD-009, owner decides later |
+| 3 | Signal Forms with Spartan controls; TanStack Table with CDK virtual scroll | AM0-T4 spike |
+| 4 | Case list, reports queue, audit filters, user names (G2–G5), single-item block (G7) | Not in scope. Only the "Future" artboard m21 exists. Needs backend work first |
+| 5 | Shared design tokens and Zod content schemas duplicated from `frontend/` | TD-009 |

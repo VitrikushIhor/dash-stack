@@ -1,0 +1,43 @@
+# TD-009: admin-moderation is a workspace member without full repo integration
+
+- Status: open
+- Area: `admin-moderation/` (Angular moderation console), root tooling, CI, deployment
+- Found: 2026-12-16, while planning the console ([ADR-0013](../adr/0013-admin-moderation-angular-app.md))
+- Breaks a project rule: no. This is a deliberate shortcut: the owner wants the app placed next to `frontend/` and `backend/` now and wired in properly later.
+
+## Problem
+
+`admin-moderation/` is added to `pnpm-workspace.yaml` and shares the root lockfile, but the rest of the repo does not know about it yet. Several things are intentionally missing or improvised.
+
+## Where
+
+1. **CI.** `.github/workflows/ci.yml` has no job for the app: no lint, test, build, `graphql:check` or Sonar analysis. The change detector does not list `admin-moderation/**`.
+2. **Pre-commit.** The hook runs `validate` for `frontend` and `backend` only.
+3. **Docker and deployment.** No image, no compose service, no hosting decision.
+4. **Production auth (logic map §11 G6).** In development the console relies on the main app's `localhost` cookies through the dev-server proxy. Production needs one of these: a shared parent domain with cookies scoped to it, its own sign-in flow, or a backend-issued token exchange. Each option needs matching CORS (`backend` `cors` config) and CSRF review.
+5. **Design tokens.** `styles.css` imports `../../frontend/src/shared/styles/theme.css` and `palettes.css` through a cross-package relative path.
+6. **Duplicated runtime schemas.** The Zod schemas for `LearningJSON` content (question types, groups, materials) are copied from `frontend/src/entities/learning/model/`.
+7. **Two codegen outputs.** `frontend` and `admin-moderation` each generate GraphQL types from `backend/schema/learning.graphql`. Both pin the same codegen versions (ADR-0011); an upgrade must change both packages in one PR.
+8. **Node version.** Angular 22 needs Node `^22.22.3` or `^24.15`. The repo has no root `engines` or `.nvmrc`, so a developer on an older 22.x gets install or runtime errors only in this package.
+9. **Root scripts.** `pnpm lint` and `pnpm knip` at the root do not cover the app.
+
+## Why it matters
+
+- Regressions in the console are not caught on PRs: no CI job and no pre-commit check.
+- Token or content-schema changes in `frontend` can silently break the console's look or rendering.
+- The console cannot be released until auth (G6) and deployment are decided.
+
+## Proposal
+
+- **Short term**, when the first feature cards land:
+  - add a CI job filtered on `admin-moderation/**` that runs `pnpm --filter admin-moderation validate`;
+  - add the package to the pre-commit hook and to root `lint`/`knip`.
+- **Tokens and schemas:** move them into a shared workspace package (for example `packages/learning-contracts` and `packages/design-tokens`), and make both apps depend on it.
+- **Auth:** write an ADR for G6 once the hosting domain is known.
+- **Node:** add a root `.nvmrc` and `engines` once the whole repo moves to Node 22.22+ or 24.
+
+## Scope and risks
+
+- The CI job and pre-commit change are small.
+- The shared packages touch `frontend` imports. Do them as a separate refactor with the FSD rules in mind.
+- The auth decision affects backend CORS and cookie settings, so it needs a security review.
