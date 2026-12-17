@@ -63,7 +63,7 @@ export function DeckEditorHeader({ state }: DeckEditorHeaderProps) {
             size='sm'
             onClick={() => publishDeck(deck.id)}
             disabled={flashcards.cards.length < 2 || isSaving}
-            className='gap-1.5 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400'
+            className='gap-1.5 border-emerald-500/30 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400'
           >
             <Globe className='h-3.5 w-3.5' />
             <span>Publish</span>

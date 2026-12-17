@@ -60,7 +60,7 @@ export function MyDeckCardActions({ deck }: MyDeckCardActionsProps) {
       {deck.status === DeckStatusEnum.DRAFT && (
         <DropdownMenuItem
           onClick={() => publishDeck(deck.id)}
-          className='flex items-center gap-2 text-emerald-600'
+          className='flex items-center gap-2 text-emerald-700'
         >
           <Globe className='h-4 w-4' />
           <span>Publish Deck</span>

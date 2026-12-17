@@ -12,7 +12,7 @@
   --card-foreground: oklch(0.243 0.058 285.68); /* #1E1B3A */
   --popover: oklch(1 0 0); /* #FFFFFF */
   --popover-foreground: oklch(0.243 0.058 285.68); /* #1E1B3A */
-  --primary: oklch(0.551 0.252 277.9); /* #5B4CFF */
+  --primary: oklch(0.52 0.25 277.9); /* #4F3FF0 */
   --primary-foreground: oklch(1 0 0); /* #FFFFFF */
   --secondary: oklch(0.96 0.02 289.08); /* #F1F0FF */
   --secondary-foreground: oklch(0.243 0.058 285.68); /* #1E1B3A */
@@ -22,11 +22,11 @@
   --accent-foreground: oklch(0.243 0.058 285.68); /* #1E1B3A */
   --border: oklch(0.92 0.026 290.72); /* #E4E2F5 */
   --input: oklch(0.92 0.026 290.72); /* #E4E2F5 */
-  --ring: oklch(0.551 0.252 277.9); /* #5B4CFF */
+  --ring: oklch(0.52 0.25 277.9); /* #4F3FF0 */
   --success: oklch(0.695 0.143 164.88); /* #12B886 */
   --warning: oklch(0.813 0.165 75.04); /* #FFB020 */
-  --info: oklch(0.551 0.252 277.9); /* #5B4CFF */
-  --chart-1: oklch(0.551 0.252 277.9); /* #5B4CFF */
+  --info: oklch(0.52 0.25 277.9); /* #4F3FF0 */
+  --chart-1: oklch(0.52 0.25 277.9); /* #4F3FF0 */
   --chart-2: oklch(0.769 0.159 164.81); /* #16D39A */
   --chart-3: oklch(0.813 0.165 75.04); /* #FFB020 */
   --chart-4: oklch(0.785 0.104 274.71); /* #A5B4FC */
@@ -70,7 +70,7 @@
   --card-foreground: oklch(0.248 0.011 176.24); /* #1C2321 */
   --popover: oklch(1 0 0); /* #FFFFFF */
   --popover-foreground: oklch(0.248 0.011 176.24); /* #1C2321 */
-  --primary: oklch(0.538 0.092 186.04); /* #0B7F76 */
+  --primary: oklch(0.5 0.087 186.04); /* #076F67 */
   --primary-foreground: oklch(1 0 0); /* #FFFFFF */
   --secondary: oklch(0.962 0.015 181.78); /* #E8F6F3 */
   --secondary-foreground: oklch(0.248 0.011 176.24); /* #1C2321 */
@@ -80,11 +80,11 @@
   --accent-foreground: oklch(0.248 0.011 176.24); /* #1C2321 */
   --border: oklch(0.921 0.016 64.66); /* #EDE3DA */
   --input: oklch(0.921 0.016 64.66); /* #EDE3DA */
-  --ring: oklch(0.538 0.092 186.04); /* #0B7F76 */
+  --ring: oklch(0.5 0.087 186.04); /* #076F67 */
   --success: oklch(0.627 0.133 159.56); /* #22A06B */
   --warning: oklch(0.861 0.142 82.66); /* #FFC857 */
-  --info: oklch(0.785 0.133 181.91); /* #2DD4BF */
-  --chart-1: oklch(0.538 0.092 186.04); /* #0B7F76 */
+  --info: oklch(0.5 0.087 186.04); /* #076F67 */
+  --chart-1: oklch(0.5 0.087 186.04); /* #076F67 */
   --chart-2: oklch(0.707 0.187 34.08); /* #FF6B4A */
   --chart-3: oklch(0.861 0.142 82.66); /* #FFC857 */
   --chart-4: oklch(0.785 0.133 181.91); /* #2DD4BF */

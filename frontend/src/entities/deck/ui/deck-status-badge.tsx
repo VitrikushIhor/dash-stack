@@ -13,7 +13,7 @@ export function DeckStatusBadge({ status, className }: DeckStatusBadgeProps) {
       return (
         <Badge
           variant='secondary'
-          className={`border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ${className || ''}`}
+          className={`border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ${className || ''}`}
         >
           Published
         </Badge>
@@ -22,7 +22,7 @@ export function DeckStatusBadge({ status, className }: DeckStatusBadgeProps) {
       return (
         <Badge
           variant='secondary'
-          className={`border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400 ${className || ''}`}
+          className={`border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400 ${className || ''}`}
         >
           Archived
         </Badge>
@@ -32,7 +32,7 @@ export function DeckStatusBadge({ status, className }: DeckStatusBadgeProps) {
       return (
         <Badge
           variant='secondary'
-          className={`border-zinc-500/20 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 ${className || ''}`}
+          className={`border-zinc-500/20 bg-zinc-500/10 text-zinc-700 dark:text-zinc-400 ${className || ''}`}
         >
           Draft
         </Badge>

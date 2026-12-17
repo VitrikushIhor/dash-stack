@@ -30,7 +30,7 @@
   --popover-foreground: oklch(0.251 0.005 248.092); /* #202224 */
 
   /* Destructive - errors */
-  --destructive: oklch(0.6234 0.2208 30.05); /* #ef3826 */
+  --destructive: oklch(0.575 0.22 30.05); /* #d92a17 */
   /* change later check reject button i figma */
   --destructive-foreground: oklch(0.6234 0.2208 30.05); /* #ef3826 */
 
