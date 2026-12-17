@@ -53,4 +53,18 @@ describe('SignIn Page View', () => {
     expect(formElement).toBeInTheDocument()
     expect(formElement).toHaveAttribute('data-redirect-to', '/task')
   })
+
+  it('shows an alert when the OAuth login failed', () => {
+    render(<SignIn oauthFailed />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /could not sign you in with that provider/i
+    )
+  })
+
+  it('shows no alert by default', () => {
+    render(<SignIn />)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })

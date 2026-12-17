@@ -7,6 +7,7 @@ import { resolveOAuthRequestConfig } from './oauth-config'
 import { completeAccountLink } from './oauth-link-callback'
 import { clearFlowCookie } from './oauth-response'
 import { OAUTH_LIMITS } from './route-settings/oauth-limits'
+import { OAUTH_LOGIN_FAILURE } from './route-settings/oauth-login-failure'
 import { OAUTH_SESSION_CHANGE } from './route-settings/oauth-session-change'
 
 const STATE_PATTERN = /^[A-Za-z0-9_-]{43}$/
@@ -19,9 +20,12 @@ export async function handleOAuthCallbackFacade(
   const code = request.nextUrl.searchParams.get('code')
   const error = request.nextUrl.searchParams.get('error')
   const config = resolveOAuthRequestConfig(request)
-  const failed = NextResponse.redirect(
-    new URL(ROUTES.signIn, config?.appUrl ?? request.url)
+  const failureUrl = new URL(ROUTES.signIn, config?.appUrl ?? request.url)
+  failureUrl.searchParams.set(
+    OAUTH_LOGIN_FAILURE.QUERY_KEY,
+    OAUTH_LOGIN_FAILURE.QUERY_VALUE
   )
+  const failed = NextResponse.redirect(failureUrl)
   failed.headers.set('Cache-Control', 'no-store')
 
   if (!config) return failed
