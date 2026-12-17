@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { LEARNING_ENGLISH_LEVELS } from './learning-english-level'
 import { createLearningMaterialBlockSchema } from './learning-material-block.schema'
+import { LEARNING_TEST_VISIBILITY } from './learning-test-visibility'
 import { TOPIC_EXERCISE_STATUSES } from './learning-topic-exercise'
 
 export const MAX_TOPIC_MATERIAL_IMAGE_INSERTIONS = 50
@@ -44,6 +45,7 @@ export const learningTopicDraftSchema = z
     topicId: z.string().min(1),
     revision: z.number().int().nonnegative(),
     accessRevision: z.number().int().nonnegative(),
+    visibility: z.enum(LEARNING_TEST_VISIBILITY),
     content: learningTopicDraftContentSchema,
     exercises: z.array(
       z

@@ -1264,6 +1264,7 @@ describe('Learning GraphQL operations', () => {
       topicId: 'topic-2',
       revision: 3,
       accessRevision: 0,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       content: {
         schemaVersion: 1,
         title: 'Future forms',
@@ -1284,7 +1285,7 @@ describe('Learning GraphQL operations', () => {
     getTopicDraftExecute.mockResolvedValue(draft);
 
     const response = await execute(
-      'query ReadTopicDraft($topicId: ID!) { learningTopicDraft(topicId: $topicId) { topicId revision accessRevision content exercises { testId title draftPosition publishedPosition status } } }',
+      'query ReadTopicDraft($topicId: ID!) { learningTopicDraft(topicId: $topicId) { topicId revision accessRevision visibility content exercises { testId title draftPosition publishedPosition status } } }',
       { topicId: 'topic-2' },
     );
 
@@ -1885,13 +1886,14 @@ describe('Learning GraphQL operations', () => {
       testId: 'test-2',
       revision: 4,
       accessRevision: 2,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       topicId: null,
       content: { schemaVersion: 1, title: 'Draft', description: '', groups: [] },
     };
     getDraftExecute.mockResolvedValue(draft);
 
     const response = await execute(
-      'query ReadDraft($testId: ID!) { learningTestDraft(testId: $testId) { testId revision accessRevision topicId content } }',
+      'query ReadDraft($testId: ID!) { learningTestDraft(testId: $testId) { testId revision accessRevision visibility topicId content } }',
       { testId: 'test-2' },
     );
 
@@ -1904,6 +1906,7 @@ describe('Learning GraphQL operations', () => {
               testId: z.string(),
               revision: z.number(),
               accessRevision: z.number(),
+              visibility: z.string().nullable(),
               topicId: z.string().nullable(),
               content: z.unknown(),
             }),

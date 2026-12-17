@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from 'nestjs-prisma';
+import { LEARNING_TEST_VISIBILITY } from '../../domain/enums/learning-test-visibility';
 import {
   createIsolatedPostgres,
   type IsolatedPostgres,
@@ -140,6 +141,7 @@ describe('Learning test draft reader PostgreSQL', () => {
       accessRevision: 0,
       testId,
       revision: 1,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       topicId: null,
       content: content(),
     });
@@ -152,6 +154,15 @@ describe('Learning test draft reader PostgreSQL', () => {
     const result = await reader.getOwnedDraft({ testId, actorUserId: ownerId });
 
     expect(result.topicId).toBe(topicId);
+  });
+
+  it('should_return_no_visibility_for_an_embedded_test_draft', async () => {
+    await attachTopic();
+    await saveDraft();
+
+    const result = await reader.getOwnedDraft({ testId, actorUserId: ownerId });
+
+    expect(result.visibility).toBeNull();
   });
 
   it('should_hide_another_owners_draft', async () => {

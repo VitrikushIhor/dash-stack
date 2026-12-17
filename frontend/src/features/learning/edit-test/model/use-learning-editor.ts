@@ -82,6 +82,7 @@ export function useLearningEditor({
 
   const publication = useLearningPublication({
     testId,
+    initialVisibility: initialDraft.visibility,
     onPublished: () => {
       setFeedback((current) => ({ ...current, error: null }))
       toast.success('Saved version published.')
@@ -125,7 +126,7 @@ export function useLearningEditor({
     !publication.hasPendingVisibility &&
     !feedback.conflicted
   const canChangeVisibility =
-    Boolean(publication.visibility) &&
+    publication.hasVisibilityChange &&
     !operationPending &&
     !publication.hasPendingPublication &&
     !feedback.conflicted

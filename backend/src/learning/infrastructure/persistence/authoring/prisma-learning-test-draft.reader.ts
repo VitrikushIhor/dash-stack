@@ -4,6 +4,7 @@ import { PrismaService } from 'nestjs-prisma';
 import type { LearningTestDraftView } from '../../../application/dto/authoring/learning-test-draft-view';
 import { Prisma } from '@prisma/client';
 import { ForbiddenException, NotFoundException } from '@common/exceptions/domain.exception';
+import { isReviewableVisibility } from '../../../domain/moderation/learning-moderation-review.policy';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
 import { toLearningTestDraftContentFromPersistence } from '../mappers/learning-test-content.persistence-mapper';
 
@@ -25,6 +26,7 @@ export class PrismaLearningTestDraftReader implements LearningTestDraftReaderPor
             deletedAt: true,
             lineageId: true,
             topicId: true,
+            visibility: true,
           },
         });
 
@@ -119,6 +121,7 @@ export class PrismaLearningTestDraftReader implements LearningTestDraftReaderPor
           testId: draft.testId,
           revision: draft.revision,
           accessRevision: test.accessRevision,
+          visibility: isReviewableVisibility(test.visibility) ? test.visibility : null,
           topicId: test.topicId,
           content,
         };

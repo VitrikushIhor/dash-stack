@@ -18,12 +18,14 @@ export type LearningVisibility = LearningTestVisibility
 
 export function useLearningPublication({
   testId,
+  initialVisibility,
   onPublished,
   onVisibilityChanged,
   onFailure,
   isActive,
 }: {
   testId: string
+  initialVisibility: LearningVisibility | null
   onPublished: () => void
   onVisibilityChanged: (
     revision: number,
@@ -36,7 +38,11 @@ export function useLearningPublication({
     useState<LearningPublicationOperation | null>(null)
   const [visibilityOperation, setVisibilityOperation] =
     useState<LearningVisibilityOperation | null>(null)
-  const [visibility, setVisibility] = useState<LearningVisibility | ''>('')
+  const [currentVisibility, setCurrentVisibility] =
+    useState<LearningVisibility | null>(initialVisibility)
+  const [selectedVisibility, setSelectedVisibility] = useState<
+    LearningVisibility | ''
+  >('')
   const publishingRef = useRef(false)
   const changingAccessRef = useRef(false)
   const publication = usePublishLearningTestMutation({
@@ -64,7 +70,8 @@ export function useLearningPublication({
     onSuccess: async (result) => {
       if (!isActive()) return
       setVisibilityOperation(null)
-      setVisibility('')
+      setCurrentVisibility(result.visibility)
+      setSelectedVisibility('')
       await onVisibilityChanged(result.accessRevision, result.visibility)
     },
     onError: (error) => {
@@ -77,8 +84,11 @@ export function useLearningPublication({
     },
   })
   return {
-    visibility,
-    setVisibility,
+    visibility: (selectedVisibility || currentVisibility || '') as
+      LearningVisibility | '',
+    setVisibility: setSelectedVisibility,
+    hasVisibilityChange:
+      selectedVisibility !== '' && selectedVisibility !== currentVisibility,
     isPublishing: publication.isPending,
     isChangingVisibility: access.isPending,
     hasPendingPublication: publicationOperation !== null,
@@ -104,7 +114,7 @@ export function useLearningPublication({
     reset: () => {
       setPublicationOperation(null)
       setVisibilityOperation(null)
-      setVisibility('')
+      setSelectedVisibility('')
     },
   }
 }

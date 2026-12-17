@@ -200,6 +200,9 @@ export class LearningTopicDraftGraphqlDto implements LearningTopicDraftView {
   @Field(() => Int)
   accessRevision!: number;
 
+  @Field(() => LearningTestVisibilityGraphqlEnum)
+  visibility!: LearningTestVisibility;
+
   @Field(() => LearningJsonScalar)
   content!: LearningTopicDraftContent;
 

@@ -17,6 +17,7 @@ const draft: LearningTopicDraft = {
   topicId: 'topic-1',
   revision: 1,
   accessRevision: 1,
+  visibility: 'PRIVATE' as const,
   content: {
     schemaVersion: 1,
     title: 'Private topic title',

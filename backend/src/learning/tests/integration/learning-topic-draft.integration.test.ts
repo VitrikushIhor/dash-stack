@@ -112,6 +112,7 @@ describe('Learning topic draft PostgreSQL', () => {
       topicId: created.topicId,
       revision: 0,
       accessRevision: 0,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       content: {
         schemaVersion: 1,
         title: '',
@@ -147,6 +148,7 @@ describe('Learning topic draft PostgreSQL', () => {
       topicId,
       revision: 1,
       accessRevision: 0,
+      visibility: LEARNING_TEST_VISIBILITY.PRIVATE,
       content: content(),
       exercises: [],
     });

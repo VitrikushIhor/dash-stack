@@ -148,6 +148,9 @@ export class LearningTestDraftGraphqlDto {
   @Field(() => Int)
   accessRevision!: number;
 
+  @Field(() => LearningTestVisibilityGraphqlEnum, { nullable: true })
+  visibility!: LearningTestVisibility | null;
+
   @Field(() => ID, { nullable: true })
   topicId!: string | null;
 
