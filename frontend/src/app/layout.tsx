@@ -18,6 +18,7 @@ const inter = Inter({ subsets: ['latin', 'latin-ext'] })
 export const metadata: Metadata = {
   title: 'DashStack',
   description: 'Modern dashboard application',
+  icons: { icon: '/images/favicon.png' },
 }
 
 export default function RootLayout({
