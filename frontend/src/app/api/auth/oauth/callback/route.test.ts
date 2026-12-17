@@ -34,7 +34,7 @@ describe('OAuth callback route', () => {
     const response = await GET(request)
 
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/sign-in'
+      'http://localhost:3000/sign-in?oauth=failed'
     )
     expect(fetchSpy).not.toHaveBeenCalled()
   })
@@ -82,7 +82,7 @@ describe('OAuth callback route', () => {
     )
 
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/sign-in'
+      'http://localhost:3000/sign-in?oauth=failed'
     )
     expect(fetchSpy).not.toHaveBeenCalled()
   })
@@ -100,7 +100,7 @@ describe('OAuth callback route', () => {
     const response = await GET(request)
 
     expect(response.headers.get('location')).toBe(
-      'https://app.example.com/sign-in'
+      'https://app.example.com/sign-in?oauth=failed'
     )
     expect(fetchSpy).not.toHaveBeenCalled()
   })
@@ -115,7 +115,7 @@ describe('OAuth callback route', () => {
     const response = await GET(request)
 
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/sign-in'
+      'http://localhost:3000/sign-in?oauth=failed'
     )
     expect(response.cookies.get(`oauth_flow_${state}`)?.maxAge).toBe(0)
     expect(fetchSpy).not.toHaveBeenCalled()
@@ -131,7 +131,7 @@ describe('OAuth callback route', () => {
     const response = await GET(request)
 
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/sign-in'
+      'http://localhost:3000/sign-in?oauth=failed'
     )
     expect(fetchSpy).not.toHaveBeenCalled()
   })
