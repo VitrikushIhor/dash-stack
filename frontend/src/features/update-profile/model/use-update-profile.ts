@@ -12,6 +12,9 @@ import {
   type UpdateProfileFormValues,
 } from './update-profile.schema'
 
+const NETWORK_FAILURE_MESSAGE =
+  'Could not reach the server. Check your connection and try again.'
+
 export const useUpdateProfile = () => {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const avatarUpload = useUploadImage()
@@ -98,7 +101,15 @@ export const useUpdateProfile = () => {
         return true
       }
 
-      const result = await updateProfileAction(dto)
+      let result: Awaited<ReturnType<typeof updateProfileAction>>
+
+      try {
+        result = await updateProfileAction(dto)
+      } catch {
+        handleServerError(NETWORK_FAILURE_MESSAGE)
+
+        return false
+      }
 
       if (!result.success) {
         handleServerError(
