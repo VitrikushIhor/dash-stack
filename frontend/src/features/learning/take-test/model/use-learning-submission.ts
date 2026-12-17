@@ -12,6 +12,7 @@ import {
   countTextAnswerGraphemes,
   hasAnswerValue,
   isLearningAccessDenied,
+  isLearningOpeningExpired,
   isLearningOperationTerminal,
   isLearningReceiptExpired,
   isPersistableTextAnswer,
@@ -129,6 +130,7 @@ export function useLearningSubmission({
   const [ticketError, setTicketError] = useState<string | null>(null)
   const [accessDenied, setAccessDenied] = useState(false)
   const [recoveryExpired, setRecoveryExpired] = useState(false)
+  const [openingExpired, setOpeningExpired] = useState(false)
   const busyRef = useRef(false)
   const ticketMutation = useIssueLearningSubmissionTicket()
   const mutation = useSubmitLearningTestMutation({
@@ -142,6 +144,7 @@ export function useLearningSubmission({
       if (isLearningOperationTerminal(error)) {
         setOperation(null)
         if (isLearningReceiptExpired(error)) setRecoveryExpired(true)
+        if (isLearningOpeningExpired(error)) setOpeningExpired(true)
       }
       if (isLearningAccessDenied(error)) {
         setAccessDenied(true)
@@ -248,6 +251,7 @@ export function useLearningSubmission({
     setIsIssuingTicket(false)
     setAccessDenied(false)
     setRecoveryExpired(false)
+    setOpeningExpired(false)
     resetMutation()
     resetTicketMutation()
   }, [resetMutation, resetTicketMutation])
@@ -272,6 +276,7 @@ export function useLearningSubmission({
       isLearningAccessDenied(mutation.error) ||
       isLearningAccessDenied(ticketMutation.error),
     recoveryExpired,
+    openingExpired,
     canEdit: () => !busyRef.current && operation === null,
   }
 }
