@@ -1,2 +1,13 @@
-// Public API of shared/api. The card that implements this module adds its exports.
-export {}
+export { ACCESS_PORT, type AccessPort } from './access-port'
+export { ApiError } from './api-error'
+export { authInterceptor, REQUEST_TIMEOUT_MS } from './auth-interceptor'
+export {
+  ERROR_CODES,
+  ROLE_ERROR_CODES,
+  isRoleErrorCode,
+  type ErrorCode,
+  type RoleErrorCode,
+} from './error-codes'
+export { gqlResource } from './gql-resource'
+export { GraphqlClient } from './graphql-client'
+export { SIGN_IN_PATH } from './refresh-session'
