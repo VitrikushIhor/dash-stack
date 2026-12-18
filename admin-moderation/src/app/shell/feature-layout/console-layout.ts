@@ -6,14 +6,15 @@ import {
   provideHlmSidebarConfig,
 } from '@spartan-ng/helm/sidebar'
 import { HlmToaster } from '@spartan-ng/helm/sonner'
-import { ThemeStore } from '../data'
+import { AccessStore, ThemeStore } from '../data'
+import { AccessChangedBanner } from './access-changed-banner'
 import { ConsoleBreadcrumb } from './console-breadcrumb'
 import { ConsoleSidebar } from './console-sidebar'
 import { ThemeMenu } from './theme-menu'
 
 /**
  * Console shell (m01–m03, m22): sidebar, header with toggle, breadcrumb and theme menu, the
- * routed page and the toaster. Below 768 px the sidebar is an off-canvas sheet.
+ * access-lost banner (§8.3), the routed page and the toaster. Below 768 px the sidebar is an off-canvas sheet.
  */
 @Component({
   selector: 'am-console-layout',
@@ -24,6 +25,7 @@ import { ThemeMenu } from './theme-menu'
     ConsoleSidebar,
     ConsoleBreadcrumb,
     ThemeMenu,
+    AccessChangedBanner,
   ],
   providers: [
     // The console's own cookie, so toggling here does not collapse the main app's sidebar.
@@ -53,6 +55,9 @@ import { ThemeMenu } from './theme-menu'
           <am-theme-menu class="ms-auto" />
         </header>
         <main class="w-full max-w-[67.5rem] px-5 pt-6 pb-10 lg:px-8 lg:pt-7 lg:pb-12">
+          @if (access.accessChanged()) {
+            <am-access-changed-banner class="mb-5" />
+          }
           <router-outlet />
         </main>
       </div>
@@ -62,6 +67,7 @@ import { ThemeMenu } from './theme-menu'
 })
 export class ConsoleLayout {
   protected readonly theme = inject(ThemeStore)
+  protected readonly access = inject(AccessStore)
   private readonly sidebar = inject(HlmSidebarService)
 
   protected readonly sidebarExpanded = computed(() =>

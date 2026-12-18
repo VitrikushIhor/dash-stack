@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing'
-import { Router, provideRouter } from '@angular/router'
+import { Router } from '@angular/router'
 import { RouterTestingHarness } from '@angular/router/testing'
-import { routes } from './app.routes'
-import { AccessStore } from './shell/data'
+import { provideConsoleRouter } from './app.config'
+import { AccessStore, MAIN_APP_URL } from './shell/data'
 import type { PlatformRole } from './shell/model'
 
 type GuardCase = { role: PlatformRole | null; url: string; landsOn: string }
@@ -24,8 +24,17 @@ const CASES: readonly GuardCase[] = [
 ]
 
 async function navigateAs(role: PlatformRole | null, url: string): Promise<string> {
-  TestBed.configureTestingModule({ providers: [provideRouter(routes)] })
+  TestBed.configureTestingModule({
+    providers: [provideConsoleRouter(), { provide: MAIN_APP_URL, useValue: 'http://main.test' }],
+  })
   TestBed.inject(AccessStore).setRole(role)
+  const harness = await RouterTestingHarness.create()
+  await harness.navigateByUrl(url)
+  return TestBed.inject(Router).url
+}
+
+async function navigateSignedOut(url: string): Promise<string> {
+  TestBed.configureTestingModule({ providers: [provideConsoleRouter()] })
   const harness = await RouterTestingHarness.create()
   await harness.navigateByUrl(url)
   return TestBed.inject(Router).url
@@ -38,6 +47,14 @@ describe('routes with canMatchCapability', () => {
 
   it('should keep /sign-in public without a role', async () => {
     expect(await navigateAs(null, '/sign-in')).toBe('/sign-in')
+  })
+
+  it.each([
+    { url: '/', landsOn: '/sign-in?returnUrl=%2F' },
+    { url: '/tests/test-1?tab=2', landsOn: '/sign-in?returnUrl=%2Ftests%2Ftest-1%3Ftab%3D2' },
+    { url: '/roles', landsOn: '/sign-in?returnUrl=%2Froles' },
+  ])('should send $url without a session to $landsOn', async ({ url, landsOn }) => {
+    expect(await navigateSignedOut(url)).toBe(landsOn)
   })
 
   it('should send an unknown path to Find content', async () => {

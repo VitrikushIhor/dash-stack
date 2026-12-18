@@ -6,6 +6,8 @@ import { ACCESS_PORT } from './access-port'
 
 export const REFRESH_URL = '/api/auth/refresh'
 export const SIGN_IN_PATH = '/sign-in'
+/** Query parameter of `/sign-in` with the path to return to after signing in (§9.1). */
+export const RETURN_URL_PARAM = 'returnUrl'
 
 @Injectable({ providedIn: 'root' })
 export class RefreshSession {
@@ -26,10 +28,13 @@ export class RefreshSession {
 
   private endSession(): void {
     this.access.clearSession()
+    // Before the first navigation (the startup role load) the requested path is not known yet;
+    // the guards of the initial navigation send the user to sign-in with it instead.
+    if (!this.router.navigated) return
     const current = this.router.url
     const onSignIn = current === SIGN_IN_PATH || current.startsWith(`${SIGN_IN_PATH}?`)
     void this.router.navigate([SIGN_IN_PATH], {
-      queryParams: onSignIn ? undefined : { returnUrl: current },
+      queryParams: onSignIn ? undefined : { [RETURN_URL_PARAM]: current },
     })
   }
 }

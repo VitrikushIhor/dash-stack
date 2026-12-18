@@ -20,3 +20,4 @@ export {
   type ThemeMode,
 } from './theme.model'
 export { DENIED_PATH, HOME_PATH } from './shell-paths.model'
+export { toStaffAccount, type StaffAccount } from './staff-account.model'
