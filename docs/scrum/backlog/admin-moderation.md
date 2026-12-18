@@ -189,8 +189,8 @@ Two integrations in ADR-0013 are unverified. Prove them before feature cards dep
   - the request is skipped when the variables are `undefined`.
 - [ ] `error-codes.ts` contains every code from the design README as a `const` map plus a union type.
 - [ ] The auth interceptor follows §5.3:
-  - one refresh on `UNAUTHENTICATED`, then the request is replayed;
-  - parallel `UNAUTHENTICATED` responses share a single refresh call;
+  - one refresh on `UNAUTHORIZED`, then the request is replayed;
+  - parallel `UNAUTHORIZED` responses share a single refresh call;
   - a 35 s timeout per request;
   - if the refresh fails, the app redirects to the main app's sign-in page with a return URL;
   - role codes are forwarded to the access port.
@@ -233,7 +233,7 @@ Two integrations in ADR-0013 are unverified. Prove them before feature cards dep
 As a **staff member opening the console**, I want **the console to know my platform role on load**, so that **I see only the sections I can use, without trial-and-error 403s** (logic map §11 G1).
 
 ### ⚙️ Requirements
-- GraphQL query `myLearningPlatformRole: LearningPlatformRole` (nullable; `null` when the signed-in user has no role). It requires an authenticated user and returns `UNAUTHENTICATED` without a session.
+- GraphQL query `myLearningPlatformRole: LearningPlatformRole` (nullable; `null` when the signed-in user has no role). It requires an authenticated user and returns `UNAUTHORIZED` without a session (the code every guarded learning operation uses).
 - Query use case `GetMyLearningPlatformRoleQuery` in `application/use-cases/platform-administration`. It reads through the existing role repository port and returns a read model, not the entity.
 - Not audited (it is a self-read).
 - Export the SDL (`learning:schema`) and update `backend/schema/learning.graphql`.
@@ -243,7 +243,7 @@ As a **staff member opening the console**, I want **the console to know my platf
 - [ ] Integration test through GraphQL:
   - each of the three roles;
   - no role;
-  - anonymous → `UNAUTHENTICATED`.
+  - anonymous → `UNAUTHORIZED`.
 - [ ] Backend `validate` and `test:integration` pass. `frontend` `graphql:check` stays green.
 
 ---
