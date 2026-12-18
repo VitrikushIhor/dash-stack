@@ -119,6 +119,7 @@ All routes are lazy (`loadChildren`/`loadComponent`). Guards are `canMatch` with
 | platform-admin | `/roles` | Admin | `learningPlatformRoleAssignments`, `changeLearningPlatformRole`, `revokeLearningPlatformRole` | m17, m18 |
 | platform-admin | `/audit` | Admin | `learningPlatformAuditEvents` | m19 |
 | shell | `/denied` | — | — | m20 |
+| shell | `/sign-in` | public | `POST /api/auth/login` | none, see design README "Sign-in" |
 
 Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content › Test review › Lineage block`. Hidden navigation items are removed, not disabled (design README).
 
@@ -156,7 +157,8 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 - `shared/api/error-codes.ts` holds a `const` map of the backend codes from the design README's "Error codes and copy". The union type is derived from it; `enum` is not used.
 - Each domain owns a `copy` map from code to `{ title, detail?, action? }`. The text is the one in the design README; do not invent new copy.
 - Role errors (`MODERATION_ROLE_REQUIRED`, `PLATFORM_ADMIN_REQUIRED`, `SENIOR_MODERATION_ROLE_REQUIRED*`) arriving mid-session are reported to `AccessStore.downgrade(code)` by the error interceptor. The store hides navigation, closes privileged routes and shows the banner (§8.3). The session is not touched.
-- `UNAUTHORIZED`: refresh once via `POST /api/auth/refresh`, then replay the request. If the refresh fails too, redirect to the main app's sign-in page with a return URL (G6, see TD-009).
+- `UNAUTHORIZED`: refresh once via `POST /api/auth/refresh`, then replay the request. If the refresh fails too, clear the stores and navigate to the console's own `/sign-in?returnUrl=<current path>` (§9.1).
+  - Requests to `/api/auth/*` are never refreshed or replayed: a 401 from `login` means wrong credentials, and a 401 from `refresh` ends the session.
   - **Single flight.** Parallel requests that get `UNAUTHORIZED` share one refresh (`shareReplay` of one in-flight call); each replays after it. Never more than one refresh at a time, and never a second refresh for the same request.
 
 ### 5.4 Writes: reason, confirmation, idempotency (§9)
@@ -245,6 +247,21 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 - **Mid-session downgrade:** `downgrade(code)` re-reads the role. Then navigation recomputes, guards re-run with `router.navigateByUrl(currentUrl)`, privileged stores are destroyed with their routes, and the banner shows.
 - **Self-moderation** codes are not access loss. They render the per-screen "Another staff member must handle this" state.
 
+### 9.1 Sign-in and sign-out
+
+The console has its own sign-in page. It does not send staff to the main app.
+
+- **Route.** `/sign-in` lives in `shell/` and is the only public route. A user with a session who opens it is sent to `/`.
+- **Method.** Email and password only, through `POST /api/auth/login` (`{ email, password }`). The backend sets the `httpOnly` access and refresh cookies on the response, and the proxy keeps them on the console's origin. There is no OAuth (its callback returns to the main app), no sign-up and no "remember me". "Forgot password?" opens the main app's `/forgot-password`.
+- **Form.** Signal Forms with `hlmField*`. Email must be a valid address; password must not be empty and is never trimmed. Use `autocomplete="username"` and `autocomplete="current-password"`. The password lives only in the form signal: it is never stored, logged or kept after the request.
+- **Submit.** The button shows "Signing in…" with `aria-busy`, and the form is locked. A second submit is ignored (`exhaustMap`). After success the shell re-runs the role load (§9):
+  - a role → navigate to `returnUrl`, or to `/` when there is none;
+  - no role → `/denied`.
+- **Return URL.** Accept only an internal path: it starts with a single `/`, does not start with `//` or `/\`, and is not `/sign-in`. Anything else becomes `/`. This blocks open redirects.
+- **Errors** (copy in the design README "Sign-in"): `401` wrong email or password, `403` email not verified, `429` too many attempts, network failure or timeout. Errors render with `role="alert"` above the button; the typed email is kept and the password is cleared.
+- **Sign-out.** The sidebar footer account menu has "Sign out". It calls `POST /api/auth/logout`, then clears every store and navigates to `/sign-in`. If the call fails, a toast says so and the session stays.
+- **Shared cookies in development.** Cookies are not port-scoped, so on `localhost` signing in or out in the console does the same in the main app, and the other way round.
+
 ---
 
 ## 10. Testing
@@ -261,7 +278,8 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 
 ## 11. Development setup
 
-- `proxy.conf.json` forwards `/graphql` and `/api` to `http://localhost:8000`. In development, cookies set by the main app on `localhost:3000` are sent to `localhost:4200` too (cookies are not port-scoped), so signing in on the main app authenticates the console.
+- `proxy.conf.json` forwards `/graphql` and `/api` to `http://localhost:8000`. Sign in on the console's `/sign-in` page (§9.1). A session from the main app on `localhost:3000` also works, because cookies are not port-scoped.
+- **Main app URL.** `environment.mainAppUrl` (`http://localhost:3000` in development) is used for "Back to Dash Stack" and "Forgot password?". It is never hardcoded in components.
 - **Allowed origin.** The global `CsrfOriginGuard` checks every non-GET request, and every GraphQL call is a POST, reads included. The browser sends `Origin: http://localhost:4200`, and the proxy does not rewrite it. So `CORS_ORIGINS` in `backend/.env` must contain `http://localhost:4200` (it is in `.env.example`). Without it, every request fails with 403 "Request origin is not trusted".
 - **Staff role:** use `pnpm --filter backend learning:platform:bootstrap-admin` for the first admin, then assign Moderator and Senior roles from the console or via seed (AM7-T2).
 - **Agent tooling** (local, not committed, like the existing `.claude/` setup):
@@ -276,7 +294,7 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 | # | Topic | Where it is handled |
 |---|---|---|
 | 1 | Role query (G1) | AM-B1, before AM2 |
-| 2 | Production auth, domain, CORS (G6) | TD-009, owner decides later |
+| 2 | Production domain, cookie scope and CORS for the console's own sign-in (G6) | Sign-in flow decided (§9.1, AM2-F3); hosting in TD-009 |
 | 3 | Signal Forms with Spartan controls; TanStack Table with CDK virtual scroll | AM0-T4 spike |
 | 4 | Case list, reports queue, audit filters, user names (G2–G5), single-item block (G7) | Not in scope. Only the "Future" artboard m21 exists. Needs backend work first |
 | 5 | Shared design tokens and Zod content schemas duplicated from `frontend/` | TD-009 |

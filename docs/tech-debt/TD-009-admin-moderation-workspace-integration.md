@@ -14,7 +14,11 @@
 1. **CI.** `.github/workflows/ci.yml` has no job for the app: no lint, test, build, `graphql:check` or Sonar analysis. The change detector does not list `admin-moderation/**`.
 2. **Pre-commit.** The hook runs `validate` for `frontend` and `backend` only.
 3. **Docker and deployment.** No image, no compose service, no hosting decision.
-4. **Production auth (logic map §11 G6).** In development the console relies on the main app's `localhost` cookies through the dev-server proxy. Production needs one of these: a shared parent domain with cookies scoped to it, its own sign-in flow, or a backend-issued token exchange. Each option needs matching CORS (`backend` `cors` config) and CSRF review.
+4. **Production auth (logic map §11 G6).** The flow is decided: the console has its own email and password sign-in on `POST /api/auth/login` (ARCHITECTURE.md §9.1, AM2-F3). Still open for production:
+   - the console's domain;
+   - cookie scope: the auth cookies are host-only and `SameSite=Lax`, so the console must be served from the API's host or behind the same proxy;
+   - the production `CORS_ORIGINS` entry;
+   - a CSRF review.
 5. **Design tokens.** `styles.css` imports `../../frontend/src/shared/styles/theme.css` and `palettes.css` through a cross-package relative path.
 6. **Duplicated runtime schemas.** The Zod schemas for `LearningJSON` content (question types, groups, materials) are copied from `frontend/src/entities/learning/model/`.
 7. **Two codegen outputs.** `frontend` and `admin-moderation` each generate GraphQL types from `backend/schema/learning.graphql`. Both pin the same codegen versions (ADR-0011); an upgrade must change both packages in one PR.
@@ -25,7 +29,7 @@
 
 - Regressions in the console are not caught on PRs: no CI job and no pre-commit check.
 - Token or content-schema changes in `frontend` can silently break the console's look or rendering.
-- The console cannot be released until auth (G6) and deployment are decided.
+- The console cannot be released until its production domain, cookie scope and deployment are decided.
 
 ## Proposal
 
@@ -33,7 +37,7 @@
   - add a CI job filtered on `admin-moderation/**` that runs `pnpm --filter admin-moderation validate`;
   - add the package to the pre-commit hook and to root `lint`/`knip`.
 - **Tokens and schemas:** move them into a shared workspace package (for example `packages/learning-contracts` and `packages/design-tokens`), and make both apps depend on it.
-- **Auth:** write an ADR for G6 once the hosting domain is known.
+- **Auth:** write an ADR for the production domain and cookie scope once hosting is known. The sign-in flow itself is already decided.
 - **Node:** add a root `.nvmrc` and `engines` once the whole repo moves to Node 22.22+ or 24.
 
 ## Scope and risks

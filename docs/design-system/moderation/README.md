@@ -42,7 +42,31 @@ Sidebar (+ Sidebar group, menu, footer), Breadcrumb, Button, Badge, Card, Alert,
 
 Test review, topic review and lineage block are opened from content, not from the menu; breadcrumbs show the path (`Find content › Test review › Lineage block`). Hidden items are removed, not disabled. Sidebar header: shield tile + "Dash Stack · Learning moderation". Footer: the signed-in account with a role badge (Moderator, Senior moderator, Platform administrator). Header: sidebar toggle, breadcrumb, theme and palette button. The sidebar follows [`../redesign/sidebar.md`](../redesign/sidebar.md) (tokens, active item with `bg-sidebar-accent` and a primary icon).
 
-How the console learns the role is an API gap (§11 G1). Until a role query exists, start with the Moderator set and reveal more after successful calls, or hide everything behind a first probe. That is an engineering decision, not drawn.
+The console learns the role on load from `myLearningPlatformRole` (§11 G1, added in AM-B1). It never infers the role from 403 responses.
+
+The footer account menu has "Sign out". The Access denied state offers "Sign out" next to "Back to Dash Stack".
+
+## Sign-in
+
+Not drawn as an artboard; build it from this description and the system (decided 2026-12-18). It is the only page without the sidebar and header.
+
+- **Layout.** The page uses `bg-background`, with a centred `hlm-card` that is `max-w-sm` wide and has `p-6`. Above the card are the shield tile and "Dash Stack · Learning moderation", as in the sidebar header. The theme and palette button sits at the top right.
+- **Card.** It contains:
+  - title "Sign in" and description "For platform staff. Use your Dash Stack account.";
+  - fields Email and Password (`hlmField`, label above, error under the field);
+  - a full-width primary button "Sign in" (while submitting: spinner and "Signing in…");
+  - a "Forgot password?" link under the password field, which opens the main app.
+- **Errors.** Errors appear in an `hlm-alert` (destructive) above the button. The email is kept and the password is cleared.
+
+| Case | Copy (title · detail) |
+| --- | --- |
+| Email empty or invalid | Enter a valid email address. (under the field) |
+| Password empty | Enter your password. (under the field) |
+| `401` from login | Wrong email or password. |
+| `403` (email not verified) | Verify your email first · Open the link we sent you, then sign in again. |
+| `429` | Too many attempts · Wait a minute and try again. |
+| Network failure or timeout | Couldn’t reach the server · Check your connection and try again. |
+| Sign-out failed | Couldn’t sign out. Try again. (toast) |
 
 ## Screens
 
@@ -102,7 +126,7 @@ Each artboard `mNN-…` has `screens/mNN-….png` and `source/mNN-….dc.html`.
 | `LAST_PLATFORM_ADMIN` | The last platform administrator can’t be removed. · Assign another administrator first. |
 | `INVALID_PLATFORM_ROLE_CHANGE`, `INVALID_PLATFORM_ROLE_REVOCATION`, `PLATFORM_ADMIN_REQUIRED` | This role change isn’t allowed. |
 | `MODERATION_ROLE_REQUIRED`, `PLATFORM_ADMIN_REQUIRED`, `SENIOR_MODERATION_ROLE_REQUIRED*` mid-session | Banner: Your moderation access changed. Some sections are no longer available. Close the privileged screen, hide content, keep the session. |
-| No role at all | Access denied · Your account doesn’t have a moderation role. Ask a platform administrator. + Back to Dash Stack |
+| No role at all | Access denied · Your account doesn’t have a moderation role. Ask a platform administrator. + Back to Dash Stack + Sign out |
 | Network failure | Couldn’t reach the server · Retrying is safe: nothing is applied twice. + Retry (same idempotency key) |
 
 Copy marked *(proposed)* in the logic map is used as written unless shortened for space; meaning is unchanged.
@@ -124,4 +148,4 @@ Copy marked *(proposed)* in the logic map is used as written unless shortened fo
 
 ## Not drawn
 
-Anything in §11 outside the Future page; notifications to authors (§11 G8); single-item block (§11 G7); user names or emails (§11 G5: IDs only); sign-in (§11 G6).
+Anything in §11 outside the Future page; notifications to authors (§11 G8); single-item block (§11 G7); user names or emails (§11 G5: IDs only). Sign-in has no artboard; see "Sign-in" above.
