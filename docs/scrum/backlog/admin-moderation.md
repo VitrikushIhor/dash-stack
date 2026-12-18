@@ -75,7 +75,7 @@ Implementation backlog for the Angular moderation console. The work is split int
 | AM0 Foundation | AM0-T1, AM0-T2, AM0-T3, AM0-T4 | 9 | Node ≥ 22.22 locally |
 | AM1 Shared kernel | AM1-T1, AM1-T2, AM1-T3 | 9 | AM0 |
 | AM-B Backend gap | AM-B1 | 2 | — (can run in parallel with AM0) |
-| AM2 Shell and access | AM2-F1, AM2-F2 | 6 | AM1, AM-B1 |
+| AM2 Shell and access | AM2-F1, AM2-F2, AM2-F3 | 8 | AM1, AM-B1 |
 | AM3 Content review | AM3-F1, AM3-F2, AM3-F3 | 11 | AM2 |
 | AM4 Lineage moderation | AM4-F1, AM4-F2 | 6 | AM3-F2 |
 | AM5 Cases and deletion | AM5-F1, AM5-F2 | 4 | AM2 |
@@ -125,7 +125,7 @@ Create the package exactly as described in ARCHITECTURE.md §1–§2 and §11. F
 ### 🛠️ Implementation Plan
 - [ ] Generate, then remove the sample content.
 - [ ] Add the workspace entry, scripts, proxy and `.nvmrc`.
-- [ ] Add `README.md` for the package: how to run against the local backend and which main-app sign-in to use.
+- [ ] Add `README.md` for the package: how to run against the local backend and which seeded staff account to sign in with.
 
 ---
 
@@ -192,9 +192,10 @@ Two integrations in ADR-0013 are unverified. Prove them before feature cards dep
   - one refresh on `UNAUTHORIZED`, then the request is replayed;
   - parallel `UNAUTHORIZED` responses share a single refresh call;
   - a 35 s timeout per request;
-  - if the refresh fails, the app redirects to the main app's sign-in page with a return URL;
+  - if the refresh fails, the stores are cleared and the app navigates to `/sign-in?returnUrl=<current path>`;
+  - requests to `/api/auth/*` are never refreshed or replayed;
   - role codes are forwarded to the access port.
-- [ ] Specs use `HttpTestingController`: success, GraphQL error, partial data, network error, timeout, refresh-and-replay, two parallel requests with one refresh, refresh failure.
+- [ ] Specs use `HttpTestingController`: success, GraphQL error, partial data, network error, timeout, refresh-and-replay, two parallel requests with one refresh, refresh failure, a 401 from `/api/auth/login` that is not refreshed.
 
 ## `[TECH] AM1-T2 Add SignalStore Features for Request Status, Mutations and Cursor Pages (3SP)`
 **Labels:** `⚙️ Tech Task`, `🎨 Frontend`
@@ -257,7 +258,7 @@ As a **staff member opening the console**, I want **the console to know my platf
 - [ ] Sidebar:
   - shield tile and "Dash Stack · Learning moderation";
   - groups Content / Cases / Administration, with items filtered by `AccessStore` capabilities; hidden items are removed;
-  - footer shows the signed-in account with a role badge.
+  - footer shows the signed-in account with a role badge, and its menu has "Sign out" (wired in AM2-F3).
 - [ ] Header: sidebar toggle, breadcrumb from route data with `aria-current="page"`, and a theme plus palette control (`ThemeStore`, persisted).
 - [ ] At 768 px the sidebar is an off-canvas sheet that opens from the header toggle (m22).
 - [ ] Lazy route skeleton for all routes in ARCHITECTURE.md §4, with `canMatch` capability guards. Pages are placeholders until their cards land.
@@ -274,7 +275,7 @@ As a **staff member opening the console**, I want **the console to know my platf
 ### 📋 Acceptance Criteria
 - [ ] `provideAppInitializer` loads `myLearningPlatformRole` into `AccessStore`:
   - `null` → `/denied` ("Access denied · Your account doesn't have a moderation role…" plus "Back to Dash Stack");
-  - no session → the main app's sign-in page.
+  - no session → `/sign-in?returnUrl=<requested path>` (the page itself lands in AM2-F3; until then the route is a placeholder).
 - [ ] A mid-session role error causes the following:
   1. the role is re-read;
   2. navigation recomputes;
@@ -283,6 +284,35 @@ As a **staff member opening the console**, I want **the console to know my platf
   5. the session is kept.
 - [ ] Self-moderation codes do **not** trigger access loss.
 - [ ] Specs: startup per role, no role, access loss mid-flow (the store is destroyed and the banner is shown).
+
+## `[FEAT] AM2-F3 Add Console Sign-in Page and Sign-out (2SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend` · **Artboards:** none (built from the system; design README "Sign-in") · **Spec:** ARCHITECTURE.md §9.1
+
+### 🎯 User Story / Goal
+As a **staff member**, I want **to sign in to the moderation console directly**, so that **I don't have to go through the main app first**.
+
+### 📌 Prerequisites
+- [ ] AM2-F2 merged
+
+### 📋 Acceptance Criteria
+- [ ] `/sign-in` is public and follows the design README "Sign-in": a centred card with the shield tile, "Dash Stack · Learning moderation", Email, Password, "Sign in", and "Forgot password?" to the main app's `/forgot-password`.
+- [ ] Email and password only, via `POST /api/auth/login`. No OAuth, no sign-up.
+- [ ] Validation is inline under each field: "Enter a valid email address." and "Enter your password." The password is not trimmed.
+- [ ] Submitting:
+  - the button shows "Signing in…" with `aria-busy`, the form is locked and a double submit is ignored;
+  - on success the role is loaded (AM2-F2): a role goes to the safe `returnUrl` or `/`, no role goes to `/denied`.
+- [ ] Each failure shows its README copy with `role="alert"`, keeps the email and clears the password: `401`, `403` not verified, `429`, network failure or timeout.
+- [ ] `returnUrl` accepts only internal paths (§9.1). External, protocol-relative (`//host`) and `/sign-in` values fall back to `/`.
+- [ ] A signed-in user who opens `/sign-in` is sent to `/`.
+- [ ] "Sign out" in the sidebar footer menu calls `POST /api/auth/logout`, clears every store and goes to `/sign-in`. A failed call shows "Couldn't sign out. Try again." and keeps the session.
+- [ ] The `/denied` page also offers "Sign out", so a user without a role can switch accounts.
+- [ ] The page works in Blue / Indigo / Teal × light / dark at 1440 px and 768 px, and focus starts in the Email field.
+- [ ] Specs (Testing Library + `HttpTestingController`):
+  - success with a role and with a return URL;
+  - success without a role → `/denied`;
+  - each error state;
+  - an unsafe `returnUrl` falls back to `/`;
+  - sign-out success and failure.
 
 ---
 

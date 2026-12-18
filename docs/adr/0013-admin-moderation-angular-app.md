@@ -35,8 +35,8 @@ The owner wants the app placed next to `frontend/` and `backend/` now. Deploymen
 ## Consequences
 
 - **Node.** Angular 22 needs Node `^22.22.3`, `^24.15.0` or `>=26`. The local machine runs 22.12 and must be upgraded before AM0-T1. CI uses `'22'` (latest 22.x) and is unaffected.
-- **Missing API.** The console cannot learn the staff role up front (logic map §11 G1). Card AM-B1 adds `myLearningPlatformRole` to the backend before the shell is built.
-- **Session.** In development the app proxies `/graphql` and `/api` to the backend, so the main app's `localhost` cookies authenticate it. The backend `CsrfOriginGuard` checks `Origin` on every POST, so `CORS_ORIGINS` must include `http://localhost:4200` in development. Production auth across domains (G6) is deferred to TD-009.
+- **Missing API.** The console could not learn the staff role up front (logic map §11 G1). AM-B1 added `myLearningPlatformRole` (PR #228).
+- **Session.** The console has its own email and password sign-in page (`/sign-in`) on the existing `POST /api/auth/login`, decided by the owner on 2026-12-18. It reuses the backend's cookie session, with no new auth API and no OAuth. In development the app proxies `/graphql` and `/api` to the backend. The backend `CsrfOriginGuard` checks `Origin` on every POST, so `CORS_ORIGINS` must include `http://localhost:4200` in development. The production domain and cookie scope (G6) are still deferred to TD-009.
 - **Two copies of generated types.** `frontend` and `admin-moderation` generate separately from the same SDL. `pnpm --filter backend learning:schema` stays the single source, and drift fails each package's `graphql:check`.
 - **Unverified interop.** Two integrations need a spike before feature work (AM0-T4):
   - Signal Forms `[formField]` with Spartan Brain checkbox, select and radio group;
