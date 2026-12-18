@@ -57,7 +57,10 @@ import type { ClassValue } from 'cn'
         />
       </ng-template>
       <ng-template #successIcon>
-        <ng-icon name="lucideCircleCheck" class="overflow-visible! text-base" />
+        <ng-icon
+          name="lucideCircleCheck"
+          class="text-success-foreground overflow-visible! text-base"
+        />
       </ng-template>
       <ng-template #errorIcon>
         <ng-icon name="lucideOctagonX" class="overflow-visible! text-base" />

@@ -125,6 +125,12 @@ All routes are lazy (`loadChildren`/`loadComponent`). Guards are `canMatch` with
 
 Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content › Test review › Lineage block`. Hidden navigation items are removed, not disabled (design README).
 
+**Shell (AM2-F1).** `app.routes.ts` nests every console page under `shell/feature-layout`'s `ConsoleLayout`; `/sign-in` and `/denied` sit outside it. Content routes share one empty-path parent (`canReview`, breadcrumb "Find content"), so `/tests/:testId/lineage` gets the full trail.
+- The breadcrumb reads each route's **own** `routeConfig.data.breadcrumb`, not `snapshot.data`, because empty-path children inherit their parent's data and would repeat its crumb.
+- `canMatchCapability(capability)` (`shell/data`) returns `true`, or a redirect: `/denied` when there is no role, `/` when the role lacks the capability. Unknown paths redirect to `/`.
+- Each domain feature exports a placeholder page (`am-page-header` only) until its card replaces it; the route stays the same.
+- The sidebar uses the console's own cookie `am_sidebar_state` (the main app's `sidebar_state` is shared on `localhost`) and a layout-scoped `HlmSidebarService`. At ≤ 768 px Spartan renders it as a sheet; links close it.
+
 ---
 
 ## 5. Data access
@@ -262,7 +268,7 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 - Use semantic classes only: `bg-card`, `text-muted-foreground`, `bg-sidebar-accent`.
   - Success and warning text use `text-success-foreground` / `text-warning-foreground` (tokens added in #213), not raw `emerald` or `amber` classes. This replaces the older advice in the design README.
   - The design README's helper-variable map applies otherwise.
-- Theme (light or dark) and palette (Blue, Indigo, Teal) are a `ThemeStore` in `shell`, persisted to `localStorage` and applied as `class="dark"` and `data-palette` on `<html>`, the same mechanism as the main app.
+- Theme (light, dark or system) and palette (Blue, Indigo, Teal) are a `ThemeStore` in `shell/data`, persisted to `localStorage` (`am.theme`, `am.palette`) and applied as `class="dark"` and `data-palette` on `<html>`, the same mechanism as the main app. `app.config.ts` creates it in an app initializer; the header's `am-theme-menu` (Spartan dropdown menu) changes it.
 - Layout:
   - desktop-first at 1280–1440 px;
   - at 768 px the sidebar is an off-canvas sheet, and tables scroll sideways inside their card (m22).
@@ -271,7 +277,7 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 
 ## 9. Access model (§1, §8.3)
 
-- `AccessStore` state: `role: PlatformRole | null`, `status: 'unknown' | 'ready' | 'denied'`, `accessChanged: boolean`.
+- `AccessStore` state: `role: PlatformRole | null`, `status: 'unknown' | 'ready' | 'denied'`, `accessChanged: boolean`, `account: { displayName } | null` (sidebar footer). `setRole()` and `setAccount()` are filled by AM2-F2. `provideAccessPort()` binds the shared `ACCESS_PORT`: `clearSession()` clears the store, `downgrade()` sets `accessChanged` (AM2-F2 adds the re-read and the banner).
 - Capabilities are derived with `computed`:
   - `canReview`: all roles;
   - `canPreviewLineage`, `canBlock`, `canResolve`: Senior and Admin;
