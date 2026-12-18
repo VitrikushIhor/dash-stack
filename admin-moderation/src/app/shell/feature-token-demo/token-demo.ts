@@ -5,6 +5,7 @@ import { lucideShieldCheck, lucideTrash2 } from '@ng-icons/lucide'
 import { HlmBadgeImports } from '@spartan-ng/helm/badge'
 import { HlmButtonImports } from '@spartan-ng/helm/button'
 import { HlmCardImports } from '@spartan-ng/helm/card'
+import { UiKitDemo } from './ui-kit-demo'
 
 const PALETTES = ['indigo', 'teal'] as const
 type Palette = (typeof PALETTES)[number]
@@ -16,7 +17,7 @@ function isPalette(value: string | undefined): value is Palette {
 /** Temporary token check for AM0-T2 (`/demo?theme=dark&palette=teal`). Removed in AM2-F1. */
 @Component({
   selector: 'am-token-demo',
-  imports: [NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports],
+  imports: [NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports, UiKitDemo],
   providers: [provideIcons({ lucideShieldCheck, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-h-svh bg-muted/40 p-8' },
@@ -53,6 +54,7 @@ function isPalette(value: string | undefined): value is Palette {
         <p class="text-muted-foreground text-sm">Muted text on the card background.</p>
       </div>
     </section>
+    <am-ui-kit-demo />
   `,
 })
 export class TokenDemo {

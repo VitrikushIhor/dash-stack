@@ -59,6 +59,13 @@ describe('VirtualTable', () => {
     expect(headerRow).toHaveAttribute('aria-rowindex', '1')
   })
 
+  it('exposes the column headers through ARIA roles', async () => {
+    await setup()
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent?.trim())).toEqual(
+      ['ID', 'Actions']
+    )
+  })
+
   it('renders only a window of the 5,000 rows', async () => {
     await setup()
     expect(screen.getAllByRole('row').length).toBeLessThan(100)
