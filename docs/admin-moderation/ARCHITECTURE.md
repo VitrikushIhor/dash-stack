@@ -72,7 +72,7 @@ admin-moderation/
           ui/  data/  model/
       shared/
         api/                       graphql-client.ts, gql-resource.ts, api-error.model.ts,
-                                   error-codes.ts, idempotency.ts, auth-interceptor.ts
+                                   error-codes.ts, auth-interceptor.ts
         state/                     with-request-status.ts, with-mutation.ts (SignalStore features)
         ui/                        helm/ (Spartan copies), data-table/, virtual-table/, copy-id/,
                                    receipt-card/, reason-field/, confirm-dialog/, state-panel/
@@ -166,9 +166,9 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 
 ### 5.4 Writes: reason, confirmation, idempotency (§9)
 
-- `reasonRules`: trim, 8–500 characters, message "Reason must be 8 to 500 characters." One shared Signal Forms validator.
+- `reasonRules` (`shared/util/reason-rules.ts`): trim, 8–500 characters, message "Reason must be 8 to 500 characters." One shared Signal Forms validator, `validateReason` (`shared/util/validators.ts`, together with `validateEntityId`, `validateTypedConfirmation`, `validateAcknowledge`).
 - Confirmation constants are sent only after the Alert Dialog is confirmed. They are not user input.
-- **Idempotency key lifecycle** (`shared/api/idempotency.ts`):
+- **Idempotency key lifecycle** (`shared/util/idempotency.ts`, `createIdempotencyKeyTracker`):
   - the key belongs to a **snapshot of the submitted values** (target, reason, confirmation, expected revision), not to the dialog;
   - the first confirm creates `crypto.randomUUID()` for that snapshot;
   - Retry, or closing and reopening the dialog with the same values, reuses the key, so a request that reached the server before the network failed is not applied twice;
@@ -186,8 +186,8 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 - **One store per feature**, provided in the feature route (`providers: [LineageBlockStore]`). Stores die with the route, so access loss clears privileged data automatically.
 - **Shared store features** in `shared/state/`:
   - `withRequestStatus()` adds `status: 'idle' | 'pending' | 'success' | 'error'` and `error: ApiError | null`, plus the computed flags `isPending` and `isError`.
-  - `withMutation(name, { run, onSuccess })` adds a typed `rxMethod` with `exhaustMap`. It manages the idempotency key, maps errors and stores the receipt.
-  - `withCursorPagination({ load, pageSize })` adds `items`, `hasNextPage`, `endCursor`, `loadMore()` and `reset()`. Used by lineage preview, roles and audit.
+  - `withMutation(name, () => ({ run, onSuccess }))` includes `withRequestStatus()` (do not add it again), adds `receipt`, a `[name](values)` method and `retry()`. The config is a factory so `run` can `inject(GraphqlClient)`. `run(values, idempotencyKey)` returns an `Observable`; `onSuccess(result, values)` builds the receipt. Internally an `rxMethod` with `exhaustMap`; the key is tracked per submitted values. One mutation per store.
+  - `withCursorPagination(() => ({ load, pageSize }))` needs `withRequestStatus()` before it and adds `items`, `hasNextPage`, `endCursor`, `scopeRevision`, `lineageChanged`, `itemCount`, `loadMore()` (also loads the first page) and `reset()` (clears and reloads the first page). Used by lineage preview, roles and audit.
 - **Store shape**: plain serialisable state, `withComputed` for derived values. For example, lineage summary: `hiddenCount = totalTestCount − entries.length`, which is known only once `!hasNextPage`.
 - **Lineage specifics**: keep `scopeRevision` from the first page. If a later page returns a different one, set `lineageChanged` and stop appending; Refresh calls `reset()`.
 - **Components** read stores through `inject(Store)` and signals; they never subscribe manually. Use `effect()` only for DOM or browser side effects: focus after a receipt, writing to `localStorage` for "Recently opened".
