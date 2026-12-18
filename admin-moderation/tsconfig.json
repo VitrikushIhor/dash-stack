@@ -38,7 +38,8 @@
       "@spartan-ng/helm/table": ["./src/app/shared/ui/helm/table/src/index.ts"],
       "@spartan-ng/helm/sonner": ["./src/app/shared/ui/helm/sonner/src/index.ts"],
       "@spartan-ng/helm/field": ["./src/app/shared/ui/helm/field/src/index.ts"],
-      "@spartan-ng/helm/label": ["./src/app/shared/ui/helm/label/src/index.ts"]
+      "@spartan-ng/helm/label": ["./src/app/shared/ui/helm/label/src/index.ts"],
+      "@spartan-ng/helm/dropdown-menu": ["./src/app/shared/ui/helm/dropdown-menu/src/index.ts"]
     }
   },
   "angularCompilerOptions": {
