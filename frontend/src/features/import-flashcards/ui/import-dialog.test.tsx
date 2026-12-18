@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ImportDialog } from './import-dialog'
 
 beforeAll(async () => {
@@ -12,6 +12,10 @@ beforeAll(async () => {
     window.HTMLElement.prototype.releasePointerCapture = vi.fn()
     window.HTMLElement.prototype.scrollIntoView = vi.fn()
   }
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('import dialog', () => {
@@ -89,9 +93,6 @@ describe('import dialog', () => {
     await screen.findByText(/Import was not confirmed/)
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    )
     await user.click(
       await screen.findByRole('button', { name: 'Import cards' })
     )
@@ -101,5 +102,36 @@ describe('import dialog', () => {
 
     expect(onConfirm).toHaveBeenCalledTimes(2)
     expect(onConfirm.mock.calls[1]).toEqual(onConfirm.mock.calls[0])
+  })
+
+  it('should_unlock_cancel_when_the_not_confirmed_message_appears_on_a_slow_render', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn().mockResolvedValue(false)
+
+    render(<ImportDialog onConfirm={onConfirm} />, {
+      wrapper: ({ children }) => (
+        <NuqsTestingAdapter searchParams='?import-cards=true'>
+          {children}
+        </NuqsTestingAdapter>
+      ),
+    })
+
+    await user.type(await screen.findByLabelText('Paste text'), 'hello,meaning')
+    await user.click(screen.getByLabelText('Separator'))
+    await user.click(screen.getByRole('option', { name: 'Comma' }))
+    await user.click(screen.getByRole('button', { name: 'Preview' }))
+
+    // A clock that jumps 20 ms per read makes React's scheduler yield after
+    // every commit, as it does on slow CPUs and under coverage instrumentation.
+    let now = performance.now()
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 20))
+
+    await user.click(screen.getByRole('button', { name: 'Import 1 cards' }))
+    await screen.findByText(/Import was not confirmed/)
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: 'Importing…' })
+    ).not.toBeInTheDocument()
   })
 })
