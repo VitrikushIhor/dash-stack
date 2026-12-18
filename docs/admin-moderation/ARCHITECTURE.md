@@ -221,9 +221,15 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 
 ## 8. Styling and themes
 
-- `styles.css`: `@import 'tailwindcss'`, Spartan's `hlm-tailwind-preset.css`, `tw-animate-css`, then the main app's tokens:
+- `styles.css`: the Tailwind layers, Spartan's `hlm-tailwind-preset.css` (which brings `tw-animate-css` and the CDK overlay styles), then the main app's tokens:
   `@import '../../frontend/src/shared/styles/theme.css'` and `palettes.css`.
   This is a cross-package relative import, recorded in TD-009. It keeps one source of truth until the tokens move into a shared package.
+  - Tailwind 4 runs through `@tailwindcss/postcss` (`.postcssrc.json`), like the main app.
+  - The font is Inter, self-hosted from `@fontsource-variable/inter` (the main app loads it with `next/font`). No request goes to a font CDN.
+- **Helm components** live in `shared/ui/helm/<name>/src`, with the alias `@spartan-ng/helm/<name>` in `tsconfig.json`. `components.json` uses the `vega` style. Add components with `ng g @spartan-ng/cli:ui --name=<name>`; the CLI then tries `npm install`, which fails harmlessly, so run `pnpm install` afterwards.
+  - The copied Helm code is ours to edit. The `destructive` button variant is filled (`bg-destructive text-white`, `dark:bg-destructive/60`), as in the main app and the design README; vega ships a soft variant.
+  - `provideSpartanHlm()` is in `app.config.ts`. It disables the CDK `usePopover` default so overlays stack above the toaster.
+  - Icons are `@ng-icons/lucide`, registered with `provideIcons` in the component that uses them.
 - Use semantic classes only: `bg-card`, `text-muted-foreground`, `bg-sidebar-accent`.
   - Success and warning text use `text-success-foreground` / `text-warning-foreground` (tokens added in #213), not raw `emerald` or `amber` classes. This replaces the older advice in the design README.
   - The design README's helper-variable map applies otherwise.

@@ -69,7 +69,8 @@
       "unrs-resolver"
     ],
     "ignoredBuiltDependencies": [
-      "@scarf/scarf"
+      "@scarf/scarf",
+      "nx"
     ]
   }
 }
