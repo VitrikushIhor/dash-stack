@@ -89,6 +89,8 @@ export const config: SheriffConfig = {
       shared: {
         '<layer>': [SHARED, 'type:shared-<layer>'],
         ui: {
+          'data-table': [SHARED, 'type:shared-ui'],
+          'virtual-table': [SHARED, 'type:shared-ui'],
           helm: {
             '<component>': {
               src: [SHARED, 'type:shared-ui'],

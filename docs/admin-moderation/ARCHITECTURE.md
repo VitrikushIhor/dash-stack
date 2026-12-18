@@ -205,15 +205,32 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 - Model is a `signal()`, schema via `form(model, path => { required(...); validate(...) })`, controls bound with `[formField]`.
 - Layout uses Spartan `hlmField` / `hlmFieldLabel` / `hlmFieldError` / `hlmFieldDescription`. Test/Topic toggles use `hlm-toggle-group`.
 - Shared validators: `reason` (8–500 after trim), `entityId` (non-empty, ≤128), `typedConfirmation('DELETE')`, `acknowledge` (checkbox must be true).
-- AM0-T4 verifies `[formField]` on Spartan checkbox, select and radio group before feature cards rely on it. If a control lacks support, wrap it once in `shared/ui` as a `FormValueControl`.
+- **AM0-T4 findings (Angular 22.3.4, Spartan 1.11.3).** `[formField]` works natively on every Spartan control used here. None needs a `FormValueControl` wrapper, because Spartan's Brain directives provide a `ControlValueAccessor` and `FormField` supports one as its compatibility path. Evidence: `shared/ui/spartan-signal-forms.spec.ts` drives each control from the UI to the model, from the model to the UI, and checks the message shown through `hlmFieldError`.
+
+  | Control | `[formField]` | Notes |
+  |---|---|---|
+  | `hlmInput`, `hlmTextarea` | native | `required` / `maxlength` / `minlength` from the schema reach the element as attributes. |
+  | `hlm-checkbox` | native (CVA) | Use `inputId` plus `<label for>`; `aria-label` on the host is not forwarded to the button. |
+  | `hlm-select` | native (CVA) | The trigger shows the raw value unless you pass `[itemToString]` to `hlm-select`. |
+  | `hlm-radio-group` | native (CVA) | Give each `hlm-radio` an `inputId` and a `<label for>`. |
+  | `hlm-toggle-group` (`type="single"`) | native (CVA) | Value is a `string`. It does not feed `hlmFieldError` (no `BrnFieldControl`), so bind `[forceShow]="field().touched() && field().invalid()"` on that field's error. Touched on blur works. |
+
+  - `hlmFieldError` appears only after the control is touched (`spartanInvalid`). Mark everything with `form().markAsTouched()` on a failed submit.
+  - Put the message text inside `hlm-field-error`, for example the first of `field().errors()`. Messages come from the `message` option of the schema rules.
+  - Tests: jsdom needs stubs for `ResizeObserver` and `Element.scrollIntoView`; they live in `src/test-setup.ts` together with `@testing-library/jest-dom`.
 
 **Tables**: TanStack Table v9
-- `shared/ui/data-table` takes `injectTable` options from the feature: columns, data signal, `getRowId`. It renders Helm table markup with `<caption class="sr-only">` and `<th scope="col">`.
+- `shared/ui/data-table` (`am-data-table`) takes `caption`, `columns`, `data` and `getRowId` from the feature and calls `injectTable` itself with `coreTableFeatures` (`tableFeatures({})`). It renders Helm table markup with `<caption class="sr-only">` and `<th scope="col">`. Cell components go through `flexRenderComponent` (re-exported from the barrel). Columns are typed `TableColumn<Row>`.
 - Columns are defined in the domain `ui/` as typed `ColumnDef<Row>` arrays. Cells render small components, for example the copy-ID button and badges.
 - IDs use a monospace font with an ellipsis; the copy button copies the full ID.
 
 **Large lists**: CDK virtual scroll
-- `shared/ui/virtual-table` wraps `cdk-virtual-scroll-viewport` (fixed row height 44 px) and renders `table.getRowModel().rows` with `*cdkVirtualFor`. It sets `role="table"`, `aria-rowcount` = the loaded row count when `!hasNextPage`, otherwise `-1` (ARIA's value for an unknown total) and `aria-rowindex` per row. The header stays sticky.
+- `shared/ui/virtual-table` (`am-virtual-table`, same inputs plus `hasNextPage`, `rowHeight` = 44, `viewportHeight`, `columnWidths`) wraps `cdk-virtual-scroll-viewport` and renders `table.getRowModel().rows` with `*cdkVirtualFor`.
+  - **ARIA**: `role="table"` named by an `sr-only` caption through `aria-labelledby`. `aria-rowcount` counts the header row, so it is loaded rows + 1, or `-1` (unknown total) while `hasNextPage`. The header row has `aria-rowindex="1"` and data row `i` has `i + 2`.
+  - **Why not `<table>`, `<caption>` and `<th scope>`**: the CDK viewport translates its content, so a table cannot be split into a pinned `thead` and a virtualised `tbody`. The component uses ARIA roles on `div`s instead (`columnheader`, `row`, `cell`). Use `data-table` when you need native table markup.
+  - **Sticky header**: the header sits above the viewport, outside the scroll container (`scrollbar-gutter: stable` on both keeps columns aligned). A CSS `position: sticky` header inside the viewport was rejected: the translated content wrapper offsets it and the fixed-size strategy ignores its height.
+  - **Verified in Chrome (dev server, 5,000 rows)**: about 15 to 18 row elements in the DOM; the scroll height is 220,000 px (5,000 × 44); after jumping to the middle and the end the first and last `aria-rowindex` were 2272 to 2289 and 4989 to 5001, and the header stayed at the same position; Tab moved through the "Open" buttons from row 1 past the initially rendered rows, the viewport scrolled with the focus and rows were recycled without losing focus.
+  - jsdom has no layout, so `virtual-table.spec.ts` covers the caption, `aria-rowcount`, `aria-rowindex` of the header and that only a window of rows is rendered; the scrolling and focus checks above are manual.
 - **Use it when a list can exceed about 100 loaded rows**: audit log, role assignments, lineage preview. Otherwise use the plain `data-table`.
 - "Load more" stays a visible button below the viewport (design m08, m17, m19). Do not auto-load on scroll, because keyboard and screen-reader users need the explicit control.
 
