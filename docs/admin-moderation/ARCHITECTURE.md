@@ -140,7 +140,7 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content โ€
 
 - **`GraphqlClient`** (`shared/api/graphql-client.ts`, `providedIn: 'root'`): `request<TResult, TVariables>(document: TypedDocumentString<TResult, TVariables>, variables): Observable<TResult>`. It POSTs `{ query: document.toString(), variables }` to `/graphql` (the backend serves GraphQL without the `/api` prefix that REST uses) through `HttpClient` (`provideHttpClient(withFetch(), withInterceptors([...]))`).
   - No `graphql` package and no AST printer in the browser bundle: string documents only, as in ADR-0011.
-  - Every request has a 35 s timeout (`timeout()` from RxJS), the same as the main app's client.
+  - Every request has a 35 s timeout, the same as the main app's client. It is applied in the auth interceptor with `takeUntil(timer(35_000))` and not with `timeout({ first })`, because the HTTP backends emit a `Sent` event straight away, which would count as the first value and cancel the timer.
 - **Envelope handling.**
   - `errors[]` becomes an `ApiError` with `code = errors[0].extensions.code`.
   - Partial data with errors is a failure.
@@ -160,6 +160,8 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content โ€
 - Role errors (`MODERATION_ROLE_REQUIRED`, `PLATFORM_ADMIN_REQUIRED`, `SENIOR_MODERATION_ROLE_REQUIRED*`) arriving mid-session are reported to `AccessStore.downgrade(code)` by the error interceptor. The store hides navigation, closes privileged routes and shows the banner (ยง8.3). The session is not touched.
 - `UNAUTHORIZED`: refresh once via `POST /api/auth/refresh`, then replay the request. If the refresh fails too, clear the stores and navigate to the console's own `/sign-in?returnUrl=<current path>` (ยง9.1).
   - Requests to `/api/auth/*` are never refreshed or replayed: a 401 from `login` means wrong credentials, and a 401 from `refresh` ends the session.
+  - The backend answers an anonymous GraphQL call with HTTP 200 and `errors[0].extensions.code = UNAUTHORIZED`, so the interceptor reads the envelope as well as the status: both an HTTP 401 and that envelope code trigger the refresh.
+  - **Access port.** `ACCESS_PORT` (`shared/api/access-port.ts`) is an `InjectionToken<AccessPort>` with `downgrade(code)` and `clearSession()`. The shell provides the real implementation; until then the default is a no-op.
   - **Single flight.** Parallel requests that get `UNAUTHORIZED` share one refresh (`shareReplay` of one in-flight call); each replays after it. Never more than one refresh at a time, and never a second refresh for the same request.
 
 ### 5.4 Writes: reason, confirmation, idempotency (ยง9)
