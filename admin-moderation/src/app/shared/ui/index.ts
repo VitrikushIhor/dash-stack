@@ -1,2 +1,2 @@
-// Public API of shared/ui. The card that implements this module adds its exports.
-export {}
+export * from './data-table'
+export * from './virtual-table'
