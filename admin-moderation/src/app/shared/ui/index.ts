@@ -1,6 +1,7 @@
 export * from './confirm-dialog'
 export * from './copy-id'
 export * from './data-table'
+export * from './page-header'
 export * from './reason-field'
 export * from './receipt-card'
 export * from './skeletons'

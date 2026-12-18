@@ -92,6 +92,7 @@ export const config: SheriffConfig = {
           'confirm-dialog': [SHARED, 'type:shared-ui'],
           'copy-id': [SHARED, 'type:shared-ui'],
           'data-table': [SHARED, 'type:shared-ui'],
+          'page-header': [SHARED, 'type:shared-ui'],
           'reason-field': [SHARED, 'type:shared-ui'],
           'receipt-card': [SHARED, 'type:shared-ui'],
           skeletons: [SHARED, 'type:shared-ui'],

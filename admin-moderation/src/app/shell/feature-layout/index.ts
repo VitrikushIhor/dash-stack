@@ -1,2 +1,2 @@
-// Public API of shell/feature-layout. The card that implements this module adds its exports.
-export {}
+export { ConsoleLayout } from './console-layout'
+export { ThemeMenu } from './theme-menu'

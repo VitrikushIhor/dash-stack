@@ -1,2 +1,1 @@
-// Public API of domains/content-review/feature-test-review. The card that implements this module adds its exports.
-export {}
+export { TestReview } from './test-review'
