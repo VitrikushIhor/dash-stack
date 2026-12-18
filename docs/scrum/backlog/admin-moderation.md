@@ -63,7 +63,7 @@ Implementation backlog for the Angular moderation console. The work is split int
   - NgRx SignalStore;
   - GraphQL through a thin typed client with codegen, no Apollo.
 - **Role discovery:** `myLearningPlatformRole` (AM-B1) is added to the backend before the shell. Do not infer the role from 403 responses.
-- **Destructive contrast:** the main app's light `--destructive` (`#EF3826`) gives 3.99:1 with white text, below AA. The fix belongs in `frontend/src/shared/styles/theme.css`, the way #213 fixed `--primary`, and must land before AM7-T1. Do not override the token inside the console.
+- **Destructive contrast:** fixed in the main app by #225. The light `--destructive` is now `#D92A17`, 4.89:1 with white text. The console inherits the token; do not override it inside the console.
 - **UI text:** English, from the design README. Where the README and the logic map differ in wording, the README wins; it was written later from the logic map.
 
 ---
@@ -473,7 +473,6 @@ As a **staff member**, I want **to sign in to the moderation console directly**,
   - focus order is logical;
   - focus returns after dialogs;
   - initial focus is on Cancel in destructive dialogs.
-- Confirm the main app's `--destructive` fix has landed (§0.3).
 - Check contrast in all six theme and palette combinations and compare with m22 at 768 px. Fix or document every difference in the PR.
 
 ## `[TECH] AM7-T2 Add Playwright E2E Smoke per Role (3SP)`

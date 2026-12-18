@@ -24,7 +24,7 @@ Mockup-only helper variables and their classes (same map as [`../redesign/README
 | `--destructive-fill` | Button `variant="destructive"` (`bg-destructive`, `dark:bg-destructive/60`) |
 | `--overlay` | Dialog backdrop (`bg-black/50`) |
 
-Artboards show Blue light, Indigo dark and Teal light. The light Blue values in the mockups (`--primary #2F66E8`, `--muted-foreground #5F6670`) are the AA-passing values shipped in #213, together with the `success-foreground` and `warning-foreground` tokens used above. The mockups' `--destructive #D92D20` (4.83:1 with white text) is **not** shipped yet: today's light Blue `--destructive` is `#EF3826`, 3.99:1 with white button text, below AA. Fix it in the main app's `theme.css`; the console inherits the token.
+Artboards show Blue light, Indigo dark and Teal light. The light Blue values in the mockups (`--primary #2F66E8`, `--muted-foreground #5F6670`) are the AA-passing values shipped in #213, together with the `success-foreground` and `warning-foreground` tokens used above. The light `--destructive` shipped in #225 is `#D92A17` (4.89:1 with white text), close to the mockups' `#D92D20`; the console inherits it from the main app's `theme.css`.
 
 ## Spartan components used
 

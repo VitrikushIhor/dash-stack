@@ -20,3 +20,4 @@ onlyBuiltDependencies:
 
 ignoredBuiltDependencies:
   - "@scarf/scarf"
+  - nx

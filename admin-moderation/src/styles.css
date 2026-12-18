@@ -1,1 +1,32 @@
-/* Global styles. Tailwind, Spartan and the shared tokens are added in AM0-T2. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css';
+
+/* Spartan preset: tw-animate-css, CDK overlay styles, data-* variants and the token mapping. */
+@import '@spartan-ng/brain/hlm-tailwind-preset.css';
+
+/* Design tokens come from the main app unchanged (Blue/Indigo/Teal x light/dark). See TD-009. */
+@import '../../frontend/src/shared/styles/theme.css';
+@import '../../frontend/src/shared/styles/palettes.css';
+
+@import '@fontsource-variable/inter';
+
+@theme inline {
+  --font-sans: 'Inter Variable', 'Inter', sans-serif;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground min-h-svh font-sans antialiased;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
