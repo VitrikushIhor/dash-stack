@@ -1,0 +1,83 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core'
+import { NgIcon, provideIcons } from '@ng-icons/core'
+import { lucideCircleCheck, lucideCopy } from '@ng-icons/lucide'
+import { HlmButton } from '@spartan-ng/helm/button'
+import { HlmCardImports } from '@spartan-ng/helm/card'
+import { CopyId, copyWithToast } from '../copy-id'
+
+export type ReceiptRow = {
+  label: string
+  value: string | number
+  /** Render the value as a full, copyable ID; the label names it ("Case ID"). */
+  isId?: boolean
+  /** Name for the copy button and toast when the label is not one, e.g. "Lineage ID". */
+  idLabel?: string
+  /** Muted line under the value, e.g. the note to keep the case ID. */
+  note?: string
+}
+
+export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[]): string {
+  return [title, ...rows.map((row) => `${row.label}: ${row.value}`)].join('\n')
+}
+
+/**
+ * Success receipt (§9): `role="status"` heading, key/value rows from the response, then the
+ * projected actions and "Copy details" last.
+ */
+@Component({
+  selector: 'am-receipt-card',
+  imports: [NgIcon, HlmButton, HlmCardImports, CopyId],
+  providers: [provideIcons({ lucideCircleCheck, lucideCopy })],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
+  template: `
+    <section hlmCard class="gap-3 px-6">
+      <div role="status" class="flex items-center gap-2.5">
+        <ng-icon
+          name="lucideCircleCheck"
+          class="text-success-foreground shrink-0 text-xl"
+          aria-hidden="true"
+        />
+        <h2 class="text-success-foreground text-[1.0625rem] font-semibold">{{ title() }}</h2>
+      </div>
+      <dl>
+        @for (row of rows(); track row.label) {
+          <div class="border-border grid grid-cols-[180px_minmax(0,1fr)] gap-3 border-t py-2">
+            <dt class="text-muted-foreground text-[0.8125rem]">{{ row.label }}</dt>
+            <dd class="min-w-0 text-sm">
+              @if (row.isId) {
+                <am-copy-id
+                  [value]="'' + row.value"
+                  [label]="row.idLabel ?? row.label"
+                  display="full"
+                />
+              } @else {
+                {{ row.value }}
+              }
+              @if (row.note) {
+                <p class="text-muted-foreground mt-1 text-[0.8125rem]">{{ row.note }}</p>
+              }
+            </dd>
+          </div>
+        }
+      </dl>
+      <div class="flex flex-wrap gap-2">
+        <ng-content />
+        <button hlmBtn type="button" variant="outline" size="sm" (click)="copyDetails()">
+          <ng-icon name="lucideCopy" aria-hidden="true" />
+          Copy details
+        </button>
+      </div>
+    </section>
+  `,
+})
+export class ReceiptCard {
+  readonly title = input.required<string>()
+  readonly rows = input.required<readonly ReceiptRow[]>()
+
+  private readonly details = computed(() => formatReceiptDetails(this.title(), this.rows()))
+
+  protected copyDetails(): Promise<boolean> {
+    return copyWithToast(this.details())
+  }
+}

@@ -89,7 +89,13 @@ export const config: SheriffConfig = {
       shared: {
         '<layer>': [SHARED, 'type:shared-<layer>'],
         ui: {
+          'confirm-dialog': [SHARED, 'type:shared-ui'],
+          'copy-id': [SHARED, 'type:shared-ui'],
           'data-table': [SHARED, 'type:shared-ui'],
+          'reason-field': [SHARED, 'type:shared-ui'],
+          'receipt-card': [SHARED, 'type:shared-ui'],
+          skeletons: [SHARED, 'type:shared-ui'],
+          'state-panel': [SHARED, 'type:shared-ui'],
           'virtual-table': [SHARED, 'type:shared-ui'],
           helm: {
             '<component>': {

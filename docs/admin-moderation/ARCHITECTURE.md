@@ -75,7 +75,8 @@ admin-moderation/
                                    error-codes.ts, auth-interceptor.ts
         state/                     with-request-status.ts, with-mutation.ts (SignalStore features)
         ui/                        helm/ (Spartan copies), data-table/, virtual-table/, copy-id/,
-                                   receipt-card/, reason-field/, confirm-dialog/, state-panel/
+                                   receipt-card/, reason-field/, confirm-dialog/, state-panel/,
+                                   skeletons/
         util/                      reason-rules.ts, clipboard.ts, relative-time.ts, ids.ts
         generated/                 graphql.ts (codegen output, committed)
       testing/                     test helpers, GraphqlClient fakes, fixtures
@@ -220,6 +221,15 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
   - `hlmFieldError` appears only after the control is touched (`spartanInvalid`). Mark everything with `form().markAsTouched()` on a failed submit.
   - Put the message text inside `hlm-field-error`, for example the first of `field().errors()`. Messages come from the `message` option of the schema rules.
   - Tests: jsdom needs stubs for `ResizeObserver` and `Element.scrollIntoView`; they live in `src/test-setup.ts` together with `@testing-library/jest-dom`.
+
+**Shared UI kit** (`shared/ui`, AM1-T3). Copy is passed in by the domain; the kit only owns the generic strings named below.
+- `am-copy-id`: monospace ID, `display="short"` (8 characters + "…", full ID in `title`) or `"full"`; the button is named "Copy <label>" and copies the full ID, then toasts "Copied · <Label> copied.". `copyWithToast()` is shared with the receipt.
+- `am-reason-field`: `[field]` is a Signal Forms `FieldTree<string>` bound with `[formField]`; give it `validateReason`. Label "Reason", placeholder "Why is this action needed?", optional hint, counter "n / 500", the first error under the field (replacing the hint) once touched. Lock it with `disabled(path, () => store.isPending())`.
+- `am-confirm-dialog`: Spartan Alert Dialog, `[(open)]`, `title`, `description`, `confirmLabel`, `submittingLabel`, `variant`, `confirmDisabled`, `submitting`, `(confirmed)`. Cancel comes first and gets initial focus. While `submitting` the confirm button is `aria-busy` and `aria-disabled` (it keeps focus), Cancel is disabled and Escape is ignored. Slots: `[amConfirmDialogAlert]`, default content, `[amConfirmDialogIcon]`. Without `confirmLabel` only Cancel (e.g. "Close") is shown.
+- `am-receipt-card`: `role="status"` heading, `<dl>` rows (`ReceiptRow`: `isId`, `idLabel`, `note`), projected actions, "Copy details" last.
+- `am-state-panel`: `kind` (`denied`, `not-found`, `self-moderation`, `network-error`) picks the icon and colour; `network-error` is `role="alert"`, the others `role="status"`. Actions are projected.
+- `am-table-skeleton`, `am-review-skeleton`: m20 skeletons with an `sr-only` "Loading…" status.
+- The `hlm-toaster` host is placed by the shell layout (AM2-F1).
 
 **Tables**: TanStack Table v9
 - `shared/ui/data-table` (`am-data-table`) takes `caption`, `columns`, `data` and `getRowId` from the feature and calls `injectTable` itself with `coreTableFeatures` (`tableFeatures({})`). It renders Helm table markup with `<caption class="sr-only">` and `<th scope="col">`. Cell components go through `flexRenderComponent` (re-exported from the barrel). Columns are typed `TableColumn<Row>`.
