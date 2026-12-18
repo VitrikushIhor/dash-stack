@@ -1,15 +1,19 @@
 packages:
   - frontend
   - backend
+  - admin-moderation
 
 onlyBuiltDependencies:
   - "@apollo/protobufjs"
+  - "@parcel/watcher"
   - "@nestjs/core"
   - "@prisma/client"
   - "@prisma/engines"
   - "@swc/core"
   - bcrypt
   - esbuild
+  - lmdb
+  - msgpackr-extract
   - prisma
   - sharp
   - unrs-resolver

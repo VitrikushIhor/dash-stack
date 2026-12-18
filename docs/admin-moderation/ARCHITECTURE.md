@@ -23,7 +23,7 @@ Versions were checked on npm on 2026-12-16. Pin the majors below and take the la
 | State | `@ngrx/signals` | 22.x | SignalStore, `rxMethod` |
 | GraphQL | `@graphql-codegen/cli` + `typescript-operations` + `typed-document-node`, `@graphql-typed-document-node/core`, `graphql` 16 | Same pins as `frontend` (ADR-0011): cli 7.4.6, operations 6.2.0, typed-document-node 7.2.0, core 3.2.0, graphql 16.14.2 | Dev dependencies only. Upgrade both packages together, never one |
 | Validation | `zod` | 4.x | Only for `LearningJSON` content and envelopes |
-| Unit tests | Vitest (Angular CLI builder) + `@testing-library/angular` | Vitest 5, ATL 19.x | Zoneless `TestBed` by default |
+| Unit tests | Vitest (Angular CLI builder) + `@testing-library/angular` | Vitest 4.1 (same version as `frontend`), ATL 19.x | Zoneless `TestBed` by default. `@angular/build` accepts `^4.0.8 \|\| ^5.0.0`. A second major in the workspace gets hoisted and breaks the frontend's `@testing-library/jest-dom` matcher types, so upgrade both packages together |
 | E2E | Playwright | repo version | Same as `frontend/` |
 | Lint | `angular-eslint` 22 + `typescript-eslint` + `@softarc/eslint-plugin-sheriff` 0.20 + Prettier | — | Sheriff enforces §3 |
 
@@ -46,6 +46,7 @@ admin-moderation/
       shell/                       layout, navigation, access handling (bounded context "access")
         feature-layout/            sidebar, header, breadcrumb, theme/palette, access-lost banner
         feature-access-denied/
+        feature-sign-in/           public /sign-in page and sign-out (§9.1)
         data/                      my-role operation, access-store.ts
         model/                     PlatformRole, capability matrix (§1)
       domains/

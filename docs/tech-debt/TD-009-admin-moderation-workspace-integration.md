@@ -21,7 +21,7 @@
    - a CSRF review.
 5. **Design tokens.** `styles.css` imports `../../frontend/src/shared/styles/theme.css` and `palettes.css` through a cross-package relative path.
 6. **Duplicated runtime schemas.** The Zod schemas for `LearningJSON` content (question types, groups, materials) are copied from `frontend/src/entities/learning/model/`.
-7. **Two codegen outputs.** `frontend` and `admin-moderation` each generate GraphQL types from `backend/schema/learning.graphql`. Both pin the same codegen versions (ADR-0011); an upgrade must change both packages in one PR.
+7. **Two codegen outputs and a shared Vitest.** `frontend` and `admin-moderation` each generate GraphQL types from `backend/schema/learning.graphql`. Both pin the same codegen versions (ADR-0011), and both use the same Vitest major: with two majors, pnpm hoists one of them and `@testing-library/jest-dom`'s `declare module 'vitest'` augments the wrong copy. An upgrade of either tool must change both packages in one PR.
 8. **Node version.** Angular 22 needs Node `^22.22.3` or `^24.15`. The repo has no root `engines` or `.nvmrc`, so a developer on an older 22.x gets install or runtime errors only in this package.
 9. **Root scripts.** `pnpm lint` and `pnpm knip` at the root do not cover the app.
 
