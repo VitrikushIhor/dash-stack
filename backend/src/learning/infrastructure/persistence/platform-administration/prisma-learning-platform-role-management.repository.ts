@@ -16,6 +16,7 @@ import type {
   LearningPlatformAuditEventPage,
   LearningPlatformRoleAssignmentPage,
   ManagedLearningPlatformRole,
+  MyLearningPlatformRole,
 } from '../../../application/dto/platform-administration/learning-platform-role';
 import type { LearningPlatformRoleManagementRepositoryPort } from '../../../application/ports/platform-administration/learning-platform-role-management.repository.port';
 import { LEARNING_ERRORS } from '../../../domain/constant/learning-errors';
@@ -143,6 +144,18 @@ function demotesAdministrator(current: RoleAssignment | null, role: LearningPlat
 
 export class PrismaLearningPlatformRoleManagementRepository implements LearningPlatformRoleManagementRepositoryPort {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findRoleOfUser(userId: string): Promise<MyLearningPlatformRole> {
+    const assignment = await this.prisma.platformRoleAssignment.findUnique({
+      where: { userId },
+      select: { role: true },
+    });
+    if (assignment === null) return { role: null };
+    if (!isLearningPlatformRole(assignment.role)) {
+      throw new InternalErrorException(LEARNING_ERRORS.UNKNOWN_STORED_PLATFORM_ROLE);
+    }
+    return { role: assignment.role };
+  }
 
   async listAssignments(
     command: ListLearningPlatformRoleAssignmentsCommand,

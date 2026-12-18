@@ -15,6 +15,7 @@ describe('ManageLearningPlatformRoleUseCase', () => {
   };
 
   const repository: jest.Mocked<LearningPlatformRoleManagementRepositoryPort> = {
+    findRoleOfUser: jest.fn(),
     listAssignments: jest.fn(),
     listAuditEvents: jest.fn(),
     changeRole: jest.fn(),

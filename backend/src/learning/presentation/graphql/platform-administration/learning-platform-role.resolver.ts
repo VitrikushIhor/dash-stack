@@ -3,6 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { GqlJwtAuthGuard } from '../../../../auth/presentation/guards/gql-jwt-auth.guard';
 import { createHttpRequestId } from '../../../../common/configs/http-log-serializers';
 import type { AuthenticatedLearningGraphqlContext } from '../learning-graphql-context';
+import { GetMyLearningPlatformRoleUseCase } from '../../../application/use-cases/platform-administration/get-my-learning-platform-role.use-case';
 import { ManageLearningPlatformRoleUseCase } from '../../../application/use-cases/platform-administration/manage-learning-platform-role.use-case';
 import {
   LearningPlatformAuditEventPageGraphqlDto,
@@ -18,7 +19,19 @@ import {
 
 @Resolver()
 export class LearningPlatformRoleResolver {
-  constructor(private readonly manageRoleUseCase: ManageLearningPlatformRoleUseCase) {}
+  constructor(
+    private readonly manageRoleUseCase: ManageLearningPlatformRoleUseCase,
+    private readonly getMyRoleUseCase: GetMyLearningPlatformRoleUseCase,
+  ) {}
+
+  @Query(() => LEARNING_PLATFORM_ROLE, { nullable: true })
+  @UseGuards(GqlJwtAuthGuard)
+  async myLearningPlatformRole(
+    @Context() context: AuthenticatedLearningGraphqlContext,
+  ): Promise<LearningPlatformRole | null> {
+    const { role } = await this.getMyRoleUseCase.execute({ actorUserId: context.req.user.id });
+    return role;
+  }
 
   @Query(() => LearningPlatformRoleAssignmentPageGraphqlDto)
   @UseGuards(GqlJwtAuthGuard)

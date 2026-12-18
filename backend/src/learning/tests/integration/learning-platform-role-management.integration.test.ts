@@ -251,6 +251,39 @@ describe('Learning platform role management PostgreSQL', () => {
     expect(thirdPage.hasNextPage).toBe(false);
   });
 
+  it.each(['MODERATOR', 'SENIOR_MODERATOR'] as const)(
+    'should_read_the_%s_role_of_the_signed_in_user',
+    async (role) => {
+      const actorUserId = await createFirstAdmin();
+      const userId = await createAccount();
+      await repository.changeRole({
+        actorUserId,
+        targetUserId: userId,
+        role,
+        expectedRevision: null,
+        reason: 'Approved staff appointment',
+        idempotencyKey: randomUUID(),
+        requestId: randomUUID(),
+      });
+
+      await expect(repository.findRoleOfUser(userId)).resolves.toEqual({ role });
+    },
+  );
+
+  it('should_read_the_platform_admin_role_of_the_signed_in_user', async () => {
+    const adminUserId = await createFirstAdmin();
+
+    await expect(repository.findRoleOfUser(adminUserId)).resolves.toEqual({
+      role: 'PLATFORM_ADMIN',
+    });
+  });
+
+  it('should_read_no_role_for_a_signed_in_user_without_an_assignment', async () => {
+    const userId = await createAccount();
+
+    await expect(repository.findRoleOfUser(userId)).resolves.toEqual({ role: null });
+  });
+
   it('should_deny_a_non_admin_from_reading_platform_audit_events', async () => {
     const ordinaryUser = await createAccount();
 

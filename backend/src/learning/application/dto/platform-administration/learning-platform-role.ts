@@ -6,6 +6,10 @@ export type ManagedLearningPlatformRole = {
   readonly changed: boolean;
 };
 
+export type MyLearningPlatformRole = {
+  readonly role: LearningPlatformRole | null;
+};
+
 export type LearningPlatformRoleAssignmentSummary = {
   readonly userId: string;
   readonly role: LearningPlatformRole;

@@ -156,8 +156,8 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 - `shared/api/error-codes.ts` holds a `const` map of the backend codes from the design README's "Error codes and copy". The union type is derived from it; `enum` is not used.
 - Each domain owns a `copy` map from code to `{ title, detail?, action? }`. The text is the one in the design README; do not invent new copy.
 - Role errors (`MODERATION_ROLE_REQUIRED`, `PLATFORM_ADMIN_REQUIRED`, `SENIOR_MODERATION_ROLE_REQUIRED*`) arriving mid-session are reported to `AccessStore.downgrade(code)` by the error interceptor. The store hides navigation, closes privileged routes and shows the banner (§8.3). The session is not touched.
-- `UNAUTHENTICATED`: refresh once via `POST /api/auth/refresh`, then replay the request. If the refresh fails too, redirect to the main app's sign-in page with a return URL (G6, see TD-009).
-  - **Single flight.** Parallel requests that get `UNAUTHENTICATED` share one refresh (`shareReplay` of one in-flight call); each replays after it. Never more than one refresh at a time, and never a second refresh for the same request.
+- `UNAUTHORIZED`: refresh once via `POST /api/auth/refresh`, then replay the request. If the refresh fails too, redirect to the main app's sign-in page with a return URL (G6, see TD-009).
+  - **Single flight.** Parallel requests that get `UNAUTHORIZED` share one refresh (`shareReplay` of one in-flight call); each replays after it. Never more than one refresh at a time, and never a second refresh for the same request.
 
 ### 5.4 Writes: reason, confirmation, idempotency (§9)
 

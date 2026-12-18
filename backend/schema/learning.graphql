@@ -569,6 +569,7 @@ type Query {
     sort: LearningTopicCatalogSort! = NEWEST
   ): LearningTopicCatalogPage!
   learningTopicDraft(topicId: ID!): LearningTopicDraft!
+  myLearningPlatformRole: LearningPlatformRole
   previewLearningTestLineageBlockImpact(
     afterTestId: ID = null
     first: Int! = 20

@@ -8,9 +8,11 @@ import type {
   LearningPlatformAuditEventPage,
   LearningPlatformRoleAssignmentPage,
   ManagedLearningPlatformRole,
+  MyLearningPlatformRole,
 } from '../../dto/platform-administration/learning-platform-role';
 
 export interface LearningPlatformRoleManagementRepositoryPort {
+  findRoleOfUser(userId: string): Promise<MyLearningPlatformRole>;
   listAssignments(
     command: ListLearningPlatformRoleAssignmentsCommand,
   ): Promise<LearningPlatformRoleAssignmentPage>;
