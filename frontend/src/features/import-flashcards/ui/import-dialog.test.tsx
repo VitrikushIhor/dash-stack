@@ -1,10 +1,12 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { ImportDialog } from './import-dialog'
 
-beforeAll(() => {
+beforeAll(async () => {
+  await import('./import-dialog-session')
+
   if (typeof window !== 'undefined') {
     window.HTMLElement.prototype.hasPointerCapture = vi.fn()
     window.HTMLElement.prototype.releasePointerCapture = vi.fn()
@@ -87,6 +89,9 @@ describe('import dialog', () => {
     await screen.findByText(/Import was not confirmed/)
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    )
     await user.click(
       await screen.findByRole('button', { name: 'Import cards' })
     )
