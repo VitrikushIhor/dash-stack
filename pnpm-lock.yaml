@@ -72,6 +72,9 @@ importers:
       '@ng-icons/lucide':
         specifier: ^36.2.0
         version: 36.2.0(@ng-icons/core@36.2.0(@angular-devkit/schematics@22.3.2(chokidar@6.0.0))(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.1))(rxjs@7.8.1))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.1))(@schematics/angular@22.3.2(chokidar@6.0.0))(rxjs@7.8.1))
+      '@ngrx/signals':
+        specifier: ^22.0.1
+        version: 22.0.1(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.1))(rxjs@7.8.1)
       '@spartan-ng/brain':
         specifier: 1.11.3
         version: 1.11.3(a659f123f6b9de37800c20384a708c9a)
@@ -3820,6 +3823,15 @@ packages:
     resolution: {integrity: sha512-KFo+l2qdwafb3Ab5MgYKjaDHWGP8BzwBbiqfYHKLdXtD0TcdapXxe2SWpSEBdRtjTgvzAeF29MKTHLb/ghY8cg==}
     peerDependencies:
       '@ng-icons/core': ^36.2.0
+
+  '@ngrx/signals@22.0.1':
+    resolution: {integrity: sha512-R62VsPrnH54LgA3LAqw+GWA9FHii526CH1aqah8aiK1RZocp+3N9rS3g5wrrXU655eVH65jhN4k/k+EFyxO/RA==}
+    peerDependencies:
+      '@angular/core': ^22.0.0
+      rxjs: ^6.5.3 || ^7.4.0
+    peerDependenciesMeta:
+      rxjs:
+        optional: true
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -15324,6 +15336,13 @@ snapshots:
     dependencies:
       '@ng-icons/core': 36.2.0(@angular-devkit/schematics@22.3.2(chokidar@6.0.0))(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.1))(rxjs@7.8.1))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.1))(@schematics/angular@22.3.2(chokidar@6.0.0))(rxjs@7.8.1)
       tslib: 2.9.1
+
+  '@ngrx/signals@22.0.1(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.1))(rxjs@7.8.1)':
+    dependencies:
+      '@angular/core': 22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.1)
+      tslib: 2.9.1
+    optionalDependencies:
+      rxjs: 7.8.1
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:

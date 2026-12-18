@@ -11,3 +11,4 @@ export {
 export { gqlResource } from './gql-resource'
 export { GraphqlClient } from './graphql-client'
 export { SIGN_IN_PATH } from './refresh-session'
+export { toApiError } from './to-api-error'
