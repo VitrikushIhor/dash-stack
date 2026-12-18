@@ -106,28 +106,36 @@ export function useImportPreview({ onConfirm }: ImportDialogProps) {
     startTransition(async () => {
       setError(null)
 
+      // State set after an await leaves the transition unless wrapped again;
+      // otherwise the outcome can commit while `isPending` still locks Cancel.
       try {
         const success = await onConfirm(previewImportId, confirmedCards)
 
         if (success) {
-          setHasUnresolvedConfirmation(false)
+          startTransition(() => setHasUnresolvedConfirmation(false))
           await setSearchParams({ 'import-cards': false })
-          form.reset(importFormDefaults)
-          resetPreview()
-          clearImportId()
+          startTransition(() => {
+            form.reset(importFormDefaults)
+            resetPreview()
+            clearImportId()
+          })
         } else {
-          setHasUnresolvedConfirmation(true)
-          setError(
-            'Import was not confirmed. Keep this preview and retry only with the same import request.'
-          )
+          startTransition(() => {
+            setHasUnresolvedConfirmation(true)
+            setError(
+              'Import was not confirmed. Keep this preview and retry only with the same import request.'
+            )
+          })
         }
       } catch (cause: unknown) {
-        setHasUnresolvedConfirmation(true)
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : 'Import could not be confirmed'
-        )
+        startTransition(() => {
+          setHasUnresolvedConfirmation(true)
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'Import could not be confirmed'
+          )
+        })
       }
     })
   }
