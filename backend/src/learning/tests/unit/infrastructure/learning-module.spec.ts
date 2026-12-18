@@ -16,6 +16,7 @@ import { PrismaLearningTopicExerciseCopyRepository } from '../../../infrastructu
 import { OpenLearningTopicUseCase } from '../../../application/use-cases/player/open-learning-topic.use-case';
 import { IssueLearningTopicOpeningTicketUseCase } from '../../../application/use-cases/player/issue-learning-topic-opening-ticket.use-case';
 import { ManageLearningPlatformRoleUseCase } from '../../../application/use-cases/platform-administration/manage-learning-platform-role.use-case';
+import { GetMyLearningPlatformRoleUseCase } from '../../../application/use-cases/platform-administration/get-my-learning-platform-role.use-case';
 import { PrismaLearningPlatformRoleManagementRepository } from '../../../infrastructure/persistence/platform-administration/prisma-learning-platform-role-management.repository';
 import { LearningExpiredModerationEvidenceCleanupService } from '../../../infrastructure/maintenance/learning-expired-moderation-evidence-cleanup.service';
 import { LearningExpiredVersionMediaUseCleanupService } from '../../../infrastructure/maintenance/learning-expired-version-media-use-cleanup.service';
@@ -68,6 +69,9 @@ describe('LearningModule', () => {
       );
       expect(module.get(ManageLearningPlatformRoleUseCase)).toBeInstanceOf(
         ManageLearningPlatformRoleUseCase,
+      );
+      expect(module.get(GetMyLearningPlatformRoleUseCase)).toBeInstanceOf(
+        GetMyLearningPlatformRoleUseCase,
       );
       expect(module.get(LearningExpiredModerationEvidenceCleanupService)).toBeInstanceOf(
         LearningExpiredModerationEvidenceCleanupService,

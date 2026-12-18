@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  InternalErrorException,
   NotFoundException,
 } from '../../../../../common/exceptions/domain.exception';
 import type {
@@ -125,8 +126,21 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
       $transaction: jest.fn(async <T>(callback: (tx: TransactionDouble) => Promise<T>) =>
         callback(transaction),
       ),
+      platformRoleAssignment: transaction.platformRoleAssignment,
     } as unknown as PrismaClient;
     repository = new PrismaLearningPlatformRoleManagementRepository(prisma);
+  });
+
+  it('should_reject_an_unknown_stored_role_when_reading_the_signed_in_users_role', async () => {
+    transaction.platformRoleAssignment.findUnique.mockResolvedValue({
+      userId: 'user-2',
+      role: 'SUPER_USER',
+      revision: 0,
+    });
+
+    await expect(repository.findRoleOfUser('user-2')).rejects.toBeInstanceOf(
+      InternalErrorException,
+    );
   });
 
   it('should_authorize_admin_and_write_role_change_and_audit_atomically', async () => {

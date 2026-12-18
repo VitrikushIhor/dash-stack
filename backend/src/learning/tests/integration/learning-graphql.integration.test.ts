@@ -57,6 +57,7 @@ import { SearchLearningTopicCatalogUseCase } from '../../application/use-cases/c
 import { SearchLearningTestCatalogUseCase } from '../../application/use-cases/catalog/search-learning-test-catalog.use-case';
 import { SearchLearningOwnedTestLibraryUseCase } from '../../application/use-cases/catalog/search-learning-owned-test-library.use-case';
 import { ManageLearningPlatformRoleUseCase } from '../../application/use-cases/platform-administration/manage-learning-platform-role.use-case';
+import { GetMyLearningPlatformRoleUseCase } from '../../application/use-cases/platform-administration/get-my-learning-platform-role.use-case';
 import { LearningPlatformRoleResolver } from '../../presentation/graphql/platform-administration/learning-platform-role.resolver';
 import { ReviewLearningTestUseCase } from '../../application/use-cases/content-moderation/review-learning-test.use-case';
 import { LearningTestModerationResolver } from '../../presentation/graphql/content-moderation/learning-test-moderation.resolver';
@@ -165,6 +166,8 @@ describe('Learning GraphQL operations', () => {
   const listPlatformAuditEventsExecute: jest.MockedFunction<
     ManageLearningPlatformRoleUseCase['listAuditEvents']
   > = jest.fn();
+  const getMyPlatformRoleExecute: jest.MockedFunction<GetMyLearningPlatformRoleUseCase['execute']> =
+    jest.fn();
   const reviewLearningTestExecute: jest.MockedFunction<ReviewLearningTestUseCase['execute']> =
     jest.fn();
   const reviewLearningTopicExecute: jest.MockedFunction<ReviewLearningTopicUseCase['execute']> =
@@ -308,6 +311,10 @@ describe('Learning GraphQL operations', () => {
             change: changePlatformRoleExecute,
             revoke: revokePlatformRoleExecute,
           },
+        },
+        {
+          provide: GetMyLearningPlatformRoleUseCase,
+          useValue: { execute: getMyPlatformRoleExecute },
         },
         { provide: ReviewLearningTestUseCase, useValue: { execute: reviewLearningTestExecute } },
         { provide: ReviewLearningTopicUseCase, useValue: { execute: reviewLearningTopicExecute } },
@@ -806,6 +813,42 @@ describe('Learning GraphQL operations', () => {
     expect(response.status).toBe(200);
     expect(JSON.stringify(response.payload)).toContain('UNAUTHORIZED');
     expect(changePlatformRoleExecute).not.toHaveBeenCalled();
+  });
+
+  it.each(['MODERATOR', 'SENIOR_MODERATOR', 'PLATFORM_ADMIN'] as const)(
+    'should_return_the_%s_role_of_the_signed_in_user',
+    async (role) => {
+      getMyPlatformRoleExecute.mockResolvedValue({ role });
+
+      const response = await execute('query { myLearningPlatformRole }');
+
+      expect(response.status).toBe(200);
+      expect(response.payload).toEqual({ data: { myLearningPlatformRole: role } });
+      expect(getMyPlatformRoleExecute).toHaveBeenCalledWith({
+        actorUserId: authenticatedUser.id,
+      });
+    },
+  );
+
+  it('should_return_null_when_the_signed_in_user_has_no_platform_role', async () => {
+    getMyPlatformRoleExecute.mockResolvedValue({ role: null });
+
+    const response = await execute('query { myLearningPlatformRole }');
+
+    expect(response.status).toBe(200);
+    expect(response.payload).toEqual({ data: { myLearningPlatformRole: null } });
+  });
+
+  it('should_require_authentication_to_read_my_platform_role', async () => {
+    const response = await execute('query { myLearningPlatformRole }', undefined, false);
+
+    expect(response.status).toBe(200);
+    expect(
+      z
+        .object({ errors: z.array(z.object({ extensions: z.object({ code: z.string() }) })) })
+        .parse(response.payload).errors[0]?.extensions.code,
+    ).toBe('UNAUTHORIZED');
+    expect(getMyPlatformRoleExecute).not.toHaveBeenCalled();
   });
 
   it('should_require_authentication_to_list_platform_role_assignments', async () => {
