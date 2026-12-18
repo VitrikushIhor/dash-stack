@@ -277,7 +277,14 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 
 ## 9. Access model (§1, §8.3)
 
-- `AccessStore` state: `role: PlatformRole | null`, `status: 'unknown' | 'ready' | 'denied'`, `accessChanged: boolean`, `account: { displayName } | null` (sidebar footer). `setRole()` and `setAccount()` are filled by AM2-F2. `provideAccessPort()` binds the shared `ACCESS_PORT`: `clearSession()` clears the store, `downgrade()` sets `accessChanged` (AM2-F2 adds the re-read and the banner).
+- `AccessStore` state: `role: PlatformRole | null`, `status: 'unknown' | 'ready' | 'denied'`, `accessChanged: boolean`, `account: { displayName } | null` (sidebar footer). `provideAccessPort()` binds the shared `ACCESS_PORT`: `clearSession()` clears the store, `downgrade()` calls `reloadAfterRoleError()`.
+- **AM2-F2.** `loadAccessOnStartup()` (`app.config.ts`, in `provideAppInitializer`) calls `AccessStore.load()`, which reads the role through `AccessApi` (a one-shot typed `GraphqlClient` call) before the first navigation.
+  - `canMatchCapability` sends `status: 'unknown'` (no session, or the role could not be loaded) to `/sign-in?returnUrl=<requested URL>` (from `router.currentNavigation().extractedUrl`), `denied` to `/denied` and a role without the capability to `/`.
+  - `RefreshSession` does not navigate before the router's first navigation, so the startup role load does not race the initial navigation; the guard sends the user to sign-in instead.
+  - The footer name comes from the main app's `GET /api/me` (first + last name, else first name, else email, as the main app's `getUserDisplayName`). It loads after a role is known and never blocks startup; a failure leaves only the role badge.
+  - `reloadAfterRoleError()` sets `accessChanged`, re-reads the role (`exhaustMap`, so parallel role errors share one read) and calls `router.navigateByUrl(router.url, { onSameUrlNavigation: 'reload' })`. The banner (`shell/feature-layout/access-changed-banner.ts`, `role="alert"` as in m20) hides on "Go to Find content" or the next navigation to another URL.
+  - `provideConsoleRouter()` adds `withAutoCleanupInjectors()`, so a closed route's injector, and the feature store provided on it, is destroyed.
+  - `MAIN_APP_URL` (`shell/data`) is provided from `src/environments/environment.ts` (`mainAppUrl`).
 - Capabilities are derived with `computed`:
   - `canReview`: all roles;
   - `canPreviewLineage`, `canBlock`, `canResolve`: Senior and Admin;

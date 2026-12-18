@@ -1,17 +1,48 @@
-import { computed } from '@angular/core'
-import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals'
-import { PLATFORM_ROLE_LABELS, hasCapability, type Capability, type PlatformRole } from '../model'
+import { computed, inject } from '@angular/core'
+import { NavigationEnd, Router } from '@angular/router'
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withHooks,
+  withMethods,
+  withState,
+} from '@ngrx/signals'
+import { rxMethod } from '@ngrx/signals/rxjs-interop'
+import {
+  EMPTY,
+  catchError,
+  exhaustMap,
+  filter,
+  firstValueFrom,
+  from,
+  pipe,
+  switchMap,
+  tap,
+} from 'rxjs'
+import {
+  PLATFORM_ROLE_LABELS,
+  hasCapability,
+  type Capability,
+  type PlatformRole,
+  type StaffAccount,
+} from '../model'
+import { AccessApi } from './access-api'
 
+/**
+ * `unknown`: the role was not loaded (no session, or the session ended); guards send to sign-in.
+ * `ready`: a staff role. `denied`: a session without a moderation role.
+ */
 export type AccessStatus = 'unknown' | 'ready' | 'denied'
-
-/** The signed-in staff account shown in the sidebar footer. */
-export type StaffAccount = { displayName: string }
 
 type AccessState = {
   role: PlatformRole | null
   status: AccessStatus
+  /** A role error arrived mid-session; the layout shows the access-changed banner (§8.3). */
   accessChanged: boolean
   account: StaffAccount | null
+  /** URL the user landed on after the guards re-ran; leaving it hides the banner. */
+  _accessChangedLandingUrl: string | null
 }
 
 const initialState: AccessState = {
@@ -19,6 +50,7 @@ const initialState: AccessState = {
   status: 'unknown',
   accessChanged: false,
   account: null,
+  _accessChangedLandingUrl: null,
 }
 
 function initialsOf(displayName: string): string {
@@ -31,8 +63,8 @@ function initialsOf(displayName: string): string {
 }
 
 /**
- * The only global store (ARCHITECTURE.md §3, §9). AM2-F2 loads the role on startup with
- * `setRole`; until then the role stays `null` and every guarded route redirects to `/denied`.
+ * The only global store (ARCHITECTURE.md §3, §9). `load()` runs in the app initializer; the
+ * access port calls `reloadAfterRoleError()` when a request fails with a role error mid-session.
  */
 export const AccessStore = signalStore(
   { providedIn: 'root' },
@@ -54,22 +86,99 @@ export const AccessStore = signalStore(
     canManageRoles: computed(() => hasCapability(role(), 'canManageRoles')),
     canReadAudit: computed(() => hasCapability(role(), 'canReadAudit')),
   })),
-  withMethods((store) => ({
-    can(capability: Capability): boolean {
-      return hasCapability(store.role(), capability)
-    },
-    setRole(role: PlatformRole | null): void {
+  withMethods((store) => {
+    const api = inject(AccessApi)
+    const router = inject(Router)
+
+    const setRole = (role: PlatformRole | null): void => {
       patchState(store, { role, status: role === null ? 'denied' : 'ready' })
-    },
-    setAccount(account: StaffAccount | null): void {
-      patchState(store, { account })
-    },
-    /** Marks a mid-session role error. AM2-F2 adds re-reading the role and the banner. */
-    markAccessChanged(): void {
-      patchState(store, { accessChanged: true })
-    },
-    clear(): void {
-      patchState(store, initialState)
-    },
-  }))
+    }
+
+    const loadAccount = rxMethod<void>(
+      pipe(
+        switchMap(() =>
+          api.loadAccount().pipe(
+            tap((account) => patchState(store, { account })),
+            // The name is decoration: without it the footer shows the role badge only.
+            catchError(() => EMPTY)
+          )
+        )
+      )
+    )
+
+    const reloadAfterRoleError = rxMethod<void>(
+      pipe(
+        tap(() => patchState(store, { accessChanged: true, _accessChangedLandingUrl: null })),
+        exhaustMap(() =>
+          api.loadRole().pipe(
+            tap((role) => setRole(role)),
+            switchMap(() =>
+              from(router.navigateByUrl(router.url, { onSameUrlNavigation: 'reload' }))
+            ),
+            tap(() => patchState(store, { _accessChangedLandingUrl: router.url })),
+            // The session ended (the interceptor already went to sign-in) or the server is
+            // unreachable: keep the current role and the banner.
+            catchError(() => EMPTY)
+          )
+        )
+      )
+    )
+
+    return {
+      can(capability: Capability): boolean {
+        return hasCapability(store.role(), capability)
+      },
+      setRole,
+      setAccount(account: StaffAccount | null): void {
+        patchState(store, { account })
+      },
+      /**
+       * Startup (§9): loads the role, then the footer account. Without a session the status stays
+       * `unknown`, so the guards of the initial navigation send the user to sign-in.
+       */
+      async load(): Promise<void> {
+        let role: PlatformRole | null
+        try {
+          role = await firstValueFrom(api.loadRole())
+        } catch {
+          return
+        }
+        setRole(role)
+        if (role !== null) loadAccount()
+      },
+      /**
+       * Mid-session role error (§8.3): shows the banner, re-reads the role and re-runs the guards
+       * on the current URL, so a page the role no longer allows closes. The session is kept.
+       */
+      reloadAfterRoleError(): void {
+        reloadAfterRoleError()
+      },
+      dismissAccessChanged(): void {
+        patchState(store, { accessChanged: false, _accessChangedLandingUrl: null })
+      },
+      clear(): void {
+        patchState(store, initialState)
+      },
+    }
+  }),
+  withHooks((store) => {
+    const router = inject(Router)
+    const hideBannerOnLeave = rxMethod<void>(
+      pipe(
+        switchMap(() => router.events),
+        filter((event) => event instanceof NavigationEnd),
+        tap((event) => {
+          const landing = store._accessChangedLandingUrl()
+          if (landing !== null && event.urlAfterRedirects !== landing) {
+            store.dismissAccessChanged()
+          }
+        })
+      )
+    )
+    return {
+      onInit(): void {
+        hideBannerOnLeave()
+      },
+    }
+  })
 )
