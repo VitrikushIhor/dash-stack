@@ -1,0 +1,20 @@
+mutation ResolveLearningModerationCaseForModeration(
+  $caseId: ID!
+  $reason: String!
+  $confirmation: String!
+  $idempotencyKey: String!
+) {
+  resolveLearningModerationCase(
+    caseId: $caseId
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    caseId
+    state
+    closedAt
+    evidenceExpiresAt
+    liftedTestRestrictionCount
+    liftedTopicRestrictionCount
+  }
+}

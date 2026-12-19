@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core'
 import { NgIcon, provideIcons } from '@ng-icons/core'
 import { lucideCircleCheck, lucideCopy } from '@ng-icons/lucide'
+import { HlmBadge } from '@spartan-ng/helm/badge'
 import { HlmButton } from '@spartan-ng/helm/button'
 import { HlmCardImports } from '@spartan-ng/helm/card'
 import { CopyId, copyWithToast } from '../copy-id'
@@ -16,6 +17,8 @@ export type ReceiptRow = {
   note?: string
   /** Shows the value larger, e.g. the Case ID after a block (design README §9). */
   isProminent?: boolean
+  /** Shows the value as a success badge, e.g. the case state "Closed" (m14). */
+  isBadge?: boolean
 }
 
 export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[]): string {
@@ -28,7 +31,7 @@ export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[])
  */
 @Component({
   selector: 'am-receipt-card',
-  imports: [NgIcon, HlmButton, HlmCardImports, CopyId],
+  imports: [NgIcon, HlmBadge, HlmButton, HlmCardImports, CopyId],
   providers: [provideIcons({ lucideCircleCheck, lucideCopy })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
@@ -56,6 +59,13 @@ export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[])
                   [label]="row.idLabel ?? row.label"
                   display="full"
                 />
+              } @else if (row.isBadge) {
+                <span
+                  hlmBadge
+                  class="bg-success/10 text-success-foreground rounded-md font-semibold"
+                >
+                  {{ row.value }}
+                </span>
               } @else {
                 {{ row.value }}
               }
