@@ -1,0 +1,9 @@
+query ReviewLearningTestForModeration($testId: ID!, $reason: String) {
+  reviewLearningTest(testId: $testId, reason: $reason) {
+    testId
+    versionNumber
+    visibility
+    isRestricted
+    content
+  }
+}

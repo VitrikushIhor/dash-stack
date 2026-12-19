@@ -23,6 +23,7 @@ describe('GraphqlClient with the auth interceptor', () => {
   const access = {
     downgrade: vi.fn<AccessPort['downgrade']>(),
     clearSession: vi.fn<AccessPort['clearSession']>(),
+    can: vi.fn<AccessPort['can']>(),
   }
   let http: HttpTestingController
   let client: GraphqlClient
@@ -202,6 +203,17 @@ describe('GraphqlClient with the auth interceptor', () => {
 
       expect(access.downgrade).not.toHaveBeenCalled()
       expect(outcome.error?.code).toBe('SELF_MODERATION_REVIEW')
+    })
+
+    it('should_forward_a_role_code_sent_as_a_generic_code_with_the_backend_message', () => {
+      const outcome = send()
+
+      http
+        .expectOne('/graphql')
+        .flush(graphqlError('FORBIDDEN', 'Learning platform moderation role required'))
+
+      expect(access.downgrade).toHaveBeenCalledExactlyOnceWith('MODERATION_ROLE_REQUIRED')
+      expect(outcome.error?.code).toBe('MODERATION_ROLE_REQUIRED')
     })
 
     it('should_forward_a_role_code_from_an_http_error_body', () => {

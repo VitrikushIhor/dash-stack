@@ -6,6 +6,23 @@ export type Incremental<T> =
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core'
 export type LearningPlatformRole = 'MODERATOR' | 'PLATFORM_ADMIN' | 'SENIOR_MODERATOR'
 
+export type LearningTestVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
+
+export type ReviewLearningTestForModerationQueryVariables = Exact<{
+  testId: string
+  reason?: string | null | undefined
+}>
+
+export type ReviewLearningTestForModerationQuery = {
+  reviewLearningTest: {
+    testId: string
+    versionNumber: number
+    visibility: LearningTestVisibility
+    isRestricted: boolean
+    content: unknown
+  }
+}
+
 export type MyLearningPlatformRoleQueryVariables = Exact<{ [key: string]: never }>
 
 export type MyLearningPlatformRoleQuery = { myLearningPlatformRole: LearningPlatformRole | null }
@@ -29,6 +46,20 @@ export class TypedDocumentString<TResult, TVariables>
   }
 }
 
+export const ReviewLearningTestForModerationDocument = new TypedDocumentString(`
+    query ReviewLearningTestForModeration($testId: ID!, $reason: String) {
+  reviewLearningTest(testId: $testId, reason: $reason) {
+    testId
+    versionNumber
+    visibility
+    isRestricted
+    content
+  }
+}
+    `) as unknown as TypedDocumentString<
+  ReviewLearningTestForModerationQuery,
+  ReviewLearningTestForModerationQueryVariables
+>
 export const MyLearningPlatformRoleDocument = new TypedDocumentString(`
     query MyLearningPlatformRole {
   myLearningPlatformRole
