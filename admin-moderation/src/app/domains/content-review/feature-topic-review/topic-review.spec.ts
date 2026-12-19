@@ -480,6 +480,19 @@ describe('TopicReview', () => {
       expect(within(item).queryByRole('region', { name: 'Published content' })).toBeNull()
     })
 
+    it('should title exercises as h2 and their parts as h3 under the page h1', async () => {
+      const { http } = await setup()
+      await respond(http, reviewedTopic())
+      await openExercisesTab()
+
+      expect(
+        screen.getByRole('heading', { level: 2, name: /Choose the right tense/ })
+      ).toBeVisible()
+      const item = exerciseItem(/Choose the right tense/)
+      expect(await within(item).findByRole('heading', { level: 3, name: /Part 1/ })).toBeVisible()
+      expect(within(item).queryByRole('heading', { level: 2, name: /Part 1/ })).toBeNull()
+    })
+
     it('should badge each exercise as Active or Restricted with its version and test ID', async () => {
       const { http } = await setup()
       await respond(http, reviewedTopic())
@@ -646,7 +659,9 @@ describe('TopicReview', () => {
       await fail(http, code, message)
 
       const panel = screen.getByRole('status')
-      expect(panel).toHaveTextContent('Not found or not reviewable')
+      expect(
+        within(panel).getByRole('heading', { level: 1, name: 'Not found or not reviewable' })
+      ).toBeVisible()
       expect(panel).toHaveTextContent(
         'Check the link or ID. Only published tests and topics can be reviewed.'
       )

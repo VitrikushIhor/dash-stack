@@ -19,7 +19,7 @@ import { headId } from './short-id'
       aria-hidden="true"
     />
     <span class="text-muted-foreground">{{ copy.recognised }}</span>
-    <span hlmBadge variant="secondary" class="bg-primary/10 text-primary rounded-md">
+    <span hlmBadge variant="secondary" class="bg-primary/4 text-primary rounded-md">
       {{ kindLabel() }}
     </span>
     <code class="text-foreground font-mono text-xs break-all">{{ reference().id }}</code>

@@ -36,7 +36,7 @@ import { BLOCK_LINEAGE_COPY, BLOCK_LINEAGE_ERROR_COPY, type BlockLineageErrorSta
       />
       <p
         hlmAlertTitle
-        class="text-destructive in-data-warning:text-warning-foreground font-semibold"
+        class="text-foreground in-data-warning:text-warning-foreground font-semibold"
       >
         {{ message().title }}
       </p>

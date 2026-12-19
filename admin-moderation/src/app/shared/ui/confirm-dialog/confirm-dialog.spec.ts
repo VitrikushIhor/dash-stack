@@ -154,6 +154,32 @@ describe('ConfirmDialog', () => {
     })
   })
 
+  describe('focus return', () => {
+    async function openFromTrigger() {
+      const user = userEvent.setup()
+      await render(ConfirmDialogHost, { inputs: { open: false } })
+      const trigger = screen.getByRole('button', { name: 'Open dialog' })
+      await user.click(trigger)
+      await screen.findByRole('alertdialog', { name: TITLE })
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus())
+      return { user, trigger }
+    }
+
+    it('should return focus to the trigger after Cancel', async () => {
+      const { user, trigger } = await openFromTrigger()
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      await waitFor(() => expect(trigger).toHaveFocus())
+    })
+
+    it('should return focus to the trigger after Escape', async () => {
+      const { user, trigger } = await openFromTrigger()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      await waitFor(() => expect(trigger).toHaveFocus())
+    })
+  })
+
   describe('reopen', () => {
     it('should render the projected content again after closing and reopening', async () => {
       const { user } = await setup()

@@ -21,6 +21,7 @@ import { SIGN_IN_COPY } from '../model'
   template: `
     <main class="w-full max-w-[30.25rem]">
       <am-state-panel
+        [headingLevel]="1"
         kind="denied"
         title="Access denied"
         detail="Your account doesn’t have a moderation role. Ask a platform administrator."

@@ -21,7 +21,7 @@ import { LINEAGE_BLOCK_COPY } from '../model'
   template: `
     <div hlmAlert class="bg-destructive/10 border-destructive/20">
       <ng-icon name="lucideCircleAlert" class="text-destructive" aria-hidden="true" />
-      <p hlmAlertTitle class="text-destructive font-semibold">{{ copy.alreadyBlockedTitle }}</p>
+      <p hlmAlertTitle class="text-foreground font-semibold">{{ copy.alreadyBlockedTitle }}</p>
       <div class="col-start-2 flex flex-col items-start gap-2.5">
         <p hlmAlertDescription class="text-foreground text-[0.8125rem]">
           {{ copy.alreadyBlockedDetail(blockedTestCount()) }}

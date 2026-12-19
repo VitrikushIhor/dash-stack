@@ -19,7 +19,7 @@ import { PURGE_COPY, PURGE_ERROR_COPY, type PurgeErrorCopy, type PurgeErrorState
   template: `
     <div hlmAlert class="bg-destructive/10 border-destructive/20">
       <ng-icon class="text-destructive" name="lucideCircleAlert" aria-hidden="true" />
-      <p hlmAlertTitle class="text-destructive font-semibold">{{ message().title }}</p>
+      <p hlmAlertTitle class="text-foreground font-semibold">{{ message().title }}</p>
       @if (message().detail || isNetwork() || resolveLink()) {
         <div class="col-start-2 flex flex-col items-start gap-2.5">
           @if (message().detail; as detail) {

@@ -76,7 +76,7 @@ function prefersReducedMotion(): boolean {
             [isOpened]="exercise.testId === openTestId()"
           >
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
-              <h3 brnAccordionHeader class="flex min-w-0 flex-1">
+              <h2 brnAccordionHeader class="flex min-w-0 flex-1">
                 <button
                   brnAccordionTrigger
                   class="group/trigger focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 rounded-md py-1 text-start text-[0.9375rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
@@ -93,7 +93,7 @@ function prefersReducedMotion(): boolean {
                   >
                   <span class="min-w-0 truncate">{{ row.title }}</span>
                 </button>
-              </h3>
+              </h2>
               <!-- Not interactive: only keeps BrnAccordion's key handling away from these controls. -->
               <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -->
               <div class="flex flex-wrap items-center gap-1.5" (keydown)="$event.stopPropagation()">

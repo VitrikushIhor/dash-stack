@@ -11,6 +11,9 @@ export type NavItem = {
   alsoActiveOn?: readonly string[]
 }
 
+/** First focusable element of the console: jumps past the sidebar and header to the page. */
+export const SKIP_TO_CONTENT_LABEL = 'Skip to main content'
+
 export type NavGroup = { label: string; items: readonly NavItem[] }
 
 /** Sidebar navigation (design README "Shell and navigation"). Items a role lacks are removed. */

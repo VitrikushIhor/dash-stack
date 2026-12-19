@@ -255,6 +255,7 @@ describe('Sign-in and sign-out', () => {
         expect(emailField()).toHaveValue(EMAIL)
         expect(passwordField()).toHaveValue('')
         expect(passwordField()).toBeEnabled()
+        await vi.waitFor(() => expect(passwordField()).toHaveFocus())
         expect(screen.queryByText('Enter your password.')).not.toBeInTheDocument()
         expect(TestBed.inject(Router).url).toBe('/sign-in')
       }

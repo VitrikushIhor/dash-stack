@@ -119,7 +119,7 @@ function isItemActive(item: NavItem, url: string): boolean {
                   <strong class="truncate text-sm font-semibold">{{ account.displayName }}</strong>
                 }
                 @if (access.roleLabel(); as roleLabel) {
-                  <span hlmBadge class="bg-primary/10 text-primary rounded-md font-semibold">
+                  <span hlmBadge class="bg-primary/4 text-primary rounded-md font-semibold">
                     {{ roleLabel }}
                   </span>
                 }
