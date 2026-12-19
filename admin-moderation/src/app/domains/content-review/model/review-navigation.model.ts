@@ -33,3 +33,16 @@ export function reviewNavigationState(reason: string): ReviewNavigationState {
   const reviewReason = reason.trim()
   return reviewReason.length === 0 ? {} : { reviewReason }
 }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+/** The submitted reason from navigation state, or `null` when there is none. */
+export function readReviewReason(state: unknown): string | null {
+  if (!isRecord(state)) return null
+  const reason = state['reviewReason']
+  if (typeof reason !== 'string') return null
+  const trimmed = reason.trim()
+  return trimmed.length === 0 ? null : trimmed
+}

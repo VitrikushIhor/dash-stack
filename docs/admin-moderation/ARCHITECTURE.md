@@ -132,6 +132,15 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content â€
 - Each domain feature exports a placeholder page (`am-page-header` only) until its card replaces it; the route stays the same.
 - The sidebar uses the console's own cookie `am_sidebar_state` (the main app's `sidebar_state` is shared on `localhost`) and a layout-scoped `HlmSidebarService`. At â‰¤ 768 px Spartan renders it as a sheet; links close it.
 
+**Test review (AM3-F2).** `TestReviewStore` (`content-review/data`) is provided by the `TestReview` component, like `RecentlyOpenedStore` on Find content, so it dies with the page.
+- **One audit event per open.** The `gqlResource` variables read only the store's `request` (`{ testId, reason }`). The page sets it once per route test ID, with the reason from navigation state (`ReviewNavigationState.reviewReason`, read with `readReviewReason`). Only "Review with reason" and Retry send another request.
+- **Capabilities in domains.** `ACCESS_PORT.can(capability)` answers from the shell's matrix, so domain screens never import `shell`. "Preview lineage block" needs `canPreviewLineage`; "Permanently delete" needs `canPurge`.
+- **Router contracts.** Lineage: `/tests/:testId/lineage` (AM4-F1). Deletion: `/deletion?kind=test|topic&targetId=<id>` (`PURGE_TARGET_QUERY_PARAMS`); AM5-F2 reads these two query parameters to prefill the form.
+- **Rich text.** `LearningJSON` documents are structured JSON, not HTML. The Zod schemas in `model/test-content.schema.ts` are `.strict()`, so they are also the allow-list of the main app: paragraphs, bold, italic, underline, gaps, and bullet or ordered lists in gap prompts. `ui/rich-text` renders them with interpolation only. There is no `innerHTML` and no sanitiser dependency.
+- **Media.** Test content has no image nodes, and the backend serves moderation media per topic only (`POST /api/learning/media/:assetId/review/topics/:topicId`). `data/review-media` (`reviewMedia()`, a blob `httpResource` with object-URL revoke) and `ui/review-figure` (loading / unavailable / image) are ready for topic materials in AM3-F3.
+- **Backend error codes.** The API sends a generic `extensions.code` (`FORBIDDEN`, `BAD_REQUEST`, `NOT_FOUND`) with the `LEARNING_ERRORS` text as the message. `shared/api/backend-error-messages.ts` maps known messages back to the README codes in `readFirstEnvelopeError`, so role codes reach `AccessStore` and self-moderation codes reach the screen.
+- **Bundle.** The first `httpResource` consumer moves the resource runtime (about 24 kB raw, 6 kB gzip) into `main`, because `@angular/common/http` is already there for the interceptor. The initial warning budget is now 550 kB.
+
 ---
 
 ## 5. Data access
