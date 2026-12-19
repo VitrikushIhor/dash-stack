@@ -44,6 +44,31 @@ export type ReviewLearningTopicForModerationQuery = {
   }
 }
 
+export type PreviewLineageBlockImpactForModerationQueryVariables = Exact<{
+  testId: string
+  first: number
+  afterTestId?: string | null | undefined
+  reason?: string | null | undefined
+}>
+
+export type PreviewLineageBlockImpactForModerationQuery = {
+  previewLearningTestLineageBlockImpact: {
+    totalTestCount: number
+    blockedTestCount: number
+    rootLineageId: string
+    scopeRevision: number
+    hasNextPage: boolean
+    endCursor: string | null
+    entries: Array<{
+      testId: string
+      title: string
+      authorUserId: string | null
+      visibility: LearningTestVisibility
+      isRestricted: boolean
+    }>
+  }
+}
+
 export type MyLearningPlatformRoleQueryVariables = Exact<{ [key: string]: never }>
 
 export type MyLearningPlatformRoleQuery = { myLearningPlatformRole: LearningPlatformRole | null }
@@ -100,6 +125,33 @@ export const ReviewLearningTopicForModerationDocument = new TypedDocumentString(
     `) as unknown as TypedDocumentString<
   ReviewLearningTopicForModerationQuery,
   ReviewLearningTopicForModerationQueryVariables
+>
+export const PreviewLineageBlockImpactForModerationDocument = new TypedDocumentString(`
+    query PreviewLineageBlockImpactForModeration($testId: ID!, $first: Int!, $afterTestId: ID, $reason: String) {
+  previewLearningTestLineageBlockImpact(
+    testId: $testId
+    first: $first
+    afterTestId: $afterTestId
+    reason: $reason
+  ) {
+    totalTestCount
+    blockedTestCount
+    rootLineageId
+    scopeRevision
+    hasNextPage
+    endCursor
+    entries {
+      testId
+      title
+      authorUserId
+      visibility
+      isRestricted
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<
+  PreviewLineageBlockImpactForModerationQuery,
+  PreviewLineageBlockImpactForModerationQueryVariables
 >
 export const MyLearningPlatformRoleDocument = new TypedDocumentString(`
     query MyLearningPlatformRole {
