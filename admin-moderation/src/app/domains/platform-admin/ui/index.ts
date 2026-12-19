@@ -1,2 +1,6 @@
-// Public API of domains/platform-admin/ui. The card that implements this module adds its exports.
-export {}
+export { RoleActionsCell, RoleActionsHeader } from './role-actions-cell'
+export { RoleBadge } from './role-badge'
+export { ROLE_COLUMN_WIDTHS, roleColumns, type RoleRowActions } from './role-columns'
+export { RoleErrorAlert } from './role-error-alert'
+export { RoleReceiptCard } from './role-receipt'
+export { RoleUserCell } from './role-user-cell'

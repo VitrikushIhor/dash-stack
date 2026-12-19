@@ -1,0 +1,22 @@
+mutation ChangeLearningPlatformRoleForAdministration(
+  $targetUserId: ID!
+  $role: LearningPlatformRole!
+  $expectedRevision: Int
+  $reason: String!
+  $confirmation: String!
+  $idempotencyKey: String!
+) {
+  changeLearningPlatformRole(
+    targetUserId: $targetUserId
+    role: $role
+    expectedRevision: $expectedRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetUserId
+    changed
+    role
+    revision
+  }
+}

@@ -1,0 +1,20 @@
+mutation RevokeLearningPlatformRoleForAdministration(
+  $targetUserId: ID!
+  $expectedRevision: Int!
+  $reason: String!
+  $confirmation: String!
+  $idempotencyKey: String!
+) {
+  revokeLearningPlatformRole(
+    targetUserId: $targetUserId
+    expectedRevision: $expectedRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetUserId
+    changed
+    role
+    revision
+  }
+}

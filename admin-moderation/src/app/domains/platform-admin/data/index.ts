@@ -1,2 +1,4 @@
-// Public API of domains/platform-admin/data. The card that implements this module adds its exports.
-export {}
+export { ChangeRoleStore } from './change-role-store'
+export { RevokeRoleStore } from './revoke-role-store'
+export { roleErrorState } from './role-error-state'
+export { RolesStore, type RolesViewState } from './roles-store'

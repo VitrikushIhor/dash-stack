@@ -222,6 +222,19 @@ describe('Access on startup and mid-session', () => {
       await startWithRole('PLATFORM_ADMIN')
       const router = TestBed.inject(Router)
       const harness = await open('/roles')
+      http
+        .expectOne((request) =>
+          isOperation(request, 'LearningPlatformRoleAssignmentsForAdministration')
+        )
+        .flush({
+          data: {
+            learningPlatformRoleAssignments: {
+              hasNextPage: false,
+              endCursor: null,
+              assignments: [],
+            },
+          },
+        })
 
       sendResolveCase()
       http

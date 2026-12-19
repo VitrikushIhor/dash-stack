@@ -1,0 +1,11 @@
+query LearningPlatformRoleAssignmentsForAdministration($first: Int!, $afterUserId: ID) {
+  learningPlatformRoleAssignments(first: $first, afterUserId: $afterUserId) {
+    hasNextPage
+    endCursor
+    assignments {
+      userId
+      role
+      revision
+    }
+  }
+}
