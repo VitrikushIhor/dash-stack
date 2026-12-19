@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core'
 import { HlmToaster } from '@spartan-ng/helm/sonner'
 import { render, screen, within } from '@testing-library/angular'
 import userEvent from '@testing-library/user-event'
-import { ReceiptCard, type ReceiptRow } from './receipt-card'
+import { ReceiptCard, formatReceiptDetails, type ReceiptRow } from './receipt-card'
 
 const CASE_ID = 'c7d20f4a-1e83-4b96-a2c5-90e1f3b7d6a8'
 const ROOT_ID = '3e8b5d71-0c24-4f9a-b1e6-d27a48c09f35'
@@ -95,6 +95,16 @@ describe('ReceiptCard', () => {
       await user.click(screen.getByRole('button', { name: 'Copy lineage ID' }))
       await expect(navigator.clipboard.readText()).resolves.toBe(ROOT_ID)
       expect(await screen.findByText('Lineage ID copied.')).toBeInTheDocument()
+    })
+  })
+
+  describe('tag', () => {
+    it('should put the tag before the value in the copied details', () => {
+      expect(
+        formatReceiptDetails('Deleted 4 tests and 312 attempts', [
+          { label: 'Target', value: ROOT_ID, isId: true, tag: 'Topic' },
+        ])
+      ).toBe(['Deleted 4 tests and 312 attempts', `Target: Topic ${ROOT_ID}`].join('\n'))
     })
   })
 })

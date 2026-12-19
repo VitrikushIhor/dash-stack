@@ -8,6 +8,24 @@ export type LearningPlatformRole = 'MODERATOR' | 'PLATFORM_ADMIN' | 'SENIOR_MODE
 
 export type LearningTestVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
 
+export type PurgeLearningContentForModerationMutationVariables = Exact<{
+  targetKind: string
+  targetId: string
+  reason: string
+  confirmation: string
+  idempotencyKey: string
+}>
+
+export type PurgeLearningContentForModerationMutation = {
+  purgeLearningContent: {
+    targetKind: string
+    targetId: string
+    purgedAt: string
+    purgedTestCount: number
+    deletedAttemptCount: number
+  }
+}
+
 export type ReviewLearningTestForModerationQueryVariables = Exact<{
   testId: string
   reason?: string | null | undefined
@@ -127,6 +145,26 @@ export class TypedDocumentString<TResult, TVariables>
   }
 }
 
+export const PurgeLearningContentForModerationDocument = new TypedDocumentString(`
+    mutation PurgeLearningContentForModeration($targetKind: String!, $targetId: ID!, $reason: String!, $confirmation: String!, $idempotencyKey: String!) {
+  purgeLearningContent(
+    targetKind: $targetKind
+    targetId: $targetId
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetKind
+    targetId
+    purgedAt
+    purgedTestCount
+    deletedAttemptCount
+  }
+}
+    `) as unknown as TypedDocumentString<
+  PurgeLearningContentForModerationMutation,
+  PurgeLearningContentForModerationMutationVariables
+>
 export const ReviewLearningTestForModerationDocument = new TypedDocumentString(`
     query ReviewLearningTestForModeration($testId: ID!, $reason: String) {
   reviewLearningTest(testId: $testId, reason: $reason) {
