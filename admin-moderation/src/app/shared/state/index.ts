@@ -7,6 +7,9 @@ export {
 } from './with-cursor-pagination'
 export { withMutation, type MutationConfig, type MutationState } from './with-mutation'
 export {
+  requestFailed,
+  requestPending,
+  requestSuccess,
   withRequestStatus,
   type RequestStatus,
   type RequestStatusState,

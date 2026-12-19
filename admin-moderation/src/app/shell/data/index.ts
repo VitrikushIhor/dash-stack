@@ -1,6 +1,8 @@
 export { ACCOUNT_URL, AccessApi } from './access-api'
 export { AccessStore, type AccessStatus } from './access-store'
+export { AuthApi, LOGIN_URL, LOGOUT_URL, type SignInCredentials } from './auth-api'
 export { canMatchCapability } from './capability-guard'
 export { MAIN_APP_URL } from './main-app-url'
 export { provideAccessPort } from './provide-access-port'
+export { redirectSignedInUser } from './sign-in-guard'
 export { PALETTE_STORAGE_KEY, THEME_STORAGE_KEY, ThemeStore } from './theme-store'

@@ -34,7 +34,9 @@ async function navigateAs(role: PlatformRole | null, url: string): Promise<strin
 }
 
 async function navigateSignedOut(url: string): Promise<string> {
-  TestBed.configureTestingModule({ providers: [provideConsoleRouter()] })
+  TestBed.configureTestingModule({
+    providers: [provideConsoleRouter(), { provide: MAIN_APP_URL, useValue: 'http://main.test' }],
+  })
   const harness = await RouterTestingHarness.create()
   await harness.navigateByUrl(url)
   return TestBed.inject(Router).url
@@ -45,8 +47,12 @@ describe('routes with canMatchCapability', () => {
     expect(await navigateAs(role, url)).toBe(landsOn)
   })
 
-  it('should keep /sign-in public without a role', async () => {
-    expect(await navigateAs(null, '/sign-in')).toBe('/sign-in')
+  it('should keep /sign-in public without a session', async () => {
+    expect(await navigateSignedOut('/sign-in')).toBe('/sign-in')
+  })
+
+  it('should send a session without a role from /sign-in to Access denied', async () => {
+    expect(await navigateAs(null, '/sign-in')).toBe('/denied')
   })
 
   it.each([
