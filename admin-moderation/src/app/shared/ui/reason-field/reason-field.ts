@@ -16,7 +16,12 @@ let nextReasonFieldId = 0
   host: { class: 'block' },
   template: `
     <hlm-field class="gap-1.5 data-[matches-spartan-invalid=true]:text-foreground">
-      <label hlmFieldLabel [for]="inputId">{{ label() }}</label>
+      <label hlmFieldLabel [for]="inputId">
+        {{ label() }}
+        @if (optional()) {
+          <span class="text-muted-foreground font-normal">(optional)</span>
+        }
+      </label>
       <textarea
         hlmTextarea
         rows="3"
@@ -49,6 +54,8 @@ export class ReasonField {
   readonly label = input('Reason')
   readonly hint = input<string>()
   readonly placeholder = input('Why is this action needed?')
+  /** Adds a muted "(optional)" after the label (Find content, m01). */
+  readonly optional = input(false)
 
   protected readonly inputId = `am-reason-field-${nextReasonFieldId++}`
   protected readonly maxLength = reasonRules.maxLength

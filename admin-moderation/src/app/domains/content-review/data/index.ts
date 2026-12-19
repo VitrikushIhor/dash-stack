@@ -1,2 +1,5 @@
-// Public API of domains/content-review/data. The card that implements this module adds its exports.
-export {}
+export {
+  RECENTLY_OPENED_STORAGE,
+  RECENTLY_OPENED_STORAGE_KEY,
+  RecentlyOpenedStore,
+} from './recently-opened-store'
