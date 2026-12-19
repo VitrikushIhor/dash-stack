@@ -64,6 +64,12 @@
         "jest",
         "ts-node"
       ]
+    },
+    "admin-moderation": {
+      "entry": [
+        "e2e/**/*.{e2e,setup}.ts",
+        "e2e/proxy.conf.mjs"
+      ]
     }
   },
   "ignoreBinaries": [

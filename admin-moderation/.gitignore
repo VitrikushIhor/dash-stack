@@ -45,3 +45,8 @@ Thumbs.db
 
 # Nx cache written by the Spartan CLI generators
 /.nx
+
+# Playwright E2E (AM7-T2): saved sessions, run fixture, reports
+/e2e/.auth
+/playwright-report
+/test-results
