@@ -109,7 +109,7 @@ shared/state → shared/api, shared/util
 
 ## 4. Domains and routes
 
-All routes are lazy (`loadChildren`/`loadComponent`). Guards are `canMatch` with the role capability (§1). A hidden route never matches, so the router falls through to the access-denied or not-found page.
+All routes are lazy (`loadChildren`/`loadComponent`). Guards are `canMatch` with the role capability (§1). A route the role cannot use never matches: with no session the guard redirects to `/sign-in?returnUrl=…`, with a session but no role to `/denied`, and with a role that lacks the capability to `/`. There is no not-found page; unknown paths redirect to `/`.
 
 | Domain             | Route                    | Roles         | Operations                                                                                    | Artboards                         |
 | ------------------ | ------------------------ | ------------- | --------------------------------------------------------------------------------------------- | --------------------------------- |
