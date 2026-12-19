@@ -37,7 +37,7 @@ The account needs a platform role:
 
   It grants `PLATFORM_ADMIN` once.
 
-- **Moderator and senior moderator:** assign them with the `changeLearningPlatformRole` mutation as the administrator, until the roles screen (AM6-F1) exists. Seeded staff accounts per role come with AM7-T2.
+- **Moderator and senior moderator:** assign them as the administrator on `/roles`. For E2E, seeded staff accounts per role exist (see "E2E smoke tests").
 
 ## Scripts
 
@@ -46,7 +46,44 @@ The account needs a platform role:
 | `start`                   | `ng serve` on port 4200 with the proxy                |
 | `build`                   | Production build into `dist/admin-moderation`         |
 | `test`                    | Vitest unit tests, single run                         |
-| `type-check`              | `tsc --noEmit` for app and spec configs               |
+| `type-check`              | `tsc --noEmit` for app, spec and e2e configs          |
+| `e2e:seed`                | Migrate and seed the isolated E2E database            |
+| `e2e`                     | Playwright E2E smoke per role (isolated stack only)   |
 | `lint`                    | Placeholder until AM0-T3 adds ESLint and Sheriff      |
 | `format` / `format:check` | Prettier                                              |
 | `validate`                | `type-check`, `lint`, `format:check`, `test`, `build` |
+
+## E2E smoke tests (AM7-T2)
+
+Playwright specs live in `e2e/` (`*.e2e.ts`, plus the `staff.setup.ts` setup project). They are type-checked by `tsconfig.e2e.json` and linted with the rest of the package; Vitest never sees them (it only picks `src/**/*.spec.ts`).
+
+**They run only against an isolated stack.** Never point them at your development database: the run seeds accounts, moves moderation case dates 31 days back and permanently deletes content.
+
+- `E2E_DATABASE_URL` must be a **local** database whose name contains **`e2e`**; `e2e/support/e2e-env.ts` and `backend/prisma/seed-moderation-e2e.ts` refuse anything else.
+- Playwright starts its own backend on `http://localhost:18000` (`DATABASE_URL` forced to `E2E_DATABASE_URL`, throwaway JWT and signing keys) and its own console on `http://localhost:14200` (proxy `e2e/proxy.conf.mjs`). It never reuses a running server, so the dev stack on 8000/4200 is not touched.
+
+```bash
+# 1. A throwaway Postgres (remove it afterwards with `docker rm -f am-e2e-db`)
+docker run -d --rm --name am-e2e-db -e POSTGRES_USER=am_e2e -e POSTGRES_PASSWORD=am_e2e \
+  -e POSTGRES_DB=am_e2e -p 127.0.0.1:55433:5432 postgres:16
+export E2E_DATABASE_URL=postgresql://am_e2e:am_e2e@127.0.0.1:55433/am_e2e
+
+# 2. Migrations + staff accounts (bootstraps the E2E administrator)
+pnpm --filter admin-moderation e2e:seed
+
+# 3. Chromium once, then the suite (one worker)
+pnpm --filter admin-moderation exec playwright install chromium
+pnpm --filter admin-moderation e2e
+```
+
+Accounts (password `secret42`): `moderation-{admin,senior,moderator,downgrade,norole,target,author}-e2e@dashstack.app`. The setup project restores the roles (senior, moderator, downgrade = senior, target = none) and the author publishes three fresh tests per run, so runs can repeat on the same database without a reset.
+
+| Spec                   | Flow                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `find-review.e2e.ts`   | Moderator: find by main-app link → read-only test review                                           |
+| `block-resolve.e2e.ts` | Senior: preview → block lineage → receipt; Admin: resolve the case                                 |
+| `purge.e2e.ts`         | Admin: purge refused as evidence → 31-day DB shift + evidence cleanup job → purge → audit row      |
+| `roles-audit.e2e.ts`   | Admin: assign and revoke a role → both events in the audit log                                     |
+| `access.e2e.ts`        | No role → Access denied; Moderator → admin routes redirect; Senior downgraded mid-session → banner |
+
+**Future CI job** (not added yet, TD-009): copy the "Vocabulary Browser E2E" job with a `postgres:16` service whose database is `moderation_e2e`, set `E2E_DATABASE_URL` to it, then run `pnpm install --frozen-lockfile`, `pnpm --filter admin-moderation e2e:seed`, `pnpm --filter admin-moderation exec playwright install --with-deps chromium`, `pnpm --filter admin-moderation e2e`, and upload `admin-moderation/playwright-report` and `test-results` on failure. Node must be ≥ 22.22.3 for this package.

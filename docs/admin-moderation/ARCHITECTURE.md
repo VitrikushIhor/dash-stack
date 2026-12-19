@@ -402,7 +402,12 @@ The console has its own sign-in page. It does not send staff to the main app.
   - **Stores**: through `TestBed` with a fake `GraphqlClient`, the only mock boundary. Cover success, every mapped error code, retry with the same idempotency key (also after the dialog is reopened), and a new key after a form change.
   - **Components**: Testing Library queries by role and label. No `By.css`, no test IDs unless unavoidable.
 - **No `any` in tests**; fixtures are typed with the generated types.
-- **E2E (Playwright)**, added in AM7-T2: seeded staff accounts per role against the local backend, covering the happy path per domain plus access denied and access lost.
+- **E2E (Playwright, AM7-T2)**: `admin-moderation/e2e/`, run with `pnpm --filter admin-moderation e2e` against an **isolated** stack only (README "E2E smoke tests").
+  - Accounts come from `backend/prisma/seed-moderation-e2e.ts` (run by `e2e:seed`; refuses any database that is not local or whose name lacks `e2e`). The admin is bootstrapped with the real use case; the setup project restores the other roles through `changeLearningPlatformRole` and saves one console session per role (`storageState`), so specs never sign in again and stay under the login rate limit.
+  - Content is owned by a separate author account and published fresh per run through the GraphQL authoring API, so no staff account moderates its own content and runs never share moderation state.
+  - The 30-day rule: the purge spec moves the closed case's `closed_at` and `evidence_expires_at` back 31 days in the isolated database, then runs the real `learning:cleanup:expired-moderation-evidence` job.
+  - One worker (the flows share the staff accounts and roles), role/label locators, no fixed waits. Specs are `*.e2e.ts`, outside `src/`, so Vitest never loads them; `tsconfig.e2e.json` type-checks them in `type-check`.
+  - No CI job yet (TD-009); the README describes the job to add.
 - `validate` script = `type-check` + `lint` (with Sheriff) + `format:check` + `graphql:check` + `test` + `build`.
 
 ---
@@ -412,7 +417,7 @@ The console has its own sign-in page. It does not send staff to the main app.
 - `proxy.conf.json` forwards `/graphql` and `/api` to `http://localhost:8000`. Sign in on the console's `/sign-in` page (§9.1). A session from the main app on `localhost:3000` also works, because cookies are not port-scoped.
 - **Main app URL.** `environment.mainAppUrl` (`http://localhost:3000` in development) is used for "Back to Dash Stack" and "Forgot password?". It is never hardcoded in components.
 - **Allowed origin.** The global `CsrfOriginGuard` checks every non-GET request, and every GraphQL call is a POST, reads included. The browser sends `Origin: http://localhost:4200`, and the proxy does not rewrite it. So `CORS_ORIGINS` in `backend/.env` must contain `http://localhost:4200` (it is in `.env.example`). Without it, every request fails with 403 "Request origin is not trusted".
-- **Staff role:** use `pnpm --filter backend learning:platform:bootstrap-admin` for the first admin, then assign Moderator and Senior roles from the console or via seed (AM7-T2).
+- **Staff role:** use `pnpm --filter backend learning:platform:bootstrap-admin` for the first admin, then assign Moderator and Senior roles from the console. E2E uses its own seeded accounts (AM7-T2).
 - **Agent tooling** (local, not committed, like the existing `.claude/` setup):
   - skills `angular-developer`, `angular-new-app`, `spartan`;
   - MCP `angular-cli` (`ng mcp`) and `spartan-ui` (`@spartan-ng/mcp`);
