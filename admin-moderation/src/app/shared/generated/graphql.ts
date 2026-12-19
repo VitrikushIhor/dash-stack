@@ -44,6 +44,23 @@ export type ReviewLearningTopicForModerationQuery = {
   }
 }
 
+export type BlockLearningTestLineageForModerationMutationVariables = Exact<{
+  testId: string
+  expectedScopeRevision: number
+  reason: string
+  confirmation: string
+  idempotencyKey: string
+}>
+
+export type BlockLearningTestLineageForModerationMutation = {
+  blockLearningTestLineage: {
+    caseId: string
+    affectedTestCount: number
+    rootLineageId: string
+    scopeRevision: number
+  }
+}
+
 export type PreviewLineageBlockImpactForModerationQueryVariables = Exact<{
   testId: string
   first: number
@@ -125,6 +142,25 @@ export const ReviewLearningTopicForModerationDocument = new TypedDocumentString(
     `) as unknown as TypedDocumentString<
   ReviewLearningTopicForModerationQuery,
   ReviewLearningTopicForModerationQueryVariables
+>
+export const BlockLearningTestLineageForModerationDocument = new TypedDocumentString(`
+    mutation BlockLearningTestLineageForModeration($testId: ID!, $expectedScopeRevision: Int!, $reason: String!, $confirmation: String!, $idempotencyKey: String!) {
+  blockLearningTestLineage(
+    testId: $testId
+    expectedScopeRevision: $expectedScopeRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    caseId
+    affectedTestCount
+    rootLineageId
+    scopeRevision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  BlockLearningTestLineageForModerationMutation,
+  BlockLearningTestLineageForModerationMutationVariables
 >
 export const PreviewLineageBlockImpactForModerationDocument = new TypedDocumentString(`
     query PreviewLineageBlockImpactForModeration($testId: ID!, $first: Int!, $afterTestId: ID, $reason: String) {

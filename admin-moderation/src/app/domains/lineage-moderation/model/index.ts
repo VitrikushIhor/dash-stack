@@ -1,7 +1,17 @@
 export {
+  LINEAGE_BLOCK_CONFIRMATION,
+  RESOLVE_CASE_ID_PARAM,
+  type BlockLineageErrorState,
+  type BlockLineageReceipt,
+  type BlockLineageValues,
+} from './block-lineage.model'
+export {
+  BLOCK_LINEAGE_COPY,
+  BLOCK_LINEAGE_ERROR_COPY,
   LINEAGE_BLOCK_COPY,
   LINEAGE_STATE_COPY,
   LINEAGE_VISIBILITY_LABELS,
+  type BlockLineageErrorCopy,
   type LineageStateCopy,
 } from './lineage-block-copy.model'
 export {

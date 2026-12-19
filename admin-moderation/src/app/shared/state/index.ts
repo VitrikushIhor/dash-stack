@@ -8,6 +8,7 @@ export {
 export { withMutation, type MutationConfig, type MutationState } from './with-mutation'
 export {
   requestFailed,
+  requestIdle,
   requestPending,
   requestSuccess,
   withRequestStatus,

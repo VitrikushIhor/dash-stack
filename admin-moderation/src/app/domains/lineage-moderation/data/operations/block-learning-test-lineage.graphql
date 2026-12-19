@@ -1,0 +1,20 @@
+mutation BlockLearningTestLineageForModeration(
+  $testId: ID!
+  $expectedScopeRevision: Int!
+  $reason: String!
+  $confirmation: String!
+  $idempotencyKey: String!
+) {
+  blockLearningTestLineage(
+    testId: $testId
+    expectedScopeRevision: $expectedScopeRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    caseId
+    affectedTestCount
+    rootLineageId
+    scopeRevision
+  }
+}

@@ -14,6 +14,8 @@ export type ReceiptRow = {
   idLabel?: string
   /** Muted line under the value, e.g. the note to keep the case ID. */
   note?: string
+  /** Shows the value larger, e.g. the Case ID after a block (design README §9). */
+  isProminent?: boolean
 }
 
 export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[]): string {
@@ -44,7 +46,10 @@ export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[])
         @for (row of rows(); track row.label) {
           <div class="border-border grid grid-cols-[180px_minmax(0,1fr)] gap-3 border-t py-2">
             <dt class="text-muted-foreground text-[0.8125rem]">{{ row.label }}</dt>
-            <dd class="min-w-0 text-sm">
+            <dd
+              class="data-prominent:[&_code]:text-sm data-prominent:[&_code]:font-semibold min-w-0 text-sm"
+              [attr.data-prominent]="row.isProminent || null"
+            >
               @if (row.isId) {
                 <am-copy-id
                   [value]="'' + row.value"
