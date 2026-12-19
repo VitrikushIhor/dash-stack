@@ -1,4 +1,9 @@
-import { toStaffAccount, type StaffAccount } from './staff-account.model'
+import {
+  readUserId,
+  toAccountProfile,
+  toStaffAccount,
+  type StaffAccount,
+} from './staff-account.model'
 
 type AccountCase = { name: string; body: unknown; expected: StaffAccount | null }
 
@@ -30,5 +35,23 @@ const CASES: readonly AccountCase[] = [
 describe('toStaffAccount', () => {
   it.each(CASES)('should read $name', ({ body, expected }) => {
     expect(toStaffAccount(body)).toEqual(expected)
+  })
+})
+
+describe('readUserId', () => {
+  it.each<[string, unknown, string | null]>([
+    ['the id', { id: 'd4c8a1f0', email: 'olena@example.com' }, 'd4c8a1f0'],
+    ['nothing for a blank id', { id: ' ' }, null],
+    ['nothing without an id', { email: 'olena@example.com' }, null],
+    ['nothing for null', null, null],
+  ])('should read %s', (_name, body, expected) => {
+    expect(readUserId(body)).toBe(expected)
+  })
+
+  it('should read the account and the id together', () => {
+    expect(toAccountProfile({ id: 'd4c8a1f0', firstName: 'Olena', lastName: 'Koval' })).toEqual({
+      account: { displayName: 'Olena Koval' },
+      userId: 'd4c8a1f0',
+    })
   })
 })

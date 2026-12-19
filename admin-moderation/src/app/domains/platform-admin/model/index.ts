@@ -1,2 +1,28 @@
-// Public API of domains/platform-admin/model. The card that implements this module adds its exports.
-export {}
+export {
+  DEFAULT_ASSIGN_ROLE,
+  PLATFORM_ROLES,
+  PLATFORM_ROLE_LABELS,
+  ROLE_CHANGE_CONFIRMATION,
+  ROLE_MAX_PAGE_SIZE,
+  ROLE_PAGE_SIZE,
+  ROLE_USER_ID_MAX_LENGTH,
+  insertionIndex,
+  isPlatformRole,
+  normalizeRoleReason,
+  type ChangeRoleValues,
+  type PlatformRole,
+  type RevokeRoleValues,
+  type RoleAssignment,
+  type RoleErrorState,
+  type RoleReceipt,
+  type RoleReceiptKind,
+  type RoleRow,
+} from './platform-role.model'
+export {
+  PLATFORM_ROLES_COPY,
+  ROLES_STATE_COPY,
+  ROLE_ERROR_COPY,
+  ROLE_RECEIPT_TITLES,
+  shortUserId,
+  type RoleErrorCopy,
+} from './platform-roles-copy.model'

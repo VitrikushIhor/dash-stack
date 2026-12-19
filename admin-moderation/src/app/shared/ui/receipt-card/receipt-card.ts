@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core'
 import { NgIcon, provideIcons } from '@ng-icons/core'
-import { lucideCircleCheck, lucideCopy } from '@ng-icons/lucide'
+import { lucideCircleCheck, lucideCopy, lucideInfo } from '@ng-icons/lucide'
 import { HlmBadge } from '@spartan-ng/helm/badge'
 import { HlmButton } from '@spartan-ng/helm/button'
 import { HlmCardImports } from '@spartan-ng/helm/card'
@@ -23,6 +23,9 @@ export type ReceiptRow = {
   tag?: string
 }
 
+/** `success` (check, success colour) or `neutral` (info, foreground), e.g. "No change" (m18). */
+export type ReceiptTone = 'success' | 'neutral'
+
 export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[]): string {
   return [
     title,
@@ -37,18 +40,27 @@ export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[])
 @Component({
   selector: 'am-receipt-card',
   imports: [NgIcon, HlmBadge, HlmButton, HlmCardImports, CopyId],
-  providers: [provideIcons({ lucideCircleCheck, lucideCopy })],
+  providers: [provideIcons({ lucideCircleCheck, lucideCopy, lucideInfo })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
     <section hlmCard class="gap-3 px-6">
       <div role="status" class="flex items-center gap-2.5">
-        <ng-icon
-          name="lucideCircleCheck"
-          class="text-success-foreground shrink-0 text-xl"
-          aria-hidden="true"
-        />
-        <h2 class="text-success-foreground text-[1.0625rem] font-semibold">{{ title() }}</h2>
+        @if (tone() === 'neutral') {
+          <ng-icon name="lucideInfo" class="text-foreground shrink-0 text-xl" aria-hidden="true" />
+        } @else {
+          <ng-icon
+            name="lucideCircleCheck"
+            class="text-success-foreground shrink-0 text-xl"
+            aria-hidden="true"
+          />
+        }
+        <h2
+          class="text-success-foreground data-neutral:text-foreground text-[1.0625rem] font-semibold"
+          [attr.data-neutral]="tone() === 'neutral' || null"
+        >
+          {{ title() }}
+        </h2>
       </div>
       <dl>
         @for (row of rows(); track row.label) {
@@ -99,6 +111,7 @@ export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[])
 export class ReceiptCard {
   readonly title = input.required<string>()
   readonly rows = input.required<readonly ReceiptRow[]>()
+  readonly tone = input<ReceiptTone>('success')
 
   private readonly details = computed(() => formatReceiptDetails(this.title(), this.rows()))
 

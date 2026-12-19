@@ -1,1 +1,6 @@
-export { ReceiptCard, type ReceiptRow, formatReceiptDetails } from './receipt-card'
+export {
+  ReceiptCard,
+  type ReceiptRow,
+  type ReceiptTone,
+  formatReceiptDetails,
+} from './receipt-card'

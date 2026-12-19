@@ -122,6 +122,54 @@ export type ResolveLearningModerationCaseForModerationMutation = {
   }
 }
 
+export type ChangeLearningPlatformRoleForAdministrationMutationVariables = Exact<{
+  targetUserId: string
+  role: LearningPlatformRole
+  expectedRevision?: number | null | undefined
+  reason: string
+  confirmation: string
+  idempotencyKey: string
+}>
+
+export type ChangeLearningPlatformRoleForAdministrationMutation = {
+  changeLearningPlatformRole: {
+    targetUserId: string
+    changed: boolean
+    role: LearningPlatformRole | null
+    revision: number | null
+  }
+}
+
+export type LearningPlatformRoleAssignmentsForAdministrationQueryVariables = Exact<{
+  first: number
+  afterUserId?: string | null | undefined
+}>
+
+export type LearningPlatformRoleAssignmentsForAdministrationQuery = {
+  learningPlatformRoleAssignments: {
+    hasNextPage: boolean
+    endCursor: string | null
+    assignments: Array<{ userId: string; role: LearningPlatformRole; revision: number }>
+  }
+}
+
+export type RevokeLearningPlatformRoleForAdministrationMutationVariables = Exact<{
+  targetUserId: string
+  expectedRevision: number
+  reason: string
+  confirmation: string
+  idempotencyKey: string
+}>
+
+export type RevokeLearningPlatformRoleForAdministrationMutation = {
+  revokeLearningPlatformRole: {
+    targetUserId: string
+    changed: boolean
+    role: LearningPlatformRole | null
+    revision: number | null
+  }
+}
+
 export type MyLearningPlatformRoleQueryVariables = Exact<{ [key: string]: never }>
 
 export type MyLearningPlatformRoleQuery = { myLearningPlatformRole: LearningPlatformRole | null }
@@ -264,6 +312,61 @@ export const ResolveLearningModerationCaseForModerationDocument = new TypedDocum
     `) as unknown as TypedDocumentString<
   ResolveLearningModerationCaseForModerationMutation,
   ResolveLearningModerationCaseForModerationMutationVariables
+>
+export const ChangeLearningPlatformRoleForAdministrationDocument = new TypedDocumentString(`
+    mutation ChangeLearningPlatformRoleForAdministration($targetUserId: ID!, $role: LearningPlatformRole!, $expectedRevision: Int, $reason: String!, $confirmation: String!, $idempotencyKey: String!) {
+  changeLearningPlatformRole(
+    targetUserId: $targetUserId
+    role: $role
+    expectedRevision: $expectedRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetUserId
+    changed
+    role
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  ChangeLearningPlatformRoleForAdministrationMutation,
+  ChangeLearningPlatformRoleForAdministrationMutationVariables
+>
+export const LearningPlatformRoleAssignmentsForAdministrationDocument = new TypedDocumentString(`
+    query LearningPlatformRoleAssignmentsForAdministration($first: Int!, $afterUserId: ID) {
+  learningPlatformRoleAssignments(first: $first, afterUserId: $afterUserId) {
+    hasNextPage
+    endCursor
+    assignments {
+      userId
+      role
+      revision
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningPlatformRoleAssignmentsForAdministrationQuery,
+  LearningPlatformRoleAssignmentsForAdministrationQueryVariables
+>
+export const RevokeLearningPlatformRoleForAdministrationDocument = new TypedDocumentString(`
+    mutation RevokeLearningPlatformRoleForAdministration($targetUserId: ID!, $expectedRevision: Int!, $reason: String!, $confirmation: String!, $idempotencyKey: String!) {
+  revokeLearningPlatformRole(
+    targetUserId: $targetUserId
+    expectedRevision: $expectedRevision
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetUserId
+    changed
+    role
+    revision
+  }
+}
+    `) as unknown as TypedDocumentString<
+  RevokeLearningPlatformRoleForAdministrationMutation,
+  RevokeLearningPlatformRoleForAdministrationMutationVariables
 >
 export const MyLearningPlatformRoleDocument = new TypedDocumentString(`
     query MyLearningPlatformRole {

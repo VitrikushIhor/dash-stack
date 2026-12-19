@@ -41,6 +41,8 @@ type AccessState = {
   /** A role error arrived mid-session; the layout shows the access-changed banner (§8.3). */
   accessChanged: boolean
   account: StaffAccount | null
+  /** The signed-in user's ID (`GET /api/me`); the roles screen marks their row "You". */
+  userId: string | null
   /** URL the user landed on after the guards re-ran; leaving it hides the banner. */
   _accessChangedLandingUrl: string | null
 }
@@ -50,6 +52,7 @@ const initialState: AccessState = {
   status: 'unknown',
   accessChanged: false,
   account: null,
+  userId: null,
   _accessChangedLandingUrl: null,
 }
 
@@ -98,7 +101,7 @@ export const AccessStore = signalStore(
       pipe(
         switchMap(() =>
           api.loadAccount().pipe(
-            tap((account) => patchState(store, { account })),
+            tap(({ account, userId }) => patchState(store, { account, userId })),
             // The name is decoration: without it the footer shows the role badge only.
             catchError(() => EMPTY)
           )

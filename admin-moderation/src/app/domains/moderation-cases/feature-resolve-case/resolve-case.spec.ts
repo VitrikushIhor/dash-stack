@@ -67,6 +67,8 @@ async function setup(queryParams: Record<string, string> = {}): Promise<Setup> {
     downgrade,
     clearSession: () => undefined,
     can: (capability) => SENIOR.includes(capability),
+    currentUserId: () => null,
+    reloadAccess: () => undefined,
   }
   TestBed.configureTestingModule({
     providers: [

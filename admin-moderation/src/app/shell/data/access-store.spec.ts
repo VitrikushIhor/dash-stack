@@ -92,11 +92,13 @@ describe('AccessStore', () => {
       await loading
       http
         .expectOne(ACCOUNT_URL)
-        .flush({ email: 'olena@example.com', firstName: 'Olena', lastName: 'Koval' })
+        .flush({ id: 'user-1', email: 'olena@example.com', firstName: 'Olena', lastName: 'Koval' })
 
       expect(store.status()).toBe('ready')
       expect(store.role()).toBe('SENIOR_MODERATOR')
       expect(store.account()).toEqual({ displayName: 'Olena Koval' })
+      expect(store.userId()).toBe('user-1')
+      expect(TestBed.inject(ACCESS_PORT).currentUserId()).toBe('user-1')
     })
 
     it('should keep the role when the account cannot be loaded', async () => {
@@ -156,6 +158,17 @@ describe('AccessStore', () => {
       expect(store.accessChanged()).toBe(true)
       http.expectOne(GRAPHQL_URL).flush({ data: { myLearningPlatformRole: 'MODERATOR' } })
       expect(store.role()).toBe('MODERATOR')
+    })
+
+    it('should run the access-loss flow when the roles screen reports an own-role change', () => {
+      const { store, http } = setup()
+      store.setRole('PLATFORM_ADMIN')
+
+      TestBed.inject(ACCESS_PORT).reloadAccess()
+
+      expect(store.accessChanged()).toBe(true)
+      http.expectOne(GRAPHQL_URL).flush({ data: { myLearningPlatformRole: null } })
+      expect(store.status()).toBe('denied')
     })
 
     it('should keep the role and the banner when the re-read fails', () => {

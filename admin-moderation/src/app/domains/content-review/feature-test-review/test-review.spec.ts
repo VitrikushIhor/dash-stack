@@ -47,6 +47,8 @@ async function setup({ capabilities = [], state }: SetupOptions = {}): Promise<S
     downgrade,
     clearSession: () => undefined,
     can: (capability) => capabilities.includes(capability),
+    currentUserId: () => null,
+    reloadAccess: () => undefined,
   }
   TestBed.configureTestingModule({
     providers: [
