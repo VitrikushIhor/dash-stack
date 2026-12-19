@@ -29,4 +29,10 @@ export {
   type SignInFailure,
 } from './sign-in-copy.model'
 export { DENIED_PATH, HOME_PATH } from './shell-paths.model'
-export { toStaffAccount, type StaffAccount } from './staff-account.model'
+export {
+  readUserId,
+  toAccountProfile,
+  toStaffAccount,
+  type AccountProfile,
+  type StaffAccount,
+} from './staff-account.model'

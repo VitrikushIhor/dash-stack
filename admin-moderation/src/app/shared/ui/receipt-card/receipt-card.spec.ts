@@ -107,4 +107,21 @@ describe('ReceiptCard', () => {
       ).toBe(['Deleted 4 tests and 312 attempts', `Target: Topic ${ROOT_ID}`].join('\n'))
     })
   })
+
+  describe('tone', () => {
+    it('should show a neutral title without the success colour', async () => {
+      await render(ReceiptCard, {
+        inputs: {
+          title: 'No change: the user already has this role.',
+          rows: [{ label: 'Role', value: 'Senior moderator', isBadge: true }],
+          tone: 'neutral',
+        },
+      })
+      const heading = screen.getByRole('heading', {
+        name: 'No change: the user already has this role.',
+      })
+      expect(heading).toHaveClass('data-neutral:text-foreground')
+      expect(heading).toHaveAttribute('data-neutral', 'true')
+    })
+  })
 })

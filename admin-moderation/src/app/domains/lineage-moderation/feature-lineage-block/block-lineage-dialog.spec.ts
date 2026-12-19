@@ -113,6 +113,8 @@ async function setup(capabilities: readonly AccessCapability[] = ALL_CAPABILITIE
     downgrade,
     clearSession: () => undefined,
     can: (capability) => capabilities.includes(capability),
+    currentUserId: () => null,
+    reloadAccess: () => undefined,
   }
   TestBed.configureTestingModule({
     providers: [
