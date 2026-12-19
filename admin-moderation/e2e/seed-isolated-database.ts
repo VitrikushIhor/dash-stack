@@ -13,8 +13,23 @@ import { E2E_ENV } from './support/e2e-env.ts'
 const backendDir = fileURLToPath(new URL('../../backend/', import.meta.url))
 const env = { ...process.env, DATABASE_URL: E2E_ENV.databaseUrl }
 
+function pnpmScriptPath(): string {
+  const script = process.env['npm_execpath']
+  if (!script) {
+    throw new Error('Run this script through pnpm: pnpm --filter admin-moderation e2e:seed')
+  }
+  return script
+}
+
+const pnpmScript = pnpmScriptPath()
+
+const isScript = /\.[cm]?js$/.test(pnpmScript)
+
 function backend(args: readonly string[]): void {
-  execFileSync('pnpm', args, { cwd: backendDir, env, stdio: 'inherit' })
+  const [file, fileArgs] = isScript
+    ? [process.execPath, [pnpmScript, ...args]]
+    : [pnpmScript, [...args]]
+  execFileSync(file, fileArgs, { cwd: backendDir, env, stdio: 'inherit' })
 }
 
 backend(['run', 'migrate:deploy'])
