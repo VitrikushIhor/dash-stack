@@ -11,10 +11,15 @@ const HINT = 'Shown in the audit log. 8–500 characters.'
   selector: 'am-reason-field-host',
   imports: [ReasonField],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<am-reason-field [field]="reasonForm.reason" [hint]="hint()" />`,
+  template: `<am-reason-field
+    [field]="reasonForm.reason"
+    [hint]="hint()"
+    [optional]="optional()"
+  />`,
 })
 class ReasonFieldHost {
   readonly hint = input<string>()
+  readonly optional = input(false)
   readonly locked = signal(false)
   readonly model = signal({ reason: '' })
   readonly reasonForm = form(this.model, (path) => {
@@ -24,7 +29,7 @@ class ReasonFieldHost {
 }
 
 describe('ReasonField', () => {
-  async function setup(inputs: { hint?: string } = {}) {
+  async function setup(inputs: { hint?: string; optional?: boolean } = {}) {
     const user = userEvent.setup()
     const view = await render(ReasonFieldHost, { inputs })
     return { user, ...view, host: view.fixture.componentInstance }
@@ -37,6 +42,11 @@ describe('ReasonField', () => {
         'placeholder',
         'Why is this action needed?'
       )
+    })
+
+    it('should mark an optional reason in its label', async () => {
+      await setup({ optional: true })
+      expect(screen.getByRole('textbox', { name: 'Reason (optional)' })).toBeInTheDocument()
     })
 
     it('should show the hint and an empty counter', async () => {

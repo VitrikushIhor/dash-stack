@@ -11,6 +11,15 @@ export function validateReason(path: SchemaPath<string>): void {
   )
 }
 
+/** Optional reason (Find content, m03): blank is fine, anything typed must pass `reasonRules`. */
+export function validateOptionalReason(path: SchemaPath<string>): void {
+  validate(path, ({ value }) =>
+    value().trim().length === 0 || reasonRules.isValid(value())
+      ? undefined
+      : { kind: 'reason', message: reasonRules.message }
+  )
+}
+
 export function validateEntityId(path: SchemaPath<string>): void {
   validate(path, ({ value }) => {
     const length = value().trim().length

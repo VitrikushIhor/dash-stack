@@ -7,6 +7,7 @@ import {
   ENTITY_ID_MESSAGE,
   validateAcknowledge,
   validateEntityId,
+  validateOptionalReason,
   validateReason,
   validateTypedConfirmation,
 } from './validators'
@@ -36,6 +37,20 @@ describe('validateReason', () => {
     { value: `  ${'a'.repeat(8)}  `, messages: [] },
   ])('should give $messages for $value.length characters', ({ value, messages }) => {
     expect(textErrors(value, validateReason)).toEqual(messages)
+  })
+})
+
+describe('validateOptionalReason', () => {
+  it.each([
+    { value: '', messages: [] },
+    { value: '    ', messages: [] },
+    { value: 'spam', messages: ['Reason must be 8 to 500 characters.'] },
+    { value: `  ${'a'.repeat(7)}  `, messages: ['Reason must be 8 to 500 characters.'] },
+    { value: 'a'.repeat(8), messages: [] },
+    { value: 'a'.repeat(500), messages: [] },
+    { value: 'a'.repeat(501), messages: ['Reason must be 8 to 500 characters.'] },
+  ])('should give $messages for $value.length characters', ({ value, messages }) => {
+    expect(textErrors(value, validateOptionalReason)).toEqual(messages)
   })
 })
 
