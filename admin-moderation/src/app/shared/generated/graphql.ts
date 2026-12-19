@@ -140,6 +140,28 @@ export type ChangeLearningPlatformRoleForAdministrationMutation = {
   }
 }
 
+export type LearningPlatformAuditEventsForAdministrationQueryVariables = Exact<{
+  first: number
+  after?: string | null | undefined
+}>
+
+export type LearningPlatformAuditEventsForAdministrationQuery = {
+  learningPlatformAuditEvents: {
+    hasNextPage: boolean
+    endCursor: string | null
+    events: Array<{
+      id: string
+      action: string
+      actorKey: string
+      targetKind: string
+      targetId: string
+      reason: string
+      occurredAt: string
+      expiresAt: string
+    }>
+  }
+}
+
 export type LearningPlatformRoleAssignmentsForAdministrationQueryVariables = Exact<{
   first: number
   afterUserId?: string | null | undefined
@@ -332,6 +354,27 @@ export const ChangeLearningPlatformRoleForAdministrationDocument = new TypedDocu
     `) as unknown as TypedDocumentString<
   ChangeLearningPlatformRoleForAdministrationMutation,
   ChangeLearningPlatformRoleForAdministrationMutationVariables
+>
+export const LearningPlatformAuditEventsForAdministrationDocument = new TypedDocumentString(`
+    query LearningPlatformAuditEventsForAdministration($first: Int!, $after: String) {
+  learningPlatformAuditEvents(first: $first, after: $after) {
+    hasNextPage
+    endCursor
+    events {
+      id
+      action
+      actorKey
+      targetKind
+      targetId
+      reason
+      occurredAt
+      expiresAt
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<
+  LearningPlatformAuditEventsForAdministrationQuery,
+  LearningPlatformAuditEventsForAdministrationQueryVariables
 >
 export const LearningPlatformRoleAssignmentsForAdministrationDocument = new TypedDocumentString(`
     query LearningPlatformRoleAssignmentsForAdministration($first: Int!, $afterUserId: ID) {
