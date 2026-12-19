@@ -27,6 +27,10 @@ const ResolveCaseDocument = new TypedDocumentString<ResolveCaseData, ResolveCase
   'mutation ResolveCase { resolveLearningModerationCase { caseId } }'
 )
 
+/** `/audit` reads its first page on open. */
+const AUDIT_OPERATION = 'LearningPlatformAuditEventsForAdministration'
+const EMPTY_AUDIT_PAGE = { hasNextPage: false, endCursor: null, events: [] }
+
 const ROLE_CASES: readonly RoleCase[] = [
   { role: 'MODERATOR', url: '/', badge: 'Moderator', heading: 'Find content' },
   {
@@ -112,6 +116,9 @@ describe('Access on startup and mid-session', () => {
       async ({ role, url, badge, heading }) => {
         await startWithRole(role)
         await open(url)
+        for (const page of http.match((request) => isOperation(request, AUDIT_OPERATION))) {
+          page.flush({ data: { learningPlatformAuditEvents: EMPTY_AUDIT_PAGE } })
+        }
 
         expect(TestBed.inject(Router).url).toBe(url)
         expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()

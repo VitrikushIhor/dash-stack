@@ -4,3 +4,4 @@ export { ROLE_COLUMN_WIDTHS, roleColumns, type RoleRowActions } from './role-col
 export { RoleErrorAlert } from './role-error-alert'
 export { RoleReceiptCard } from './role-receipt'
 export { RoleUserCell } from './role-user-cell'
+export { AUDIT_COLUMNS, AUDIT_COLUMN_WIDTHS } from './audit-columns'

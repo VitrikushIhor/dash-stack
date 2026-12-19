@@ -29,6 +29,9 @@ const EMAIL = 'olena@example.com'
 const PASSWORD = '  correct horse  '
 const ACCOUNT = { email: EMAIL, firstName: 'Olena', lastName: 'Koval' }
 const SIGN_OUT_FAILED = 'Couldn’t sign out. Try again.'
+/** `/audit` reads its first page on open. */
+const AUDIT_OPERATION = 'LearningPlatformAuditEventsForAdministration'
+const EMPTY_AUDIT_PAGE = { hasNextPage: false, endCursor: null, events: [] }
 
 function isRoleQuery(request: HttpRequest<unknown>): boolean {
   return (
@@ -303,6 +306,9 @@ describe('Sign-in and sign-out', () => {
       access.setRole('PLATFORM_ADMIN')
       access.setAccount({ displayName: 'Olena Koval' })
       await open('/audit')
+      http
+        .expectOne((request) => JSON.stringify(request.body).includes(AUDIT_OPERATION))
+        .flush({ data: { learningPlatformAuditEvents: EMPTY_AUDIT_PAGE } })
 
       await signOutFromSidebar()
       const logout = http.expectOne(LOGOUT_URL)

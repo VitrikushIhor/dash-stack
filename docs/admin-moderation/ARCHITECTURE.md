@@ -11,21 +11,21 @@ Architecture of the Learning moderation console, the Angular app in `admin-moder
 
 Versions were checked on npm on 2026-12-16. Pin the majors below and take the latest minor when scaffolding.
 
-| Concern | Choice | Version | Notes |
-|---|---|---|---|
-| Framework | Angular (`@angular/core`, `@angular/cli`, `@angular/build`) | 22.x (22.3) | Standalone only. Zoneless and OnPush are the defaults. TypeScript pinned to `6.0.x` (peer of `@angular/build` is `>=6.0 <6.1`; npm `latest` is already 7.x, so never install it unpinned) |
-| UI kit | Spartan UI: `@spartan-ng/brain` npm package plus Helm components copied in by `@spartan-ng/cli` | 1.x (1.11.3) | Peer `@angular/* >=21 <23`, Tailwind `>=4` |
-| Styling | Tailwind CSS + `tw-animate-css` | 4.x | Tokens from the main app (§8) |
-| Dates | `luxon` | 3.x | Required peer of `@spartan-ng/brain` |
-| Icons | `@ng-icons/core` + `@ng-icons/lucide` | 36.x | Spartan convention |
-| CDK | `@angular/cdk` (overlay via Spartan, `scrolling`) | 22.x | Virtual scroll |
-| Tables | `@tanstack/angular-table` | 9.x (9.3.2) | `injectTable`, signal-backed atoms |
-| State | `@ngrx/signals` | 22.x | SignalStore, `rxMethod` |
-| GraphQL | `@graphql-codegen/cli` + `typescript-operations` + `typed-document-node`, `@graphql-typed-document-node/core`, `graphql` 16 | Same pins as `frontend` (ADR-0011): cli 7.4.6, operations 6.2.0, typed-document-node 7.2.0, core 3.2.0, graphql 16.14.2 | Dev dependencies only. Upgrade both packages together, never one |
-| Validation | `zod` | 4.x | Only for `LearningJSON` content and envelopes |
-| Unit tests | Vitest (Angular CLI builder) + `@testing-library/angular` | Vitest 4.1 (same version as `frontend`), ATL 19.x | Zoneless `TestBed` by default. `@angular/build` accepts `^4.0.8 \|\| ^5.0.0`. A second major in the workspace gets hoisted and breaks the frontend's `@testing-library/jest-dom` matcher types, so upgrade both packages together |
-| E2E | Playwright | repo version | Same as `frontend/` |
-| Lint | `angular-eslint` 22 + `typescript-eslint` + `@softarc/eslint-plugin-sheriff` 0.20 + Prettier | — | Sheriff enforces §3 |
+| Concern    | Choice                                                                                                                      | Version                                                                                                                 | Notes                                                                                                                                                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework  | Angular (`@angular/core`, `@angular/cli`, `@angular/build`)                                                                 | 22.x (22.3)                                                                                                             | Standalone only. Zoneless and OnPush are the defaults. TypeScript pinned to `6.0.x` (peer of `@angular/build` is `>=6.0 <6.1`; npm `latest` is already 7.x, so never install it unpinned)                                         |
+| UI kit     | Spartan UI: `@spartan-ng/brain` npm package plus Helm components copied in by `@spartan-ng/cli`                             | 1.x (1.11.3)                                                                                                            | Peer `@angular/* >=21 <23`, Tailwind `>=4`                                                                                                                                                                                        |
+| Styling    | Tailwind CSS + `tw-animate-css`                                                                                             | 4.x                                                                                                                     | Tokens from the main app (§8)                                                                                                                                                                                                     |
+| Dates      | `luxon`                                                                                                                     | 3.x                                                                                                                     | Required peer of `@spartan-ng/brain`                                                                                                                                                                                              |
+| Icons      | `@ng-icons/core` + `@ng-icons/lucide`                                                                                       | 36.x                                                                                                                    | Spartan convention                                                                                                                                                                                                                |
+| CDK        | `@angular/cdk` (overlay via Spartan, `scrolling`)                                                                           | 22.x                                                                                                                    | Virtual scroll                                                                                                                                                                                                                    |
+| Tables     | `@tanstack/angular-table`                                                                                                   | 9.x (9.3.2)                                                                                                             | `injectTable`, signal-backed atoms                                                                                                                                                                                                |
+| State      | `@ngrx/signals`                                                                                                             | 22.x                                                                                                                    | SignalStore, `rxMethod`                                                                                                                                                                                                           |
+| GraphQL    | `@graphql-codegen/cli` + `typescript-operations` + `typed-document-node`, `@graphql-typed-document-node/core`, `graphql` 16 | Same pins as `frontend` (ADR-0011): cli 7.4.6, operations 6.2.0, typed-document-node 7.2.0, core 3.2.0, graphql 16.14.2 | Dev dependencies only. Upgrade both packages together, never one                                                                                                                                                                  |
+| Validation | `zod`                                                                                                                       | 4.x                                                                                                                     | Only for `LearningJSON` content and envelopes                                                                                                                                                                                     |
+| Unit tests | Vitest (Angular CLI builder) + `@testing-library/angular`                                                                   | Vitest 4.1 (same version as `frontend`), ATL 19.x                                                                       | Zoneless `TestBed` by default. `@angular/build` accepts `^4.0.8 \|\| ^5.0.0`. A second major in the workspace gets hoisted and breaks the frontend's `@testing-library/jest-dom` matcher types, so upgrade both packages together |
+| E2E        | Playwright                                                                                                                  | repo version                                                                                                            | Same as `frontend/`                                                                                                                                                                                                               |
+| Lint       | `angular-eslint` 22 + `typescript-eslint` + `@softarc/eslint-plugin-sheriff` 0.20 + Prettier                                | —                                                                                                                       | Sheriff enforces §3                                                                                                                                                                                                               |
 
 **Node:** Angular 22 needs `^22.22.3`, `^24.15.0` or `>=26`. Add `"engines"` to `admin-moderation/package.json` and an `.nvmrc` with `22`.
 
@@ -111,28 +111,30 @@ shared/state → shared/api, shared/util
 
 All routes are lazy (`loadChildren`/`loadComponent`). Guards are `canMatch` with the role capability (§1). A hidden route never matches, so the router falls through to the access-denied or not-found page.
 
-| Domain | Route | Roles | Operations | Artboards |
-|---|---|---|---|---|
-| content-review | `/` | all | — (local parser) | m01–m03 |
-| content-review | `/tests/:testId` | all | `reviewLearningTest` | m04, m05 |
-| content-review | `/topics/:topicId` | all | `reviewLearningTopic`, `POST /api/learning/media/:assetId/review/topics/:topicId` | m06, m07 |
-| lineage-moderation | `/tests/:testId/lineage` | Senior, Admin | `previewLearningTestLineageBlockImpact`, `blockLearningTestLineage` | m08–m12 |
-| moderation-cases | `/cases/resolve` | Senior, Admin | `resolveLearningModerationCase` | m13, m14 |
-| content-deletion | `/deletion` | Admin | `purgeLearningContent` | m15, m16 |
-| platform-admin | `/roles` | Admin | `learningPlatformRoleAssignments`, `changeLearningPlatformRole`, `revokeLearningPlatformRole` | m17, m18 |
-| platform-admin | `/audit` | Admin | `learningPlatformAuditEvents` | m19 |
-| shell | `/denied` | — | — | m20 |
-| shell | `/sign-in` | public | `POST /api/auth/login` | none, see design README "Sign-in" |
+| Domain             | Route                    | Roles         | Operations                                                                                    | Artboards                         |
+| ------------------ | ------------------------ | ------------- | --------------------------------------------------------------------------------------------- | --------------------------------- |
+| content-review     | `/`                      | all           | — (local parser)                                                                              | m01–m03                           |
+| content-review     | `/tests/:testId`         | all           | `reviewLearningTest`                                                                          | m04, m05                          |
+| content-review     | `/topics/:topicId`       | all           | `reviewLearningTopic`, `POST /api/learning/media/:assetId/review/topics/:topicId`             | m06, m07                          |
+| lineage-moderation | `/tests/:testId/lineage` | Senior, Admin | `previewLearningTestLineageBlockImpact`, `blockLearningTestLineage`                           | m08–m12                           |
+| moderation-cases   | `/cases/resolve`         | Senior, Admin | `resolveLearningModerationCase`                                                               | m13, m14                          |
+| content-deletion   | `/deletion`              | Admin         | `purgeLearningContent`                                                                        | m15, m16                          |
+| platform-admin     | `/roles`                 | Admin         | `learningPlatformRoleAssignments`, `changeLearningPlatformRole`, `revokeLearningPlatformRole` | m17, m18                          |
+| platform-admin     | `/audit`                 | Admin         | `learningPlatformAuditEvents`                                                                 | m19                               |
+| shell              | `/denied`                | —             | —                                                                                             | m20                               |
+| shell              | `/sign-in`               | public        | `POST /api/auth/login`                                                                        | none, see design README "Sign-in" |
 
 Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content › Test review › Lineage block`. Hidden navigation items are removed, not disabled (design README).
 
 **Shell (AM2-F1).** `app.routes.ts` nests every console page under `shell/feature-layout`'s `ConsoleLayout`; `/sign-in` and `/denied` sit outside it. Content routes share one empty-path parent (`canReview`, breadcrumb "Find content"), so `/tests/:testId/lineage` gets the full trail.
+
 - The breadcrumb reads each route's **own** `routeConfig.data.breadcrumb`, not `snapshot.data`, because empty-path children inherit their parent's data and would repeat its crumb.
 - `canMatchCapability(capability)` (`shell/data`) returns `true`, or a redirect: `/denied` when there is no role, `/` when the role lacks the capability. Unknown paths redirect to `/`.
 - Each domain feature exports a placeholder page (`am-page-header` only) until its card replaces it; the route stays the same.
 - The sidebar uses the console's own cookie `am_sidebar_state` (the main app's `sidebar_state` is shared on `localhost`) and a layout-scoped `HlmSidebarService`. At ≤ 768 px Spartan renders it as a sheet; links close it.
 
 **Test review (AM3-F2).** `TestReviewStore` (`content-review/data`) is provided by the `TestReview` component, like `RecentlyOpenedStore` on Find content, so it dies with the page.
+
 - **One audit event per open.** The `gqlResource` variables read only the store's `request` (`{ testId, reason }`). The page sets it once per route test ID, with the reason from navigation state (`ReviewNavigationState.reviewReason`, read with `readReviewReason`). Only "Review with reason" and Retry send another request.
 - **Capabilities in domains.** `ACCESS_PORT.can(capability)` answers from the shell's matrix, so domain screens never import `shell`. "Preview lineage block" needs `canPreviewLineage`; "Permanently delete" needs `canPurge`.
 - **Router contracts.** Lineage: `/tests/:testId/lineage` (AM4-F1). Deletion: `/deletion?kind=test|topic&targetId=<id>` (`PURGE_TARGET_QUERY_PARAMS`); AM5-F2 reads these two query parameters to prefill the form.
@@ -142,6 +144,7 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 - **Bundle.** The first `httpResource` consumer moves the resource runtime (about 24 kB raw, 6 kB gzip) into `main`, because `@angular/common/http` is already there for the interceptor. The initial warning budget is now 550 kB.
 
 **Topic review (AM3-F3).** `TopicReviewStore` (`content-review/data`) follows the `TestReviewStore` pattern: provided by `TopicReview`, one `reviewLearningTopic` request per route topic ID (plus "Review with reason" and Retry); tabs, the accordion and `?exercise=` never send a request. `reviewErrorState` also maps `SELF_MODERATION_TOPIC_REVIEW` to the self-moderation state.
+
 - **Validation.** `toTopicReview` validates the topic (`model/topic-content.schema.ts`, `.strict()`, the materials allow-list: paragraphs, headings 1–3 rendered as `h2`–`h4`, nested lists, quotes, figures, hard breaks, bold/italic/underline/link) and every exercise with `testContentSchema`. One failing exercise shows the "can’t be shown" state for the whole topic, so nothing a moderator should see is dropped silently.
 - **Links.** `safeLinkHref` lets only absolute `http:`/`https:` URLs become links (`target="_blank"`, `rel="noopener noreferrer"`, as in the main app); any other `href` (`javascript:`, `data:`, relative…) renders as plain text. Text is interpolated only; no `innerHTML`.
 - **Figures.** `ui/topic-materials` renders figures through a `figureTemplate` input, so the feature's `TopicFigure` owns `reviewMedia()` (with the reason the review was opened with). Each figure is `@defer (on viewport)`, so a topic with many images stays under the moderation media rate limit (20 per minute).
@@ -151,6 +154,7 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 - "Permanently delete topic" (`canPurge`) links to `/deletion?kind=topic&targetId=<id>` via `purgeTargetLink`. The title goes into "Recently opened" as `kind: 'topic'`.
 
 **Lineage block preview (AM4-F1).** `LineageBlockStore` (`lineage-moderation/data`) is provided by the `LineageBlock` page. It is `withRequestStatus()` plus `withCursorPagination` (page size 20, `first` capped at the backend's 50), wired through `withFeature` so `load` reads the store's `request` (`{ testId, reason }`).
+
 - **Audited pages.** Every preview page writes `MODERATION_LINEAGE_BLOCK_PREVIEWED`. A request is sent only when the page opens and on "Load more", Refresh, Retry and "Preview with reason"; typing a reason sends nothing, nothing refetches on its own.
 - **Summary.** N, the blocked count, the root lineage ID and the numeric `scopeRevision` come from the first page (`summary`); K (`hiddenCount`) is `totalTestCount − loaded rows`, only once `hasNextPage` is false and the scope has not changed. `scopeRevision` is passed to the shared feature as a string for the page comparison.
 - **Scope change.** A later page with another revision sets `lineageChanged` (not appended). A later page rejected with `BAD_REQUEST` (the backend's "Moderation review request is invalid" when the cursor test left the scope) is shown the same way. Both show the m09 banner; Refresh (banner or summary card) calls `refresh()`, which clears the summary and starts at page 1.
@@ -160,18 +164,21 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 - **Block hook for AM4-F2.** "Block lineage…" (destructive, last, only with `canBlock`) is disabled while `blockedTestCount > 0`, after a scope change or before the first page. Clicking it calls `requestBlock()`, which sets the page's `blockDialogOpen` signal. AM4-F2 binds its dialog with `[(open)]="blockDialogOpen"`, reads `store.blockTarget()` (`testId`, `totalTestCount`, `rootLineageId`, `expectedScopeRevision`) and calls `store.refresh()` from "Refresh preview". "Resolve a case…" in the already-blocked alert (`canResolve`) links to `/cases/resolve`.
 
 **Block a lineage (AM4-F2).** `BlockLineageStore` (`lineage-moderation/data`, `withMutation('block')`) is provided by the `LineageBlock` page next to `LineageBlockStore`, so the page keeps one mutation per store. `am-block-lineage-dialog` (feature) wraps `am-confirm-dialog` with the impact text, `am-reason-field` (hint "Shown in the audit log. 8–500 characters.") and the `hlm-checkbox` "I understand this blocks N tests" (Signal Forms: `validateReason`, `validateAcknowledge`, `disabled` while pending).
+
 - **Request.** `blockLearningTestLineage(testId, expectedScopeRevision, reason, confirmation, idempotencyKey)`: the revision is the first preview page's `scopeRevision`, the reason is trimmed, the confirmation is `LINEAGE_BLOCK_CONFIRMATION` (`CONFIRM_LEARNING_LINEAGE_BLOCK`, copied from the backend, TD-009). The key belongs to `{ testId, expectedScopeRevision, reason }`: Retry and Cancel + reopen with the same values reuse it; a changed reason or a refreshed revision gets a new one.
 - **Errors (m11).** `blockLineageErrorState` maps scope/membership changed → warning with "Refresh preview" (the dialog closes, the preview reloads from page 1, the reason is kept and the acknowledgement is cleared because N may change); `LINEAGE_ALREADY_BLOCKED` → alert with "Resolve a case…" (`canResolve`) and Close only; `SELF_OWNED_LINEAGE_BLOCK` / `SELF_CASE_LINEAGE_BLOCK` → per-dialog alert, form kept, never access loss; role codes → "You no longer have permission to block lineages." with Close only (the interceptor also calls `ACCESS_PORT.downgrade`); `NOT_FOUND` → "Not found or not reviewable"; anything else (network, timeout, 5xx) → "The request did not finish." with Retry (same key). When a state removes the focused button, focus moves to the confirm button or to Close.
 - **Receipt (m12).** A success replaces the preview with the receipt (title "Lineage blocked"): Case ID large with copy and the note to keep it, affected tests, root lineage, scope revision, "Resolve this case later…" (`canResolve`), "Back to test review", "Copy details", and the toast "Lineage blocked · N tests are no longer available to learners." The receipt gets focus. No preview is re-read after the block, so no extra `MODERATION_LINEAGE_BLOCK_PREVIEWED` audit event is written.
 - **Contract for AM5-F1.** "Resolve this case later…" navigates to `/cases/resolve?caseId=<caseId>` (`RESOLVE_CASE_ID_PARAM = 'caseId'`, the raw `BlockedLearningTestLineage.caseId`). AM5-F1 should read the `caseId` query parameter (e.g. `withComponentInputBinding` input `caseId`), pre-fill the Case ID field with it, and send nothing until the user submits.
 
 **Resolve a case (AM5-F1).** `ResolveCaseStore` (`moderation-cases/data`, `withMutation('resolve')`) is provided by the `ResolveCase` page (`/cases/resolve`, `canMatch` `canResolve`).
+
 - **Form (m13).** Case ID (`validateEntityId`, 1–128 after trim, monospace) and Reason (`validateReason`) on the page. `?caseId=` is bound with `withComponentInputBinding` (input `caseId`) into a `linkedSignal` form model, so the field is pre-filled and nothing is sent until the user submits. "Resolve case…" marks both fields touched and focuses the first invalid one, otherwise it opens the Alert Dialog ("Resolve this case?", the §8.1 text and "Case <trimmed id>"). Both fields are locked while the mutation runs.
 - **Request.** `resolveLearningModerationCase(caseId, reason, confirmation, idempotencyKey)`: trimmed case ID and reason, `CASE_RESOLUTION_CONFIRMATION = 'CONFIRM_LEARNING_MODERATION_CASE_RESOLUTION'` (copied, TD-009). The key follows the submitted values: Retry or Cancel and confirm again reuses it, a changed case ID or reason gets a new one, a success releases it.
 - **Errors (m14).** `resolveCaseErrorState` maps `MODERATION_CASE_NOT_FOUND` (and a generic `NOT_FOUND`), `MODERATION_CASE_NOT_OPEN`, `SELF_OPENED_CASE_RESOLUTION`, `SELF_OWNED_CASE_RESOLUTION`, `MODERATION_CASE_SCOPE_UNRESOLVABLE` and the role codes to an alert inside the dialog with Close only; self-moderation codes never reach the access port, role codes do (through the interceptor). Anything else (network, timeout, 5xx) shows the README network copy "Couldn’t reach the server" with Retry (same key). Focus moves to the confirm button or Close when a state removes the focused button. Closing the dialog hides the error and keeps the form.
 - **Receipt (m14).** A success replaces the form with the receipt and focuses it: "Case closed · N test and M topic restrictions lifted", Case ID with copy, State as a success badge (`ReceiptRow.isBadge`, `CLOSED` → "Closed"), "Closed at" (`15 Dec 2026, 10:42`), "Evidence kept until" (`14 Jan 2027`), both in `en-GB` local time, "Lifted" and "Copy details". No toast (none in the design).
 
 **Permanent deletion (AM5-F2).** `PurgeContentStore` (`content-deletion/data`, `withMutation('purge')`) is provided by the `PurgeContent` page (`/deletion`, `canMatch` `canPurge`). One store is enough: `purgeLearningContent` takes the kind as its `targetKind` argument, so tests and topics share one mutation.
+
 - **Form (m15).** A danger-zone card (`ring-destructive`, because `hlmCard` draws its edge with a ring; "Danger zone" heading) with the Test / Topic `hlm-toggle-group`, Target ID (`validateEntityId`, monospace), Reason (`validateReason`) and "Type DELETE to confirm" (`validateTypedConfirmation`, exact and case-sensitive). The danger text follows the toggle. `?kind=` and `?targetId=` are bound with `withComponentInputBinding` into a `linkedSignal` form model, so the review pages' "Permanently delete" links pre-fill the card and nothing is sent until the user submits; an unknown kind selects Test. The query names are duplicated in `content-deletion/model` (`PURGE_TARGET_QUERY_PARAMS`), because domains never import each other.
 - **Gate.** "Delete permanently" (destructive) stays disabled until the reason is valid and DELETE is typed. Clicking it validates the Target ID (error and focus) or opens the destructive Alert Dialog ("Permanently delete this {test|topic}?", the §8.2 text and "{Test|Topic} <trimmed id>", Cancel first with initial focus). All fields are locked while the mutation runs.
 - **Request.** `purgeLearningContent(targetKind, targetId, reason, confirmation, idempotencyKey)`: `TEST` / `TOPIC`, trimmed ID and reason, `PURGE_CONFIRMATION = 'CONFIRM_LEARNING_CONTENT_PERMANENT_DELETION'` (copied, TD-009). The typed DELETE is never sent. The key follows `{ kind, targetId, reason }`: Retry or Cancel and confirm again reuses it, a changed kind, ID or reason gets a new one, a success releases it.
@@ -180,6 +187,7 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 - **Monospace.** `--font-mono` was never defined, so every `font-mono` ID fell back to Inter; `styles.css` now sets the design's stack (`ui-monospace, SFMono-Regular, Menlo, monospace`), which also fixes the IDs on the other screens.
 
 **Platform roles (AM6-F1).** The `PlatformRoles` page (`/roles`, `canMatch` `canManageRoles`) provides three stores, one mutation each: `RolesStore` (`withCursorPagination` over `learningPlatformRoleAssignments(first: 50 ≤ 100, afterUserId)`), `ChangeRoleStore` (`withMutation('change')`, assign and change) and `RevokeRoleStore` (`withMutation('revoke')`). The mutation stores inject `RolesStore` and update the loaded rows in place (replace, sorted insert, remove), so a success never reloads the list.
+
 - **Table (m17).** `shared/ui/virtual-table` (row 53 px, at most 10 visible rows) with User ID (full ID, copy, outline "You" badge on the signed-in account), Role badge and the row actions "Change role…" / "Revoke…" (aria-labels carry the user ID). The revision is kept on the row and never shown. "Load more" stays an explicit button; a failed later page keeps the rows and shows an inline alert whose Retry reuses the cursor. A new assignment is inserted only inside the loaded, `userId`-ordered range: past the last row while more pages remain, it appears when the user loads that page.
 - **Dialogs (m18).** `am-change-role-dialog` covers "Assign role…" (User ID, `validateEntityId`, monospace; role defaults to Moderator; "Give **role** to `id…`?") and "Change role…" ("Change `id…` from **old** to **new**?"). The role is an `hlm-select` whose content uses `*hlmSelectPortal`, so it opens in an overlay above the Alert Dialog; without the portal the list renders inline and cannot be picked. Choosing Platform administrator for an account that is not one shows the admin warning. `am-revoke-role-dialog` is destructive ("Remove **role** from `id…`? They keep their normal account."); on the signed-in row it adds the own-role warning and the button reads "Revoke my role". Both reset their Signal Form when the target changes (new row, or a new assign session after a success), and keep it after Cancel so the idempotency key is reused.
 - **Request.** `changeLearningPlatformRole(targetUserId, role, expectedRevision, reason, confirmation, idempotencyKey)` sends the loaded row's revision, or `null` when the account is not in the loaded rows; `revokeLearningPlatformRole` always has a row revision. `ROLE_CHANGE_CONFIRMATION = 'CONFIRM_PLATFORM_ROLE_CHANGE'` is copied (TD-009). The backend rejects `\r`, `\n` and `\t` in role reasons, so `normalizeRoleReason` turns runs of them into one space before trimming.
@@ -187,6 +195,13 @@ Breadcrumbs come from route `data: { breadcrumb }`, for example `Find content �
 - **Errors.** `roleErrorState` maps revision conflict (Reload: closes the dialog and reads page 1 again), last administrator, target not found, invalid change or revocation, and the role codes. `PLATFORM_ADMIN_REQUIRED` is reported to the access port by the interceptor (AM2-F2 banner) and leaves Close only; anything else is the retryable network copy (same key).
 - **Own role.** `AccessPort` gained `currentUserId()` (from `/api/me` `id`, kept in `AccessStore.userId`) and `reloadAccess()` (`AccessStore.reloadAfterRoleError()`). Revoking one's own role, or changing it away from Platform administrator, calls `reloadAccess()`, so the shell re-reads the role and runs the access-loss flow.
 - **768 px.** The three columns need about 48 rem, so at 768 px the table scrolls horizontally inside its card (as the lineage table does) instead of wrapping the IDs.
+
+**Audit log (AM6-F2).** The `AuditLog` page (`/audit`, `canMatch` `canReadAudit`) provides `AuditLogStore` (`withCursorPagination` over `learningPlatformAuditEvents(first: 50 ≤ 100, after)`, newest first). The backend may audit each read, so a page is requested only on open, "Load more" and Retry; nothing refetches on its own.
+
+- **Table (m19).** `shared/ui/virtual-table` (row 64 px so a reason and "Resolve case…" fit, at most 10 visible rows). Columns: When (`formatAuditWhen`: today "11:05 · 4 minutes ago" via `formatRelativeTime`, yesterday "Yesterday 16:20", older "3 Nov 2026"; full local date and time in the `title`, ISO in `datetime`), Action (`AUDIT_ACTION_LABELS`, logic map §10.4; an unknown action is shown as its raw code), Actor (`user:<id>` → "User" + short ID with the full ID in the title, the bootstrap key → "System (bootstrap)" in grey, anything else raw), Target (kind badge, short ID, copy button named after the kind; `TEST` / `TOPIC` link to `/tests/:id` / `/topics/:id`), Reason (the two system values in grey as "Public content review" / "Public lineage preview", an empty reason as "—"), Kept until (`expiresAt` as a local date). Dates use the `en-GB` format of the artboard in the browser's time zone.
+- **Resolve case…** On `MODERATION_CASE` targets only, linking to `/cases/resolve?caseId=<targetId>`, and only with `canResolve`. The schema exposes no case ID for `MODERATION_LINEAGE_BLOCKED` events (their target is the root lineage; the case ID stays in the backend's `details`), so the m19 button on the lineage-block row cannot be drawn until the API returns it.
+- **Width.** The six columns need about 59.5 rem; the table has a 63.5 rem minimum (the content column at 1440 px) and scrolls sideways inside its card below it (m22), instead of widening `main` to the artboard's 1184 px.
+- **States.** Skeleton on open; a first page that fails shows the network panel with Retry; a role code (`PLATFORM_ADMIN_REQUIRED`) goes to the access port through the interceptor and the page shows "Platform administrators only."; a later page that fails keeps the rows with an inline Retry (same cursor). An empty page with `hasNextPage` shows only "Load more"; the empty state appears only when nothing is left.
 
 ---
 
@@ -261,6 +276,7 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 ## 7. Components, forms, tables
 
 **Components**
+
 - Standalone, OnPush (default), `inject()`, `input()`/`input.required()`, `output()`, `model()`, `viewChild()`.
 - Use `@if`, `@for` (with `track`), `@switch` and `@defer` for heavy review renderers. No NgModules, no constructor injection, no `@Input()` decorators.
 - **Naming** follows the Angular v20+ style guide used by `ng new`: `test-review.ts` with `class TestReview`, `lineage-block-store.ts` with `LineageBlockStore`, `*.model.ts` for types, `*.spec.ts` for tests. Component selector prefix `am-`.
@@ -268,24 +284,25 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 - Host bindings go in the `host: {}` metadata, not in `@HostBinding`.
 
 **Forms**: Signal Forms (`@angular/forms/signals`)
+
 - Model is a `signal()`, schema via `form(model, path => { required(...); validate(...) })`, controls bound with `[formField]`.
 - Layout uses Spartan `hlmField` / `hlmFieldLabel` / `hlmFieldError` / `hlmFieldDescription`. Test/Topic toggles use `hlm-toggle-group`.
 - Shared validators: `reason` (8–500 after trim), `entityId` (non-empty, ≤128), `typedConfirmation('DELETE')`, `acknowledge` (checkbox must be true).
 - **AM0-T4 findings (Angular 22.3.4, Spartan 1.11.3).** `[formField]` works natively on every Spartan control used here. None needs a `FormValueControl` wrapper, because Spartan's Brain directives provide a `ControlValueAccessor` and `FormField` supports one as its compatibility path. Evidence: `shared/ui/spartan-signal-forms.spec.ts` drives each control from the UI to the model, from the model to the UI, and checks the message shown through `hlmFieldError`.
 
-  | Control | `[formField]` | Notes |
-  |---|---|---|
-  | `hlmInput`, `hlmTextarea` | native | `required` / `maxlength` / `minlength` from the schema reach the element as attributes. |
-  | `hlm-checkbox` | native (CVA) | Use `inputId` plus `<label for>`; `aria-label` on the host is not forwarded to the button. |
-  | `hlm-select` | native (CVA) | The trigger shows the raw value unless you pass `[itemToString]` to `hlm-select`. |
-  | `hlm-radio-group` | native (CVA) | Give each `hlm-radio` an `inputId` and a `<label for>`. |
-  | `hlm-toggle-group` (`type="single"`) | native (CVA) | Value is a `string`. It does not feed `hlmFieldError` (no `BrnFieldControl`), so bind `[forceShow]="field().touched() && field().invalid()"` on that field's error. Touched on blur works. |
-
+  | Control                              | `[formField]` | Notes                                                                                                                                                                                      |
+  | ------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | `hlmInput`, `hlmTextarea`            | native        | `required` / `maxlength` / `minlength` from the schema reach the element as attributes.                                                                                                    |
+  | `hlm-checkbox`                       | native (CVA)  | Use `inputId` plus `<label for>`; `aria-label` on the host is not forwarded to the button.                                                                                                 |
+  | `hlm-select`                         | native (CVA)  | The trigger shows the raw value unless you pass `[itemToString]` to `hlm-select`.                                                                                                          |
+  | `hlm-radio-group`                    | native (CVA)  | Give each `hlm-radio` an `inputId` and a `<label for>`.                                                                                                                                    |
+  | `hlm-toggle-group` (`type="single"`) | native (CVA)  | Value is a `string`. It does not feed `hlmFieldError` (no `BrnFieldControl`), so bind `[forceShow]="field().touched() && field().invalid()"` on that field's error. Touched on blur works. |
   - `hlmFieldError` appears only after the control is touched (`spartanInvalid`). Mark everything with `form().markAsTouched()` on a failed submit.
   - Put the message text inside `hlm-field-error`, for example the first of `field().errors()`. Messages come from the `message` option of the schema rules.
   - Tests: jsdom needs stubs for `ResizeObserver` and `Element.scrollIntoView`; they live in `src/test-setup.ts` together with `@testing-library/jest-dom`.
 
 **Shared UI kit** (`shared/ui`, AM1-T3). Copy is passed in by the domain; the kit only owns the generic strings named below.
+
 - `am-copy-id`: monospace ID, `display="short"` (8 characters + "…", full ID in `title`) or `"full"`; the button is named "Copy <label>" and copies the full ID, then toasts "Copied · <Label> copied.". `copyWithToast()` is shared with the receipt.
 - `am-reason-field`: `[field]` is a Signal Forms `FieldTree<string>` bound with `[formField]`; give it `validateReason`. Label "Reason", placeholder "Why is this action needed?", optional hint, counter "n / 500", the first error under the field (replacing the hint) once touched. Lock it with `disabled(path, () => store.isPending())`.
 - `am-confirm-dialog`: Spartan Alert Dialog, `[(open)]`, `title`, `description`, `confirmLabel`, `submittingLabel`, `variant`, `confirmDisabled`, `submitting`, `(confirmed)`. Cancel comes first and gets initial focus. While `submitting` the confirm button is `aria-busy` and `aria-disabled` (it keeps focus), Cancel is disabled and Escape is ignored. Slots: `[amConfirmDialogAlert]`, default content, `[amConfirmDialogIcon]`. Without `confirmLabel` only Cancel (e.g. "Close") is shown.
@@ -295,11 +312,13 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 - The `hlm-toaster` host is placed by the shell layout (AM2-F1).
 
 **Tables**: TanStack Table v9
+
 - `shared/ui/data-table` (`am-data-table`) takes `caption`, `columns`, `data` and `getRowId` from the feature and calls `injectTable` itself with `coreTableFeatures` (`tableFeatures({})`). It renders Helm table markup with `<caption class="sr-only">` and `<th scope="col">`. Cell components go through `flexRenderComponent` (re-exported from the barrel). Columns are typed `TableColumn<Row>`.
 - Columns are defined in the domain `ui/` as typed `ColumnDef<Row>` arrays. Cells render small components, for example the copy-ID button and badges.
 - IDs use a monospace font with an ellipsis; the copy button copies the full ID.
 
 **Large lists**: CDK virtual scroll
+
 - `shared/ui/virtual-table` (`am-virtual-table`, same inputs plus `hasNextPage`, `rowHeight` = 44, `viewportHeight`, `columnWidths`) wraps `cdk-virtual-scroll-viewport` and renders `table.getRowModel().rows` with `*cdkVirtualFor`.
   - **ARIA**: `role="table"` named by an `sr-only` caption through `aria-labelledby`. `aria-rowcount` counts the header row, so it is loaded rows + 1, or `-1` (unknown total) while `hasNextPage`. The header row has `aria-rowindex="1"` and data row `i` has `i + 2`.
   - **Why not `<table>`, `<caption>` and `<th scope>`**: the CDK viewport translates its content, so a table cannot be split into a pinned `thead` and a virtualised `tbody`. The component uses ARIA roles on `div`s instead (`columnheader`, `row`, `cell`). Use `data-table` when you need native table markup.
@@ -403,10 +422,10 @@ The console has its own sign-in page. It does not send staff to the main app.
 
 ## 12. Open points
 
-| # | Topic | Where it is handled |
-|---|---|---|
-| 1 | Role query (G1) | AM-B1, before AM2 |
-| 2 | Production domain, cookie scope and CORS for the console's own sign-in (G6) | Sign-in flow decided (§9.1, AM2-F3); hosting in TD-009 |
-| 3 | Signal Forms with Spartan controls; TanStack Table with CDK virtual scroll | AM0-T4 spike |
-| 4 | Case list, reports queue, audit filters, user names (G2–G5), single-item block (G7) | Not in scope. Only the "Future" artboard m21 exists. Needs backend work first |
-| 5 | Shared design tokens and Zod content schemas duplicated from `frontend/` | TD-009 |
+| #   | Topic                                                                               | Where it is handled                                                           |
+| --- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 1   | Role query (G1)                                                                     | AM-B1, before AM2                                                             |
+| 2   | Production domain, cookie scope and CORS for the console's own sign-in (G6)         | Sign-in flow decided (§9.1, AM2-F3); hosting in TD-009                        |
+| 3   | Signal Forms with Spartan controls; TanStack Table with CDK virtual scroll          | AM0-T4 spike                                                                  |
+| 4   | Case list, reports queue, audit filters, user names (G2–G5), single-item block (G7) | Not in scope. Only the "Future" artboard m21 exists. Needs backend work first |
+| 5   | Shared design tokens and Zod content schemas duplicated from `frontend/`            | TD-009                                                                        |
