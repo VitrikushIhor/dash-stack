@@ -1,5 +1,7 @@
+export { BlockLineageAlert } from './block-lineage-alert'
 export { LineageBlockedAlert, LineageChangedAlert } from './lineage-alerts'
 export { LineageStatusBadge, LineageVisibilityBadge } from './lineage-badges'
+export { LineageBlockReceipt } from './lineage-block-receipt'
 export { LINEAGE_COLUMNS, LINEAGE_COLUMN_WIDTHS } from './lineage-columns'
 export { LineageEmptyPage } from './lineage-empty-page'
 export { LineageSummary } from './lineage-summary'
