@@ -23,6 +23,27 @@ export type ReviewLearningTestForModerationQuery = {
   }
 }
 
+export type ReviewLearningTopicForModerationQueryVariables = Exact<{
+  topicId: string
+  reason?: string | null | undefined
+}>
+
+export type ReviewLearningTopicForModerationQuery = {
+  reviewLearningTopic: {
+    topicId: string
+    versionNumber: number
+    visibility: LearningTestVisibility
+    isRestricted: boolean
+    content: unknown
+    exercises: Array<{
+      testId: string
+      versionNumber: number
+      isRestricted: boolean
+      content: unknown
+    }>
+  }
+}
+
 export type MyLearningPlatformRoleQueryVariables = Exact<{ [key: string]: never }>
 
 export type MyLearningPlatformRoleQuery = { myLearningPlatformRole: LearningPlatformRole | null }
@@ -59,6 +80,26 @@ export const ReviewLearningTestForModerationDocument = new TypedDocumentString(`
     `) as unknown as TypedDocumentString<
   ReviewLearningTestForModerationQuery,
   ReviewLearningTestForModerationQueryVariables
+>
+export const ReviewLearningTopicForModerationDocument = new TypedDocumentString(`
+    query ReviewLearningTopicForModeration($topicId: ID!, $reason: String) {
+  reviewLearningTopic(topicId: $topicId, reason: $reason) {
+    topicId
+    versionNumber
+    visibility
+    isRestricted
+    content
+    exercises {
+      testId
+      versionNumber
+      isRestricted
+      content
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<
+  ReviewLearningTopicForModerationQuery,
+  ReviewLearningTopicForModerationQueryVariables
 >
 export const MyLearningPlatformRoleDocument = new TypedDocumentString(`
     query MyLearningPlatformRole {

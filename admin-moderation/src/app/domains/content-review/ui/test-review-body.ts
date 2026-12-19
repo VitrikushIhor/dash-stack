@@ -11,7 +11,8 @@ import { RichText } from './rich-text'
 
 /**
  * The published test, read only (m04): description and question count, then each group with its
- * title, instruction and shared text, followed by its questions numbered across the test.
+ * title, instruction and shared text, followed by its questions numbered across the test. Topic
+ * exercises reuse it unframed.
  */
 @Component({
   selector: 'am-test-review-body',
@@ -20,8 +21,9 @@ import { RichText } from './rich-text'
   host: { class: 'block' },
   template: `
     <section
-      class="bg-card text-card-foreground overflow-hidden rounded-[0.875rem] border"
-      [attr.aria-label]="copy.contentLabel"
+      class="text-card-foreground overflow-hidden"
+      [class]="framed() ? 'bg-card rounded-[0.875rem] border' : ''"
+      [attr.aria-label]="framed() ? copy.contentLabel : null"
     >
       <dl class="grid gap-4 border-b px-5 py-4.5 sm:grid-cols-2">
         <div>
@@ -61,6 +63,11 @@ import { RichText } from './rich-text'
 })
 export class TestReviewBody {
   readonly content = input.required<TestContent>()
+  /**
+   * `false` inside a topic exercise (m06): no card border and no region name, because the
+   * accordion panel around it is already the labelled container.
+   */
+  readonly framed = input(true)
 
   protected readonly copy = TEST_REVIEW_COPY
   protected readonly groups = computed(() => numberGroups(this.content()))

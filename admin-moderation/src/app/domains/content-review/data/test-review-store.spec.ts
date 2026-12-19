@@ -9,6 +9,7 @@ describe('reviewErrorState', () => {
     [ERROR_CODES.NOT_FOUND, 'not-found'],
     [ERROR_CODES.BAD_REQUEST, 'not-found'],
     [ERROR_CODES.SELF_MODERATION_REVIEW, 'self-moderation'],
+    [ERROR_CODES.SELF_MODERATION_TOPIC_REVIEW, 'self-moderation'],
     [ERROR_CODES.MODERATION_ROLE_REQUIRED, 'closed'],
     [ERROR_CODES.UNAUTHORIZED, 'closed'],
     [ERROR_CODES.NETWORK_ERROR, 'network-error'],

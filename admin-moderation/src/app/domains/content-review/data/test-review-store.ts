@@ -25,7 +25,7 @@ export type TestReviewRequest = { testId: string; reason: string | null }
  * - `closed`: a role or session error; the shell shows the access banner or sign-in.
  * - `invalid-content`: the response arrived but its `LearningJSON` failed the Zod schema.
  */
-export type TestReviewViewState =
+export type ReviewViewState =
   | 'loading'
   | 'ready'
   | 'private'
@@ -36,8 +36,10 @@ export type TestReviewViewState =
   | 'network-error'
   | 'invalid-content'
 
-/** Backend code → screen state (design README "Error codes and copy", m05). */
-export function reviewErrorState(code: string | undefined): TestReviewViewState {
+export type TestReviewViewState = ReviewViewState
+
+/** Backend code → screen state of a test or topic review (design README "Error codes and copy", m05). */
+export function reviewErrorState(code: string | undefined): ReviewViewState {
   switch (code) {
     case ERROR_CODES.PRIVATE_REVIEW_REQUIRES_ADMIN:
       return 'private'
@@ -47,6 +49,7 @@ export function reviewErrorState(code: string | undefined): TestReviewViewState 
     case ERROR_CODES.BAD_REQUEST:
       return 'not-found'
     case ERROR_CODES.SELF_MODERATION_REVIEW:
+    case ERROR_CODES.SELF_MODERATION_TOPIC_REVIEW:
       return 'self-moderation'
     case ERROR_CODES.UNAUTHORIZED:
       return 'closed'
@@ -55,7 +58,7 @@ export function reviewErrorState(code: string | undefined): TestReviewViewState 
   }
 }
 
-function codeOf(error: Error | undefined): string | undefined {
+export function codeOf(error: Error | undefined): string | undefined {
   return error instanceof ApiError ? error.code : undefined
 }
 
@@ -76,7 +79,7 @@ export const TestReviewStore = signalStore(
     }),
     _access: inject(ACCESS_PORT),
   })),
-  withComputed(({ _resource, _access }) => {
+  withComputed(({ _resource, _access, request }) => {
     const review = computed(() => {
       if (!_resource.hasValue()) return null
       const data = _resource.value()
@@ -84,6 +87,8 @@ export const TestReviewStore = signalStore(
     })
     return {
       review,
+      /** The reason the shown review was opened with (m07 banner for private content). */
+      reviewReason: computed(() => request()?.reason ?? null),
       viewState: computed((): TestReviewViewState => {
         const status = _resource.status()
         if (status === 'error') return reviewErrorState(codeOf(_resource.error()))

@@ -12,6 +12,8 @@ export {
 export {
   TestReviewStore,
   reviewErrorState,
+  type ReviewViewState,
   type TestReviewRequest,
   type TestReviewViewState,
 } from './test-review-store'
+export { TopicReviewStore, type TopicReviewRequest } from './topic-review-store'
