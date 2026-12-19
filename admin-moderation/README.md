@@ -26,7 +26,7 @@ Learning moderation console for platform staff: Angular 22, zoneless, standalone
 
 ## Signing in
 
-Until the console's own sign-in page lands (card AM2-F3), sign in on the main app at `http://localhost:3000`. Cookies are not port-scoped, so the same `localhost` session reaches the console through the proxy.
+Sign in on the console's own page at `/sign-in` (email and password). The session cookies are the same ones the main app uses, and the dev proxy forwards them to the backend.
 
 The account needs a platform role:
 
