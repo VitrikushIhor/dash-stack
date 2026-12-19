@@ -145,7 +145,7 @@ export class ConsoleSidebar {
   protected readonly access = inject(AccessStore)
   private readonly router = inject(Router)
 
-  /** "Sign out" in the account menu. The layout wires the request in AM2-F3. */
+  /** "Sign out" in the account menu; the layout runs `POST /api/auth/logout` (§9.1). */
   readonly signOut = output()
 
   private readonly url = toSignal(

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router'
-import { canMatchCapability } from './shell/data'
+import { canMatchCapability, redirectSignedInUser } from './shell/data'
 import { BREADCRUMB_DATA_KEY } from './shell/model'
 
 /**
@@ -11,6 +11,7 @@ export const routes: Routes = [
   {
     path: 'sign-in',
     title: 'Sign in · Dash Stack',
+    canActivate: [redirectSignedInUser],
     loadComponent: () => import('./shell/feature-sign-in').then((m) => m.SignIn),
   },
   {

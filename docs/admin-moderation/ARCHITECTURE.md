@@ -46,7 +46,8 @@ admin-moderation/
       shell/                       layout, navigation, access handling (bounded context "access")
         feature-layout/            sidebar, header, breadcrumb, theme/palette, access-lost banner
         feature-access-denied/
-        feature-sign-in/           public /sign-in page and sign-out (§9.1)
+        feature-sign-in/           public /sign-in page (§9.1)
+        feature-sign-out/          SignOutStore for the account menu and /denied (§9.1)
         data/                      my-role operation, access-store.ts
         model/                     PlatformRole, capability matrix (§1)
       domains/
@@ -309,6 +310,12 @@ The console has its own sign-in page. It does not send staff to the main app.
 - **Return URL.** Accept only an internal path: it starts with a single `/`, does not start with `//` or `/\`, and is not `/sign-in`. Anything else becomes `/`. This blocks open redirects.
 - **Errors** (copy in the design README "Sign-in"): `401` wrong email or password, `403` email not verified, `429` too many attempts, network failure or timeout. Errors render with `role="alert"` above the button; the typed email is kept and the password is cleared.
 - **Sign-out.** The sidebar footer account menu has "Sign out". It calls `POST /api/auth/logout`, then clears every store and navigates to `/sign-in`. If the call fails, a toast says so and the session stays.
+- **AM2-F3.**
+  - `safeReturnUrl` (`shell/model`) implements the return-URL rule; it also rejects control characters and whitespace (browsers drop tabs and line breaks, so `/\t/host` would become `//host`).
+  - `SignInStore` (`shell/feature-sign-in`) is `withRequestStatus` plus an `exhaustMap` `rxMethod`, not `withMutation`: login has no idempotency key, and `withMutation` keeps the last values for Retry, which would keep the password. After `POST /api/auth/login` it runs `AccessStore.load()`; a role that cannot be read afterwards shows the network copy.
+  - Copy mapping (`signInErrorCopy`): `400` (the login DTO rejects a password under 8 characters) and `401` read as "Wrong email or password."; `403` as not verified; `429` as too many attempts; anything else (status 0, timeout, 5xx) as "Couldn’t reach the server".
+  - `redirectSignedInUser` (`canActivate` on `/sign-in`) sends any known session to `/`; a session without a role then lands on `/denied`.
+  - `SignOutStore` (`shell/feature-sign-out`, `withMutation`) lives outside `shell/data` because `app.config.ts` imports `shell/data` eagerly and the toast code would otherwise grow the initial bundle by about 120 kB. `/denied` has its own `hlm-toaster`, since it sits outside the layout.
 - **Shared cookies in development.** Cookies are not port-scoped, so on `localhost` signing in or out in the console does the same in the main app, and the other way round.
 
 ---

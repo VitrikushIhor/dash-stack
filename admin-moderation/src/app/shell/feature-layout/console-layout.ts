@@ -7,6 +7,7 @@ import {
 } from '@spartan-ng/helm/sidebar'
 import { HlmToaster } from '@spartan-ng/helm/sonner'
 import { AccessStore, ThemeStore } from '../data'
+import { SignOutStore } from '../feature-sign-out'
 import { AccessChangedBanner } from './access-changed-banner'
 import { ConsoleBreadcrumb } from './console-breadcrumb'
 import { ConsoleSidebar } from './console-sidebar'
@@ -34,6 +35,7 @@ import { ThemeMenu } from './theme-menu'
       closeMobileSidebarOnMenuButtonClick: true,
     }),
     HlmSidebarService,
+    SignOutStore,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -69,13 +71,14 @@ export class ConsoleLayout {
   protected readonly theme = inject(ThemeStore)
   protected readonly access = inject(AccessStore)
   private readonly sidebar = inject(HlmSidebarService)
+  private readonly signOutStore = inject(SignOutStore)
 
   protected readonly sidebarExpanded = computed(() =>
     this.sidebar.isMobile() ? this.sidebar.openMobile() : this.sidebar.open()
   )
 
-  /** Account menu "Sign out". Intentionally a no-op until AM2-F3 adds `POST /api/auth/logout`. */
+  /** Account menu "Sign out" (§9.1). */
   protected signOut(): void {
-    // Wired in AM2-F3.
+    this.signOutStore.signOut()
   }
 }
