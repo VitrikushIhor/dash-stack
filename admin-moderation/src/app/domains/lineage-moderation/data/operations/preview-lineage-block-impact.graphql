@@ -1,0 +1,27 @@
+query PreviewLineageBlockImpactForModeration(
+  $testId: ID!
+  $first: Int!
+  $afterTestId: ID
+  $reason: String
+) {
+  previewLearningTestLineageBlockImpact(
+    testId: $testId
+    first: $first
+    afterTestId: $afterTestId
+    reason: $reason
+  ) {
+    totalTestCount
+    blockedTestCount
+    rootLineageId
+    scopeRevision
+    hasNextPage
+    endCursor
+    entries {
+      testId
+      title
+      authorUserId
+      visibility
+      isRestricted
+    }
+  }
+}
