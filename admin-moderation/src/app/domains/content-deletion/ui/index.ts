@@ -1,2 +1,2 @@
-// Public API of domains/content-deletion/ui. The card that implements this module adds its exports.
-export {}
+export { PurgeContentAlert } from './purge-content-alert'
+export { PurgeContentReceipt } from './purge-content-receipt'

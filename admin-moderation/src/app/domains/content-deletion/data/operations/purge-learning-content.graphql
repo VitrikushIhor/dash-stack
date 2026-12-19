@@ -1,0 +1,21 @@
+mutation PurgeLearningContentForModeration(
+  $targetKind: String!
+  $targetId: ID!
+  $reason: String!
+  $confirmation: String!
+  $idempotencyKey: String!
+) {
+  purgeLearningContent(
+    targetKind: $targetKind
+    targetId: $targetId
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    targetKind
+    targetId
+    purgedAt
+    purgedTestCount
+    deletedAttemptCount
+  }
+}

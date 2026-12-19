@@ -19,10 +19,15 @@ export type ReceiptRow = {
   isProminent?: boolean
   /** Shows the value as a success badge, e.g. the case state "Closed" (m14). */
   isBadge?: boolean
+  /** Neutral badge before the value, e.g. the target kind "Topic" before its ID (m16). */
+  tag?: string
 }
 
 export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[]): string {
-  return [title, ...rows.map((row) => `${row.label}: ${row.value}`)].join('\n')
+  return [
+    title,
+    ...rows.map((row) => `${row.label}: ${row.tag ? `${row.tag} ` : ''}${row.value}`),
+  ].join('\n')
 }
 
 /**
@@ -53,6 +58,11 @@ export function formatReceiptDetails(title: string, rows: readonly ReceiptRow[])
               class="data-prominent:[&_code]:text-sm data-prominent:[&_code]:font-semibold min-w-0 text-sm"
               [attr.data-prominent]="row.isProminent || null"
             >
+              @if (row.tag) {
+                <span hlmBadge variant="secondary" class="me-2 rounded-md font-semibold">
+                  {{ row.tag }}
+                </span>
+              }
               @if (row.isId) {
                 <am-copy-id
                   [value]="'' + row.value"

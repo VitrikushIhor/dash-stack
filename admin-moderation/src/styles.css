@@ -14,6 +14,8 @@
 
 @theme inline {
   --font-sans: 'Inter Variable', 'Inter', sans-serif;
+  /* IDs use the design's monospace stack (design README); `font-mono` was empty before. */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
