@@ -41,9 +41,13 @@ import { RichText } from './rich-text'
           <div class="bg-muted/40 h-2 border-t" aria-hidden="true"></div>
         }
         <div class="flex flex-col gap-2 px-5 py-4.5" [class.border-t]="!first">
-          <h2 class="text-[1.0625rem] font-semibold">
-            {{ copy.groupTitle(entry.number, entry.group.title) }}
-          </h2>
+          @let groupTitle = copy.groupTitle(entry.number, entry.group.title);
+          <!-- Inside a topic exercise (an h2) the parts are one level lower. -->
+          @if (framed()) {
+            <h2 class="text-[1.0625rem] font-semibold">{{ groupTitle }}</h2>
+          } @else {
+            <h3 class="text-[1.0625rem] font-semibold">{{ groupTitle }}</h3>
+          }
           @if (!isBlank(entry.group.instruction)) {
             <am-rich-text class="text-sm" [document]="entry.group.instruction" />
           }

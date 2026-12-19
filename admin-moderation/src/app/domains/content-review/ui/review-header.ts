@@ -74,7 +74,7 @@ const VISIBILITY_ICONS: Record<TestVisibility, string> = {
         </p>
       </div>
     } @else {
-      <div hlmAlert role="status" class="bg-primary/10 border-primary/20">
+      <div hlmAlert role="status" class="bg-primary/4 border-primary/20">
         <ng-icon name="lucideInfo" class="text-primary" aria-hidden="true" />
         <p hlmAlertTitle class="text-primary font-semibold">{{ copy.auditTitle }}</p>
         <p hlmAlertDescription class="text-foreground text-[0.8125rem]">{{ copy.auditDetail }}</p>

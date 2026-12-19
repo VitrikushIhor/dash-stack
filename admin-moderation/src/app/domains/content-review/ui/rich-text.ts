@@ -76,7 +76,7 @@ import { toRichBlocks, type GapDocument } from '../model'
       @for (inline of paragraph.inlines; track inline.key) {
         @if (inline.kind === 'gap') {
           <span
-            class="bg-primary/10 text-primary mx-0.5 rounded-md px-2 py-px text-[0.8125rem] font-semibold"
+            class="bg-primary/4 text-primary mx-0.5 rounded-md px-2 py-px text-[0.8125rem] font-semibold"
             >{{ inline.label }}</span
           >
         } @else {

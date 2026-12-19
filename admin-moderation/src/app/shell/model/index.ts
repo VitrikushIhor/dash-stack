@@ -1,5 +1,11 @@
 export { CAPABILITIES, CAPABILITY_ROLES, hasCapability, type Capability } from './capability.model'
-export { NAV_GROUPS, visibleNavGroups, type NavGroup, type NavItem } from './navigation.model'
+export {
+  NAV_GROUPS,
+  SKIP_TO_CONTENT_LABEL,
+  visibleNavGroups,
+  type NavGroup,
+  type NavItem,
+} from './navigation.model'
 export {
   PLATFORM_ROLES,
   PLATFORM_ROLE_LABELS,

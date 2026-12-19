@@ -3,6 +3,8 @@ export const AUDIT_LOG_COPY = {
   eyebrow: 'Administration',
   title: 'Audit log',
   description: 'Newest first. Entries are kept for one year. There is no search or filter yet.',
+  /** Under the description while the table is wider than its card (m22, 768 px). */
+  scrollHint: 'Scroll the table sideways to see every column.',
   tableCaption: 'Audit events',
   whenColumn: 'When',
   actionColumn: 'Action',

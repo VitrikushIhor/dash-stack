@@ -26,7 +26,7 @@ export class LineageVisibilityBadge {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isRestricted()) {
-      <span hlmBadge class="bg-destructive/10 text-destructive rounded-md font-semibold">
+      <span hlmBadge class="bg-destructive/10 text-foreground rounded-md font-semibold">
         {{ copy.restricted }}
       </span>
     } @else {

@@ -147,10 +147,10 @@ const FIND_CONTENT_PATH = '/'
         <section hlmCard class="px-6">
           <form novalidate class="flex flex-col gap-3" (submit)="submitReason($event)">
             <div class="flex flex-col gap-1.5">
-              <h2 class="flex items-center gap-2.5 text-base font-semibold">
+              <h1 class="flex items-center gap-2.5 text-base font-semibold">
                 <ng-icon name="lucideLock" aria-hidden="true" />
                 {{ testCopy.reasonTitle }}
-              </h2>
+              </h1>
               <p class="text-muted-foreground text-sm">{{ testCopy.reasonDetail }}</p>
             </div>
             <am-reason-field [field]="reasonForm.reason" />
@@ -163,6 +163,7 @@ const FIND_CONTENT_PATH = '/'
       }
       @case ('private') {
         <am-state-panel
+          [headingLevel]="1"
           kind="denied"
           [title]="states.private.title"
           [detail]="states.private.detail"
@@ -172,6 +173,7 @@ const FIND_CONTENT_PATH = '/'
       }
       @case ('not-found') {
         <am-state-panel
+          [headingLevel]="1"
           kind="not-found"
           [title]="states.notFound.title"
           [detail]="states.notFound.detail"
@@ -181,6 +183,7 @@ const FIND_CONTENT_PATH = '/'
       }
       @case ('self-moderation') {
         <am-state-panel
+          [headingLevel]="1"
           kind="self-moderation"
           [title]="states.selfModeration.title"
           [detail]="states.selfModeration.detail"
@@ -190,6 +193,7 @@ const FIND_CONTENT_PATH = '/'
       }
       @case ('invalid-content') {
         <am-state-panel
+          [headingLevel]="1"
           kind="not-found"
           [title]="states.invalidContent.title"
           [detail]="states.invalidContent.detail"
@@ -199,6 +203,7 @@ const FIND_CONTENT_PATH = '/'
       }
       @case ('network-error') {
         <am-state-panel
+          [headingLevel]="1"
           kind="network-error"
           [title]="states.networkError.title"
           [detail]="states.networkError.detail"

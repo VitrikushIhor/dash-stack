@@ -14,6 +14,9 @@ export class HlmTabsContent {
   public readonly contentFor = input.required<string>({ alias: 'hlmTabsContent' })
 
   constructor() {
-    classes(() => 'flex-1 text-sm outline-none')
+    classes(
+      () =>
+        'focus-visible:outline-ring flex-1 rounded-md text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2'
+    )
   }
 }

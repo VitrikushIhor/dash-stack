@@ -162,4 +162,18 @@ describe('Console shell', () => {
       expect(toggle).toHaveAttribute('aria-expanded', 'false')
     })
   })
+
+  describe('skip link', () => {
+    it('should be the first stop and move focus to the main landmark', async () => {
+      await openConsole('MODERATOR', '/')
+      const user = userEvent.setup()
+
+      await user.tab()
+      const skip = screen.getByRole('link', { name: 'Skip to main content' })
+      expect(skip).toHaveFocus()
+      await user.keyboard('{Enter}')
+
+      expect(screen.getByRole('main')).toHaveFocus()
+    })
+  })
 })

@@ -74,7 +74,7 @@ function rowKey(row: RoleRow | null): string {
           @if (isSelf()) {
             <div hlmAlert class="bg-destructive/10 border-destructive/20">
               <ng-icon class="text-destructive" name="lucideCircleAlert" aria-hidden="true" />
-              <p hlmAlertTitle class="text-destructive font-semibold">
+              <p hlmAlertTitle class="text-foreground font-semibold">
                 {{ copy.revokeSelfTitle }}
               </p>
               <p hlmAlertDescription class="text-foreground text-[0.8125rem]">

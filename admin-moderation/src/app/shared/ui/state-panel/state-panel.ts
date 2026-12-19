@@ -35,7 +35,11 @@ const KIND_STYLES: Record<StatePanelKind, KindStyle> = {
             aria-hidden="true"
           />
         </span>
-        <h2 class="text-[1.0625rem] font-semibold">{{ title() }}</h2>
+        @if (headingLevel() === 1) {
+          <h1 class="text-[1.0625rem] font-semibold">{{ title() }}</h1>
+        } @else {
+          <h2 class="text-[1.0625rem] font-semibold">{{ title() }}</h2>
+        }
         @if (detail()) {
           <p class="text-muted-foreground max-w-[420px] text-sm leading-[1.3125rem]">
             {{ detail() }}
@@ -52,6 +56,8 @@ export class StatePanel {
   readonly kind = input.required<StatePanelKind>()
   readonly title = input.required<string>()
   readonly detail = input<string>()
+  /** `1` when the panel replaces the whole page, so the page still has its `h1`. */
+  readonly headingLevel = input<1 | 2>(2)
 
   protected readonly style = computed(() => KIND_STYLES[this.kind()])
 }

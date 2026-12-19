@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  Injector,
   input,
   signal,
   untracked,
@@ -162,10 +163,15 @@ export class SignIn {
   constructor() {
     afterNextRender(() => this.signInForm.email().focusBoundControl())
 
-    // README "Sign-in": after a failure the typed email stays and the password is cleared.
+    // README "Sign-in": after a failure the typed email stays and the password is cleared. The
+    // locked form blurred the focused field, so focus returns to Password once it is enabled again.
+    const injector = inject(Injector)
     effect(() => {
       if (this.store.error() === null) return
-      untracked(() => this.signInForm.password().reset(''))
+      untracked(() => {
+        this.signInForm.password().reset('')
+        afterNextRender(() => this.signInForm.password().focusBoundControl(), { injector })
+      })
     })
   }
 

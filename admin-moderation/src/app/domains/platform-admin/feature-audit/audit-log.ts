@@ -53,6 +53,10 @@ const SKELETON_COLUMN_WIDTHS: readonly string[] = [
       }
       @case ('ready') {
         @if (rows().length > 0) {
+          <!-- The table needs 63.5 rem, so below 1440 px it scrolls inside its card (m22). -->
+          <p class="text-muted-foreground -mt-2 text-[0.8125rem] min-[90rem]:hidden">
+            {{ copy.scrollHint }}
+          </p>
           <div class="overflow-x-auto">
             <am-virtual-table
               class="block min-w-[63.5rem]"
