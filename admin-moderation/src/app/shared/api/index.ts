@@ -1,4 +1,4 @@
-export { ACCESS_PORT, type AccessPort } from './access-port'
+export { ACCESS_PORT, type AccessCapability, type AccessPort } from './access-port'
 export { ApiError } from './api-error'
 export { authInterceptor, REQUEST_TIMEOUT_MS } from './auth-interceptor'
 export {

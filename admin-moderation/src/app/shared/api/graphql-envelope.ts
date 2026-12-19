@@ -1,4 +1,5 @@
 import { ApiError } from './api-error'
+import { resolveErrorCode } from './backend-error-messages'
 import { ERROR_CODES } from './error-codes'
 
 export const GRAPHQL_URL = '/graphql'
@@ -15,10 +16,8 @@ export function readFirstEnvelopeError(body: unknown): EnvelopeError | undefined
   if (!isRecord(first)) return undefined
   const extensions = first['extensions']
   const code = isRecord(extensions) ? extensions['code'] : undefined
-  return {
-    message: typeof first['message'] === 'string' ? first['message'] : 'Request failed.',
-    code: typeof code === 'string' ? code : undefined,
-  }
+  const message = typeof first['message'] === 'string' ? first['message'] : 'Request failed.'
+  return { message, code: resolveErrorCode(typeof code === 'string' ? code : undefined, message) }
 }
 
 export function parseGraphqlResponse<TResult>(body: unknown): TResult {
