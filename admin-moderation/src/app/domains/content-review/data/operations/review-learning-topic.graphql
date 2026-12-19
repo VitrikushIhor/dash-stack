@@ -1,0 +1,15 @@
+query ReviewLearningTopicForModeration($topicId: ID!, $reason: String) {
+  reviewLearningTopic(topicId: $topicId, reason: $reason) {
+    topicId
+    versionNumber
+    visibility
+    isRestricted
+    content
+    exercises {
+      testId
+      versionNumber
+      isRestricted
+      content
+    }
+  }
+}

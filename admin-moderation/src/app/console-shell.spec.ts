@@ -1,5 +1,7 @@
+import { provideHttpClient } from '@angular/common/http'
+import { provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
-import { provideRouter } from '@angular/router'
+import { provideRouter, withComponentInputBinding } from '@angular/router'
 import { RouterTestingHarness } from '@angular/router/testing'
 import { screen, within } from '@testing-library/angular'
 import userEvent from '@testing-library/user-event'
@@ -36,7 +38,13 @@ const ROLE_CASES: readonly RoleCase[] = [
 ]
 
 async function openConsole(role: PlatformRole | null, url: string): Promise<RouterTestingHarness> {
-  TestBed.configureTestingModule({ providers: [provideRouter(routes)] })
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter(routes, withComponentInputBinding()),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+    ],
+  })
   TestBed.inject(AccessStore).setRole(role)
   const harness = await RouterTestingHarness.create()
   await harness.navigateByUrl(url)

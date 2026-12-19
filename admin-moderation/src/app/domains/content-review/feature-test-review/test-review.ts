@@ -32,7 +32,7 @@ import {
   purgeTargetLink,
   readReviewReason,
 } from '../model'
-import { TestReviewBody, TestReviewHeader } from '../ui'
+import { ReviewHeader, TestReviewBody } from '../ui'
 
 const FIND_CONTENT_PATH = '/'
 
@@ -52,8 +52,8 @@ const FIND_CONTENT_PATH = '/'
     ReasonField,
     ReviewSkeleton,
     StatePanel,
+    ReviewHeader,
     TestReviewBody,
-    TestReviewHeader,
   ],
   providers: [
     TestReviewStore,
@@ -76,7 +76,16 @@ const FIND_CONTENT_PATH = '/'
       }
       @case ('ready') {
         @if (store.review(); as review) {
-          <am-test-review-header [review]="review">
+          <am-review-header
+            [eyebrow]="copy.eyebrow"
+            [title]="review.content.title"
+            [visibility]="review.visibility"
+            [versionNumber]="review.versionNumber"
+            [isRestricted]="review.isRestricted"
+            [contentId]="review.testId"
+            [idLabel]="copy.testIdLabel"
+            [reviewReason]="store.reviewReason()"
+          >
             @if (store.canPreviewLineage()) {
               <a hlmBtn variant="outline" [routerLink]="lineageLink().commands">
                 <ng-icon name="lucideGitFork" aria-hidden="true" />
@@ -95,7 +104,7 @@ const FIND_CONTENT_PATH = '/'
                 {{ copy.permanentlyDelete }}
               </a>
             }
-          </am-test-review-header>
+          </am-review-header>
 
           @defer (on idle) {
             <am-test-review-body [content]="review.content" />

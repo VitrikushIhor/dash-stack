@@ -7,6 +7,9 @@ export const TEST_REVIEW_COPY = {
   restricted: 'Restricted',
   auditTitle: 'Your review is recorded in the audit log.',
   auditDetail: 'Only the published version is shown. Drafts are not available to moderation.',
+  reviewedWithReasonTitle: 'Private content · reviewed with reason',
+  reviewedWithReasonDetail: (reason: string) =>
+    `“${reason}” Your review is recorded in the audit log.`,
   previewLineage: 'Preview lineage block',
   permanentlyDelete: 'Permanently delete',
   contentLabel: 'Published content',

@@ -84,3 +84,33 @@ export {
   type TestVisibility,
 } from './test-review.model'
 export { REVIEW_MEDIA_STATUSES, type ReviewMediaStatus } from './review-media.model'
+export {
+  ENGLISH_LEVELS,
+  MATERIAL_HEADING_LEVELS,
+  materialDocumentSchema,
+  topicContentSchema,
+  type MaterialDocument,
+  type MaterialHeadingLevel,
+  type TopicContent,
+} from './topic-content.schema'
+export {
+  safeLinkHref,
+  toMaterialBlocks,
+  type MaterialBlock,
+  type MaterialFigure,
+  type MaterialInline,
+  type MaterialListBlock,
+  type MaterialListItem,
+  type MaterialTextBlock,
+} from './material.model'
+export {
+  TOPIC_REVIEW_TABS,
+  highlightedExercise,
+  toTopicReview,
+  type RawTopicExercise,
+  type RawTopicReview,
+  type TopicExercise,
+  type TopicReview,
+  type TopicReviewTab,
+} from './topic-review.model'
+export { TOPIC_REVIEW_COPY, TOPIC_REVIEW_STATE_COPY } from './topic-review-copy.model'
