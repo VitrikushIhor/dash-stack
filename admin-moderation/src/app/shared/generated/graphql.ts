@@ -86,6 +86,24 @@ export type PreviewLineageBlockImpactForModerationQuery = {
   }
 }
 
+export type ResolveLearningModerationCaseForModerationMutationVariables = Exact<{
+  caseId: string
+  reason: string
+  confirmation: string
+  idempotencyKey: string
+}>
+
+export type ResolveLearningModerationCaseForModerationMutation = {
+  resolveLearningModerationCase: {
+    caseId: string
+    state: string
+    closedAt: string
+    evidenceExpiresAt: string
+    liftedTestRestrictionCount: number
+    liftedTopicRestrictionCount: number
+  }
+}
+
 export type MyLearningPlatformRoleQueryVariables = Exact<{ [key: string]: never }>
 
 export type MyLearningPlatformRoleQuery = { myLearningPlatformRole: LearningPlatformRole | null }
@@ -188,6 +206,26 @@ export const PreviewLineageBlockImpactForModerationDocument = new TypedDocumentS
     `) as unknown as TypedDocumentString<
   PreviewLineageBlockImpactForModerationQuery,
   PreviewLineageBlockImpactForModerationQueryVariables
+>
+export const ResolveLearningModerationCaseForModerationDocument = new TypedDocumentString(`
+    mutation ResolveLearningModerationCaseForModeration($caseId: ID!, $reason: String!, $confirmation: String!, $idempotencyKey: String!) {
+  resolveLearningModerationCase(
+    caseId: $caseId
+    reason: $reason
+    confirmation: $confirmation
+    idempotencyKey: $idempotencyKey
+  ) {
+    caseId
+    state
+    closedAt
+    evidenceExpiresAt
+    liftedTestRestrictionCount
+    liftedTopicRestrictionCount
+  }
+}
+    `) as unknown as TypedDocumentString<
+  ResolveLearningModerationCaseForModerationMutation,
+  ResolveLearningModerationCaseForModerationMutationVariables
 >
 export const MyLearningPlatformRoleDocument = new TypedDocumentString(`
     query MyLearningPlatformRole {
