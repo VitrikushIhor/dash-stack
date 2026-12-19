@@ -2,8 +2,8 @@
 
 > **Виконавець:** AI-агент (Gemini) з нативним керуванням Chrome або людина-QA.
 > **Тип:** ручне (exploratory + scripted) тестування UI в реальному браузері.
-> **Обсяг:** усе, що описано в [карті логіки фронтенду](../../design-system/ui-logic-map.md): `(auth)`, `/user/settings/*`, `/vocab/*`, `/learning/*`, кореневий layout.
-> **Поза обсягом:** `(dashboard)` (organizations, tasks, calendar, labels), `(marketing)` (лендінг), Angular-модуль модерації (його ще немає), операції без UI (видалення акаунта, призначення платформних ролей, permanent purge адміном).
+> **Обсяг:** усе, що описано в [карті логіки фронтенду](../../design-system/ui-logic-map.md): `(auth)`, `/user/settings/*`, `/vocab/*`, `/learning/*`, кореневий layout; консоль модерації `admin-moderation` (`http://localhost:4200`, [карта логіки модерації](../../design-system/moderation-ui-logic-map.md)).
+> **Поза обсягом:** `(dashboard)` (organizations, tasks, calendar, labels), `(marketing)` (лендінг), операції без UI (видалення акаунта).
 > **Ітерації:** Run 1 на поточному згенерованому UI → редизайн (Claude Design, логіка без змін) → оновлення назв у цьому плані → Run 2 (фінальний прогін на новому UI).
 > **Статус:** редизайн злитий у `dev` (PR #187–#212), назви в плані оновлено. Перелік змін — у [§9](#9-зміни-ui-після-редизайну).
 
@@ -25,8 +25,9 @@
 | E08 | [EPIC-08-learning-topic-authoring.md](EPIC-08-learning-topic-authoring.md) | Створення теми, матеріали, зображення, копіювання вправ, порядок, видалення/відновлення вправ, публікація, видимість, видалення теми |
 | E09 | [EPIC-09-learning-topic-study-access.md](EPIC-09-learning-topic-study-access.md) | Перегляд теми гостем/читачем, вкладки, вправи в темі, межі доступу (private/unlisted/public), зміни доступу під час проходження |
 | E10 | [EPIC-10-cross-cutting.md](EPIC-10-cross-cutting.md) | Доступність (клавіатура, ARIA), адаптивність, темна тема, мережеві помилки, безпека (XSS, URL-схеми), консоль/мережа, продуктивність |
+| E11 | [EPIC-11-moderation-console.md](EPIC-11-moderation-console.md) | Консоль модерації: вхід/вихід, доступ за ролями, втрата доступу, Find content, перегляд тесту й теми, приватний контент, перегляд і блокування лінії, закриття кейсу, остаточне видалення, платформні ролі, журнал аудиту, глобальні стани, теми, 768 px, доступність, ідемпотентний повтор |
 
-**Обсяг:** 521 тест-кейс (P0 — 192, P1 — 267, P2 — 62).
+**Обсяг:** 738 тест-кейсів (P0 — 289, P1 — 356, P2 — 93), з них E11 — 217 (P0 — 97, P1 — 89, P2 — 31).
 
 Звіт про прогін заповнюється за шаблоном [RUN-REPORT-TEMPLATE.md](RUN-REPORT-TEMPLATE.md).
 
@@ -86,6 +87,7 @@
    ```
 4. Запуск: `pnpm --filter backend dev` (API на `http://localhost:8000`) і `pnpm --filter frontend dev` (UI на `http://localhost:3000`).
 5. Перевірка готовності: `http://localhost:3000/learning/tests` відкривається без помилки, у Network немає `5xx`.
+6. Для E11 додатково: консоль `pnpm --filter admin-moderation start` (`http://localhost:4200`), `http://localhost:4200` у `CORS_ORIGINS` і платформні ролі персоналу — див. розділ «Підготовка» в [EPIC-11](EPIC-11-moderation-console.md).
 
 ### 3.2. Браузер
 
@@ -109,6 +111,8 @@
 | **Підключені акаунти** | `connected-e2e@dashstack.app` | `secret42` | `seed-e2e.ts` (для E02 Connected accounts) |
 | **Додатковий** | `bart@simpson.com` | `secret42` | `seed.ts` |
 | **Новий** | `qa+<prefix>@example.test` | на вибір (≥ 8 символів) | створюється в E01 через sign-up |
+
+Платформні ролі для E11 (`ADM`, `SEN`, `MOD`, `NOR`) призначаються на цих же акаунтах за розділом «Підготовка» в [EPIC-11](EPIC-11-moderation-console.md).
 
 **Префікс прогону:** `QA-R<номер прогону>-<YYYYMMDD-HHmm>`, наприклад `QA-R1-20261215-1400`. Додавати його в назви всіх колод, тестів і тем. В основних сидах немає Learning-контенту, тож усе створюється під час прогону.
 
@@ -175,7 +179,7 @@ WHERE id = '<attemptId з URL /learning/results/<attemptId>>';
 
 - У шапці vocab немає посилання на `/learning` (лише Catalog / My decks / Create deck). Зворотний шлях є: у шапці Learning пункт **Decks** веде на `/vocab/catalog`. Бічна панель із посиланнями Learning є лише в `(dashboard)`.
 - Кнопки «Add to my topic» на сторінці вправи публічної теми (FR-LEARN-004) в UI ще немає.
-- В UI немає видалення акаунта, призначення платформних ролей і модерації (лише бекенд).
+- В UI немає видалення акаунта (лише бекенд). Призначення платформних ролей і модерація є лише в консолі модерації (E11), не в основному застосунку.
 - У редакторі тесту немає learner preview і drag-and-drop (лише кнопки Move), а також вставки зображень у питання (вимоги є у FR-LEARN-001, у UI ще ні).
 - Режиму `test` у vocab немає в UI (`/vocab/decks/<id>/test` → очікувано помилка або 404).
 - Два бренди: «Dash Stack» (auth і шапка Learning) і «Dash English» (vocab, title вкладки «Vocabulary | Dash English»).
