@@ -94,9 +94,10 @@
   --popover: oklch(0.371 0 263.283);
   --popover-foreground: oklch(1 0 263.283);
 
-  /* Destructive - errors */
-  --destructive: oklch(0.652 0.223 14.11); /* #F93C65 */
-  --destructive-foreground: oklch(1 0 263.283);
+  /* Destructive - errors. Lighter than the brand #F93C65 so small red text keeps
+     WCAG AA (4.5:1) on every dark card and background (Blue/Indigo/Teal). */
+  --destructive: oklch(0.77 0.135 14.11); /* #FE8E9A */
+  --destructive-foreground: oklch(0.251 0.005 248.092); /* #202224 */
 
   /* Additional colors */
   --warning: oklch(0.889 0.131 87.57); /* #FFD56D */
