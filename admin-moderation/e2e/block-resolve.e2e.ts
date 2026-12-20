@@ -6,7 +6,7 @@ import { readRunFixture } from './support/run-fixture'
 test.use({ storageState: STAFF.senior.storageState })
 
 test.describe('Senior moderator blocks a lineage and an administrator resolves the case', () => {
-  test('should preview the impact, block the lineage and close the case it opened', async ({
+  test('should block the lineage and close the opened case from its audit row', async ({
     page,
     browser,
   }) => {
@@ -21,8 +21,9 @@ test.describe('Senior moderator blocks a lineage and an administrator resolves t
     ).toBeVisible()
     await page.getByRole('button', { name: 'Block lineage…' }).click()
 
+    const blockReason = reasonFor('block lineage')
     const blockDialog = page.getByRole('alertdialog')
-    await blockDialog.getByRole('textbox', { name: 'Reason' }).fill(reasonFor('block lineage'))
+    await blockDialog.getByRole('textbox', { name: 'Reason' }).fill(blockReason)
     const acknowledge = blockDialog.getByRole('checkbox', {
       name: 'I understand this blocks 1 test',
     })
@@ -40,7 +41,14 @@ test.describe('Senior moderator blocks a lineage and an administrator resolves t
 
     const adminContext = await browser.newContext({ storageState: STAFF.admin.storageState })
     const admin = await adminContext.newPage()
-    await admin.goto(`/cases/resolve?caseId=${caseId}`)
+    await admin.goto('/audit')
+    await admin
+      .getByRole('row')
+      .filter({ hasText: blockReason })
+      .filter({ hasText: 'Lineage blocked' })
+      .getByRole('link', { name: `Resolve case… ${caseId}` })
+      .click()
+    await expect(admin).toHaveURL(`/cases/resolve?caseId=${caseId}`)
     await expect(admin.getByRole('textbox', { name: 'Case ID' })).toHaveValue(caseId ?? '')
     await admin.getByRole('textbox', { name: 'Reason' }).fill(reasonFor('resolve case'))
     await admin.getByRole('button', { name: 'Resolve case…' }).click()

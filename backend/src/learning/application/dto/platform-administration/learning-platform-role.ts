@@ -31,6 +31,7 @@ export type LearningPlatformAuditEventSummary = {
   readonly reason: string;
   readonly occurredAt: Date;
   readonly expiresAt: Date;
+  readonly caseId: string | null;
 };
 
 export type LearningPlatformAuditEventPage = {

@@ -77,6 +77,12 @@ export class LearningPlatformAuditEventGraphqlDto implements LearningPlatformAud
 
   @Field(() => GraphQLISODateTime)
   expiresAt!: Date;
+
+  @Field(() => ID, {
+    nullable: true,
+    description: 'Moderation case this event opened or resolved, when it refers to one.',
+  })
+  caseId!: string | null;
 }
 
 @ObjectType('LearningPlatformAuditEventPage')

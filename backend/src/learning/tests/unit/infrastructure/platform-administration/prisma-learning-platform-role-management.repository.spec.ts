@@ -39,6 +39,7 @@ interface TransactionDouble {
           reason: string;
           occurredAt: Date;
           expiresAt: Date;
+          details: unknown;
         }[]
       >,
       [unknown]
@@ -208,6 +209,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
         reason: 'Approved moderator appointment',
         occurredAt,
         expiresAt,
+        details: { idempotencyKey: 'key-1' },
       },
     ]);
 
@@ -224,6 +226,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
           reason: 'Approved moderator appointment',
           occurredAt,
           expiresAt,
+          caseId: null,
         },
       ],
       endCursor: Buffer.from(
@@ -245,6 +248,7 @@ describe('PrismaLearningPlatformRoleManagementRepository', () => {
         reason: true,
         occurredAt: true,
         expiresAt: true,
+        details: true,
       },
     });
   });

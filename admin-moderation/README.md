@@ -81,7 +81,7 @@ Accounts (password `secret42`): `moderation-{admin,senior,moderator,downgrade,no
 | Spec                   | Flow                                                                                               |
 | ---------------------- | -------------------------------------------------------------------------------------------------- |
 | `find-review.e2e.ts`   | Moderator: find by main-app link → read-only test review                                           |
-| `block-resolve.e2e.ts` | Senior: preview → block lineage → receipt; Admin: resolve the case                                 |
+| `block-resolve.e2e.ts` | Senior: preview → block lineage → receipt; Admin: audit row "Resolve case…" → resolve the case     |
 | `purge.e2e.ts`         | Admin: purge refused as evidence → 31-day DB shift + evidence cleanup job → purge → audit row      |
 | `roles-audit.e2e.ts`   | Admin: assign and revoke a role → both events in the audit log                                     |
 | `access.e2e.ts`        | No role → Access denied; Moderator → admin routes redirect; Senior downgraded mid-session → banner |

@@ -8,6 +8,7 @@ import { requireLearningTestDatabaseUrl } from '../../../common/testing/learning
 import { ConflictException, ForbiddenException } from '../../../common/exceptions/domain.exception';
 import { LEARNING_ERRORS } from '../../domain/constant/learning-errors';
 import { PrismaLearningTestLineageBlocker } from '../../infrastructure/persistence/content-moderation/prisma-learning-test-lineage-blocker.repository';
+import { PrismaLearningPlatformRoleManagementRepository } from '../../infrastructure/persistence/platform-administration/prisma-learning-platform-role-management.repository';
 
 const databaseUrl = requireLearningTestDatabaseUrl('Lineage block');
 
@@ -198,6 +199,29 @@ describe('Learning test lineage blocking PostgreSQL', () => {
         where: { action: 'MODERATION_LINEAGE_BLOCKED', targetId: fixture.rootLineageId },
       }),
     ).resolves.toBe(1);
+  });
+
+  it('should_list_the_lineage_block_audit_event_with_the_case_it_opened', async () => {
+    const fixture = await createFixture();
+    const adminUserId = randomUUID();
+    await prisma.user.create({ data: { id: adminUserId, email: `${adminUserId}@example.test` } });
+    await prisma.platformRoleAssignment.create({
+      data: { userId: adminUserId, role: 'PLATFORM_ADMIN' },
+    });
+
+    const result = await blocker.blockTestLineage(fixture.command);
+    const page = await new PrismaLearningPlatformRoleManagementRepository(prisma).listAuditEvents({
+      actorUserId: adminUserId,
+      first: 100,
+      afterCursor: null,
+    });
+
+    expect(
+      page.events.filter(
+        ({ action, targetId }) =>
+          action === 'MODERATION_LINEAGE_BLOCKED' && targetId === fixture.rootLineageId,
+      ),
+    ).toEqual([expect.objectContaining({ targetKind: 'TEST_LINEAGE', caseId: result.caseId })]);
   });
 
   it('should_block_only_the_selected_descendant_and_its_own_copies', async () => {

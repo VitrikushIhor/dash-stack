@@ -40,6 +40,10 @@ import {
   encodeLearningPlatformAuditCursor,
   type LearningPlatformAuditCursor,
 } from './learning-platform-audit-cursor';
+import {
+  LEARNING_PLATFORM_AUDIT_EVENT_SELECT,
+  toLearningPlatformAuditEventSummary,
+} from './learning-platform-audit-event.mapper';
 
 const { ACTION } = LEARNING_PLATFORM_AUDIT;
 const CHANGE_ACTIONS: readonly string[] = [
@@ -196,18 +200,9 @@ export class PrismaLearningPlatformRoleManagementRepository implements LearningP
         where: { expiresAt: { gt: new Date() }, ...auditEventsAfter(cursor) },
         orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
         take: first + 1,
-        select: {
-          id: true,
-          actorKey: true,
-          action: true,
-          targetKind: true,
-          targetId: true,
-          reason: true,
-          occurredAt: true,
-          expiresAt: true,
-        },
+        select: LEARNING_PLATFORM_AUDIT_EVENT_SELECT,
       });
-      const events = rows.slice(0, first);
+      const events = rows.slice(0, first).map(toLearningPlatformAuditEventSummary);
       const lastEvent = events.at(-1);
       return {
         events,
