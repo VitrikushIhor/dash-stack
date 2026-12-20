@@ -11,7 +11,7 @@
 
 ## Where
 
-1. **CI.** `.github/workflows/ci.yml` has no job for the app: no lint, test, build, `graphql:check` or Sonar analysis. The change detector does not list `admin-moderation/**`.
+1. **CI (done).** `.github/workflows/ci.yml` detects `admin-moderation/**`, `backend/schema/**` and `frontend/src/shared/styles/**`. On those changes (or root tooling changes) "Validate (admin-moderation)" runs `pnpm --filter admin-moderation validate`. "Admin Moderation Browser E2E" also runs on any `backend/**` change: a `postgres:16` service, `e2e:seed`, Chromium, the Playwright suite, and the report uploaded on failure. No Sonar step is wired for the package yet.
 2. **Pre-commit.** The hook runs `validate` for `frontend` and `backend` only.
 3. **Docker and deployment.** No image, no compose service, no hosting decision.
 4. **Production auth (logic map §11 G6).** The flow is decided: the console has its own email and password sign-in on `POST /api/auth/login` (ARCHITECTURE.md §9.1, AM2-F3). Still open for production:
@@ -27,14 +27,14 @@
 
 ## Why it matters
 
-- Regressions in the console are not caught on PRs: no CI job and no pre-commit check.
+- Console regressions are caught by CI on PRs, but not by the pre-commit hook.
 - Token or content-schema changes in `frontend` can silently break the console's look or rendering.
 - The console cannot be released until its production domain, cookie scope and deployment are decided.
 
 ## Proposal
 
 - **Short term**, when the first feature cards land:
-  - add a CI job filtered on `admin-moderation/**` that runs `pnpm --filter admin-moderation validate`;
+  - ~~add a CI job filtered on `admin-moderation/**` that runs `pnpm --filter admin-moderation validate`~~ (done, with the E2E job);
   - add the package to the pre-commit hook and to root `lint`/`knip`.
 - **Tokens and schemas:** move them into a shared workspace package (for example `packages/learning-contracts` and `packages/design-tokens`), and make both apps depend on it.
 - **Auth:** write an ADR for the production domain and cookie scope once hosting is known. The sign-in flow itself is already decided.
@@ -42,6 +42,6 @@
 
 ## Scope and risks
 
-- The CI job and pre-commit change are small.
+- The pre-commit change is small.
 - The shared packages touch `frontend` imports. Do them as a separate refactor with the FSD rules in mind.
 - The auth decision affects backend CORS and cookie settings, so it needs a security review.
