@@ -94,6 +94,11 @@ type LearningOwnedTopicLibraryPage {
 type LearningPlatformAuditEvent {
   action: String!
   actorKey: String!
+
+  """
+  Moderation case this event opened or resolved, when it refers to one.
+  """
+  caseId: ID
   expiresAt: DateTime!
   id: ID!
   occurredAt: DateTime!

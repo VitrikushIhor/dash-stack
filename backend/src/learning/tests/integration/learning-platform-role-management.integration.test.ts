@@ -251,6 +251,66 @@ describe('Learning platform role management PostgreSQL', () => {
     expect(thirdPage.hasNextPage).toBe(false);
   });
 
+  it('should_return_the_moderation_case_each_stored_audit_event_refers_to', async () => {
+    const actorUserId = await createFirstAdmin();
+    await prisma.platformAuditEvent.deleteMany();
+    const now = Date.now();
+    const expiresAt = new Date(now + 60_000);
+    await prisma.platformAuditEvent.createMany({
+      data: [
+        createLearningPlatformAuditFixture({
+          id: 'audit-case-resolved',
+          actorUserId,
+          action: 'MODERATION_CASE_RESOLVED',
+          targetKind: 'MODERATION_CASE',
+          targetId: 'case-resolved',
+          details: { caseId: 'case-resolved' },
+          occurredAt: new Date(now - 1_000),
+          expiresAt,
+        }),
+        createLearningPlatformAuditFixture({
+          id: 'audit-lineage-blocked',
+          actorUserId,
+          action: 'MODERATION_LINEAGE_BLOCKED',
+          targetKind: 'TEST_LINEAGE',
+          targetId: 'lineage-root',
+          details: { caseId: 'case-opened', rootLineageId: 'lineage-root' },
+          occurredAt: new Date(now - 2_000),
+          expiresAt,
+        }),
+        createLearningPlatformAuditFixture({
+          id: 'audit-lineage-blocked-malformed',
+          actorUserId,
+          action: 'MODERATION_LINEAGE_BLOCKED',
+          targetKind: 'TEST_LINEAGE',
+          targetId: 'lineage-other',
+          details: { caseId: 42 },
+          occurredAt: new Date(now - 3_000),
+          expiresAt,
+        }),
+        createLearningPlatformAuditFixture({
+          id: 'audit-test-reviewed',
+          actorUserId,
+          action: 'MODERATION_TEST_REVIEWED',
+          targetKind: 'TEST',
+          targetId: 'test-reviewed',
+          details: { caseId: 'unrelated-detail' },
+          occurredAt: new Date(now - 4_000),
+          expiresAt,
+        }),
+      ],
+    });
+
+    const page = await repository.listAuditEvents({ actorUserId, first: 20, afterCursor: null });
+
+    expect(page.events.map(({ id, caseId }) => ({ id, caseId }))).toEqual([
+      { id: 'audit-case-resolved', caseId: 'case-resolved' },
+      { id: 'audit-lineage-blocked', caseId: 'case-opened' },
+      { id: 'audit-lineage-blocked-malformed', caseId: null },
+      { id: 'audit-test-reviewed', caseId: null },
+    ]);
+  });
+
   it.each(['MODERATOR', 'SENIOR_MODERATOR'] as const)(
     'should_read_the_%s_role_of_the_signed_in_user',
     async (role) => {

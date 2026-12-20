@@ -69,18 +69,20 @@ export function createLearningPlatformAuditFixture(input: {
   readonly occurredAt: Date;
   readonly expiresAt: Date;
   readonly reason?: string;
+  readonly targetKind?: string;
+  readonly details?: Prisma.InputJsonObject;
 }): Prisma.PlatformAuditEventCreateManyInput {
   return {
     id: input.id,
     actorUserId: input.actorUserId,
     actorKey: `user:${input.actorUserId}`,
     action: input.action,
-    targetKind: 'USER',
+    targetKind: input.targetKind ?? 'USER',
     targetId: input.targetId,
     reason: input.reason ?? 'Audit pagination integration fixture',
     requestId: randomUUID(),
     occurredAt: input.occurredAt,
     expiresAt: input.expiresAt,
-    details: {},
+    details: input.details ?? {},
   };
 }

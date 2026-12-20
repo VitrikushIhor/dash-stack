@@ -916,13 +916,25 @@ describe('Learning GraphQL operations', () => {
           reason: 'Approved moderator appointment',
           occurredAt,
           expiresAt,
+          caseId: null,
+        },
+        {
+          id: 'event-2',
+          actorKey: 'user:senior-moderator',
+          action: 'MODERATION_LINEAGE_BLOCKED',
+          targetKind: 'TEST_LINEAGE',
+          targetId: 'lineage-root',
+          reason: 'Policy violation confirmed',
+          occurredAt,
+          expiresAt,
+          caseId: 'case-1',
         },
       ],
       endCursor: 'event-1',
       hasNextPage: false,
     });
     const response = await execute(
-      'query { learningPlatformAuditEvents(first: 20) { events { id actorKey action targetKind targetId reason occurredAt expiresAt } endCursor hasNextPage } }',
+      'query { learningPlatformAuditEvents(first: 20) { events { id actorKey action targetKind targetId reason occurredAt expiresAt caseId } endCursor hasNextPage } }',
     );
 
     expect(response.status).toBe(200);
@@ -939,6 +951,14 @@ describe('Learning GraphQL operations', () => {
               reason: 'Approved moderator appointment',
               occurredAt: occurredAt.toISOString(),
               expiresAt: expiresAt.toISOString(),
+              caseId: null,
+            },
+            {
+              id: 'event-2',
+              action: 'MODERATION_LINEAGE_BLOCKED',
+              targetKind: 'TEST_LINEAGE',
+              targetId: 'lineage-root',
+              caseId: 'case-1',
             },
           ],
           endCursor: 'event-1',
