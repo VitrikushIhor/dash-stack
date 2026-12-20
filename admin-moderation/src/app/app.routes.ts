@@ -20,6 +20,12 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/feature-access-denied').then((m) => m.AccessDenied),
   },
   {
+    path: 'unavailable',
+    title: 'Server unavailable · Dash Stack',
+    loadComponent: () =>
+      import('./shell/feature-server-unavailable').then((m) => m.ServerUnavailable),
+  },
+  {
     path: '',
     loadComponent: () => import('./shell/feature-layout').then((m) => m.ConsoleLayout),
     children: [

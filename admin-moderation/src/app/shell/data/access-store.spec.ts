@@ -2,10 +2,11 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
-import { ACCESS_PORT, authInterceptor } from '../../shared/api'
+import { ACCESS_PORT, SESSION_STORAGE_KEYS, authInterceptor } from '../../shared/api'
 import { ACCOUNT_URL } from './access-api'
 import { AccessStore } from './access-store'
 import { provideAccessPort } from './provide-access-port'
+import { THEME_STORAGE_KEY } from './theme-store'
 
 type Setup = { store: InstanceType<typeof AccessStore>; http: HttpTestingController }
 
@@ -24,7 +25,10 @@ function setup(): Setup {
 }
 
 describe('AccessStore', () => {
-  afterEach(() => TestBed.inject(HttpTestingController).verify())
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify()
+    localStorage.clear()
+  })
 
   describe('capabilities', () => {
     it('should grant nothing before the role is known', () => {
@@ -124,15 +128,67 @@ describe('AccessStore', () => {
       expect(store.status()).toBe('denied')
     })
 
-    it('should leave the status unknown when the role cannot be loaded', async () => {
+    it('should mark the server unavailable when the role cannot be loaded', async () => {
       const { store, http } = setup()
 
       const loading = store.load()
       http.expectOne(GRAPHQL_URL).error(new ProgressEvent('error'))
       await loading
 
-      expect(store.status()).toBe('unknown')
+      expect(store.status()).toBe('unavailable')
       expect(store.role()).toBeNull()
+    })
+
+    it('should leave the status unknown when there is no session', async () => {
+      const { store, http } = setup()
+
+      const loading = store.load()
+      http.expectOne(GRAPHQL_URL).flush({
+        data: null,
+        errors: [{ message: 'Unauthorized', extensions: { code: 'UNAUTHORIZED' } }],
+      })
+      http.expectOne('/api/auth/refresh').flush({}, { status: 401, statusText: 'Unauthorized' })
+      await loading
+
+      expect(store.status()).toBe('unknown')
+    })
+
+    it('should leave unavailable once a later load finds the role', async () => {
+      const { store, http } = setup()
+      const failed = store.load()
+      http.expectOne(GRAPHQL_URL).error(new ProgressEvent('error'))
+      await failed
+
+      const retried = store.load()
+      http.expectOne(GRAPHQL_URL).flush({ data: { myLearningPlatformRole: 'MODERATOR' } })
+      await retried
+      http
+        .expectOne(ACCOUNT_URL)
+        .flush({ id: 'user-1', email: 'a@b.c', firstName: 'A', lastName: 'B' })
+
+      expect(store.status()).toBe('ready')
+    })
+  })
+
+  describe('clear', () => {
+    it('should remove what the previous staff member opened from this browser', () => {
+      localStorage.setItem(SESSION_STORAGE_KEYS.recentlyOpened, '[{"kind":"test"}]')
+      localStorage.setItem(THEME_STORAGE_KEY, 'dark')
+      const { store } = setup()
+
+      store.clear()
+
+      expect(localStorage.getItem(SESSION_STORAGE_KEYS.recentlyOpened)).toBeNull()
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    })
+
+    it('should remove it when the interceptor ends the session', () => {
+      localStorage.setItem(SESSION_STORAGE_KEYS.recentlyOpened, '[{"kind":"test"}]')
+      setup()
+
+      TestBed.inject(ACCESS_PORT).clearSession()
+
+      expect(localStorage.getItem(SESSION_STORAGE_KEYS.recentlyOpened)).toBeNull()
     })
   })
 

@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing'
+import { patchState } from '@ngrx/signals'
+import { unprotected } from '@ngrx/signals/testing'
 import { Router } from '@angular/router'
 import { RouterTestingHarness } from '@angular/router/testing'
 import { provideConsoleRouter } from './app.config'
@@ -49,6 +51,17 @@ describe('routes with canMatchCapability', () => {
 
   it('should keep /sign-in public without a session', async () => {
     expect(await navigateSignedOut('/sign-in')).toBe('/sign-in')
+  })
+
+  it('should send an unreachable server from any console page to the unavailable page', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideConsoleRouter(), { provide: MAIN_APP_URL, useValue: 'http://main.test' }],
+    })
+    patchState(unprotected(TestBed.inject(AccessStore)), { status: 'unavailable' })
+    const harness = await RouterTestingHarness.create()
+    await harness.navigateByUrl('/tests/test-1')
+
+    expect(TestBed.inject(Router).url).toBe('/unavailable')
   })
 
   it('should send a session without a role from /sign-in to Access denied', async () => {

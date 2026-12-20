@@ -133,14 +133,11 @@ describe('FindContent', () => {
       expect(decodeURIComponent(router.url)).not.toContain('ticket')
     })
 
-    it('should remember the opened content first in "Recently opened"', async () => {
+    it('should leave "Recently opened" to the review page until the content has loaded', async () => {
       const { user, storage } = await setup()
       await user.type(linkField(), EXERCISE_LINK)
       await openReview(user)
-      const stored: unknown = JSON.parse(storage.getItem(RECENTLY_OPENED_STORAGE_KEY) ?? '[]')
-      expect(stored).toEqual([
-        expect.objectContaining({ kind: 'topic', id: TOPIC_ID, exerciseId: TEST_ID }),
-      ])
+      expect(storage.getItem(RECENTLY_OPENED_STORAGE_KEY)).toBeNull()
     })
   })
 

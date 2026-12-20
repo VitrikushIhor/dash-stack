@@ -1,5 +1,8 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { resolveErrorCode } from './backend-error-messages'
+import { BACKEND_MESSAGE_CODES, resolveErrorCode } from './backend-error-messages'
 import { ERROR_CODES } from './error-codes'
 
 describe('resolveErrorCode', () => {
@@ -40,4 +43,18 @@ describe('resolveErrorCode', () => {
   it('should_keep_an_undefined_code_for_an_unknown_message', () => {
     expect(resolveErrorCode(undefined, 'Request failed.')).toBeUndefined()
   })
+})
+
+describe('BACKEND_MESSAGE_CODES', () => {
+  const backendErrors = readFileSync(
+    resolve(process.cwd(), '../backend/src/learning/domain/constant/learning-errors.ts'),
+    'utf8'
+  )
+
+  it.each([...BACKEND_MESSAGE_CODES.keys()])(
+    'should_find_the_message_%j_in_the_backend_learning_errors',
+    (message) => {
+      expect(backendErrors).toContain(message)
+    }
+  )
 })

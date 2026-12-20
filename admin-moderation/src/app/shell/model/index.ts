@@ -34,7 +34,7 @@ export {
   type SignInErrorCopy,
   type SignInFailure,
 } from './sign-in-copy.model'
-export { DENIED_PATH, HOME_PATH } from './shell-paths.model'
+export { DENIED_PATH, HOME_PATH, UNAVAILABLE_PATH } from './shell-paths.model'
 export {
   readUserId,
   toAccountProfile,
