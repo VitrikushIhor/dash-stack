@@ -20,6 +20,7 @@ jobs:
     outputs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
+      admin-moderation: ${{ steps.filter.outputs.admin-moderation }}
       root: ${{ steps.filter.outputs.root }}
     steps:
       - name: Checkout code
@@ -34,6 +35,12 @@ jobs:
               - 'frontend/**'
             backend:
               - 'backend/**'
+            # The console regenerates types from the backend schema and imports the
+            # frontend's theme tokens (TD-009), so changes there can break it too.
+            admin-moderation:
+              - 'admin-moderation/**'
+              - 'backend/schema/**'
+              - 'frontend/src/shared/styles/**'
             root:
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -305,7 +312,7 @@ jobs:
     name: Security Audit
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.root == 'true' }}
+    if: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.admin-moderation == 'true' || needs.changes.outputs.root == 'true' }}
 
     steps:
       - name: Checkout code
@@ -449,6 +456,108 @@ jobs:
           path: |
             frontend/playwright-report
             frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ============================================
+  # VALIDATE - ADMIN MODERATION
+  # ============================================
+  validate-admin-moderation:
+    name: Validate (admin-moderation)
+    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ needs.changes.outputs.admin-moderation == 'true' || needs.changes.outputs.root == 'true' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@0c17529a66aca453f9227af23103ed11469b1e47
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
+      # Angular 22 needs Node ^22.22.3; check-latest skips an older cached 22.x on the runner.
+      - name: Setup Node.js
+        uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          check-latest: true
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # graphql:check, type-check, lint (ESLint + Sheriff), format:check, test, build
+      - name: Run admin-moderation validate
+        run: pnpm --filter admin-moderation run validate
+
+  # ============================================
+  # ADMIN MODERATION BROWSER E2E
+  # ============================================
+  test-admin-moderation-e2e:
+    name: Admin Moderation Browser E2E
+    # Playwright's --with-deps installs font packages that ubuntu-latest (26.04) images do not ship.
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: ${{ needs.changes.outputs.admin-moderation == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.root == 'true' }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: am_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: moderation_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U am_e2e -d moderation_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Must be local and contain "e2e" (admin-moderation/e2e/support/e2e-env.ts). Playwright
+      # starts its own backend (18000) and console (14200) with throwaway secrets.
+      E2E_DATABASE_URL: postgresql://am_e2e@localhost:5432/moderation_e2e
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@0c17529a66aca453f9227af23103ed11469b1e47
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          check-latest: true
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Migrate and seed the isolated E2E database
+        run: pnpm --filter admin-moderation run e2e:seed
+
+      - name: Install Chromium
+        run: pnpm --filter admin-moderation exec playwright install --with-deps chromium
+
+      - name: Run admin-moderation browser E2E
+        run: pnpm --filter admin-moderation run e2e
+
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: admin-moderation-playwright-artifacts
+          path: |
+            admin-moderation/playwright-report
+            admin-moderation/test-results
           if-no-files-found: ignore
           retention-days: 7
 

@@ -5,7 +5,7 @@ Learning moderation console for platform staff: Angular 22, zoneless, standalone
 - Architecture: [`docs/admin-moderation/ARCHITECTURE.md`](../docs/admin-moderation/ARCHITECTURE.md)
 - Decision record: [ADR-0013](../docs/adr/0013-admin-moderation-angular-app.md)
 - Work items: [`docs/scrum/backlog/admin-moderation.md`](../docs/scrum/backlog/admin-moderation.md)
-- Known shortcuts (no CI job, no Docker image yet): [TD-009](../docs/tech-debt/TD-009-admin-moderation-workspace-integration.md)
+- Known shortcuts (no pre-commit hook, no Docker image yet): [TD-009](../docs/tech-debt/TD-009-admin-moderation-workspace-integration.md)
 
 ## Requirements
 
@@ -41,17 +41,17 @@ The account needs a platform role:
 
 ## Scripts
 
-| Script                    | What it does                                          |
-| ------------------------- | ----------------------------------------------------- |
-| `start`                   | `ng serve` on port 4200 with the proxy                |
-| `build`                   | Production build into `dist/admin-moderation`         |
-| `test`                    | Vitest unit tests, single run                         |
-| `type-check`              | `tsc --noEmit` for app, spec and e2e configs          |
-| `e2e:seed`                | Migrate and seed the isolated E2E database            |
-| `e2e`                     | Playwright E2E smoke per role (isolated stack only)   |
-| `lint`                    | Placeholder until AM0-T3 adds ESLint and Sheriff      |
-| `format` / `format:check` | Prettier                                              |
-| `validate`                | `type-check`, `lint`, `format:check`, `test`, `build` |
+| Script                    | What it does                                                           |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `start`                   | `ng serve` on port 4200 with the proxy                                 |
+| `build`                   | Production build into `dist/admin-moderation`                          |
+| `test`                    | Vitest unit tests, single run                                          |
+| `type-check`              | `tsc --noEmit` for app, spec and e2e configs                           |
+| `e2e:seed`                | Migrate and seed the isolated E2E database                             |
+| `e2e`                     | Playwright E2E smoke per role (isolated stack only)                    |
+| `lint`                    | ESLint with Sheriff module boundaries                                  |
+| `format` / `format:check` | Prettier                                                               |
+| `validate`                | `graphql:check`, `type-check`, `lint`, `format:check`, `test`, `build` |
 
 ## E2E smoke tests (AM7-T2)
 
@@ -86,4 +86,4 @@ Accounts (password `secret42`): `moderation-{admin,senior,moderator,downgrade,no
 | `roles-audit.e2e.ts`   | Admin: assign and revoke a role → both events in the audit log                                     |
 | `access.e2e.ts`        | No role → Access denied; Moderator → admin routes redirect; Senior downgraded mid-session → banner |
 
-**Future CI job** (not added yet, TD-009): copy the "Vocabulary Browser E2E" job with a `postgres:16` service whose database is `moderation_e2e`, set `E2E_DATABASE_URL` to it, then run `pnpm install --frozen-lockfile`, `pnpm --filter admin-moderation e2e:seed`, `pnpm --filter admin-moderation exec playwright install --with-deps chromium`, `pnpm --filter admin-moderation e2e`, and upload `admin-moderation/playwright-report` and `test-results` on failure. Node must be ≥ 22.22.3 for this package.
+**CI.** The "Admin Moderation Browser E2E" job in `.github/workflows/ci.yml` runs these steps on changes under `admin-moderation/**`, `backend/**` or root tooling. It uses a `postgres:16` service with the database `moderation_e2e`, then runs `e2e:seed`, `playwright install --with-deps chromium` and `e2e`. On failure it uploads `playwright-report` and `test-results` as the `admin-moderation-playwright-artifacts` artifact. "Validate (admin-moderation)" runs `validate` on changes under `admin-moderation/**`, `backend/schema/**`, `frontend/src/shared/styles/**` or root tooling.
