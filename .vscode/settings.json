@@ -33,5 +33,6 @@
   "sonarlint.connectedMode.project": {
     "connectionId": "vitrikushihor",
     "projectKey": "VitrikushIhor_dash-stack"
-  }
+  },
+  "python.terminal.useEnvFile": true
 }
