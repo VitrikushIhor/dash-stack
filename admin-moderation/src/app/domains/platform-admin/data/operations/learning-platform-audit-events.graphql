@@ -11,6 +11,7 @@ query LearningPlatformAuditEventsForAdministration($first: Int!, $after: String)
       reason
       occurredAt
       expiresAt
+      caseId
     }
   }
 }

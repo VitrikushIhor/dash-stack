@@ -25,6 +25,7 @@ const EVENT: AuditEvent = {
   reason: 'Copyright holder confirmed permission.',
   occurredAt: local(19, 10, 42),
   expiresAt: local(19, 10, 42, 11, 2027),
+  caseId: 'c7d20f4a-1111-2222-3333-444455556666',
 }
 
 describe('audit event model', () => {
@@ -109,12 +110,16 @@ describe('audit event model', () => {
   })
 
   describe('auditCaseId', () => {
-    it('should take the case ID from a MODERATION_CASE target', () => {
-      expect(auditCaseId(EVENT)).toBe(EVENT.targetId)
+    it('should take the case ID the backend returns for a MODERATION_CASE row', () => {
+      expect(auditCaseId(EVENT)).toBe(EVENT.caseId)
     })
 
-    it.each(['TEST_LINEAGE', 'TEST', 'USER'])('should have no case ID for a %s target', (kind) => {
-      expect(auditCaseId({ targetKind: kind, targetId: 'x' })).toBeNull()
+    it('should take the case ID a MODERATION_LINEAGE_BLOCKED row opened', () => {
+      expect(auditCaseId({ caseId: 'case-opened-by-block' })).toBe('case-opened-by-block')
+    })
+
+    it.each([null, '', '   '])('should have no case ID when the backend returns %j', (caseId) => {
+      expect(auditCaseId({ caseId })).toBeNull()
     })
   })
 
@@ -155,7 +160,7 @@ describe('audit event model', () => {
 
   describe('toAuditRow', () => {
     it('should offer "Resolve case…" only when the role can resolve', () => {
-      expect(toAuditRow(EVENT, NOW, true).resolveCaseId).toBe(EVENT.targetId)
+      expect(toAuditRow(EVENT, NOW, true).resolveCaseId).toBe(EVENT.caseId)
       expect(toAuditRow(EVENT, NOW, false).resolveCaseId).toBeNull()
     })
 

@@ -158,6 +158,7 @@ export type LearningPlatformAuditEventsForAdministrationQuery = {
       reason: string
       occurredAt: string
       expiresAt: string
+      caseId: string | null
     }>
   }
 }
@@ -369,6 +370,7 @@ export const LearningPlatformAuditEventsForAdministrationDocument = new TypedDoc
       reason
       occurredAt
       expiresAt
+      caseId
     }
   }
 }

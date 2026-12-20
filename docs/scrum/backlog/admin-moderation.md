@@ -461,7 +461,7 @@ As a **staff member**, I want **to sign in to the moderation console directly**,
   - Target kind plus ID with copy. `TEST`/`TOPIC` targets link to their review route;
   - Reason: system values shown grey as "Public content review" / "Public lineage preview";
   - Kept until.
-- [ ] "Resolve case…" on `MODERATION_CASE` targets and on `MODERATION_LINEAGE_BLOCKED` rows that carry a case ID.
+- [ ] "Resolve case…" on `MODERATION_CASE` targets and on `MODERATION_LINEAGE_BLOCKED` rows that carry a case ID (the event's nullable `caseId`).
 - [ ] Unknown `action` values fall back to the raw code without crashing. This has a spec.
 
 ---

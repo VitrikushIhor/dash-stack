@@ -43,6 +43,7 @@ const TEST_ID = '8f2c1a9e-4b6d-4e21-9c3f-7a5d0b8e1f42'
 const TOPIC_ID = '41b7e0c2-3d5f-4a68-b9e1-c2d4f6a8b0e3'
 const CASE_ID = 'c7d20f4a-6b8e-4c13-a5d7-e9f1b3c5d7a9'
 const LINEAGE_ID = '3e8b5d71-2a4c-4e6f-8b0d-1f3a5c7e9b2d'
+const BLOCK_CASE_ID = 'a2f6c8e0-5b7d-4f19-8c3e-6d0a2b4f8e17'
 const NEW_USER = 'e4b19c2d-7a05-4e83-b6f1-28d9c0a5e716'
 const CURSOR_1 = 'cursor-after-page-1'
 const CURSOR_2 = 'cursor-after-page-2'
@@ -60,6 +61,7 @@ function event(id: string, overrides: Partial<AuditEventRow>): AuditEventRow {
     reason: 'Reported as copied exam material.',
     occurredAt: local(19, 10, 12),
     expiresAt: local(15, 10, 12, 11, 2027),
+    caseId: null,
     ...overrides,
   }
 }
@@ -76,6 +78,7 @@ const CASE_RESOLVED = event('e-2', {
   targetKind: 'MODERATION_CASE',
   targetId: CASE_ID,
   reason: 'Copyright holder confirmed permission.',
+  caseId: CASE_ID,
 })
 const LINEAGE_BLOCKED = event('e-3', {
   action: 'MODERATION_LINEAGE_BLOCKED',
@@ -83,6 +86,7 @@ const LINEAGE_BLOCKED = event('e-3', {
   targetKind: 'TEST_LINEAGE',
   targetId: LINEAGE_ID,
   reason: 'Copied exam material (ticket 2291).',
+  caseId: BLOCK_CASE_ID,
 })
 const PREVIEWED = event('e-4', {
   action: 'MODERATION_LINEAGE_BLOCK_PREVIEWED',
@@ -346,7 +350,7 @@ describe('AuditLog', () => {
         within(rowOf('Topic permanently deleted')).getByRole('link', { name: '41b7e0c2…' })
       ).toHaveAttribute('href', `/topics/${TOPIC_ID}`)
       expect(within(rowOf('Role assigned')).queryByRole('link')).toBeNull()
-      expect(within(rowOf('Lineage blocked')).queryByRole('link')).toBeNull()
+      expect(within(rowOf('Lineage blocked')).queryByRole('link', { name: '3e8b5d71…' })).toBeNull()
     })
 
     it('should offer "Resolve case…" with the case ID on a MODERATION_CASE target', async () => {
@@ -356,7 +360,22 @@ describe('AuditLog', () => {
       })
       expect(link).toHaveTextContent('Resolve case…')
       expect(link).toHaveAttribute('href', `/cases/resolve?caseId=${CASE_ID}`)
-      expect(within(table()).getAllByRole('link', { name: /^Resolve case/ })).toHaveLength(1)
+    })
+
+    it('should offer "Resolve case…" with the opened case on a lineage block', async () => {
+      await setup()
+      const link = within(rowOf('Lineage blocked')).getByRole('link', {
+        name: `Resolve case… ${BLOCK_CASE_ID}`,
+      })
+      expect(link).toHaveAttribute('href', `/cases/resolve?caseId=${BLOCK_CASE_ID}`)
+    })
+
+    it('should offer "Resolve case…" only on rows that carry a case ID', async () => {
+      await setup()
+      expect(within(table()).getAllByRole('link', { name: /^Resolve case/ })).toHaveLength(2)
+      expect(
+        within(rowOf('Test reviewed')).queryByRole('link', { name: /^Resolve case/ })
+      ).toBeNull()
     })
 
     it('should hide "Resolve case…" when the role cannot resolve cases', async () => {

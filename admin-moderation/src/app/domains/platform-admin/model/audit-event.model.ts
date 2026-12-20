@@ -14,6 +14,8 @@ export type AuditEvent = {
   reason: string
   occurredAt: string
   expiresAt: string
+  /** Case the event opened or resolved (`MODERATION_LINEAGE_BLOCKED`, `MODERATION_CASE` rows). */
+  caseId: string | null
 }
 
 /**
@@ -142,11 +144,12 @@ export function auditTarget(targetKind: string, targetId: string): AuditTarget {
 }
 
 /**
- * The case a row can resolve: the target of a `MODERATION_CASE` row. The schema exposes no case ID
- * for `MODERATION_LINEAGE_BLOCKED` rows (their target is the root lineage), so they have none.
+ * The case a row can resolve: the `caseId` the backend derives for the event (the target of a
+ * `MODERATION_CASE` row, the case a `MODERATION_LINEAGE_BLOCKED` row opened). Blank means none.
  */
-export function auditCaseId(event: Pick<AuditEvent, 'targetKind' | 'targetId'>): string | null {
-  return event.targetKind === AUDIT_TARGET_KINDS.MODERATION_CASE ? event.targetId : null
+export function auditCaseId(event: Pick<AuditEvent, 'caseId'>): string | null {
+  const caseId = event.caseId?.trim() ?? ''
+  return caseId === '' ? null : caseId
 }
 
 const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
