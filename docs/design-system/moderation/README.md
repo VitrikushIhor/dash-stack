@@ -131,6 +131,34 @@ Each artboard `mNN-…` has `screens/mNN-….png` and `source/mNN-….dc.html`.
 
 Copy marked *(proposed)* in the logic map is used as written unless shortened for space; meaning is unchanged.
 
+## Additional copy (approved)
+
+Strings the console needed that the artboards do not draw. Approved as written; the code (`admin-moderation/src/app/`) is the reference, and changes go to both places.
+
+| Where | Copy | Used for |
+| --- | --- | --- |
+| Shell (`shell/model/navigation.model.ts`) | Skip to main content | Skip link, first focusable element |
+| Copy ID button, any screen (`shared/ui/copy-id/copy-feedback.ts`) | Couldn’t copy | Error toast when the clipboard write fails (success stays "Copied") |
+| Relative times (`shared/util/relative-time.ts`) | Just now | Under a minute ago, or a future time from clock skew. Shown in Recently opened and the audit log |
+| Find content (`content-review/model/find-content-copy.model.ts`) | Clear | Button that empties Recently opened |
+| Find content, link field errors | Enter a test or topic link, or an ID. | Field empty |
+|  | This isn’t a Dash Stack test, topic or exercise link. | URL that is not a test, topic or exercise link |
+|  | IDs are 1 to 128 characters, without spaces. | Bare ID too long or with spaces |
+| Test review (`content-review/model/test-review-copy.model.ts`) | {n} in 1 group / {n} in {g} groups | Question count summary |
+|  | Part {n} · {title} (Part {n} when the group has no title) | Question group heading |
+|  | None | Accepted answers of a typed-answer question or gap when the list is empty |
+| Network failure, every screen and dialog (`*-copy.model.ts`) | Retry | Button label under "Couldn’t reach the server" (reads and writes; writes keep the idempotency key) |
+| Block dialog (`lineage-moderation/model/lineage-block-copy.model.ts`) | Blocking… | Confirm button while submitting |
+| Resolve case (`moderation-cases/model/resolve-case-copy.model.ts`) | Resolving… | Submit button while submitting |
+| Permanent deletion (`content-deletion/model/purge-content-copy.model.ts`) | Deleting… | Submit button while submitting |
+| Roles (`platform-admin/model/platform-roles-copy.model.ts`) | Assigning… / Changing… / Revoking… | Confirm button while submitting |
+|  | Role changed / Role revoked | Receipt titles, next to the drawn "Role assigned" |
+|  | Platform administrators only. | Full-card state when the admin role is gone; detail under "This role change isn’t allowed." for `PLATFORM_ADMIN_REQUIRED` |
+| Audit log (`platform-admin/model/audit-log-copy.model.ts`) | No audit events yet. | Empty table |
+|  | Platform administrators only. | Full-card state when the admin role is gone |
+| Shared validators (`shared/util/validators.ts`) | ID must be 1 to 128 characters. | User ID (roles), Case ID (resolve case), target ID (permanent deletion) |
+|  | Tick the box to confirm you understand. | Acknowledgement checkbox in the block dialog |
+
 ## Interaction rules (§9)
 
 - Every changing action: Reason (8–500 after trim, counter, error under the field) → Alert Dialog confirmation → submitting (spinner, `aria-busy`, form locked) → receipt or error. Destructive buttons are never the first or default action; Cancel comes first and gets initial focus.
