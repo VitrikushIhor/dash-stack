@@ -282,6 +282,61 @@ describe('GraphqlClient with the auth interceptor', () => {
 
       expect(outcome.error?.code).toBe(ERROR_CODES.UNAUTHORIZED)
       http.expectNone('/api/auth/refresh')
+      expect(access.clearSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('should_end_the_session_once_when_every_replay_is_unauthorized_again', () => {
+      send()
+      send()
+
+      const [firstRequest, secondRequest] = http.match('/graphql')
+      firstRequest.flush(graphqlError(ERROR_CODES.UNAUTHORIZED))
+      secondRequest.flush(graphqlError(ERROR_CODES.UNAUTHORIZED))
+      http.expectOne('/api/auth/refresh').flush({})
+      http
+        .match('/graphql')
+        .forEach((replay) => replay.flush(graphqlError(ERROR_CODES.UNAUTHORIZED)))
+
+      expect(access.clearSession).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      {
+        name: 'a lost connection',
+        respond: () => new ProgressEvent('error'),
+        code: 'NETWORK_ERROR',
+      },
+      {
+        name: 'a server error',
+        respond: () => ({ status: 503, statusText: 'Unavailable' }),
+        code: undefined,
+      },
+    ])('should_keep_the_session_when_the_refresh_fails_with_$name', ({ respond, code }) => {
+      const outcome = send()
+
+      http.expectOne('/graphql').flush(graphqlError(ERROR_CODES.UNAUTHORIZED))
+      const refresh = http.expectOne('/api/auth/refresh')
+      const failure = respond()
+      if (failure instanceof ProgressEvent) refresh.error(failure)
+      else refresh.flush({}, failure)
+
+      expect(outcome.error?.code).toBe(code)
+      expect(outcome.error?.code).not.toBe(ERROR_CODES.UNAUTHORIZED)
+      expect(access.clearSession).not.toHaveBeenCalled()
+      http.expectNone('/graphql')
+    })
+
+    it('should_refresh_again_for_a_later_request_after_a_refresh_that_could_not_connect', () => {
+      send()
+      http.expectOne('/graphql').flush(graphqlError(ERROR_CODES.UNAUTHORIZED))
+      http.expectOne('/api/auth/refresh').error(new ProgressEvent('error'))
+
+      const retry = send()
+      http.expectOne('/graphql').flush(graphqlError(ERROR_CODES.UNAUTHORIZED))
+      http.expectOne('/api/auth/refresh').flush({})
+      http.expectOne('/graphql').flush({ data: { myLearningPlatformRole: 'MODERATOR' } })
+
+      expect(retry.value).toEqual({ myLearningPlatformRole: 'MODERATOR' })
     })
 
     it('should_fail_every_waiting_request_and_clear_the_session_once_when_refresh_fails', () => {
@@ -306,7 +361,9 @@ describe('GraphqlClient with the auth interceptor', () => {
       send()
 
       http.expectOne('/graphql').flush(graphqlError(ERROR_CODES.UNAUTHORIZED))
-      http.expectOne('/api/auth/refresh').error(new ProgressEvent('error'))
+      http
+        .expectOne('/api/auth/refresh')
+        .flush({ message: 'Session expired' }, { status: 401, statusText: 'Unauthorized' })
 
       expect(navigate).toHaveBeenCalledExactlyOnceWith(['/sign-in'], {
         queryParams: { returnUrl: '/tests/abc?tab=1' },

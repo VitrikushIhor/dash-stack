@@ -271,6 +271,17 @@ describe('TopicReview', () => {
         storage.getItem(RECENTLY_OPENED_STORAGE_KEY) ?? '[]'
       )
       expect(stored[0]).toMatchObject({ kind: 'topic', id: REVIEW_TOPIC_ID, title: TITLE })
+      expect(stored[0]).not.toHaveProperty('exerciseId')
+    })
+
+    it('should keep the opened exercise in "Recently opened"', async () => {
+      const { http, storage } = await setup({ exercise: SECOND_EXERCISE })
+      await respond(http, reviewedTopic())
+
+      const stored: RecentlyOpenedItem[] = JSON.parse(
+        storage.getItem(RECENTLY_OPENED_STORAGE_KEY) ?? '[]'
+      )
+      expect(stored[0]).toMatchObject({ id: REVIEW_TOPIC_ID, exerciseId: SECOND_EXERCISE })
     })
   })
 

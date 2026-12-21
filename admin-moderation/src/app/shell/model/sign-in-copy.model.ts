@@ -11,6 +11,7 @@ export const SIGN_IN_COPY = {
   missingPassword: 'Enter your password.',
   signOut: 'Sign out',
   signOutFailed: 'Couldn’t sign out. Try again.',
+  tryAgain: 'Try again',
 } as const
 
 /** Main app page that "Forgot password?" opens (`frontend` `ROUTES.forgotPassword`). */

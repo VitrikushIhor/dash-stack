@@ -22,6 +22,7 @@ function destinationFor(status: AccessStatus, returnUrl: string | undefined): st
     case 'denied':
       return DENIED_PATH
     case 'unknown':
+    case 'unavailable':
       // Signed in, but the role could not be read: the guards would only send the user back here.
       throw new ApiError('The role could not be loaded.', { code: ERROR_CODES.NETWORK_ERROR })
   }

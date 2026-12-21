@@ -1,8 +1,9 @@
 import { InjectionToken, inject } from '@angular/core'
 import { patchState, signalStore, withHooks, withMethods, withState } from '@ngrx/signals'
+import { SESSION_STORAGE_KEYS } from '../../../shared/api'
 import { addRecentlyOpened, parseRecentlyOpened, type RecentlyOpenedItem } from '../model'
 
-export const RECENTLY_OPENED_STORAGE_KEY = 'am.recentlyOpened'
+export const RECENTLY_OPENED_STORAGE_KEY = SESSION_STORAGE_KEYS.recentlyOpened
 
 /** Where "Recently opened" lives: this browser's `localStorage` only (logic map §3). */
 export const RECENTLY_OPENED_STORAGE = new InjectionToken<Storage | null>(

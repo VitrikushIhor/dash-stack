@@ -268,14 +268,16 @@ export class TopicReview {
     effect(() => {
       const review = this.store.review()
       if (review === null) return
-      untracked(() =>
+      untracked(() => {
+        const exerciseId = this.highlightedTestId()
         this.recent.add({
           kind: 'topic',
           id: review.topicId,
+          ...(exerciseId === null ? {} : { exerciseId }),
           openedAt: new Date().toISOString(),
           title: review.content.title,
         })
-      )
+      })
     })
   }
 

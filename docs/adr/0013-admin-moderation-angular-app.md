@@ -13,7 +13,7 @@ The owner wants the app placed next to `frontend/` and `backend/` now. Deploymen
 
 ## Decision
 
-1. **Placement.** A new pnpm workspace package `admin-moderation/` (Angular CLI workspace, not Nx). It is added to `pnpm-workspace.yaml` and shares the root lockfile. CI, Docker, Sonar, pre-commit validation and deployment are **not** wired now; that is tracked as TD-009.
+1. **Placement.** A new pnpm workspace package `admin-moderation/` (Angular CLI workspace, not Nx). It is added to `pnpm-workspace.yaml` and shares the root lockfile. Docker, Sonar and deployment are **not** wired now; that is tracked as TD-009. CI and pre-commit validation were wired later (see TD-009).
 2. **Framework.** Angular **22.x** (latest stable; 22.3 on 2026-12-16), standalone APIs only, **zoneless** (default since v21), **OnPush** (default since v22), `inject()`, signal inputs/outputs/`model()`, built-in control flow, **Signal Forms** (stable since v22) for every form. RxJS only where streams add value: request cancellation, retries, `exhaustMap` against double submit.
 3. **UI.** **Spartan UI** 1.x (`@spartan-ng/brain` 1.11 supports Angular `>=21 <23`; Helm components copied into the app) on Tailwind CSS 4, icons from `@ng-icons/lucide`. Design tokens are the main app's `theme.css` and `palettes.css`.
 4. **Tables and lists.** **TanStack Table v9** (`@tanstack/angular-table`, `injectTable`, signal-backed state) for every data table, styled with Helm table parts. **CDK virtual scroll** for lists that can grow without bound (audit log, lineage preview, role assignments).

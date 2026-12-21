@@ -11,4 +11,5 @@ export {
 export { gqlResource } from './gql-resource'
 export { GraphqlClient } from './graphql-client'
 export { RETURN_URL_PARAM, SIGN_IN_PATH } from './refresh-session'
+export { SESSION_STORAGE_KEYS, clearSessionStorage } from './session-storage'
 export { toApiError } from './to-api-error'

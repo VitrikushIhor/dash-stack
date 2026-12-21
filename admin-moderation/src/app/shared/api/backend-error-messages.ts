@@ -7,7 +7,7 @@ import { ERROR_CODES, type ErrorCode } from './error-codes'
  * those messages back to the codes of the design README, so role, self-moderation and review codes
  * work against the real API. Copied, not imported (TD-009); keep the texts in sync.
  */
-const BACKEND_MESSAGE_CODES: ReadonlyMap<string, ErrorCode> = new Map<string, ErrorCode>([
+export const BACKEND_MESSAGE_CODES: ReadonlyMap<string, ErrorCode> = new Map<string, ErrorCode>([
   [
     'Platform administrator role required for private content',
     ERROR_CODES.PRIVATE_REVIEW_REQUIRES_ADMIN,

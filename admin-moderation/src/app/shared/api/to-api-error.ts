@@ -30,3 +30,14 @@ export function toApiError(error: unknown): ApiError {
 export function createTimeoutError(): ApiError {
   return new ApiError(NETWORK_MESSAGE, { code: ERROR_CODES.TIMEOUT })
 }
+
+const SERVER_ERROR_STATUS = 500
+
+/** A failure that says nothing about the session: no connection, a timeout or a server error. */
+export function isTransientFailure(error: ApiError): boolean {
+  return (
+    error.code === ERROR_CODES.NETWORK_ERROR ||
+    error.code === ERROR_CODES.TIMEOUT ||
+    (error.status ?? 0) >= SERVER_ERROR_STATUS
+  )
+}

@@ -45,6 +45,8 @@ function toContentKind(value: string): ContentKind {
  * Find content (`/`, logic map §3, m01–m03). The API has no search or queue, so content is opened
  * by a pasted link or a bare ID. "Open review" goes to `/tests/:id` or `/topics/:id` (an exercise
  * link adds `?exercise=`); the optional reason travels in navigation state, never in the URL.
+ * "Recently opened" is written by the review pages once the content has loaded, so an ID that does
+ * not exist never lands in the list.
  */
 @Component({
   selector: 'am-find-content',
@@ -243,7 +245,6 @@ export class FindContent {
   }
 
   private open(reference: ContentReference, reason: string): void {
-    this.recent.add({ ...reference, openedAt: new Date().toISOString() })
     const { commands, queryParams } = reviewNavigation(reference)
     void this.router.navigate(commands, { queryParams, state: reviewNavigationState(reason) })
   }

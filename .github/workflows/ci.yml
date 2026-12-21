@@ -7,8 +7,8 @@ on:
     branches: [main, dev, develop]
 
 env:
-  NODE_VERSION: '22'
-  PNPM_VERSION: '10.34.5'
+  NODE_VERSION: "22"
+  PNPM_VERSION: "10.34.5"
 
 jobs:
   # ============================================
@@ -35,11 +35,13 @@ jobs:
               - 'frontend/**'
             backend:
               - 'backend/**'
-            # The console regenerates types from the backend schema and imports the
-            # frontend's theme tokens (TD-009), so changes there can break it too.
+            # The console regenerates types from the backend schema, copies the backend's
+            # moderation error messages and imports the frontend's theme tokens (TD-009),
+            # so changes there can break it too.
             admin-moderation:
               - 'admin-moderation/**'
               - 'backend/schema/**'
+              - 'backend/src/learning/domain/constant/learning-errors.ts'
               - 'frontend/src/shared/styles/**'
             root:
               - 'package.json'
@@ -72,7 +74,7 @@ jobs:
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -112,7 +114,7 @@ jobs:
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -149,7 +151,7 @@ jobs:
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -162,8 +164,8 @@ jobs:
         env:
           API_URL: https://api.example.com
           NEXT_PUBLIC_APP_URL: https://app.example.com
-          NEXT_PUBLIC_AUTH0_DOMAIN: ''
-          NEXT_PUBLIC_AUTH0_CLIENT_ID: ''
+          NEXT_PUBLIC_AUTH0_DOMAIN: ""
+          NEXT_PUBLIC_AUTH0_CLIENT_ID: ""
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
@@ -195,7 +197,7 @@ jobs:
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -238,7 +240,7 @@ jobs:
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -288,7 +290,7 @@ jobs:
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -328,7 +330,7 @@ jobs:
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -360,7 +362,7 @@ jobs:
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -398,7 +400,7 @@ jobs:
       DATABASE_URL: postgresql://phase10@localhost:5432/phase10
       JWT_ACCESS_SECRET: phase10-ci-access-secret
       JWT_REFRESH_SECRET: phase10-ci-refresh-secret
-      PORT: '8000'
+      PORT: "8000"
       CORS_ORIGINS: http://127.0.0.1:3000
       API_URL: http://127.0.0.1:8000
       NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
@@ -423,7 +425,7 @@ jobs:
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -484,7 +486,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           check-latest: true
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -536,7 +538,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           check-latest: true
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

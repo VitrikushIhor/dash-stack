@@ -1,4 +1,5 @@
 import { computed, inject } from '@angular/core'
+import { DOCUMENT } from '@angular/common'
 import { NavigationEnd, Router } from '@angular/router'
 import {
   patchState,
@@ -20,6 +21,7 @@ import {
   switchMap,
   tap,
 } from 'rxjs'
+import { ERROR_CODES, clearSessionStorage, toApiError } from '../../shared/api'
 import {
   PLATFORM_ROLE_LABELS,
   hasCapability,
@@ -32,8 +34,10 @@ import { AccessApi } from './access-api'
 /**
  * `unknown`: the role was not loaded (no session, or the session ended); guards send to sign-in.
  * `ready`: a staff role. `denied`: a session without a moderation role.
+ * `unavailable`: the server could not be reached, so nothing is known about the session; guards
+ * send to `/unavailable`, where "Try again" reads the role again.
  */
-export type AccessStatus = 'unknown' | 'ready' | 'denied'
+export type AccessStatus = 'unknown' | 'ready' | 'denied' | 'unavailable'
 
 type AccessState = {
   role: PlatformRole | null
@@ -92,6 +96,7 @@ export const AccessStore = signalStore(
   withMethods((store) => {
     const api = inject(AccessApi)
     const router = inject(Router)
+    const view = inject(DOCUMENT).defaultView
 
     const setRole = (role: PlatformRole | null): void => {
       patchState(store, { role, status: role === null ? 'denied' : 'ready' })
@@ -137,13 +142,16 @@ export const AccessStore = signalStore(
       },
       /**
        * Startup (§9): loads the role, then the footer account. Without a session the status stays
-       * `unknown`, so the guards of the initial navigation send the user to sign-in.
+       * `unknown`, so the guards of the initial navigation send the user to sign-in. When the
+       * server cannot be reached it becomes `unavailable`, which says nothing about the session.
        */
       async load(): Promise<void> {
         let role: PlatformRole | null
         try {
           role = await firstValueFrom(api.loadRole())
-        } catch {
+        } catch (error) {
+          const unauthorized = toApiError(error).code === ERROR_CODES.UNAUTHORIZED
+          patchState(store, { status: unauthorized ? 'unknown' : 'unavailable' })
           return
         }
         setRole(role)
@@ -160,6 +168,7 @@ export const AccessStore = signalStore(
         patchState(store, { accessChanged: false, _accessChangedLandingUrl: null })
       },
       clear(): void {
+        clearSessionStorage(view)
         patchState(store, initialState)
       },
     }

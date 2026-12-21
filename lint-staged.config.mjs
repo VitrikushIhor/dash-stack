@@ -19,6 +19,13 @@ export default {
   'backend/**/*.{js,mjs,cjs,json,css,md,yml,yaml}': withFiles(
     'pnpm --dir backend exec prettier --write',
   ),
+  'admin-moderation/**/*.ts': [
+    withFiles('pnpm --dir admin-moderation exec eslint --fix'),
+    withFiles('pnpm --dir admin-moderation exec prettier --write'),
+  ],
+  'admin-moderation/**/*.{js,mjs,cjs,json,css,html,md,yml,yaml}': withFiles(
+    'pnpm --dir admin-moderation exec prettier --write',
+  ),
   '*.{js,mjs,cjs,json,md,yml,yaml}': withFiles(
     'pnpm --dir frontend exec prettier --write',
   ),

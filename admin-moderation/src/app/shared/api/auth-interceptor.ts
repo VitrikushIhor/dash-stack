@@ -15,7 +15,7 @@ import { ApiError } from './api-error'
 import { ERROR_CODES, isRoleErrorCode } from './error-codes'
 import { readFirstEnvelopeError } from './graphql-envelope'
 import { RefreshSession } from './refresh-session'
-import { createTimeoutError, toApiError } from './to-api-error'
+import { createTimeoutError, isTransientFailure, toApiError } from './to-api-error'
 
 export const REQUEST_TIMEOUT_MS = 35_000
 const AUTH_API_PREFIX = '/api/auth/'
@@ -48,12 +48,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (req.url.startsWith(AUTH_API_PREFIX)) return attempt$
 
+  const expireOnUnauthorized = (error: ApiError): Observable<never> => {
+    if (error.code === ERROR_CODES.UNAUTHORIZED) refreshSession.expire()
+    return throwError(() => error)
+  }
+
   return attempt$.pipe(
     catchError((error: ApiError) =>
       error.code === ERROR_CODES.UNAUTHORIZED
         ? refreshSession.refresh().pipe(
-            catchError(() => throwError(() => error)),
-            switchMap(() => attempt$)
+            catchError((refreshError: unknown) => {
+              const failure = toApiError(refreshError)
+              return throwError(() => (isTransientFailure(failure) ? failure : error))
+            }),
+            switchMap(() => attempt$.pipe(catchError(expireOnUnauthorized)))
           )
         : throwError(() => error)
     )
