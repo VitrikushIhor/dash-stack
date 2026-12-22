@@ -1,0 +1,97 @@
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <am-page-header [eyebrow]="copy.eyebrow" [title]="copy.title" [description]="copy.description" />
+  <button hlmBtn type="button" (click)="openAssign()">
+    <ng-icon name="lucideUser" aria-hidden="true" />
+    {{ copy.assignRole }}
+  </button>
+</div>
+
+@if (receipt(); as current) {
+  <am-role-receipt
+    #receiptCard
+    tabindex="-1"
+    class="max-w-[42rem] outline-none"
+    [receipt]="current"
+  />
+}
+
+@switch (store.viewState()) {
+  @case ('loading') {
+    <am-table-skeleton [rows]="6" [columnWidths]="skeletonColumnWidths" />
+  }
+  @case ('ready') {
+    <div class="overflow-x-auto">
+      <am-virtual-table
+        class="block min-w-[48rem]"
+        [caption]="copy.tableCaption"
+        [columns]="columns"
+        [data]="store.rows()"
+        [getRowId]="rowId"
+        [hasNextPage]="store.hasNextPage()"
+        [rowHeight]="rowHeight"
+        [viewportHeight]="viewportHeight()"
+        [columnWidths]="columnWidths"
+      />
+    </div>
+
+    @if (store.pageError()) {
+      <div hlmAlert variant="destructive" class="bg-destructive/10 border-destructive/20">
+        <p hlmAlertTitle class="font-semibold">{{ states.networkError.title }}</p>
+        <div class="flex flex-col items-start gap-2.5">
+          <p hlmAlertDescription class="text-foreground text-[0.8125rem]">
+            {{ states.networkError.detail }}
+          </p>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            class="bg-card"
+            (click)="store.load()"
+          >
+            <ng-icon name="lucideRotateCw" aria-hidden="true" />
+            {{ copy.retry }}
+          </button>
+        </div>
+      </div>
+    } @else if (store.hasNextPage()) {
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        class="self-center"
+        [attr.aria-busy]="store.isPending() || null"
+        [disabled]="store.isPending()"
+        (click)="store.loadMore()"
+      >
+        {{ copy.loadMore }}
+      </button>
+    }
+  }
+  @case ('network-error') {
+    <am-state-panel
+      kind="network-error"
+      [title]="states.networkError.title"
+      [detail]="states.networkError.detail"
+    >
+      <button hlmBtn type="button" variant="outline" (click)="store.load()">
+        <ng-icon name="lucideRotateCw" aria-hidden="true" />
+        {{ copy.retry }}
+      </button>
+    </am-state-panel>
+  }
+  @case ('admin-required') {
+    <am-state-panel kind="denied" [title]="states.adminRequired.title" />
+  }
+}
+
+<am-change-role-dialog
+  [(open)]="changeDialogOpen"
+  [target]="changeTarget()"
+  (reload)="reloadAfterConflict()"
+/>
+<am-revoke-role-dialog
+  [(open)]="revokeDialogOpen"
+  [target]="revokeTarget()"
+  (reload)="reloadAfterConflict()"
+/>

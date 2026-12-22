@@ -1,0 +1,21 @@
+<button
+  hlmBtn
+  type="button"
+  variant="outline"
+  size="sm"
+  [attr.aria-label]="copy.changeRoleFor(userId())"
+  (click)="changeRole.emit()"
+>
+  {{ copy.changeRole }}
+</button>
+<button
+  hlmBtn
+  type="button"
+  variant="outline"
+  size="sm"
+  class="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
+  [attr.aria-label]="copy.revokeFor(userId())"
+  (click)="revoke.emit()"
+>
+  {{ copy.revoke }}
+</button>

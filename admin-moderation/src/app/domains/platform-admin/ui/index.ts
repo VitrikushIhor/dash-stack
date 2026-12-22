@@ -1,4 +1,5 @@
-export { RoleActionsCell, RoleActionsHeader } from './role-actions-cell'
+export { RoleActionsCell } from './role-actions-cell'
+export { RoleActionsHeader } from './role-actions-header'
 export { RoleBadge } from './role-badge'
 export { ROLE_COLUMN_WIDTHS, roleColumns, type RoleRowActions } from './role-columns'
 export { RoleErrorAlert } from './role-error-alert'

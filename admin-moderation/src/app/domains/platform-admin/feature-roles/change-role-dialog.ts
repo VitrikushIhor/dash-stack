@@ -21,7 +21,6 @@ import { ConfirmDialog, ReasonField } from '../../../shared/ui'
 import { validateEntityId, validateReason } from '../../../shared/util'
 import { ChangeRoleStore, RolesStore } from '../data'
 import {
-  DEFAULT_ASSIGN_ROLE,
   PLATFORM_ROLES,
   PLATFORM_ROLES_COPY,
   PLATFORM_ROLE_LABELS,
@@ -32,24 +31,13 @@ import {
 import { RoleErrorAlert } from '../ui'
 import { keepFocusInRoleDialog } from './dialog-focus'
 import type { ChangeRoleTarget } from './role-dialog-target'
-
-type ChangeRoleForm = { userId: string; role: PlatformRole; reason: string }
-
-const USER_ID_INPUT_ID = 'am-role-user-id'
-const ROLE_TRIGGER_ID = 'am-role-select'
-
-function initialForm(target: ChangeRoleTarget | null): ChangeRoleForm {
-  return target?.kind === 'change'
-    ? { userId: target.row.userId, role: target.row.role, reason: '' }
-    : { userId: '', role: DEFAULT_ASSIGN_ROLE, reason: '' }
-}
-
-function targetKey(target: ChangeRoleTarget | null): string {
-  if (target === null) return ''
-  return target.kind === 'assign'
-    ? `assign:${target.session}`
-    : `change:${target.row.userId}:${target.row.role}:${target.row.revision}`
-}
+import {
+  ChangeRoleForm,
+  USER_ID_INPUT_ID,
+  ROLE_TRIGGER_ID,
+  initialForm,
+  targetKey,
+} from './change-role-dialog.model'
 
 /**
  * "Assign role…" and "Change role…" (logic map §10.2, m18). Assign asks for the user ID; both pick
@@ -73,98 +61,7 @@ function targetKey(target: ChangeRoleTarget | null): string {
   ],
   providers: [provideIcons({ lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <am-confirm-dialog
-      [open]="open()"
-      [title]="isAssign() ? copy.assignTitle : copy.changeTitle"
-      [confirmLabel]="isFinal() ? undefined : isAssign() ? copy.confirmAssign : copy.confirmChange"
-      [submittingLabel]="isAssign() ? copy.submittingAssign : copy.submittingChange"
-      [cancelLabel]="isFinal() ? copy.close : copy.cancel"
-      [confirmDisabled]="roleForm().invalid()"
-      [submitting]="store.isPending()"
-      (openChange)="onOpenChange($event)"
-      (confirmed)="confirm()"
-    >
-      @if (store.errorState(); as state) {
-        <am-role-error-alert
-          amConfirmDialogAlert
-          [state]="state"
-          (retry)="store.retry()"
-          (reload)="reload.emit()"
-        />
-      }
-      @if (!isFinal()) {
-        @if (changingRow(); as row) {
-          <p class="text-sm">
-            {{ copy.change }}
-            <code class="font-mono text-xs">{{ short(row.userId) }}</code>
-            {{ copy.from }} <strong>{{ labels[row.role] }}</strong> {{ copy.to }}
-            <strong>{{ labels[formModel().role] }}</strong
-            >?
-          </p>
-        } @else {
-          <hlm-field class="gap-1.5 data-[matches-spartan-invalid=true]:text-foreground">
-            <label hlmFieldLabel [for]="userIdInputId">{{ copy.userIdLabel }}</label>
-            <input
-              hlmInput
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              class="font-mono"
-              [id]="userIdInputId"
-              [formField]="roleForm.userId"
-            />
-            @if (userIdError(); as error) {
-              <hlm-field-error class="text-[0.8125rem]" [forceShow]="true">{{
-                error
-              }}</hlm-field-error>
-            } @else {
-              <p hlmFieldDescription class="text-[0.8125rem] leading-[1.125rem]">
-                {{ copy.userIdHint }}
-              </p>
-            }
-          </hlm-field>
-        }
-
-        <hlm-field class="gap-1.5">
-          <label hlmFieldLabel [for]="roleTriggerId">{{ copy.roleLabel }}</label>
-          <hlm-select [formField]="roleForm.role" [itemToString]="roleLabel">
-            <hlm-select-trigger class="w-full" [buttonId]="roleTriggerId">
-              <hlm-select-value />
-            </hlm-select-trigger>
-            <hlm-select-content *hlmSelectPortal>
-              @for (role of roleOptions; track role) {
-                <hlm-select-item [value]="role">{{ labels[role] }}</hlm-select-item>
-              }
-            </hlm-select-content>
-          </hlm-select>
-        </hlm-field>
-
-        @if (showsAdminWarning()) {
-          <div hlmAlert class="bg-warning/20 border-warning/30">
-            <ng-icon
-              class="text-warning-foreground"
-              name="lucideTriangleAlert"
-              aria-hidden="true"
-            />
-            <p hlmAlertTitle class="text-warning-foreground font-semibold">
-              {{ copy.adminWarning }}
-            </p>
-          </div>
-        }
-
-        <am-reason-field [field]="roleForm.reason" [hint]="copy.reasonHint" />
-
-        @if (isAssign() && submittedUserId()) {
-          <p class="text-sm">
-            {{ copy.give }} <strong>{{ labels[formModel().role] }}</strong> {{ copy.to }}
-            <code class="font-mono text-xs">{{ short(submittedUserId()) }}</code
-            >?
-          </p>
-        }
-      }
-    </am-confirm-dialog>
-  `,
+  templateUrl: './change-role-dialog.html',
 })
 export class ChangeRoleDialog {
   protected readonly store = inject(ChangeRoleStore)

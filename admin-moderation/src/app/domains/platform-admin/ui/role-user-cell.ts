@@ -9,14 +9,7 @@ import { PLATFORM_ROLES_COPY } from '../model'
   imports: [HlmBadge, CopyId],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex min-w-0 items-center gap-1.5' },
-  template: `
-    <am-copy-id [value]="userId()" [label]="copy.userIdLabel" display="full" />
-    @if (isCurrentUser()) {
-      <span hlmBadge variant="outline" class="shrink-0 rounded-md font-semibold">
-        {{ copy.you }}
-      </span>
-    }
-  `,
+  templateUrl: './role-user-cell.html',
 })
 export class RoleUserCell {
   readonly userId = input.required<string>()

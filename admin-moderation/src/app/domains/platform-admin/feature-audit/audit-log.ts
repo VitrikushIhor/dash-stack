@@ -8,17 +8,7 @@ import { PageHeader, StatePanel, TableSkeleton, VirtualTable } from '../../../sh
 import { AuditLogStore } from '../data'
 import { AUDIT_LOG_COPY, AUDIT_STATE_COPY, toAuditRow, type AuditRow } from '../model'
 import { AUDIT_COLUMNS, AUDIT_COLUMN_WIDTHS } from '../ui'
-
-const ROW_HEIGHT = 64
-const VISIBLE_ROWS = 10
-const SKELETON_COLUMN_WIDTHS: readonly string[] = [
-  '0.9fr',
-  '1fr',
-  '0.9fr',
-  '1.2fr',
-  '1.6fr',
-  '0.6fr',
-]
+import { ROW_HEIGHT, VISIBLE_ROWS, SKELETON_COLUMN_WIDTHS } from './audit-log.model'
 
 /**
  * Audit log (`/audit`, `canReadAudit`, logic map §10.4, m19). Opening the page reads the newest 50
@@ -40,94 +30,7 @@ const SKELETON_COLUMN_WIDTHS: readonly string[] = [
   providers: [AuditLogStore, provideIcons({ lucideRotateCw })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-5' },
-  template: `
-    <am-page-header
-      [eyebrow]="copy.eyebrow"
-      [title]="copy.title"
-      [description]="copy.description"
-    />
-
-    @switch (store.viewState()) {
-      @case ('loading') {
-        <am-table-skeleton [rows]="8" [columnWidths]="skeletonColumnWidths" />
-      }
-      @case ('ready') {
-        @if (rows().length > 0) {
-          <!-- The table needs 63.5 rem, so below 1440 px it scrolls inside its card (m22). -->
-          <p class="text-muted-foreground -mt-2 text-[0.8125rem] min-[90rem]:hidden">
-            {{ copy.scrollHint }}
-          </p>
-          <div class="overflow-x-auto">
-            <am-virtual-table
-              class="block min-w-[63.5rem]"
-              [caption]="copy.tableCaption"
-              [columns]="columns"
-              [data]="rows()"
-              [getRowId]="rowId"
-              [hasNextPage]="store.hasNextPage()"
-              [rowHeight]="rowHeight"
-              [viewportHeight]="viewportHeight()"
-              [columnWidths]="columnWidths"
-            />
-          </div>
-        }
-
-        @if (store.pageError()) {
-          <div hlmAlert variant="destructive" class="bg-destructive/10 border-destructive/20">
-            <p hlmAlertTitle class="font-semibold">{{ states.networkError.title }}</p>
-            <div class="flex flex-col items-start gap-2.5">
-              <p hlmAlertDescription class="text-foreground text-[0.8125rem]">
-                {{ states.networkError.detail }}
-              </p>
-              <button
-                hlmBtn
-                type="button"
-                variant="outline"
-                size="sm"
-                class="bg-card"
-                (click)="store.load()"
-              >
-                <ng-icon name="lucideRotateCw" aria-hidden="true" />
-                {{ copy.retry }}
-              </button>
-            </div>
-          </div>
-        } @else if (store.hasNextPage()) {
-          <button
-            hlmBtn
-            type="button"
-            variant="outline"
-            class="self-center"
-            [attr.aria-busy]="store.isPending() || null"
-            [disabled]="store.isPending()"
-            (click)="store.loadMore()"
-          >
-            {{ copy.loadMore }}
-          </button>
-        }
-      }
-      @case ('empty') {
-        <section hlmCard class="items-center px-6 py-8 text-center" role="status">
-          <p class="text-muted-foreground text-sm">{{ copy.empty }}</p>
-        </section>
-      }
-      @case ('network-error') {
-        <am-state-panel
-          kind="network-error"
-          [title]="states.networkError.title"
-          [detail]="states.networkError.detail"
-        >
-          <button hlmBtn type="button" variant="outline" (click)="store.load()">
-            <ng-icon name="lucideRotateCw" aria-hidden="true" />
-            {{ copy.retry }}
-          </button>
-        </am-state-panel>
-      }
-      @case ('admin-required') {
-        <am-state-panel kind="denied" [title]="states.adminRequired.title" />
-      }
-    }
-  `,
+  templateUrl: './audit-log.html',
 })
 export class AuditLog {
   protected readonly store = inject(AuditLogStore)

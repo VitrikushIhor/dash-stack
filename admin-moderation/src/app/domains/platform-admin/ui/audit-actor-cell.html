@@ -1,0 +1,15 @@
+@switch (actor().kind) {
+  @case ('user') {
+    <ng-icon name="lucideUser" class="text-muted-foreground shrink-0" aria-hidden="true" />
+    <span class="min-w-0 truncate"
+      >{{ copy.user }}
+      <code class="font-mono text-xs" [attr.title]="userId()">{{ shortUserId() }}</code></span
+    >
+  }
+  @case ('system') {
+    <span class="text-muted-foreground line-clamp-2">{{ label() }}</span>
+  }
+  @default {
+    <code class="min-w-0 truncate font-mono text-xs" [attr.title]="label()">{{ label() }}</code>
+  }
+}

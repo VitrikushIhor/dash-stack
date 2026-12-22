@@ -1,0 +1,19 @@
+<span
+  class="max-w-full break-words"
+  [class.line-clamp-1]="caseId() !== null"
+  [class.line-clamp-2]="caseId() === null"
+  [class.text-muted-foreground]="reason().isSystem"
+  [attr.title]="reason().text"
+  >{{ reason().text }}</span
+>
+@if (caseId(); as id) {
+  <a
+    hlmBtn
+    variant="outline"
+    size="sm"
+    [routerLink]="resolvePath"
+    [queryParams]="resolveQuery()"
+    [attr.aria-label]="copy.resolveCaseFor(id)"
+    >{{ copy.resolveCase }}</a
+  >
+}
