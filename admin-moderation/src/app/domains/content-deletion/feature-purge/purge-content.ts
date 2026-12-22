@@ -33,21 +33,20 @@ import {
   PURGE_KIND_LABELS,
   PURGE_TYPED_CONFIRMATION,
   parsePurgeKind,
-  type PurgeKind,
 } from '../model'
 import { PurgeContentAlert, PurgeContentReceipt } from '../ui'
-
-type PurgeForm = { kind: PurgeKind; targetId: string; reason: string; typedConfirmation: string }
-type PurgeTarget = { kind: PurgeKind; targetId: string }
-
-const DIALOG_SELECTOR = '[role=alertdialog]'
-const ACTION_SELECTOR = '[data-slot=alert-dialog-action]'
-const CANCEL_SELECTOR = '[data-slot=alert-dialog-cancel]'
-const TARGET_ID_INPUT_ID = 'am-purge-target-id'
-const TYPED_CONFIRMATION_INPUT_ID = 'am-purge-typed-confirmation'
-const KIND_LABEL_ID = 'am-purge-kind'
-const DANGER_ZONE_TITLE_ID = 'am-purge-danger-zone'
-const RESOLVE_CASE_PATH = '/cases/resolve'
+import {
+  PurgeForm,
+  PurgeTarget,
+  DIALOG_SELECTOR,
+  ACTION_SELECTOR,
+  CANCEL_SELECTOR,
+  TARGET_ID_INPUT_ID,
+  TYPED_CONFIRMATION_INPUT_ID,
+  KIND_LABEL_ID,
+  DANGER_ZONE_TITLE_ID,
+  RESOLVE_CASE_PATH,
+} from './purge-content.model'
 
 /**
  * Permanently delete a test or topic (`/deletion`, logic map §8.2, m15, m16). `?kind=` and
@@ -79,145 +78,7 @@ const RESOLVE_CASE_PATH = '/cases/resolve'
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex max-w-[63.5rem] flex-col gap-5' },
-  template: `
-    <am-page-header
-      [eyebrow]="copy.eyebrow"
-      [title]="copy.title"
-      [description]="copy.description"
-    />
-
-    @if (store.receipt(); as receipt) {
-      <am-purge-content-receipt
-        #receiptCard
-        tabindex="-1"
-        class="max-w-[42rem] outline-none"
-        [receipt]="receipt"
-      />
-    } @else {
-      <section hlmCard class="ring-destructive" [attr.aria-labelledby]="dangerZoneTitleId">
-        <div hlmCardContent class="flex flex-col gap-4">
-          <div class="flex items-center gap-2.5">
-            <ng-icon
-              name="lucideTriangleAlert"
-              class="text-destructive shrink-0 text-xl"
-              aria-hidden="true"
-            />
-            <h2 class="text-destructive text-[1.0625rem] font-semibold" [id]="dangerZoneTitleId">
-              {{ copy.dangerZone }}
-            </h2>
-          </div>
-          <p class="text-sm">{{ dangerText() }}</p>
-
-          <form novalidate class="flex flex-col gap-4" (submit)="submit($event)">
-            <div class="flex flex-col items-start gap-1.5">
-              <span hlmFieldLabel [id]="kindLabelId">{{ copy.targetLabel }}</span>
-              <hlm-toggle-group
-                type="single"
-                role="group"
-                class="bg-muted rounded-lg p-0.5"
-                [attr.aria-labelledby]="kindLabelId"
-                [nullable]="false"
-                [formField]="purgeForm.kind"
-              >
-                @for (kind of kinds; track kind) {
-                  <button
-                    hlmToggleGroupItem
-                    class="data-[state=on]:bg-background h-8 rounded-md px-3 data-[state=on]:shadow-sm"
-                    [value]="kind"
-                  >
-                    {{ kindLabels[kind] }}
-                  </button>
-                }
-              </hlm-toggle-group>
-            </div>
-
-            <hlm-field class="gap-1.5 data-[matches-spartan-invalid=true]:text-foreground">
-              <label hlmFieldLabel [for]="targetIdInputId">{{ copy.targetIdLabel }}</label>
-              <input
-                hlmInput
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                class="font-mono"
-                [id]="targetIdInputId"
-                [placeholder]="copy.targetIdPlaceholder"
-                [formField]="purgeForm.targetId"
-              />
-              @if (!showTargetIdError()) {
-                <p hlmFieldDescription class="text-[0.8125rem] leading-[1.125rem]">
-                  {{ copy.targetIdHint }}
-                </p>
-              }
-              <hlm-field-error
-                class="flex items-center gap-1.5 text-[0.8125rem]"
-                [forceShow]="showTargetIdError()"
-              >
-                <ng-icon name="lucideCircleAlert" class="shrink-0 text-sm" aria-hidden="true" />
-                {{ targetIdError() }}
-              </hlm-field-error>
-            </hlm-field>
-
-            <am-reason-field [field]="purgeForm.reason" [hint]="copy.reasonHint" />
-
-            <hlm-field class="gap-1.5 data-[matches-spartan-invalid=true]:text-foreground">
-              <label hlmFieldLabel [for]="typedConfirmationInputId">
-                {{ copy.typedConfirmationLabel }}
-              </label>
-              <input
-                hlmInput
-                type="text"
-                autocomplete="off"
-                autocapitalize="characters"
-                spellcheck="false"
-                class="w-full max-w-[16.25rem] font-mono"
-                [id]="typedConfirmationInputId"
-                [placeholder]="typedConfirmation"
-                [formField]="purgeForm.typedConfirmation"
-              />
-            </hlm-field>
-
-            <button
-              hlmBtn
-              type="submit"
-              variant="destructive"
-              class="self-start"
-              [disabled]="!canSubmit()"
-            >
-              <ng-icon name="lucideTrash2" aria-hidden="true" />
-              {{ copy.submit }}
-            </button>
-          </form>
-        </div>
-      </section>
-    }
-
-    <am-confirm-dialog
-      variant="destructive"
-      [open]="isShown()"
-      [title]="dialogTitle()"
-      [description]="isFinal() ? undefined : dangerText()"
-      [confirmLabel]="isFinal() ? undefined : copy.confirm"
-      [submittingLabel]="copy.submitting"
-      [cancelLabel]="isFinal() ? copy.close : copy.cancel"
-      [submitting]="store.isPending()"
-      (openChange)="onOpenChange($event)"
-      (confirmed)="confirm()"
-    >
-      @if (store.errorState(); as state) {
-        <am-purge-content-alert
-          amConfirmDialogAlert
-          [state]="state"
-          [resolveCasePath]="store.canResolve() ? resolveCasePath : null"
-          (retry)="store.retry()"
-        />
-      }
-      <p class="text-muted-foreground min-w-0 text-[0.8125rem] break-all">
-        {{ kindLabels[formModel().kind] }}
-        <code class="text-foreground font-mono text-xs">{{ submittedTargetId() }}</code>
-      </p>
-      <ng-icon amConfirmDialogIcon name="lucideTrash2" aria-hidden="true" />
-    </am-confirm-dialog>
-  `,
+  templateUrl: './purge-content.html',
 })
 export class PurgeContent {
   protected readonly store = inject(PurgeContentStore)

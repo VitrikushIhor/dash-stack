@@ -23,13 +23,13 @@ import { reasonRules, validateEntityId, validateReason } from '../../../shared/u
 import { ResolveCaseStore } from '../data'
 import { RESOLVE_CASE_COPY } from '../model'
 import { ResolveCaseAlert, ResolveCaseReceipt } from '../ui'
-
-type ResolveCaseForm = { caseId: string; reason: string }
-
-const DIALOG_SELECTOR = '[role=alertdialog]'
-const ACTION_SELECTOR = '[data-slot=alert-dialog-action]'
-const CANCEL_SELECTOR = '[data-slot=alert-dialog-cancel]'
-const CASE_ID_INPUT_ID = 'am-resolve-case-id'
+import {
+  ResolveCaseForm,
+  DIALOG_SELECTOR,
+  ACTION_SELECTOR,
+  CANCEL_SELECTOR,
+  CASE_ID_INPUT_ID,
+} from './resolve-case.model'
 
 /**
  * Resolve a moderation case by ID (`/cases/resolve`, logic map §8.1, m13, m14). `?caseId=` (from a
@@ -56,81 +56,7 @@ const CASE_ID_INPUT_ID = 'am-resolve-case-id'
   providers: [ResolveCaseStore, provideIcons({ lucideCircleAlert, lucideCircleCheck })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex max-w-[63.5rem] flex-col gap-5' },
-  template: `
-    <am-page-header
-      [eyebrow]="copy.eyebrow"
-      [title]="copy.title"
-      [description]="copy.description"
-    />
-
-    @if (store.receipt(); as receipt) {
-      <am-resolve-case-receipt
-        #receiptCard
-        tabindex="-1"
-        class="max-w-[42rem] outline-none"
-        [receipt]="receipt"
-      />
-    } @else {
-      <section hlmCard>
-        <div hlmCardContent>
-          <form novalidate class="flex flex-col gap-5" (submit)="submit($event)">
-            <hlm-field class="gap-1.5 data-[matches-spartan-invalid=true]:text-foreground">
-              <label hlmFieldLabel [for]="caseIdInputId">{{ copy.caseIdLabel }}</label>
-              <input
-                hlmInput
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                class="font-mono"
-                [id]="caseIdInputId"
-                [formField]="resolveForm.caseId"
-              />
-              @if (!showCaseIdError()) {
-                <p hlmFieldDescription class="text-[0.8125rem] leading-[1.125rem]">
-                  {{ copy.caseIdHint }}
-                </p>
-              }
-              <hlm-field-error
-                class="flex items-center gap-1.5 text-[0.8125rem]"
-                [forceShow]="showCaseIdError()"
-              >
-                <ng-icon name="lucideCircleAlert" class="shrink-0 text-sm" aria-hidden="true" />
-                {{ caseIdError() }}
-              </hlm-field-error>
-            </hlm-field>
-
-            <am-reason-field [field]="resolveForm.reason" [hint]="copy.reasonHint" />
-
-            <button hlmBtn type="submit" class="self-start" [disabled]="store.isPending()">
-              <ng-icon name="lucideCircleCheck" aria-hidden="true" />
-              {{ copy.submit }}
-            </button>
-          </form>
-        </div>
-      </section>
-    }
-
-    <am-confirm-dialog
-      [open]="isShown()"
-      [title]="copy.dialogTitle"
-      [description]="isFinal() ? undefined : copy.dialogDescription"
-      [confirmLabel]="isFinal() ? undefined : copy.confirm"
-      [submittingLabel]="copy.submitting"
-      [cancelLabel]="isFinal() ? copy.close : copy.cancel"
-      [submitting]="store.isPending()"
-      (openChange)="onOpenChange($event)"
-      (confirmed)="confirm()"
-    >
-      @if (store.errorState(); as state) {
-        <am-resolve-case-alert amConfirmDialogAlert [state]="state" (retry)="store.retry()" />
-      }
-      <p class="text-muted-foreground min-w-0 text-[0.8125rem] break-all">
-        {{ copy.dialogCase }}
-        <code class="text-foreground font-mono text-xs">{{ submittedCaseId() }}</code>
-      </p>
-      <ng-icon amConfirmDialogIcon name="lucideCircleCheck" aria-hidden="true" />
-    </am-confirm-dialog>
-  `,
+  templateUrl: './resolve-case.html',
 })
 export class ResolveCase {
   protected readonly store = inject(ResolveCaseStore)
