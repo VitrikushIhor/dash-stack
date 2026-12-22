@@ -7,43 +7,7 @@ import { type TableColumn, coreTableFeatures } from './table-features'
   selector: 'am-data-table',
   imports: [FlexRender, HlmTableImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div hlmTableContainer>
-      <table hlmTable>
-        <caption hlmCaption class="sr-only">
-          {{
-            caption()
-          }}
-        </caption>
-        <thead hlmTHead>
-          @for (headerGroup of table.getHeaderGroups(); track headerGroup.id) {
-            <tr hlmTr>
-              @for (header of headerGroup.headers; track header.id) {
-                <th hlmTh scope="col">
-                  @if (!header.isPlaceholder) {
-                    <ng-container *flexRenderHeader="header; let content">{{
-                      content
-                    }}</ng-container>
-                  }
-                </th>
-              }
-            </tr>
-          }
-        </thead>
-        <tbody hlmTBody>
-          @for (row of table.getRowModel().rows; track row.id) {
-            <tr hlmTr>
-              @for (cell of row.getAllCells(); track cell.id) {
-                <td hlmTd>
-                  <ng-container *flexRenderCell="cell; let content">{{ content }}</ng-container>
-                </td>
-              }
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  `,
+  templateUrl: './data-table.html',
 })
 export class DataTable<TData extends RowData> {
   readonly caption = input.required<string>()
