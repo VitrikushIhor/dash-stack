@@ -10,24 +10,7 @@ import { breadcrumbTrail } from './breadcrumb-trail'
   selector: 'am-console-breadcrumb',
   imports: [HlmBreadcrumbImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <nav hlmBreadcrumb aria-label="Breadcrumb">
-      <ol hlmBreadcrumbList class="gap-1.5 sm:gap-1.5">
-        @for (crumb of trail(); track crumb.url; let last = $last) {
-          <li hlmBreadcrumbItem>
-            @if (last) {
-              <span hlmBreadcrumbPage class="font-medium">{{ crumb.label }}</span>
-            } @else {
-              <a hlmBreadcrumbLink [link]="crumb.url">{{ crumb.label }}</a>
-            }
-          </li>
-          @if (!last) {
-            <li hlmBreadcrumbSeparator></li>
-          }
-        }
-      </ol>
-    </nav>
-  `,
+  templateUrl: './console-breadcrumb.html',
 })
 export class ConsoleBreadcrumb {
   private readonly router = inject(Router)

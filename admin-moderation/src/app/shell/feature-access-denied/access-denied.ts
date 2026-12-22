@@ -18,32 +18,7 @@ import { SIGN_IN_COPY } from '../model'
   providers: [SignOutStore, provideIcons({ lucideArrowLeft, lucideLogOut })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bg-muted/40 flex min-h-svh items-center justify-center p-5' },
-  template: `
-    <main class="w-full max-w-[30.25rem]">
-      <am-state-panel
-        [headingLevel]="1"
-        kind="denied"
-        title="Access denied"
-        detail="Your account doesn’t have a moderation role. Ask a platform administrator."
-      >
-        <a hlmBtn [href]="mainAppUrl">
-          <ng-icon name="lucideArrowLeft" aria-hidden="true" data-icon="inline-start" />
-          Back to Dash Stack
-        </a>
-        <button
-          hlmBtn
-          variant="outline"
-          type="button"
-          [attr.aria-busy]="signOutStore.isPending() || null"
-          (click)="signOutStore.signOut()"
-        >
-          <ng-icon name="lucideLogOut" aria-hidden="true" data-icon="inline-start" />
-          {{ signOutLabel }}
-        </button>
-      </am-state-panel>
-    </main>
-    <hlm-toaster [theme]="theme.isDark() ? 'dark' : 'light'" />
-  `,
+  templateUrl: './access-denied.html',
 })
 export class AccessDenied {
   protected readonly mainAppUrl = inject(MAIN_APP_URL)

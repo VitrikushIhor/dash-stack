@@ -1,0 +1,24 @@
+<main class="w-full max-w-[30.25rem]">
+  <am-state-panel
+    [headingLevel]="1"
+    kind="denied"
+    title="Access denied"
+    detail="Your account doesn’t have a moderation role. Ask a platform administrator."
+  >
+    <a hlmBtn [href]="mainAppUrl">
+      <ng-icon name="lucideArrowLeft" aria-hidden="true" data-icon="inline-start" />
+      Back to Dash Stack
+    </a>
+    <button
+      hlmBtn
+      variant="outline"
+      type="button"
+      [attr.aria-busy]="signOutStore.isPending() || null"
+      (click)="signOutStore.signOut()"
+    >
+      <ng-icon name="lucideLogOut" aria-hidden="true" data-icon="inline-start" />
+      {{ signOutLabel }}
+    </button>
+  </am-state-panel>
+</main>
+<hlm-toaster [theme]="theme.isDark() ? 'dark' : 'light'" />

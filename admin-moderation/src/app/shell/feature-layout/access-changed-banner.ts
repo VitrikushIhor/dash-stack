@@ -17,22 +17,7 @@ import { HOME_PATH } from '../model'
   providers: [provideIcons({ lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `
-    <div hlmAlert class="bg-warning/20 border-warning-foreground/20 text-warning-foreground">
-      <ng-icon name="lucideTriangleAlert" aria-hidden="true" />
-      <h2 hlmAlertTitle class="font-semibold">
-        Your moderation access changed. Some sections are no longer available.
-      </h2>
-      <p hlmAlertDescription class="text-foreground">
-        The page you were on was closed. You are still signed in.
-      </p>
-      <div class="text-foreground col-start-2 mt-2">
-        <button hlmBtn type="button" variant="outline" size="sm" (click)="goToFindContent()">
-          Go to Find content
-        </button>
-      </div>
-    </div>
-  `,
+  templateUrl: './access-changed-banner.html',
 })
 export class AccessChangedBanner {
   private readonly access = inject(AccessStore)
