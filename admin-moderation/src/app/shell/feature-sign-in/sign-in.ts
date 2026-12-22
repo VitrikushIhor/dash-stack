@@ -20,12 +20,14 @@ import { HlmFieldImports } from '@spartan-ng/helm/field'
 import { HlmInput } from '@spartan-ng/helm/input'
 import { MAIN_APP_URL } from '../data'
 import { ThemeMenu } from '../feature-layout'
-import { FORGOT_PASSWORD_PATH, SIGN_IN_COPY, signInErrorCopy } from '../model'
+import {
+  EMPTY_SIGN_IN_MODEL,
+  FORGOT_PASSWORD_PATH,
+  SIGN_IN_COPY,
+  signInErrorCopy,
+  type SignInModel,
+} from '../model'
 import { SignInStore } from './sign-in-store'
-
-type SignInModel = { email: string; password: string }
-
-const EMPTY_MODEL: SignInModel = { email: '', password: '' }
 
 /**
  * Public `/sign-in` page (design README "Sign-in", ARCHITECTURE.md §9.1): email and password only.
@@ -46,98 +48,7 @@ const EMPTY_MODEL: SignInModel = { email: '', password: '' }
   providers: [SignInStore, provideIcons({ lucideCircleAlert, lucideLoaderCircle, lucideShield })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bg-background relative flex min-h-svh flex-col items-center justify-center p-5' },
-  template: `
-    <am-theme-menu class="absolute end-4 top-4" />
-    <main class="flex w-full max-w-sm flex-col gap-6">
-      <div class="flex items-center justify-center gap-2.5">
-        <span
-          class="bg-sidebar-primary text-sidebar-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg"
-          aria-hidden="true"
-        >
-          <ng-icon name="lucideShield" class="text-lg" />
-        </span>
-        <span class="flex flex-col leading-tight">
-          <strong class="text-sm font-semibold">Dash Stack</strong>
-          <span class="text-muted-foreground text-xs">Learning moderation</span>
-        </span>
-      </div>
-
-      <section hlmCard>
-        <div hlmCardHeader>
-          <h1 hlmCardTitle class="text-lg font-semibold">{{ copy.title }}</h1>
-          <p hlmCardDescription>{{ copy.description }}</p>
-        </div>
-        <div hlmCardContent>
-          <form
-            novalidate
-            class="flex flex-col gap-4"
-            [attr.aria-busy]="store.isPending() || null"
-            (submit)="submit($event)"
-          >
-            <hlm-field class="gap-1.5">
-              <label hlmFieldLabel for="am-sign-in-email">{{ copy.emailLabel }}</label>
-              <input
-                hlmInput
-                id="am-sign-in-email"
-                type="email"
-                autocomplete="username"
-                spellcheck="false"
-                [formField]="signInForm.email"
-              />
-              <hlm-field-error>{{ copy.invalidEmail }}</hlm-field-error>
-            </hlm-field>
-
-            <hlm-field class="gap-1.5">
-              <label hlmFieldLabel for="am-sign-in-password">{{ copy.passwordLabel }}</label>
-              <input
-                hlmInput
-                id="am-sign-in-password"
-                type="password"
-                autocomplete="current-password"
-                [formField]="signInForm.password"
-              />
-              <hlm-field-error>{{ copy.missingPassword }}</hlm-field-error>
-              <a
-                class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 self-start rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3"
-                [href]="forgotPasswordUrl"
-              >
-                {{ copy.forgotPassword }}
-              </a>
-            </hlm-field>
-
-            @if (errorCopy(); as error) {
-              <div hlmAlert variant="destructive">
-                <ng-icon name="lucideCircleAlert" aria-hidden="true" />
-                <h2 hlmAlertTitle>{{ error.title }}</h2>
-                @if (error.detail) {
-                  <p hlmAlertDescription>{{ error.detail }}</p>
-                }
-              </div>
-            }
-
-            <button
-              hlmBtn
-              type="submit"
-              class="w-full"
-              [attr.aria-busy]="store.isPending() || null"
-              [attr.aria-disabled]="store.isPending() || null"
-            >
-              @if (store.isPending()) {
-                <ng-icon
-                  name="lucideLoaderCircle"
-                  class="motion-safe:animate-spin"
-                  aria-hidden="true"
-                />
-                {{ copy.submitting }}
-              } @else {
-                {{ copy.submit }}
-              }
-            </button>
-          </form>
-        </div>
-      </section>
-    </main>
-  `,
+  templateUrl: './sign-in.html',
 })
 export class SignIn {
   protected readonly store = inject(SignInStore)
@@ -147,7 +58,7 @@ export class SignIn {
   /** `?returnUrl=` (router input binding); only a safe internal path is followed (§9.1). */
   readonly returnUrl = input<string>()
 
-  private readonly model = signal<SignInModel>(EMPTY_MODEL)
+  private readonly model = signal<SignInModel>(EMPTY_SIGN_IN_MODEL)
   protected readonly signInForm = form(this.model, (path) => {
     required(path.email, { message: SIGN_IN_COPY.invalidEmail })
     email(path.email, { message: SIGN_IN_COPY.invalidEmail })

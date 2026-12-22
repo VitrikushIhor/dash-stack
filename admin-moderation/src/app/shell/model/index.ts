@@ -42,3 +42,4 @@ export {
   type AccountProfile,
   type StaffAccount,
 } from './staff-account.model'
+export { EMPTY_SIGN_IN_MODEL, type SignInModel } from './sign-in-form.model'
