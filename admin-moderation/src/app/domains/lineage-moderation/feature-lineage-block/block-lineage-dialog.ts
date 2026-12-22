@@ -18,21 +18,15 @@ import { HlmFieldImports } from '@spartan-ng/helm/field'
 import { ConfirmDialog, ReasonField } from '../../../shared/ui'
 import { reasonRules, validateAcknowledge, validateReason } from '../../../shared/util'
 import { BlockLineageStore, type LineageBlockTarget } from '../data'
-import { BLOCK_LINEAGE_COPY, type BlockLineageErrorState } from '../model'
+import { BLOCK_LINEAGE_COPY } from '../model'
 import { BlockLineageAlert } from '../ui'
-
-type BlockLineageForm = { reason: string; acknowledge: boolean }
-
-/** Failed states with nothing left to submit: the dialog shows the error and "Close" only. */
-const DIALOG_SELECTOR = '[role=alertdialog]'
-const ACTION_SELECTOR = '[data-slot=alert-dialog-action]'
-const CANCEL_SELECTOR = '[data-slot=alert-dialog-cancel]'
-
-const FINAL_ERROR_STATES: ReadonlySet<BlockLineageErrorState> = new Set([
-  'already-blocked',
-  'role-required',
-  'not-found',
-])
+import {
+  ACTION_SELECTOR,
+  BlockLineageForm,
+  CANCEL_SELECTOR,
+  DIALOG_SELECTOR,
+  FINAL_ERROR_STATES,
+} from './block-lineage-dialog.model'
 
 let nextAcknowledgeId = 0
 
@@ -59,41 +53,7 @@ let nextAcknowledgeId = 0
   ],
   providers: [provideIcons({ lucideBan })],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <am-confirm-dialog
-      variant="destructive"
-      [open]="isShown()"
-      [title]="copy.dialogTitle"
-      [description]="isFinal() ? undefined : copy.impact(totalTestCount())"
-      [confirmLabel]="isFinal() ? undefined : copy.confirm"
-      [submittingLabel]="copy.submitting"
-      [cancelLabel]="isFinal() ? copy.close : copy.cancel"
-      [confirmDisabled]="isConfirmDisabled()"
-      [submitting]="store.isPending()"
-      (openChange)="onOpenChange($event)"
-      (confirmed)="confirm()"
-    >
-      @if (store.errorState(); as state) {
-        <am-block-lineage-alert
-          amConfirmDialogAlert
-          [state]="state"
-          [resolveCasePath]="resolveCasePath()"
-          (retry)="store.retry()"
-          (refresh)="onRefreshPreview()"
-        />
-      }
-      @if (!isFinal()) {
-        <am-reason-field [field]="blockForm.reason" [hint]="copy.reasonHint" />
-        <hlm-field orientation="horizontal" class="items-center gap-3">
-          <hlm-checkbox [inputId]="acknowledgeId" [formField]="blockForm.acknowledge" />
-          <label hlmFieldLabel class="font-normal" [for]="acknowledgeId">
-            {{ copy.acknowledge(totalTestCount()) }}
-          </label>
-        </hlm-field>
-      }
-      <ng-icon amConfirmDialogIcon name="lucideBan" aria-hidden="true" />
-    </am-confirm-dialog>
-  `,
+  templateUrl: './block-lineage-dialog.html',
 })
 export class BlockLineageDialog {
   protected readonly store = inject(BlockLineageStore)

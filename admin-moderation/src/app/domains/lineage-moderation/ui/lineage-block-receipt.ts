@@ -16,20 +16,7 @@ import { BLOCK_LINEAGE_COPY, RESOLVE_CASE_ID_PARAM, type BlockLineageReceipt } f
   providers: [provideIcons({ lucideArrowLeft, lucideCircleCheck })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `
-    <am-receipt-card [title]="title()" [rows]="rows()">
-      @if (resolveCasePath(); as path) {
-        <a hlmBtn size="sm" [routerLink]="path" [queryParams]="resolveCaseQuery()">
-          <ng-icon name="lucideCircleCheck" aria-hidden="true" />
-          {{ copy.resolveLater }}
-        </a>
-      }
-      <a hlmBtn variant="outline" size="sm" [routerLink]="testReviewLink()">
-        <ng-icon name="lucideArrowLeft" aria-hidden="true" />
-        {{ copy.backToTestReview }}
-      </a>
-    </am-receipt-card>
-  `,
+  templateUrl: './lineage-block-receipt.html',
 })
 export class LineageBlockReceipt {
   readonly receipt = input.required<BlockLineageReceipt>()

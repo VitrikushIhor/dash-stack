@@ -1,0 +1,33 @@
+<am-confirm-dialog
+  variant="destructive"
+  [open]="isShown()"
+  [title]="copy.dialogTitle"
+  [description]="isFinal() ? undefined : copy.impact(totalTestCount())"
+  [confirmLabel]="isFinal() ? undefined : copy.confirm"
+  [submittingLabel]="copy.submitting"
+  [cancelLabel]="isFinal() ? copy.close : copy.cancel"
+  [confirmDisabled]="isConfirmDisabled()"
+  [submitting]="store.isPending()"
+  (openChange)="onOpenChange($event)"
+  (confirmed)="confirm()"
+>
+  @if (store.errorState(); as state) {
+    <am-block-lineage-alert
+      amConfirmDialogAlert
+      [state]="state"
+      [resolveCasePath]="resolveCasePath()"
+      (retry)="store.retry()"
+      (refresh)="onRefreshPreview()"
+    />
+  }
+  @if (!isFinal()) {
+    <am-reason-field [field]="blockForm.reason" [hint]="copy.reasonHint" />
+    <hlm-field orientation="horizontal" class="items-center gap-3">
+      <hlm-checkbox [inputId]="acknowledgeId" [formField]="blockForm.acknowledge" />
+      <label hlmFieldLabel class="font-normal" [for]="acknowledgeId">
+        {{ copy.acknowledge(totalTestCount()) }}
+      </label>
+    </hlm-field>
+  }
+  <ng-icon amConfirmDialogIcon name="lucideBan" aria-hidden="true" />
+</am-confirm-dialog>

@@ -1,0 +1,9 @@
+@if (isRestricted()) {
+  <span hlmBadge class="bg-destructive/10 text-foreground rounded-md font-semibold">
+    {{ copy.restricted }}
+  </span>
+} @else {
+  <span hlmBadge class="bg-success/10 text-success-foreground rounded-md font-semibold">
+    {{ copy.active }}
+  </span>
+}
