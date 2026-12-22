@@ -11,21 +11,7 @@ import { RichText } from './rich-text'
   providers: [provideIcons({ lucideChevronRight })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `
-    <ul class="flex flex-col gap-1.5">
-      @for (row of rows(); track row.key) {
-        <li
-          class="grid grid-cols-[1fr_1.5rem_1fr] items-center gap-2 rounded-lg border px-3 py-1.5 text-sm"
-        >
-          <am-rich-text [document]="row.left" [inline]="true" />
-          <ng-icon name="lucideChevronRight" class="text-muted-foreground" aria-hidden="true" />
-          <strong class="font-semibold">
-            <am-rich-text [document]="row.right" [inline]="true" />
-          </strong>
-        </li>
-      }
-    </ul>
-  `,
+  templateUrl: './matching-pairs.html',
 })
 export class MatchingPairs {
   readonly question = input.required<MatchingQuestion>()

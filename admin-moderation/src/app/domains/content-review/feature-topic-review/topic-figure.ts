@@ -13,11 +13,7 @@ import { ReviewFigure } from '../ui'
   imports: [ReviewFigure],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `<am-review-figure
-    [status]="media.status()"
-    [src]="media.src()"
-    [caption]="caption()"
-  />`,
+  templateUrl: './topic-figure.html',
 })
 export class TopicFigure {
   readonly topicId = input.required<string>()

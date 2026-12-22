@@ -14,37 +14,7 @@ import { TEST_REVIEW_COPY, type ReviewMediaStatus } from '../model'
   providers: [provideIcons({ lucideImage, lucideLoaderCircle })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `
-    <figure class="flex flex-col gap-1.5">
-      @switch (status()) {
-        @case ('loading') {
-          <div
-            role="status"
-            class="bg-muted text-muted-foreground flex h-30 items-center justify-center gap-2 rounded-lg text-[0.8125rem]"
-          >
-            <ng-icon name="lucideLoaderCircle" class="animate-spin" aria-hidden="true" />
-            {{ copy.loadingImage }}
-          </div>
-        }
-        @case ('unavailable') {
-          <div
-            class="text-muted-foreground flex h-30 items-center justify-center gap-2 rounded-lg border border-dashed text-[0.8125rem]"
-          >
-            <ng-icon name="lucideImage" aria-hidden="true" />
-            {{ copy.imageUnavailable }}
-          </div>
-        }
-        @case ('ready') {
-          <!-- NgOptimizedImage rejects blob: object URLs, which moderation media must use. -->
-          <!-- eslint-disable-next-line @angular-eslint/template/prefer-ngsrc -->
-          <img class="max-h-96 w-full rounded-lg object-contain" [src]="src()" [alt]="caption()" />
-        }
-      }
-      @if (caption()) {
-        <figcaption class="text-muted-foreground text-xs">{{ caption() }}</figcaption>
-      }
-    </figure>
-  `,
+  templateUrl: './review-figure.html',
 })
 export class ReviewFigure {
   readonly status = input.required<ReviewMediaStatus>()
