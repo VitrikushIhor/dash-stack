@@ -281,6 +281,7 @@ Generated types describe the GraphQL shape, but `LearningJSON` (test and topic c
 - Standalone, OnPush (default), `inject()`, `input()`/`input.required()`, `output()`, `model()`, `viewChild()`.
 - Use `@if`, `@for` (with `track`), `@switch` and `@defer` for heavy review renderers. No NgModules, no constructor injection, no `@Input()` decorators.
 - **Naming** follows the Angular v20+ style guide used by `ng new`: `test-review.ts` with `class TestReview`, `lineage-block-store.ts` with `LineageBlockStore`, `*.model.ts` for types, `*.spec.ts` for tests. Component selector prefix `am-`.
+- **Files per component.** Each component is its own file. Its template lives in a sibling `<name>.html` (`templateUrl`), and its non-component types, constants and pure functions live in a sibling `<name>.model.ts` (domain-wide ones in the domain `model/`). Inline `template:` and `styles:` are rejected by ESLint (`component-max-inline-declarations`); test host components in `*.spec.ts` are exempt.
 - **Feature components** (smart) own the store and routing params. **`ui/` components** (dumb) take inputs, emit outputs and have no `inject()` of data services.
 - Host bindings go in the `host: {}` metadata, not in `@HostBinding`.
 

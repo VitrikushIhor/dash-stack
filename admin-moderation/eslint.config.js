@@ -53,6 +53,7 @@ module.exports = tseslint.config(
         'error',
         { type: 'attribute', prefix: 'am', style: 'camelCase' },
       ],
+      '@angular-eslint/component-max-inline-declarations': ['error', { template: 0, styles: 0 }],
       '@angular-eslint/prefer-on-push-component-change-detection': 'error',
       '@angular-eslint/prefer-standalone': 'error',
       '@angular-eslint/prefer-inject': 'error',
@@ -119,6 +120,8 @@ module.exports = tseslint.config(
     files: ['**/*.spec.ts', 'src/app/testing/**/*.ts'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
+      // test host components keep their template inline
+      '@angular-eslint/component-max-inline-declarations': 'off',
     },
   },
   {
