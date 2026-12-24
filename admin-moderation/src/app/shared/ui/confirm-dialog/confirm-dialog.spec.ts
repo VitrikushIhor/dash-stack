@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, model, signal } from '@angular/core'
 import { render, screen, waitFor } from '@testing-library/angular'
 import userEvent from '@testing-library/user-event'
-import { ConfirmDialog, type ConfirmDialogVariant } from './confirm-dialog'
+import { ConfirmDialog } from './confirm-dialog'
+import { type ConfirmDialogVariant } from './confirm-dialog.model'
 
 const TITLE = 'Block this lineage?'
 const DESCRIPTION =

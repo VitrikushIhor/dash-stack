@@ -1,0 +1,10 @@
+<section hlmCard class="gap-4 px-6">
+  @for (row of rowIndexes(); track row) {
+    <div class="grid gap-4" aria-hidden="true" [style.grid-template-columns]="template()">
+      @for (column of columnWidths(); track $index) {
+        <hlm-skeleton class="h-4" />
+      }
+    </div>
+  }
+  <span role="status" class="sr-only">{{ loadingLabel }}</span>
+</section>

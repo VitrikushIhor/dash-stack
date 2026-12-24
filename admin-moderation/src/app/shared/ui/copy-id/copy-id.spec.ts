@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core'
 import { HlmToaster } from '@spartan-ng/helm/sonner'
 import { render, screen } from '@testing-library/angular'
 import userEvent from '@testing-library/user-event'
-import { CopyId, type CopyIdDisplay } from './copy-id'
+import { CopyId } from './copy-id'
+import { type CopyIdDisplay } from './copy-id.model'
 
 const CASE_ID = 'c7d20f4a-1e83-4b96-a2c5-90e1f3b7d6a8'
 

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core'
 import { render, screen } from '@testing-library/angular'
 import userEvent from '@testing-library/user-event'
-import { StatePanel, type StatePanelKind } from './state-panel'
+import { StatePanel } from './state-panel'
+import { type StatePanelKind } from './state-panel.model'
 
 type Case = { kind: StatePanelKind; title: string; detail: string; role: 'alert' | 'status' }
 

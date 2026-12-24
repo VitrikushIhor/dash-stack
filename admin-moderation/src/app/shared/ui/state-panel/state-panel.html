@@ -1,0 +1,25 @@
+<section hlmCard class="px-6" [attr.role]="style().role">
+  <div class="flex flex-col items-center gap-2.5 px-2 py-4 text-center">
+    <span class="bg-muted flex size-11 items-center justify-center rounded-full">
+      <ng-icon
+        [name]="style().icon"
+        class="text-xl"
+        [class]="style().iconClass"
+        aria-hidden="true"
+      />
+    </span>
+    @if (headingLevel() === 1) {
+      <h1 class="text-[1.0625rem] font-semibold">{{ title() }}</h1>
+    } @else {
+      <h2 class="text-[1.0625rem] font-semibold">{{ title() }}</h2>
+    }
+    @if (detail()) {
+      <p class="text-muted-foreground max-w-[420px] text-sm leading-[1.3125rem]">
+        {{ detail() }}
+      </p>
+    }
+    <div class="flex flex-wrap justify-center gap-2 empty:hidden">
+      <ng-content />
+    </div>
+  </div>
+</section>

@@ -3,15 +3,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core'
 import { lucideCopy } from '@ng-icons/lucide'
 import { HlmButton } from '@spartan-ng/helm/button'
 import { copyWithToast } from './copy-feedback'
-
-const SHORT_ID_LENGTH = 8
-const ELLIPSIS = '…'
-
-export type CopyIdDisplay = 'short' | 'full'
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1)
-}
+import { SHORT_ID_LENGTH, ELLIPSIS, CopyIdDisplay, lowerFirst } from './copy-id.model'
 
 @Component({
   selector: 'am-copy-id',
@@ -19,25 +11,7 @@ function lowerFirst(text: string): string {
   providers: [provideIcons({ lucideCopy })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-flex max-w-full min-w-0 items-center gap-1.5' },
-  template: `
-    <code
-      class="text-foreground min-w-0 truncate font-mono text-xs font-medium"
-      [attr.title]="title()"
-    >
-      {{ shown() }}
-    </code>
-    <button
-      hlmBtn
-      type="button"
-      variant="outline"
-      size="icon-sm"
-      class="text-muted-foreground size-7 shrink-0"
-      [attr.aria-label]="'Copy ' + lowerLabel()"
-      (click)="copy()"
-    >
-      <ng-icon name="lucideCopy" class="text-[0.875rem]" aria-hidden="true" />
-    </button>
-  `,
+  templateUrl: './copy-id.html',
 })
 export class CopyId {
   readonly value = input.required<string>()
