@@ -18,7 +18,7 @@ const copy = PLATFORM_ROLES_COPY
   imports: [ReceiptCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `<am-receipt-card [title]="title()" [rows]="rows()" [tone]="tone()" />`,
+  templateUrl: './role-receipt.html',
 })
 export class RoleReceiptCard {
   readonly receipt = input.required<RoleReceipt>()

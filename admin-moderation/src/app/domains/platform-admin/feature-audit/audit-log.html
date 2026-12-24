@@ -1,0 +1,60 @@
+<am-page-header [eyebrow]="copy.eyebrow" [title]="copy.title" [description]="copy.description" />
+
+@switch (store.viewState()) {
+  @case ('loading') {
+    <am-table-skeleton [rows]="8" [columnWidths]="skeletonColumnWidths" />
+  }
+  @case ('ready') {
+    @if (rows().length > 0) {
+      <!-- The table needs 63.5 rem, so below 1440 px it scrolls inside its card (m22). -->
+      <p class="text-muted-foreground -mt-2 text-[0.8125rem] min-[90rem]:hidden">
+        {{ copy.scrollHint }}
+      </p>
+      <div class="overflow-x-auto">
+        <am-virtual-table
+          class="block min-w-[63.5rem]"
+          [caption]="copy.tableCaption"
+          [columns]="columns"
+          [data]="rows()"
+          [getRowId]="rowId"
+          [hasNextPage]="store.hasNextPage()"
+          [rowHeight]="rowHeight"
+          [viewportHeight]="viewportHeight()"
+          [columnWidths]="columnWidths"
+        />
+      </div>
+    }
+
+    <am-list-footer
+      [hasError]="store.pageError()"
+      [hasNextPage]="store.hasNextPage()"
+      [isPending]="store.isPending()"
+      [errorTitle]="states.networkError.title"
+      [errorDetail]="states.networkError.detail"
+      [retryLabel]="copy.retry"
+      [loadMoreLabel]="copy.loadMore"
+      (retry)="store.load()"
+      (loadMore)="store.loadMore()"
+    />
+  }
+  @case ('empty') {
+    <output hlmCard class="items-center px-6 py-8 text-center">
+      <p class="text-muted-foreground text-sm">{{ copy.empty }}</p>
+    </output>
+  }
+  @case ('network-error') {
+    <am-state-panel
+      kind="network-error"
+      [title]="states.networkError.title"
+      [detail]="states.networkError.detail"
+    >
+      <button hlmBtn type="button" variant="outline" (click)="store.load()">
+        <ng-icon name="lucideRotateCw" aria-hidden="true" />
+        {{ copy.retry }}
+      </button>
+    </am-state-panel>
+  }
+  @case ('admin-required') {
+    <am-state-panel kind="denied" [title]="states.adminRequired.title" />
+  }
+}

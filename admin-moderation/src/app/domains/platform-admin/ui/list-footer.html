@@ -1,0 +1,31 @@
+@if (hasError()) {
+  <div hlmAlert variant="destructive" class="bg-destructive/10 border-destructive/20">
+    <p hlmAlertTitle class="font-semibold">{{ errorTitle() }}</p>
+    <div class="flex flex-col items-start gap-2.5">
+      <p hlmAlertDescription class="text-foreground text-[0.8125rem]">{{ errorDetail() }}</p>
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="bg-card"
+        (click)="retry.emit()"
+      >
+        <ng-icon name="lucideRotateCw" aria-hidden="true" />
+        {{ retryLabel() }}
+      </button>
+    </div>
+  </div>
+} @else if (hasNextPage()) {
+  <button
+    hlmBtn
+    type="button"
+    variant="outline"
+    class="self-center"
+    [attr.aria-busy]="isPending() || null"
+    [disabled]="isPending()"
+    (click)="loadMore.emit()"
+  >
+    {{ loadMoreLabel() }}
+  </button>
+}

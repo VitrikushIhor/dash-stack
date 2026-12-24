@@ -1,13 +1,11 @@
 import { flexRenderComponent, type TableColumn } from '../../../shared/ui'
 import { AUDIT_LOG_COPY, type AuditRow } from '../model'
-import {
-  AuditActorCell,
-  AuditDateCell,
-  AuditReasonCell,
-  AuditTargetCell,
-  AuditTextCell,
-  AuditWhenCell,
-} from './audit-cells'
+import { AuditActorCell } from './audit-actor-cell'
+import { AuditDateCell } from './audit-date-cell'
+import { AuditReasonCell } from './audit-reason-cell'
+import { AuditTargetCell } from './audit-target-cell'
+import { AuditTextCell } from './audit-text-cell'
+import { AuditWhenCell } from './audit-when-cell'
 
 const copy = AUDIT_LOG_COPY
 

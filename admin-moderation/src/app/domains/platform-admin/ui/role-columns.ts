@@ -1,6 +1,7 @@
 import { flexRenderComponent, type TableColumn } from '../../../shared/ui'
 import { PLATFORM_ROLES_COPY, type RoleRow } from '../model'
-import { RoleActionsCell, RoleActionsHeader } from './role-actions-cell'
+import { RoleActionsCell } from './role-actions-cell'
+import { RoleActionsHeader } from './role-actions-header'
 import { RoleBadge } from './role-badge'
 import { RoleUserCell } from './role-user-cell'
 

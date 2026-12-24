@@ -26,10 +26,7 @@ import {
 } from '../model'
 import { RoleErrorAlert } from '../ui'
 import { keepFocusInRoleDialog } from './dialog-focus'
-
-function rowKey(row: RoleRow | null): string {
-  return row === null ? '' : `${row.userId}:${row.role}:${row.revision}`
-}
+import { rowKey } from './revoke-role-dialog.model'
 
 /**
  * "Revoke…" (logic map §10.3, m18): the §10.3 sentence and a reason in the Alert Dialog. On the
@@ -41,53 +38,7 @@ function rowKey(row: RoleRow | null): string {
   imports: [NgIcon, HlmAlertImports, ConfirmDialog, ReasonField, RoleErrorAlert],
   providers: [provideIcons({ lucideCircleAlert, lucideUserMinus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <am-confirm-dialog
-      variant="destructive"
-      [open]="open()"
-      [title]="copy.revokeTitle"
-      [confirmLabel]="
-        isFinal() ? undefined : isSelf() ? copy.confirmRevokeSelf : copy.confirmRevoke
-      "
-      [submittingLabel]="copy.submittingRevoke"
-      [cancelLabel]="isFinal() ? copy.close : copy.cancel"
-      [confirmDisabled]="target() === null || revokeForm().invalid()"
-      [submitting]="store.isPending()"
-      (openChange)="onOpenChange($event)"
-      (confirmed)="confirm()"
-    >
-      @if (store.errorState(); as state) {
-        <am-role-error-alert
-          amConfirmDialogAlert
-          [state]="state"
-          (retry)="store.retry()"
-          (reload)="reload.emit()"
-        />
-      }
-      @if (target(); as row) {
-        @if (!isFinal()) {
-          <p class="text-sm">
-            {{ copy.remove }} <strong>{{ labels[row.role] }}</strong> {{ copy.from }}
-            <code class="font-mono text-xs">{{ short(row.userId) }}</code
-            >{{ selfSuffix() }}? {{ copy.keepAccount }}
-          </p>
-          @if (isSelf()) {
-            <div hlmAlert class="bg-destructive/10 border-destructive/20">
-              <ng-icon class="text-destructive" name="lucideCircleAlert" aria-hidden="true" />
-              <p hlmAlertTitle class="text-foreground font-semibold">
-                {{ copy.revokeSelfTitle }}
-              </p>
-              <p hlmAlertDescription class="text-foreground text-[0.8125rem]">
-                {{ copy.revokeSelfDetail }}
-              </p>
-            </div>
-          }
-          <am-reason-field [field]="revokeForm.reason" [hint]="copy.reasonHint" />
-        }
-      }
-      <ng-icon amConfirmDialogIcon name="lucideUserMinus" aria-hidden="true" />
-    </am-confirm-dialog>
-  `,
+  templateUrl: './revoke-role-dialog.html',
 })
 export class RevokeRoleDialog {
   protected readonly store = inject(RevokeRoleStore)
