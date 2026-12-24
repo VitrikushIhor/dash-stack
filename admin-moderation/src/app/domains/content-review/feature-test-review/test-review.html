@@ -1,0 +1,53 @@
+@switch (store.viewState()) {
+  @case ('loading') {
+    <am-review-skeleton />
+  }
+  @case ('ready') {
+    @if (store.review(); as review) {
+      <am-review-header
+        [eyebrow]="copy.eyebrow"
+        [title]="review.content.title"
+        [visibility]="review.visibility"
+        [versionNumber]="review.versionNumber"
+        [isRestricted]="review.isRestricted"
+        [contentId]="review.testId"
+        [idLabel]="copy.testIdLabel"
+        [reviewReason]="store.reviewReason()"
+      >
+        @if (store.canPreviewLineage()) {
+          <a hlmBtn variant="outline" [routerLink]="lineageLink().commands">
+            <ng-icon name="lucideGitFork" aria-hidden="true" />
+            {{ copy.previewLineage }}
+          </a>
+        }
+        @if (store.canPurge()) {
+          <a
+            hlmBtn
+            variant="outline"
+            class="border-destructive text-destructive hover:text-destructive"
+            [routerLink]="purgeLink().commands"
+            [queryParams]="purgeLink().queryParams"
+          >
+            <ng-icon name="lucideTrash2" aria-hidden="true" />
+            {{ copy.permanentlyDelete }}
+          </a>
+        }
+      </am-review-header>
+
+      @defer (on idle) {
+        <am-test-review-body [content]="review.content" />
+      } @placeholder (minimum 200ms) {
+        <am-review-skeleton />
+      }
+    }
+  }
+  @default {
+    <am-review-state-view
+      [state]="store.viewState()"
+      [states]="states"
+      [reasonField]="reasonForm.reason"
+      (reasonSubmitted)="submitReason($event)"
+      (retry)="store.retry()"
+    />
+  }
+}

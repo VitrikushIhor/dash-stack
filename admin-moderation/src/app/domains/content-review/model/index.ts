@@ -17,6 +17,7 @@ export {
   type RecentlyOpenedItem,
 } from './recently-opened.model'
 export {
+  FIND_CONTENT_PATH,
   HIGHLIGHT_EXERCISE_QUERY_PARAM,
   readReviewReason,
   reviewNavigation,
@@ -24,6 +25,7 @@ export {
   type ReviewNavigation,
   type ReviewNavigationState,
 } from './review-navigation.model'
+export { type ReviewViewState } from './review-view-state.model'
 export {
   PURGE_PATH,
   PURGE_TARGET_QUERY_PARAMS,
@@ -114,3 +116,4 @@ export {
   type TopicReviewTab,
 } from './topic-review.model'
 export { TOPIC_REVIEW_COPY, TOPIC_REVIEW_STATE_COPY } from './topic-review-copy.model'
+export { DEFAULT_KIND, toContentKind, type FindContentModel } from './find-content-form.model'

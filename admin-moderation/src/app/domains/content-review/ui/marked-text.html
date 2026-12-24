@@ -1,0 +1,33 @@
+<ng-container
+  [ngTemplateOutlet]="markedTemplate"
+  [ngTemplateOutletContext]="{ $implicit: text(), marks: marks(), index: 0 }"
+/>
+
+<ng-template #markedTemplate let-text let-marks="marks" let-index="index">
+  @switch (marks[index]) {
+    @case ('bold') {
+      <strong
+        ><ng-container
+          [ngTemplateOutlet]="markedTemplate"
+          [ngTemplateOutletContext]="{ $implicit: text, marks: marks, index: index + 1 }"
+      /></strong>
+    }
+    @case ('italic') {
+      <em
+        ><ng-container
+          [ngTemplateOutlet]="markedTemplate"
+          [ngTemplateOutletContext]="{ $implicit: text, marks: marks, index: index + 1 }"
+      /></em>
+    }
+    @case ('underline') {
+      <u
+        ><ng-container
+          [ngTemplateOutlet]="markedTemplate"
+          [ngTemplateOutletContext]="{ $implicit: text, marks: marks, index: index + 1 }"
+      /></u>
+    }
+    @default {
+      <ng-container>{{ text }}</ng-container>
+    }
+  }
+</ng-template>

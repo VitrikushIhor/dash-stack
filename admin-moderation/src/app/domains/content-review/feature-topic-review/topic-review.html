@@ -1,0 +1,83 @@
+@switch (store.viewState()) {
+  @case ('loading') {
+    <am-review-skeleton />
+  }
+  @case ('ready') {
+    @if (store.review(); as review) {
+      <am-review-header
+        [eyebrow]="copy.eyebrow"
+        [title]="review.content.title"
+        [visibility]="review.visibility"
+        [versionNumber]="review.versionNumber"
+        [isRestricted]="review.isRestricted"
+        [contentId]="review.topicId"
+        [idLabel]="copy.topicIdLabel"
+        [reviewReason]="store.reviewReason()"
+      >
+        @if (store.canPurge()) {
+          <a
+            hlmBtn
+            variant="outline"
+            class="border-destructive text-destructive hover:text-destructive"
+            [routerLink]="purgeLink().commands"
+            [queryParams]="purgeLink().queryParams"
+          >
+            <ng-icon name="lucideTrash2" aria-hidden="true" />
+            {{ copy.permanentlyDeleteTopic }}
+          </a>
+        }
+      </am-review-header>
+
+      <div hlmTabs [tab]="initialTab()">
+        <div hlmTabsList class="h-10" [attr.aria-label]="copy.tabsLabel">
+          <button hlmTabsTrigger="materials" class="px-3.5">{{ copy.materials }}</button>
+          <button hlmTabsTrigger="exercises" class="px-3.5">
+            {{ copy.exercises(review.exercises.length) }}
+          </button>
+        </div>
+        <div hlmTabsContent="materials" class="mt-3">
+          <am-topic-materials
+            [document]="review.content.materials"
+            [figureTemplate]="figureTemplate"
+          />
+        </div>
+        <div hlmTabsContent="exercises" class="mt-3">
+          <ng-template hlmTabsContentLazy>
+            <am-topic-exercises
+              [exercises]="review.exercises"
+              [highlightedTestId]="highlightedTestId()"
+              [canPreviewLineage]="store.canPreviewLineage()"
+            />
+          </ng-template>
+        </div>
+      </div>
+
+      <ng-template #figureTemplate let-figure>
+        @defer (on viewport) {
+          <am-topic-figure
+            [topicId]="review.topicId"
+            [assetId]="figure.assetId"
+            [caption]="figure.caption"
+            [reason]="store.reviewReason()"
+          />
+        } @placeholder {
+          <div class="flex flex-col gap-1.5">
+            <div class="bg-muted h-30 rounded-lg"></div>
+            @if (figure.caption) {
+              <p class="text-muted-foreground text-xs">{{ figure.caption }}</p>
+            }
+          </div>
+        }
+      </ng-template>
+    }
+  }
+  @default {
+    <am-review-state-view
+      [state]="store.viewState()"
+      [states]="states"
+      [reasonField]="reasonForm.reason"
+      (reasonSubmitted)="submitReason($event)"
+      (retry)="store.retry()"
+    />
+  }
+}

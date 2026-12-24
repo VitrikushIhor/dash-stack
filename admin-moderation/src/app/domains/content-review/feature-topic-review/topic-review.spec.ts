@@ -344,9 +344,11 @@ describe('TopicReview', () => {
       expect(within(materials).getByText('present perfect').tagName).toBe('STRONG')
       expect(within(materials).getByText('now').tagName).toBe('EM')
       expect(within(materials).getByText('when').tagName).toBe('U')
-      const lines = within(materials).getByText(/Line one/)
-      expect(lines.tagName).toBe('P')
-      expect(lines.querySelectorAll('br')).toHaveLength(1)
+      const paragraph = within(materials)
+        .getByText(/Line one/)
+        .closest('p')
+      expect(paragraph).not.toBeNull()
+      expect(paragraph?.querySelectorAll('br')).toHaveLength(1)
     })
 
     it('should render nested lists and the quote', async () => {

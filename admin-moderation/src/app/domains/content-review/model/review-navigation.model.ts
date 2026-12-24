@@ -46,3 +46,6 @@ export function readReviewReason(state: unknown): string | null {
   const trimmed = reason.trim()
   return trimmed.length === 0 ? null : trimmed
 }
+
+/** "Find content" page: the target of the review pages' link back to search. */
+export const FIND_CONTENT_PATH = '/'

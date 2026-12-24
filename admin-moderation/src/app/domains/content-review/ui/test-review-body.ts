@@ -19,51 +19,7 @@ import { RichText } from './rich-text'
   imports: [ReviewQuestion, RichText],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `
-    <section
-      class="text-card-foreground overflow-hidden"
-      [class]="framed() ? 'bg-card rounded-[0.875rem] border' : ''"
-      [attr.aria-label]="framed() ? copy.contentLabel : null"
-    >
-      <dl class="grid gap-4 border-b px-5 py-4.5 sm:grid-cols-2">
-        <div>
-          <dt class="text-muted-foreground text-xs">{{ copy.description }}</dt>
-          <dd class="text-sm">{{ content().description }}</dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground text-xs">{{ copy.questions }}</dt>
-          <dd class="text-sm">{{ summary() }}</dd>
-        </div>
-      </dl>
-
-      @for (entry of groups(); track entry.group.groupId; let first = $first) {
-        @if (!first) {
-          <div class="bg-muted/40 h-2 border-t" aria-hidden="true"></div>
-        }
-        <div class="flex flex-col gap-2 px-5 py-4.5" [class.border-t]="!first">
-          @let groupTitle = copy.groupTitle(entry.number, entry.group.title);
-          <!-- Inside a topic exercise (an h2) the parts are one level lower. -->
-          @if (framed()) {
-            <h2 class="text-[1.0625rem] font-semibold">{{ groupTitle }}</h2>
-          } @else {
-            <h3 class="text-[1.0625rem] font-semibold">{{ groupTitle }}</h3>
-          }
-          @if (!isBlank(entry.group.instruction)) {
-            <am-rich-text class="text-sm" [document]="entry.group.instruction" />
-          }
-          @if (!isBlank(entry.group.material)) {
-            <am-rich-text
-              class="bg-muted rounded-lg px-3.5 py-3 text-sm leading-[1.375rem]"
-              [document]="entry.group.material"
-            />
-          }
-        </div>
-        @for (item of entry.questions; track item.question.questionId) {
-          <am-review-question [item]="item" />
-        }
-      }
-    </section>
-  `,
+  templateUrl: './test-review-body.html',
 })
 export class TestReviewBody {
   readonly content = input.required<TestContent>()

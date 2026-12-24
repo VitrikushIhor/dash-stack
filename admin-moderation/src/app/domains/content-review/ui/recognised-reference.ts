@@ -12,27 +12,7 @@ import { headId } from './short-id'
   providers: [provideIcons({ lucideCircleCheck })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem]' },
-  template: `
-    <ng-icon
-      name="lucideCircleCheck"
-      class="text-success-foreground text-base"
-      aria-hidden="true"
-    />
-    <span class="text-muted-foreground">{{ copy.recognised }}</span>
-    <span hlmBadge variant="secondary" class="bg-primary/4 text-primary rounded-md">
-      {{ kindLabel() }}
-    </span>
-    <code class="text-foreground font-mono text-xs break-all">{{ reference().id }}</code>
-    @if (reference().exerciseId; as exerciseId) {
-      <span class="text-muted-foreground">
-        · {{ copy.exercise }}
-        <code class="text-foreground font-mono text-xs" [attr.title]="exerciseId">{{
-          shortExerciseId()
-        }}</code>
-        {{ copy.willBeHighlighted }}
-      </span>
-    }
-  `,
+  templateUrl: './recognised-reference.html',
 })
 export class RecognisedReference {
   readonly reference = input.required<ContentReference>()

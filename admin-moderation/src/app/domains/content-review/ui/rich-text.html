@@ -1,0 +1,67 @@
+@for (block of blocks(); track block.key; let first = $first) {
+  @switch (block.kind) {
+    @case ('paragraph') {
+      @if (inline()) {
+        @if (!first) {
+          <br />
+        }
+        <ng-container
+          [ngTemplateOutlet]="paragraphTemplate"
+          [ngTemplateOutletContext]="{ $implicit: block.paragraph }"
+        />
+      } @else {
+        <p>
+          <ng-container
+            [ngTemplateOutlet]="paragraphTemplate"
+            [ngTemplateOutletContext]="{ $implicit: block.paragraph }"
+          />
+        </p>
+      }
+    }
+    @case ('list') {
+      @if (block.ordered) {
+        <ol class="list-decimal ps-6">
+          <ng-container
+            [ngTemplateOutlet]="itemsTemplate"
+            [ngTemplateOutletContext]="{ $implicit: block.items }"
+          />
+        </ol>
+      } @else {
+        <ul class="list-disc ps-6">
+          <ng-container
+            [ngTemplateOutlet]="itemsTemplate"
+            [ngTemplateOutletContext]="{ $implicit: block.items }"
+          />
+        </ul>
+      }
+    }
+  }
+}
+
+<ng-template #itemsTemplate let-items>
+  @for (item of items; track item.key) {
+    <li>
+      @for (paragraph of item.paragraphs; track paragraph.key) {
+        <span class="block">
+          <ng-container
+            [ngTemplateOutlet]="paragraphTemplate"
+            [ngTemplateOutletContext]="{ $implicit: paragraph }"
+          />
+        </span>
+      }
+    </li>
+  }
+</ng-template>
+
+<ng-template #paragraphTemplate let-paragraph>
+  @for (inline of paragraph.inlines; track inline.key) {
+    @if (inline.kind === 'gap') {
+      <span
+        class="bg-primary/4 text-primary mx-0.5 rounded-md px-2 py-px text-[0.8125rem] font-semibold"
+        >{{ inline.label }}</span
+      >
+    } @else {
+      <am-marked-text [text]="inline.text" [marks]="inline.marks" />
+    }
+  }
+</ng-template>

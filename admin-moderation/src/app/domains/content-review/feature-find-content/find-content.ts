@@ -27,19 +27,13 @@ import {
   parseContentReference,
   reviewNavigation,
   reviewNavigationState,
-  type ContentKind,
   type ContentReference,
   type RecentlyOpenedItem,
+  FindContentModel,
+  DEFAULT_KIND,
+  toContentKind,
 } from '../model'
 import { RecentlyOpenedList, RecognisedReference } from '../ui'
-
-type FindContentModel = { reference: string; kind: string; reason: string }
-
-const DEFAULT_KIND: ContentKind = 'test'
-
-function toContentKind(value: string): ContentKind {
-  return CONTENT_KINDS.find((kind) => kind === value) ?? DEFAULT_KIND
-}
 
 /**
  * Find content (`/`, logic map §3, m01–m03). The API has no search or queue, so content is opened
@@ -66,111 +60,7 @@ function toContentKind(value: string): ContentKind {
   providers: [RecentlyOpenedStore, provideIcons({ lucideCircleAlert, lucideEye })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex max-w-[63rem] flex-col gap-5' },
-  template: `
-    <am-page-header
-      [eyebrow]="copy.eyebrow"
-      [title]="copy.title"
-      [description]="copy.description"
-    />
-
-    <section hlmCard>
-      <div hlmCardContent>
-        <form novalidate class="flex flex-col gap-5" (submit)="submit($event)">
-          <div class="flex flex-col gap-3">
-            <hlm-field class="gap-1.5 data-[matches-spartan-invalid=true]:text-foreground">
-              <label hlmFieldLabel for="am-find-content-reference">{{ copy.linkLabel }}</label>
-              <input
-                hlmInput
-                id="am-find-content-reference"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                [placeholder]="copy.linkPlaceholder"
-                [formField]="findForm.reference"
-              />
-              @if (!showReferenceError()) {
-                <p hlmFieldDescription class="text-[0.8125rem] leading-[1.125rem]">
-                  {{ copy.linkHint }}
-                </p>
-              }
-              <hlm-field-error
-                class="flex items-center gap-1.5 text-[0.8125rem]"
-                [forceShow]="showReferenceError()"
-              >
-                <ng-icon name="lucideCircleAlert" class="shrink-0 text-sm" aria-hidden="true" />
-                {{ referenceError() }}
-              </hlm-field-error>
-            </hlm-field>
-            <div aria-live="polite">
-              @if (recognised(); as reference) {
-                <am-recognised-reference [reference]="reference" />
-              }
-            </div>
-          </div>
-
-          <div class="grid gap-5 md:grid-cols-[13.75rem_minmax(0,1fr)]">
-            <div class="flex flex-col items-start gap-1.5">
-              <span hlmFieldLabel id="am-find-content-kind">{{ copy.kindLabel }}</span>
-              <hlm-toggle-group
-                type="single"
-                role="group"
-                class="bg-muted rounded-lg p-0.5"
-                aria-labelledby="am-find-content-kind"
-                [nullable]="false"
-                [formField]="findForm.kind"
-              >
-                @for (kind of kinds; track kind) {
-                  <button
-                    hlmToggleGroupItem
-                    class="data-[state=on]:bg-background h-8 rounded-md px-3 data-[state=on]:shadow-sm"
-                    [value]="kind"
-                  >
-                    {{ kindLabels[kind] }}
-                  </button>
-                }
-              </hlm-toggle-group>
-            </div>
-
-            <am-reason-field
-              [field]="findForm.reason"
-              [label]="copy.reasonLabel"
-              [optional]="true"
-              [placeholder]="copy.reasonPlaceholder"
-              [hint]="copy.reasonHint"
-            />
-          </div>
-
-          <button hlmBtn type="submit" class="self-start">
-            <ng-icon name="lucideEye" aria-hidden="true" />
-            {{ copy.submit }}
-          </button>
-        </form>
-      </div>
-    </section>
-
-    @if (isEmpty()) {
-      <section hlmCard aria-labelledby="am-find-content-help">
-        <div hlmCardContent class="flex flex-col gap-4">
-          <div class="flex flex-col gap-2">
-            <h2 id="am-find-content-help" class="text-base font-semibold">{{ copy.helpTitle }}</h2>
-            <ol class="text-muted-foreground list-inside list-decimal text-sm leading-relaxed">
-              @for (step of copy.helpSteps; track step) {
-                <li>{{ step }}</li>
-              }
-            </ol>
-          </div>
-          @if (recent.items().length > 0) {
-            <am-recently-opened-list
-              [items]="recent.items()"
-              [now]="openedAt"
-              (opened)="reopen($event)"
-              (cleared)="recent.clear()"
-            />
-          }
-        </div>
-      </section>
-    }
-  `,
+  templateUrl: './find-content.html',
 })
 export class FindContent {
   private readonly router = inject(Router)

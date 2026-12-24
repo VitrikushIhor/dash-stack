@@ -10,17 +10,7 @@ import {
   type RecentlyOpenedItem,
 } from '../model'
 import { middleId } from './short-id'
-
-type RecentRow = {
-  item: RecentlyOpenedItem
-  key: string
-  kindLabel: string
-  commands: readonly string[]
-  queryParams: Record<string, string>
-  shortId: string
-  openedAt: string
-  openedAgo: string
-}
+import { RecentRow } from './recently-opened-list.model'
 
 /** "Recently opened · this browser only" (m01): kind, title or ID link, short ID and when. */
 @Component({
@@ -28,50 +18,7 @@ type RecentRow = {
   imports: [RouterLink, HlmBadge, HlmButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col' },
-  template: `
-    <div class="flex items-center justify-between gap-3 pb-1.5">
-      <h3 id="am-recently-opened-title" class="text-[0.8125rem]">
-        <span class="font-semibold">{{ copy.recentTitle }}</span>
-        <span class="text-muted-foreground"> · {{ copy.recentNote }}</span>
-      </h3>
-      <button
-        hlmBtn
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-describedby="am-recently-opened-title"
-        (click)="cleared.emit()"
-      >
-        {{ copy.recentClear }}
-      </button>
-    </div>
-    <ul aria-labelledby="am-recently-opened-title" class="flex flex-col">
-      @for (row of rows(); track row.key) {
-        <li class="border-border flex min-w-0 items-center gap-3 border-t py-2.5">
-          <span hlmBadge variant="secondary" class="rounded-md">{{ row.kindLabel }}</span>
-          <a
-            class="text-foreground focus-visible:ring-ring/50 min-w-0 truncate rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-3"
-            [class.font-mono]="!row.item.title"
-            [routerLink]="row.commands"
-            [queryParams]="row.queryParams"
-            (click)="opened.emit(row.item)"
-          >
-            {{ row.item.title ?? row.item.id }}
-          </a>
-          <span class="ms-auto flex shrink-0 items-center gap-3">
-            @if (row.item.title) {
-              <code class="text-foreground font-mono text-xs" [attr.title]="row.item.id">{{
-                row.shortId
-              }}</code>
-            }
-            <time class="text-muted-foreground text-xs" [attr.datetime]="row.openedAt">{{
-              row.openedAgo
-            }}</time>
-          </span>
-        </li>
-      }
-    </ul>
-  `,
+  templateUrl: './recently-opened-list.html',
 })
 export class RecentlyOpenedList {
   readonly items = input.required<readonly RecentlyOpenedItem[]>()

@@ -1,0 +1,80 @@
+@switch (state()) {
+  @case ('reason-required') {
+    <section hlmCard class="px-6">
+      <form novalidate class="flex flex-col gap-3" (submit)="reasonSubmitted.emit($event)">
+        <div class="flex flex-col gap-1.5">
+          <h1 class="flex items-center gap-2.5 text-base font-semibold">
+            <ng-icon name="lucideLock" aria-hidden="true" />
+            {{ copy.reasonTitle }}
+          </h1>
+          <p class="text-muted-foreground text-sm">{{ copy.reasonDetail }}</p>
+        </div>
+        <am-reason-field [field]="reasonField()" />
+        <button hlmBtn type="submit" class="self-start">
+          <ng-icon name="lucideEye" aria-hidden="true" />
+          {{ copy.reviewWithReason }}
+        </button>
+      </form>
+    </section>
+  }
+  @case ('private') {
+    <am-state-panel
+      [headingLevel]="1"
+      kind="denied"
+      [title]="states().private.title"
+      [detail]="states().private.detail"
+    >
+      <ng-container [ngTemplateOutlet]="backToFindContent" />
+    </am-state-panel>
+  }
+  @case ('not-found') {
+    <am-state-panel
+      [headingLevel]="1"
+      kind="not-found"
+      [title]="states().notFound.title"
+      [detail]="states().notFound.detail"
+    >
+      <ng-container [ngTemplateOutlet]="backToFindContent" />
+    </am-state-panel>
+  }
+  @case ('self-moderation') {
+    <am-state-panel
+      [headingLevel]="1"
+      kind="self-moderation"
+      [title]="states().selfModeration.title"
+      [detail]="states().selfModeration.detail"
+    >
+      <ng-container [ngTemplateOutlet]="backToFindContent" />
+    </am-state-panel>
+  }
+  @case ('invalid-content') {
+    <am-state-panel
+      [headingLevel]="1"
+      kind="not-found"
+      [title]="states().invalidContent.title"
+      [detail]="states().invalidContent.detail"
+    >
+      <ng-container [ngTemplateOutlet]="backToFindContent" />
+    </am-state-panel>
+  }
+  @case ('network-error') {
+    <am-state-panel
+      [headingLevel]="1"
+      kind="network-error"
+      [title]="states().networkError.title"
+      [detail]="states().networkError.detail"
+    >
+      <button hlmBtn type="button" variant="outline" (click)="retry.emit()">
+        <ng-icon name="lucideRotateCw" aria-hidden="true" />
+        {{ copy.retry }}
+      </button>
+    </am-state-panel>
+  }
+}
+
+<ng-template #backToFindContent>
+  <a hlmBtn variant="outline" [routerLink]="findContentPath">
+    <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+    {{ copy.backToFindContent }}
+  </a>
+</ng-template>
