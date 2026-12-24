@@ -1,0 +1,13 @@
+<main class="w-full max-w-[30.25rem]">
+  <am-state-panel
+    [headingLevel]="1"
+    kind="network-error"
+    [title]="copy.title"
+    [detail]="copy.detail"
+  >
+    <button hlmBtn type="button" (click)="retry()">
+      <ng-icon name="lucideRotateCw" aria-hidden="true" data-icon="inline-start" />
+      {{ tryAgainLabel }}
+    </button>
+  </am-state-panel>
+</main>

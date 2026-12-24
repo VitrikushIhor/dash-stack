@@ -4,7 +4,7 @@ import { RouterOutlet } from '@angular/router'
 @Component({
   selector: 'am-root',
   imports: [RouterOutlet],
-  template: '<router-outlet />',
+  templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {}

@@ -12,51 +12,7 @@ import { PALETTES, PALETTE_LABELS, THEME_MODES, THEME_MODE_LABELS } from '../mod
   imports: [NgIcon, HlmButtonImports, HlmDropdownMenuImports],
   providers: [provideIcons({ lucideSun, lucideMoon })],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <button
-      hlmBtn
-      variant="outline"
-      size="icon"
-      type="button"
-      aria-label="Theme and palette"
-      align="end"
-      [hlmDropdownMenuTrigger]="menu"
-    >
-      <ng-icon [name]="theme.isDark() ? 'lucideMoon' : 'lucideSun'" aria-hidden="true" />
-    </button>
-
-    <ng-template #menu>
-      <hlm-dropdown-menu class="w-40">
-        <hlm-dropdown-menu-group>
-          <hlm-dropdown-menu-label>Theme</hlm-dropdown-menu-label>
-          @for (mode of modes; track mode) {
-            <button
-              hlmDropdownMenuRadio
-              [checked]="theme.mode() === mode"
-              (triggered)="theme.setMode(mode)"
-            >
-              {{ modeLabels[mode] }}
-              <hlm-dropdown-menu-radio-indicator />
-            </button>
-          }
-        </hlm-dropdown-menu-group>
-        <hlm-dropdown-menu-separator />
-        <hlm-dropdown-menu-group>
-          <hlm-dropdown-menu-label>Palette</hlm-dropdown-menu-label>
-          @for (palette of palettes; track palette) {
-            <button
-              hlmDropdownMenuRadio
-              [checked]="theme.palette() === palette"
-              (triggered)="theme.setPalette(palette)"
-            >
-              {{ paletteLabels[palette] }}
-              <hlm-dropdown-menu-radio-indicator />
-            </button>
-          }
-        </hlm-dropdown-menu-group>
-      </hlm-dropdown-menu>
-    </ng-template>
-  `,
+  templateUrl: './theme-menu.html',
 })
 export class ThemeMenu {
   protected readonly theme = inject(ThemeStore)
