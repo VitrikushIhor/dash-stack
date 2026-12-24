@@ -34,39 +34,17 @@
       />
     </div>
 
-    @if (store.pageError()) {
-      <div hlmAlert variant="destructive" class="bg-destructive/10 border-destructive/20">
-        <p hlmAlertTitle class="font-semibold">{{ states.networkError.title }}</p>
-        <div class="flex flex-col items-start gap-2.5">
-          <p hlmAlertDescription class="text-foreground text-[0.8125rem]">
-            {{ states.networkError.detail }}
-          </p>
-          <button
-            hlmBtn
-            type="button"
-            variant="outline"
-            size="sm"
-            class="bg-card"
-            (click)="store.load()"
-          >
-            <ng-icon name="lucideRotateCw" aria-hidden="true" />
-            {{ copy.retry }}
-          </button>
-        </div>
-      </div>
-    } @else if (store.hasNextPage()) {
-      <button
-        hlmBtn
-        type="button"
-        variant="outline"
-        class="self-center"
-        [attr.aria-busy]="store.isPending() || null"
-        [disabled]="store.isPending()"
-        (click)="store.loadMore()"
-      >
-        {{ copy.loadMore }}
-      </button>
-    }
+    <am-list-footer
+      [hasError]="store.pageError()"
+      [hasNextPage]="store.hasNextPage()"
+      [isPending]="store.isPending()"
+      [errorTitle]="states.networkError.title"
+      [errorDetail]="states.networkError.detail"
+      [retryLabel]="copy.retry"
+      [loadMoreLabel]="copy.loadMore"
+      (retry)="store.load()"
+      (loadMore)="store.loadMore()"
+    />
   }
   @case ('network-error') {
     <am-state-panel

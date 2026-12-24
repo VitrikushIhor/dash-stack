@@ -1,13 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core'
 import { NgIcon, provideIcons } from '@ng-icons/core'
 import { lucideRotateCw } from '@ng-icons/lucide'
-import { HlmAlertImports } from '@spartan-ng/helm/alert'
 import { HlmButton } from '@spartan-ng/helm/button'
 import { HlmCard } from '@spartan-ng/helm/card'
 import { PageHeader, StatePanel, TableSkeleton, VirtualTable } from '../../../shared/ui'
 import { AuditLogStore } from '../data'
 import { AUDIT_LOG_COPY, AUDIT_STATE_COPY, toAuditRow, type AuditRow } from '../model'
-import { AUDIT_COLUMNS, AUDIT_COLUMN_WIDTHS } from '../ui'
+import { AUDIT_COLUMNS, AUDIT_COLUMN_WIDTHS, ListFooter } from '../ui'
 import { ROW_HEIGHT, VISIBLE_ROWS, SKELETON_COLUMN_WIDTHS } from './audit-log.model'
 
 /**
@@ -19,9 +18,9 @@ import { ROW_HEIGHT, VISIBLE_ROWS, SKELETON_COLUMN_WIDTHS } from './audit-log.mo
   selector: 'am-audit-log',
   imports: [
     NgIcon,
-    HlmAlertImports,
     HlmButton,
     HlmCard,
+    ListFooter,
     PageHeader,
     StatePanel,
     TableSkeleton,

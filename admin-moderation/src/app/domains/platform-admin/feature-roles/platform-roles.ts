@@ -12,12 +12,11 @@ import {
 } from '@angular/core'
 import { NgIcon, provideIcons } from '@ng-icons/core'
 import { lucideRotateCw, lucideUser } from '@ng-icons/lucide'
-import { HlmAlertImports } from '@spartan-ng/helm/alert'
 import { HlmButton } from '@spartan-ng/helm/button'
 import { PageHeader, StatePanel, TableSkeleton, VirtualTable } from '../../../shared/ui'
 import { ChangeRoleStore, RevokeRoleStore, RolesStore } from '../data'
 import { PLATFORM_ROLES_COPY, ROLES_STATE_COPY, type RoleReceipt, type RoleRow } from '../model'
-import { ROLE_COLUMN_WIDTHS, RoleReceiptCard, roleColumns } from '../ui'
+import { ListFooter, ROLE_COLUMN_WIDTHS, RoleReceiptCard, roleColumns } from '../ui'
 import { ChangeRoleDialog } from './change-role-dialog'
 import { RevokeRoleDialog } from './revoke-role-dialog'
 import type { ChangeRoleTarget } from './role-dialog-target'
@@ -36,8 +35,8 @@ import { ROW_HEIGHT, VISIBLE_ROWS, SKELETON_COLUMN_WIDTHS } from './platform-rol
   selector: 'am-platform-roles',
   imports: [
     NgIcon,
-    HlmAlertImports,
     HlmButton,
+    ListFooter,
     PageHeader,
     StatePanel,
     TableSkeleton,
