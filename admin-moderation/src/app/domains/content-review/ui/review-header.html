@@ -25,7 +25,7 @@
 </div>
 
 @if (privateReason(); as reason) {
-  <div hlmAlert role="status" class="bg-warning/20 border-warning/30">
+  <output hlmAlert role="status" class="bg-warning/20 border-warning/30">
     <ng-icon name="lucideTriangleAlert" class="text-warning-foreground" aria-hidden="true" />
     <p hlmAlertTitle class="text-warning-foreground font-semibold">
       {{ copy.reviewedWithReasonTitle }}
@@ -33,11 +33,11 @@
     <p hlmAlertDescription class="text-foreground text-[0.8125rem]">
       {{ copy.reviewedWithReasonDetail(reason) }}
     </p>
-  </div>
+  </output>
 } @else {
-  <div hlmAlert role="status" class="bg-primary/4 border-primary/20">
+  <output hlmAlert role="status" class="bg-primary/4 border-primary/20">
     <ng-icon name="lucideInfo" class="text-primary" aria-hidden="true" />
     <p hlmAlertTitle class="text-primary font-semibold">{{ copy.auditTitle }}</p>
     <p hlmAlertDescription class="text-foreground text-[0.8125rem]">{{ copy.auditDetail }}</p>
-  </div>
+  </output>
 }

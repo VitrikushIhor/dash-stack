@@ -16,7 +16,9 @@ import {
   isRoleErrorCode,
 } from '../../../shared/api'
 import { ReviewLearningTestForModerationDocument } from '../../../shared/generated'
-import { toTestReview } from '../model'
+import { toTestReview, type ReviewViewState } from '../model'
+
+export type { ReviewViewState } from '../model'
 
 /** What one review request reads: the route's test ID and the submitted reason, nothing else. */
 export type TestReviewRequest = { testId: string; reason: string | null }
@@ -25,17 +27,6 @@ export type TestReviewRequest = { testId: string; reason: string | null }
  * - `closed`: a role or session error; the shell shows the access banner or sign-in.
  * - `invalid-content`: the response arrived but its `LearningJSON` failed the Zod schema.
  */
-export type ReviewViewState =
-  | 'loading'
-  | 'ready'
-  | 'private'
-  | 'reason-required'
-  | 'not-found'
-  | 'self-moderation'
-  | 'closed'
-  | 'network-error'
-  | 'invalid-content'
-
 export type TestReviewViewState = ReviewViewState
 
 /** Backend code → screen state of a test or topic review (design README "Error codes and copy", m05). */

@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common'
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,30 +11,21 @@ import {
 import { form } from '@angular/forms/signals'
 import { Router, RouterLink } from '@angular/router'
 import { NgIcon, provideIcons } from '@ng-icons/core'
-import {
-  lucideArrowLeft,
-  lucideEye,
-  lucideLock,
-  lucideRotateCw,
-  lucideTrash2,
-} from '@ng-icons/lucide'
+import { lucideTrash2 } from '@ng-icons/lucide'
 import { HlmButton } from '@spartan-ng/helm/button'
-import { HlmCardImports } from '@spartan-ng/helm/card'
 import { HlmTabsImports } from '@spartan-ng/helm/tabs'
-import { ReasonField, ReviewSkeleton, StatePanel } from '../../../shared/ui'
+import { ReviewSkeleton } from '../../../shared/ui'
 import { validateReason } from '../../../shared/util'
 import { RecentlyOpenedStore, TopicReviewStore, type TopicReviewRequest } from '../data'
 import {
-  TEST_REVIEW_COPY,
   TOPIC_REVIEW_COPY,
   TOPIC_REVIEW_STATE_COPY,
   highlightedExercise,
   purgeTargetLink,
   readReviewReason,
   type TopicReviewTab,
-  FIND_CONTENT_PATH,
 } from '../model'
-import { ReviewHeader, TopicExercises, TopicMaterials } from '../ui'
+import { ReviewHeader, ReviewStateView, TopicExercises, TopicMaterials } from '../ui'
 import { TopicFigure } from './topic-figure'
 
 /**
@@ -48,24 +38,17 @@ import { TopicFigure } from './topic-figure'
   selector: 'am-topic-review',
   imports: [
     NgIcon,
-    NgTemplateOutlet,
     RouterLink,
     HlmButton,
-    HlmCardImports,
     HlmTabsImports,
-    ReasonField,
     ReviewHeader,
     ReviewSkeleton,
-    StatePanel,
+    ReviewStateView,
     TopicExercises,
     TopicFigure,
     TopicMaterials,
   ],
-  providers: [
-    TopicReviewStore,
-    RecentlyOpenedStore,
-    provideIcons({ lucideArrowLeft, lucideEye, lucideLock, lucideRotateCw, lucideTrash2 }),
-  ],
+  providers: [TopicReviewStore, RecentlyOpenedStore, provideIcons({ lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex max-w-[67.5rem] flex-col gap-5' },
   templateUrl: './topic-review.html',
@@ -81,9 +64,7 @@ export class TopicReview {
   readonly exercise = input<string>()
 
   protected readonly copy = TOPIC_REVIEW_COPY
-  protected readonly testCopy = TEST_REVIEW_COPY
   protected readonly states = TOPIC_REVIEW_STATE_COPY
-  protected readonly findContentPath = FIND_CONTENT_PATH
 
   protected readonly purgeLink = computed(() => purgeTargetLink('topic', this.topicId()))
 

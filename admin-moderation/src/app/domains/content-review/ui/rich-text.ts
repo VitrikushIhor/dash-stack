@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common'
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core'
 import { toRichBlocks, type GapDocument } from '../model'
+import { MarkedText } from './marked-text'
 
 /**
  * Read-only rich text (logic map §4). Content is structured JSON validated by the Zod allow-list
@@ -13,7 +14,7 @@ import { toRichBlocks, type GapDocument } from '../model'
  */
 @Component({
   selector: 'am-rich-text',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, MarkedText],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class]': 'inline() ? "inline" : "flex flex-col gap-2"' },
   templateUrl: './rich-text.html',

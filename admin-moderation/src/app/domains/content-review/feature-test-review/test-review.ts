@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common'
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,17 +11,9 @@ import {
 import { form } from '@angular/forms/signals'
 import { Router, RouterLink } from '@angular/router'
 import { NgIcon, provideIcons } from '@ng-icons/core'
-import {
-  lucideArrowLeft,
-  lucideEye,
-  lucideGitFork,
-  lucideLock,
-  lucideRotateCw,
-  lucideTrash2,
-} from '@ng-icons/lucide'
+import { lucideEye, lucideGitFork, lucideTrash2 } from '@ng-icons/lucide'
 import { HlmButton } from '@spartan-ng/helm/button'
-import { HlmCardImports } from '@spartan-ng/helm/card'
-import { ReasonField, ReviewSkeleton, StatePanel } from '../../../shared/ui'
+import { ReviewSkeleton } from '../../../shared/ui'
 import { validateReason } from '../../../shared/util'
 import { RecentlyOpenedStore, TestReviewStore, type TestReviewRequest } from '../data'
 import {
@@ -31,9 +22,8 @@ import {
   lineagePreviewLink,
   purgeTargetLink,
   readReviewReason,
-  FIND_CONTENT_PATH,
 } from '../model'
-import { ReviewHeader, TestReviewBody } from '../ui'
+import { ReviewHeader, ReviewStateView, TestReviewBody } from '../ui'
 
 /**
  * Test review (`/tests/:testId`, logic map §4, m04, m05). Opening the page sends exactly one
@@ -44,27 +34,17 @@ import { ReviewHeader, TestReviewBody } from '../ui'
   selector: 'am-test-review',
   imports: [
     NgIcon,
-    NgTemplateOutlet,
     RouterLink,
     HlmButton,
-    HlmCardImports,
-    ReasonField,
     ReviewSkeleton,
-    StatePanel,
     ReviewHeader,
+    ReviewStateView,
     TestReviewBody,
   ],
   providers: [
     TestReviewStore,
     RecentlyOpenedStore,
-    provideIcons({
-      lucideArrowLeft,
-      lucideEye,
-      lucideGitFork,
-      lucideLock,
-      lucideRotateCw,
-      lucideTrash2,
-    }),
+    provideIcons({ lucideEye, lucideGitFork, lucideTrash2 }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex max-w-[67.5rem] flex-col gap-5' },
@@ -80,7 +60,6 @@ export class TestReview {
 
   protected readonly copy = TEST_REVIEW_COPY
   protected readonly states = REVIEW_STATE_COPY
-  protected readonly findContentPath = FIND_CONTENT_PATH
 
   protected readonly lineageLink = computed(() => lineagePreviewLink(this.testId()))
   protected readonly purgeLink = computed(() => purgeTargetLink('test', this.testId()))

@@ -7,6 +7,7 @@ import {
   type TemplateRef,
 } from '@angular/core'
 import { TOPIC_REVIEW_COPY, toMaterialBlocks, type MaterialDocument } from '../model'
+import { MarkedText } from './marked-text'
 import { MaterialFigureContext } from './topic-materials.model'
 
 /**
@@ -21,7 +22,7 @@ import { MaterialFigureContext } from './topic-materials.model'
  */
 @Component({
   selector: 'am-topic-materials',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, MarkedText],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   templateUrl: './topic-materials.html',

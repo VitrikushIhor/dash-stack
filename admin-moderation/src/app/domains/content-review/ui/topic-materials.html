@@ -120,44 +120,10 @@
         target="_blank"
         rel="noopener noreferrer"
         [href]="inline.href"
-        ><ng-container
-          [ngTemplateOutlet]="markedTemplate"
-          [ngTemplateOutletContext]="{ $implicit: inline.text, marks: inline.marks, index: 0 }"
+        ><am-marked-text [text]="inline.text" [marks]="inline.marks"
       /></a>
     } @else {
-      <ng-container
-        [ngTemplateOutlet]="markedTemplate"
-        [ngTemplateOutletContext]="{ $implicit: inline.text, marks: inline.marks, index: 0 }"
-      />
-    }
-  }
-</ng-template>
-
-<ng-template #markedTemplate let-text let-marks="marks" let-index="index">
-  @switch (marks[index]) {
-    @case ('bold') {
-      <strong
-        ><ng-container
-          [ngTemplateOutlet]="markedTemplate"
-          [ngTemplateOutletContext]="{ $implicit: text, marks: marks, index: index + 1 }"
-      /></strong>
-    }
-    @case ('italic') {
-      <em
-        ><ng-container
-          [ngTemplateOutlet]="markedTemplate"
-          [ngTemplateOutletContext]="{ $implicit: text, marks: marks, index: index + 1 }"
-      /></em>
-    }
-    @case ('underline') {
-      <u
-        ><ng-container
-          [ngTemplateOutlet]="markedTemplate"
-          [ngTemplateOutletContext]="{ $implicit: text, marks: marks, index: index + 1 }"
-      /></u>
-    }
-    @default {
-      <ng-container>{{ text }}</ng-container>
+      <am-marked-text [text]="inline.text" [marks]="inline.marks" />
     }
   }
 </ng-template>

@@ -25,6 +25,7 @@ export {
   type ReviewNavigation,
   type ReviewNavigationState,
 } from './review-navigation.model'
+export { type ReviewViewState } from './review-view-state.model'
 export {
   PURGE_PATH,
   PURGE_TARGET_QUERY_PARAMS,
