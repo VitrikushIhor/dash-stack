@@ -15,24 +15,7 @@ import { LINEAGE_BLOCK_COPY } from '../model'
   providers: [provideIcons({ lucideEye })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `
-    <section hlmCard class="items-center gap-2 px-6 py-8 text-center" role="status">
-      <ng-icon name="lucideEye" class="text-muted-foreground text-lg" aria-hidden="true" />
-      <h2 class="text-[0.9375rem] font-semibold">{{ copy.emptyPageTitle }}</h2>
-      <p class="text-muted-foreground text-sm">{{ copy.emptyPageDetail }}</p>
-      <button
-        hlmBtn
-        type="button"
-        variant="outline"
-        size="sm"
-        [attr.aria-busy]="pending() || null"
-        [disabled]="pending()"
-        (click)="loadMore.emit()"
-      >
-        {{ copy.loadMore }}
-      </button>
-    </section>
-  `,
+  templateUrl: './lineage-empty-page.html',
 })
 export class LineageEmptyPage {
   readonly pending = input(false)

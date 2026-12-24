@@ -1,0 +1,12 @@
+<am-receipt-card [title]="title()" [rows]="rows()">
+  @if (resolveCasePath(); as path) {
+    <a hlmBtn size="sm" [routerLink]="path" [queryParams]="resolveCaseQuery()">
+      <ng-icon name="lucideCircleCheck" aria-hidden="true" />
+      {{ copy.resolveLater }}
+    </a>
+  }
+  <a hlmBtn variant="outline" size="sm" [routerLink]="testReviewLink()">
+    <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+    {{ copy.backToTestReview }}
+  </a>
+</am-receipt-card>

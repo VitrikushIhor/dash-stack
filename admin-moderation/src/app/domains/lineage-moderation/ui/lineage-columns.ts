@@ -1,6 +1,7 @@
 import { CopyId, flexRenderComponent, type TableColumn } from '../../../shared/ui'
 import { LINEAGE_BLOCK_COPY, type LineageEntry } from '../model'
-import { LineageStatusBadge, LineageVisibilityBadge } from './lineage-badges'
+import { LineageStatusBadge } from './lineage-status-badge'
+import { LineageVisibilityBadge } from './lineage-visibility-badge'
 
 const copy = LINEAGE_BLOCK_COPY
 
