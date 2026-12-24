@@ -17,7 +17,7 @@ import {
   imports: [ReceiptCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `<am-receipt-card [title]="title()" [rows]="rows()" />`,
+  templateUrl: './purge-content-receipt.html',
 })
 export class PurgeContentReceipt {
   readonly receipt = input.required<PurgeReceipt>()

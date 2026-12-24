@@ -17,7 +17,7 @@ import {
   imports: [ReceiptCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `<am-receipt-card [title]="title()" [rows]="rows()" />`,
+  templateUrl: './resolve-case-receipt.html',
 })
 export class ResolveCaseReceipt {
   readonly receipt = input.required<Receipt>()

@@ -12,32 +12,7 @@ import { RESOLVE_CASE_COPY, RESOLVE_CASE_ERROR_COPY, type ResolveCaseErrorState 
   providers: [provideIcons({ lucideCircleAlert, lucideRefreshCw })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `
-    <div hlmAlert class="bg-destructive/10 border-destructive/20">
-      <ng-icon class="text-destructive" name="lucideCircleAlert" aria-hidden="true" />
-      <p hlmAlertTitle class="text-foreground font-semibold">{{ message().title }}</p>
-      @if (message().detail || isNetwork()) {
-        <div class="col-start-2 flex flex-col items-start gap-2.5">
-          @if (message().detail; as detail) {
-            <p hlmAlertDescription class="text-foreground text-[0.8125rem]">{{ detail }}</p>
-          }
-          @if (isNetwork()) {
-            <button
-              hlmBtn
-              type="button"
-              variant="outline"
-              size="sm"
-              class="bg-card"
-              (click)="retry.emit()"
-            >
-              <ng-icon name="lucideRefreshCw" aria-hidden="true" />
-              {{ copy.retry }}
-            </button>
-          }
-        </div>
-      }
-    </div>
-  `,
+  templateUrl: './resolve-case-alert.html',
 })
 export class ResolveCaseAlert {
   readonly state = input.required<ResolveCaseErrorState>()
