@@ -1,3 +1,4 @@
+using DotNet.Testcontainers.Builders;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -18,6 +19,9 @@ public sealed class PostgresServer : IAsyncLifetime
         .WithUsername("core_admin")
         .WithPassword("core_admin")
         .WithEnvironment("SOCIAL_CHAT_DB_PASSWORD", ServicePassword)
+        // Connects from the host. The default check runs inside the container, and on a busy machine the forwarded
+        // port can still drop connections after it.
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilDatabaseIsAvailable(NpgsqlFactory.Instance))
         .Build();
 
     public string ServiceConnectionString => ServiceConnectionStringFor(ServiceDatabase);

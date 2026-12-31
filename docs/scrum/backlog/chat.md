@@ -128,6 +128,7 @@ Hub `/hubs/chat`:
 
 | Direction | Name | Data |
 |---|---|---|
+| Client → server | `Ping` | `text`; returns `text`, `userId` and `platformRole` (or null). For checking the connection |
 | Client → server | `SendMessage` | `conversationId`, `clientMessageId`, `body`; returns the saved message or an error code |
 | Client → server | `MarkRead` | `conversationId`, `seq` |
 | Client → server | `SetTyping` | `conversationId`, `isTyping` |
@@ -139,7 +140,7 @@ Hub `/hubs/chat`:
 | Server → client | `PresenceChanged`, `TypingChanged` | `userId` and the new state |
 | Server → client | `RestrictionChanged` | Warning, turned off chat, or its end |
 
-Error codes: `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_PENDING`, `NO_LONGER_ACTIVE`, `RATE_LIMITED`, `GROUP_FULL`, `CHAT_DISABLED`, `SELF_MODERATION`, `CASE_CLOSED`. The design README maps them to copy.
+Error codes: `UNAUTHENTICATED` (`401`, no valid token), `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_PENDING`, `NO_LONGER_ACTIVE`, `RATE_LIMITED`, `GROUP_FULL`, `CHAT_DISABLED`, `SELF_MODERATION`, `CASE_CLOSED`. The design README maps them to copy, except `UNAUTHENTICATED`: there the client gets a new token.
 
 ### 0.7 Global rules (apply to every card)
 

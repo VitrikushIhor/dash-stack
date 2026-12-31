@@ -115,7 +115,11 @@ services:
     depends_on:
       social-chat-migrate:
         condition: service_completed_successfully
-    environment: *social-chat-environment
+    environment:
+      <<: *social-chat-environment
+      # core-api may start later or run on the host, so it is not in depends_on.
+      ServiceToken__KeySetUrl: ${SOCIAL_CHAT_KEY_SET_URL:-http://backend:8000/api/auth/.well-known/jwks.json}
+      Hub__AllowedOrigins__0: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:8080/health/ready']
       interval: 30s
