@@ -1,0 +1,143 @@
+# Chat and partner search: design spec
+
+Design for finding a conversation partner and chatting, one to one and in groups, plus the queue of chat reports in the moderation console. Nothing here is built yet. The work is split into cards in [`docs/scrum/backlog/chat.md`](../../scrum/backlog/chat.md); card IDs (`CH-…`) below point to it.
+
+- Live canvas: <https://claude.ai/artifact/6ERMthG9Y2YiXkecSXqum7> (pages for screens, states and dialogs, report moderation, dark theme and palettes)
+- `screens/`: PNG of every artboard at 1:1
+- `source/`: HTML of every artboard (exact spacing, sizes, copy, `aria-*`)
+
+The PNG and HTML files are a snapshot of the canvas. Re-export both if the canvas changes. How to read the `.dc.html` files: [`../redesign/README.md`](../redesign/README.md#how-to-read-the-source-html).
+
+## Not confirmed yet
+
+The product owner has not confirmed these rules. They are drawn and written into the cards as proposals. Check them before starting the cards named here.
+
+| Proposal | Cards |
+| --- | --- |
+| Groups are private. Only the owner invites, and only people they already have a one to one chat with. The invited person accepts or declines within 14 days | CH-B14, CH-F10 |
+| A group has up to 50 people, invited people included. A new member does not see earlier messages | CH-B14, CH-B15 |
+| When the owner leaves, the member who has been in the group longest becomes the owner | CH-B14 |
+| In a group, messages from a person you blocked are collapsed, not hidden | CH-B10, CH-F7 |
+| Every moderation role (Moderator, Senior, Admin) can see and close chat reports | CH-B13, CH-F9 |
+| Chat can be turned off for 1, 7, 14 or 30 days, or permanently | CH-B13, CH-F9, CH-F12 |
+| Deleting an account erases the text of its messages | CH-B12 |
+
+## Tokens and themes
+
+The mockups use CSS variables with the same names as the app tokens (`--background`, `--card`, `--muted`, `--primary`, `--ring`, `--sidebar-*`…). Values come from `frontend/src/shared/styles/theme.css` and `palettes.css`. In code use the Tailwind class, never the hex. Artboards show Blue light, Indigo dark and Teal light; every screen must work in all palettes, light and dark.
+
+Mockup-only helper variables:
+
+| Variable in mockups | Class in code |
+| --- | --- |
+| `--ground` (page background behind cards) | `bg-muted/40` |
+| `--bubble` (message from another person) | `bg-muted` |
+| `--tabs`, `--tab-on` | `Tabs` defaults (`bg-muted`, active `bg-background`) |
+| `--primary-soft`, `--primary-text` | `bg-primary/10`, `text-primary` |
+| `--success-soft`, `--success-text` | `bg-success/10`, `text-success-foreground` |
+| `--warning-soft`, `--warning-text` | `bg-warning/20`, `text-warning-foreground` |
+| `--destructive-soft`, `--destructive-text` | `bg-destructive/10`, `text-destructive` |
+| `--destructive-fill` | `Button variant='destructive'` |
+| `--level-c-soft`, `--level-c-text` | same classes as `LearningLevelPill` for C1 and C2 |
+| `--av-1` … `--av-5` | background of the avatar fallback, for people without a photo |
+| `--overlay` | dialog backdrop from `shared/ui/core` |
+
+Your own message uses `bg-primary text-primary-foreground`. Radii and control height follow [`../redesign/README.md`](../redesign/README.md).
+
+## Shell
+
+- **Main app.** The pages use the existing `SiteHeader` with two new items, Partners and Chat. Chat shows the number of unread messages. The same two items go to the Study group of the app sidebar (`sidebar-data.ts`).
+- **Moderation console.** The existing console shell gets a new sidebar group, Reports, with one item, Chat reports, and the number of open reports.
+
+## Screens
+
+Desktop artboards are 1440 px wide, phone artboards 390 px. Sample people and messages are invented.
+
+| Artboard | Shows | Cards |
+| --- | --- | --- |
+| `c01-partners` | Partner search: Native speakers / All, language, level and interest filters, partner cards, links to my profile and to requests | CH-B4, CH-F3 |
+| `c02-request-dialog` | Request with an introduction (10 to 300 characters), counter, daily limit | CH-B5, CH-F4 |
+| `c03-requests` | Received and Sent tabs; chat requests and group invites in one list | CH-B5, CH-B14, CH-F4, CH-F10 |
+| `c04-partner-profile` | Public profile with the main action, Report and Block | CH-F3, CH-F7 |
+| `c05-my-profile` | My language profile, visibility in search, online status, link to blocked people | CH-B3, CH-F2 |
+| `c06-chat` | List of chats and an open one to one chat | CH-B7, CH-F5 |
+| `c07-chat-offline` | Lost connection: banner, Not sent with Retry, Sending | CH-F6 |
+| `c08-report-dialog` | Report with a reason, details and "Also block" | CH-B10, CH-F7 |
+| `c09-blocked-people` | People you blocked, with Unblock | CH-B10, CH-F7 |
+| `c10-new-group` | New group: name, search, selected people, counter to 50 | CH-B14, CH-F10 |
+| `c11-group-chat` | Group chat and the Group info panel, seen by the owner | CH-B15, CH-F11 |
+| `c12-group-blocked-message` | Group with a collapsed message from a blocked person | CH-B10, CH-F7 |
+| `c13-partners-mobile` | Partner search on a phone | CH-F3 |
+| `c14-chat-list-mobile`, `c15-chat-mobile` | List and chat as separate phone screens | CH-F5, CH-F6 |
+| `c16-new-group-mobile`, `c17-group-mobile`, `c19-group-info-mobile` | New group, group chat and Group info on a phone | CH-F10, CH-F11 |
+| `c18-group-blocked-message-mobile` | Collapsed message on a phone | CH-F7 |
+| `c20-partners-states` | Search, requests and profile: loading, empty, errors, limits, expired and cancelled requests, field errors | CH-F2, CH-F3, CH-F4, CH-F10 |
+| `c21-chat-states` | One to one chat: message statuses, presence, connection, older messages, links, block, deleted account, warning, chat turned off | CH-F5 to CH-F8, CH-F12 |
+| `c22-group-states` | Groups: name errors, limits, first messages, collapsed message, member views, leave, remove, new owner | CH-F7, CH-F10, CH-F11 |
+| `c23-reports-queue` | Console: queue with status and reason filters | CH-B13, CH-F9 |
+| `c24-report-review` | Console: attached messages, comments from people who reported, earlier warnings, decision form | CH-B13, CH-F9 |
+| `c25-report-decision` | Console: confirmation of a decision | CH-F9 |
+| `c26-reports-states` | Console: loading, empty, errors, closed by someone else, new report during review, receipts | CH-F9 |
+| `c27-partners-dark`, `c28-requests-dark`, `c29-chat-dark`, `c30-group-dark` | Indigo dark, desktop | all frontend cards |
+| `c31-chat-list-mobile-dark`, `c32-chat-mobile-dark`, `c33-group-mobile-dark` | Indigo dark, phone | all frontend cards |
+| `c34-partners-teal`, `c35-group-teal` | Teal light | all frontend cards |
+| `c36-reports-queue-dark` | Console queue, Indigo dark | CH-F9 |
+
+Each artboard has `screens/<name>.png` and `source/<name>.dc.html`.
+
+## Error codes and copy
+
+Copy is English, as in the rest of the app. Names, numbers and times come from the response.
+
+| Code or state | Where | Copy (title · detail) |
+| --- | --- | --- |
+| `PROFILE_REQUIRED` | Partner search | Tell us which languages you speak · We need your languages and level to find people for you. + Fill in my profile |
+| Empty result | Partner search | No one matches these filters · Show everyone who speaks or learns this language, at any level. + Show all |
+| Load failed | Partner search | Couldn’t load partners · Check your connection and try again. Your filters are kept. + Try again |
+| `RATE_LIMITED` | Partner search | You are searching very fast · Wait 20 seconds, then we load the next results. |
+| `RATE_LIMITED` | Request dialog | You have sent 10 requests today · You can send the next one tomorrow at 09:40. People you already asked can still answer. |
+| `RATE_LIMITED` | Message field | You are sending messages very fast · Wait 6 seconds. Your message is saved in the field. |
+| `RATE_LIMITED` | New group | You have created 5 groups today · You can create the next one tomorrow at 10:15. |
+| `RATE_LIMITED` | Group invites | You have sent 30 invites today · You can invite more people tomorrow at 10:15. |
+| `ALREADY_PENDING` | Request dialog | Emma has already sent you a request · You do not need to send another one. Accept it to open the chat. + Open requests |
+| `NOT_ALLOWED` | Request dialog | We can’t send this request · This person can’t receive requests from you right now. |
+| `NOT_ALLOWED` | Chat with a person who blocked you | You can’t send messages in this chat. (no reason is shown) |
+| `NO_LONGER_ACTIVE`, expired | Received request | This request expired · Requests stay open for 14 days. You can send your own request to Sam. |
+| `NO_LONGER_ACTIVE`, cancelled | Received request | Sam cancelled this request · It is no longer in your list. + Refresh the list |
+| `NO_LONGER_ACTIVE`, expired | Group invite | This invite expired · Invites stay open for 14 days. Ask Marta for a new one. |
+| `GROUP_FULL` | Group invite | This group is full · It already has 50 people. Ask Marta to make room, then join. Your invite stays open. |
+| `CHAT_DISABLED`, for a time | Message field, requests | Your chat is turned off until 14 January, 12:00 · Reason: … You can read your chats, but you can’t write or send requests. |
+| `CHAT_DISABLED`, permanent | Message field, requests | Your chat is turned off · Reason: … Decks, tests and topics still work. |
+| Load failed | Chat | Couldn’t load this chat · Check your connection and try again. + Try again |
+| Connection lost | Chat | No connection · We will send your message when you are back online. |
+| Removed from a group | Group | You are no longer in this group · The owner removed you. You can’t see new messages. + Back to chats |
+| `409` on a decision | Console | This report is already closed · Another moderator closed it at 11:20: warning. Your reason was not saved. + Refresh the report |
+| `SELF_MODERATION` | Console | Another staff member must handle this · You sent this report, or it is about you. |
+| `403` | Console | Access denied · Your account doesn’t have a moderation role. Ask a platform administrator. |
+| Network failure | Console | Couldn’t reach the server · Retrying is safe: nothing is applied twice. + Retry |
+
+All other copy is in the `source/` files.
+
+## Interaction rules
+
+- A message is never lost. It appears at once as Sending, then Sent, Read or Not sent with Retry. The text stays on screen until the server saves it.
+- Declining is silent: the sender is not told. Blocking and reporting are silent too.
+- Reading older messages is not interrupted. New ones show as a "2 new messages" button at the bottom.
+- Links ask for confirmation before they open.
+- Enter sends, Shift+Enter adds a line.
+- Destructive actions (block, remove, leave, turn off chat) open a confirmation. Cancel comes first and takes initial focus.
+- A moderator sees only the messages attached to the report. The screen says that the view is recorded in the audit log.
+
+## Accessibility and layout
+
+- On desktop the list and the chat stand side by side. On a phone they are separate screens with a back button, and Group info is its own screen.
+- Status is never colour-only: Online, typing…, Sending and Not sent are words.
+- New messages are announced through `aria-live="polite"`, and focus does not move. Errors use `role="alert"`.
+- Focus is visible on every control: 2px `ring` outline.
+- Fields keep visible labels, and errors appear under the field.
+
+## Not drawn
+
+- Age checks, corrections, push and email notifications, voice, calls, files and open topic groups. They come after the first version, see the backlog.
+- The new items in the app sidebar; follow [`../redesign/sidebar.md`](../redesign/sidebar.md).
+- Tablet widths. Use the desktop layout while two columns fit, then the phone layout.
