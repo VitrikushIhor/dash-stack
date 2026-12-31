@@ -154,6 +154,30 @@ All Server Actions are constructed through robust builder patterns:
 * **`createAction`**: Validates input schema via Zod and extracts authentication context from session cookies.
 * **`createOrgAction`**: Extends `createAction` by verifying organization membership and user role permissions before executing domain logic.
 
+### 3. Proxies to the Backends
+| Route | Goes to | Credential added on the server |
+| :--- | :--- | :--- |
+| `/api/proxy/*` | core-api, `/api/*` | access token from the cookie |
+| `/api/social/*` | social-chat, only `/v1/*` | service token that core-api issues for this person |
+
+Both use `forwardProxyRequestFacade` from `shared/api/proxy`: the same `Origin` check, path and body limits, session refresh and error format. Cookies are never forwarded.
+
+* The service token stays on the Next.js server. It is kept in memory until 30 seconds before it expires, under the whole access token of the person, and `clearAuthCookies()` removes it at sign-out. With several Next.js instances, the others keep it for at most 5 minutes, the limit that [ADR-0015](../docs/adr/0015-social-chat-service-token.md) accepts.
+* Only core-api decides that a person is signed out. A `401` from social-chat becomes `502`.
+
+### 4. Connection to social-chat
+`shared/api/social-chat` holds the only SignalR connection of a browser tab.
+
+* `useChatHub()` keeps the connection open while the component is on the page and returns its status. Two components share one connection. One second after the last one leaves, the connection closes.
+* `chatHub.on(event, handler)` listens to server events and survives reconnects. `chatHub.invoke(method, ...args)` calls the hub.
+* Every connection starts with a new token from `/api/proxy/auth/service-token`. The token is only in memory.
+* The server closes the connection when the token expires, about every 5 minutes. The client reconnects with pauses that grow from 1 to 30 seconds. `connecting` is a normal state; show a problem only for `disconnected`.
+* Sign-out closes the connection in every tab through `subscribeToAuthSessionEvents()`.
+* SignalR is loaded with `import()` on the first connection, so pages without chat do not download it.
+* The app has no Content Security Policy today. When one is added, `connect-src` needs the origin of `NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL` with `ws:` or `wss:`.
+
+Partner search and chat are behind `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED`, off by default. Read it as `env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` from `@/shared/config`.
+
 ---
 
 ## 🔄 5. State Management & Data Synchronization Model

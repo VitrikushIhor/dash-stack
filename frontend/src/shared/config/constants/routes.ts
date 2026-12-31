@@ -68,6 +68,10 @@ export const ROUTES = {
   learningResult: (attemptId: string) =>
     `/learning/results/${encodeURIComponent(attemptId)}`,
 
+  // Partner search and chat
+  partners: '/partners',
+  chat: '/chat',
+
   // Legal
   terms: '/terms',
   privacy: '/privacy',

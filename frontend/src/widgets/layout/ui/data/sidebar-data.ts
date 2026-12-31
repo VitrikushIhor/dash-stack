@@ -4,11 +4,18 @@ import {
   Calendar,
   ClipboardList,
   GraduationCap,
+  MessagesSquare,
   Settings,
+  UserSearch,
   UsersRound,
 } from 'lucide-react'
-import { ROUTES } from '@/shared/config'
-import { type SidebarData } from '../types'
+import { ROUTES, env } from '@/shared/config'
+import { type NavItem, type SidebarData } from '../types'
+
+const SOCIAL_CHAT_ITEMS: NavItem[] = [
+  { title: 'Partners', url: ROUTES.partners, icon: UserSearch },
+  { title: 'Chat', url: ROUTES.chat, icon: MessagesSquare },
+]
 
 export const getSidebarData = (
   slug?: string,
@@ -59,6 +66,7 @@ export const getSidebarData = (
             },
           ],
         },
+        ...(env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED ? SOCIAL_CHAT_ITEMS : []),
       ],
     },
     {
