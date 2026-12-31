@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\DashStack.SocialChat.Domain\DashStack.SocialChat.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DashStack.SocialChat.Api/DashStack.SocialChat.Api.csproj" />
+    <Project Path="src/DashStack.SocialChat.Application/DashStack.SocialChat.Application.csproj" />
+    <Project Path="src/DashStack.SocialChat.Domain/DashStack.SocialChat.Domain.csproj" />
+    <Project Path="src/DashStack.SocialChat.Infrastructure/DashStack.SocialChat.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DashStack.SocialChat.ArchitectureTests/DashStack.SocialChat.ArchitectureTests.csproj" />
+    <Project Path="tests/DashStack.SocialChat.IntegrationTests/DashStack.SocialChat.IntegrationTests.csproj" />
+    <Project Path="tests/DashStack.SocialChat.UnitTests/DashStack.SocialChat.UnitTests.csproj" />
+  </Folder>
+</Solution>

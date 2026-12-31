@@ -1,0 +1,60 @@
+using Npgsql;
+using Testcontainers.PostgreSql;
+
+namespace DashStack.SocialChat.IntegrationTests;
+
+/// <summary>A PostgreSQL server that already holds a core database, set up by the same script as Docker Compose.</summary>
+public sealed class PostgresServer : IAsyncLifetime
+{
+    public const string CoreDatabase = "core";
+    public const string ServiceDatabase = "social_chat";
+
+    private const string ServiceUser = "social_chat";
+    private const string ServicePassword = "it's a test password";
+    private const string ScriptPath = "/tmp/ensure-database.sh";
+
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:15-alpine")
+        .WithDatabase(CoreDatabase)
+        .WithUsername("core_admin")
+        .WithPassword("core_admin")
+        .WithEnvironment("SOCIAL_CHAT_DB_PASSWORD", ServicePassword)
+        .Build();
+
+    public string ServiceConnectionString => ServiceConnectionStringFor(ServiceDatabase);
+
+    public async ValueTask InitializeAsync()
+    {
+        await _container.StartAsync();
+        await ExecuteAsync(_container.GetConnectionString(), "CREATE TABLE core_data (id int)");
+
+        var script = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "ensure-database.sh"));
+        await _container.CopyAsync(script, ScriptPath);
+        await EnsureServiceDatabaseAsync();
+    }
+
+    public async Task EnsureServiceDatabaseAsync()
+    {
+        var result = await _container.ExecAsync(["sh", ScriptPath]);
+        Assert.True(result.ExitCode == 0, result.Stderr);
+    }
+
+    public Task StopAsync() => _container.StopAsync();
+
+    public string ServiceConnectionStringFor(string database) =>
+        new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
+        {
+            Database = database,
+            Username = ServiceUser,
+            Password = ServicePassword,
+        }.ConnectionString;
+
+    public static async Task<object?> ExecuteAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        return await command.ExecuteScalarAsync();
+    }
+
+    public ValueTask DisposeAsync() => _container.DisposeAsync();
+}

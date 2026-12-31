@@ -205,6 +205,7 @@ pnpm run docker:up:build
 | :--- | :--- | :--- |
 | **Frontend** | `3000` | [http://localhost:3000](http://localhost:3000) |
 | **Backend** | `8000` | [http://localhost:8000/api](http://localhost:8000/api) |
+| **social-chat** | `8100` | [http://localhost:8100/health/ready](http://localhost:8100/health/ready), see [social-chat/README.md](social-chat/README.md) |
 | **PostgreSQL** | `5432` | `localhost:5432` |
 
 ---
