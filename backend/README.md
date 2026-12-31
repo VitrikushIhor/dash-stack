@@ -91,14 +91,16 @@ cp backend/.env.example backend/.env
 
 Key environment variables:
 
-| Variable             | Description                   | Default                                                   |
-| :------------------- | :---------------------------- | :-------------------------------------------------------- |
-| `DATABASE_URL`       | PostgreSQL connection URL     | `postgresql://prisma:topsecret@localhost:5432/dash_stack` |
-| `PORT`               | API Server Port               | `8000`                                                    |
-| `JWT_ACCESS_SECRET`  | Secret key for access tokens  | `your_access_secret`                                      |
-| `JWT_REFRESH_SECRET` | Secret key for refresh tokens | `your_refresh_secret`                                     |
-| `STORAGE_PROVIDER`   | Active storage provider       | `local` (or `s3`)                                         |
-| `FRONTEND_URL`       | Allowed CORS origin           | `http://localhost:3000`                                   |
+| Variable                      | Description                                                                                           | Default                                                   |
+| :---------------------------- | :---------------------------------------------------------------------------------------------------- | :-------------------------------------------------------- |
+| `DATABASE_URL`                | PostgreSQL connection URL                                                                             | `postgresql://prisma:topsecret@localhost:5432/dash_stack` |
+| `PORT`                        | API Server Port                                                                                       | `8000`                                                    |
+| `JWT_ACCESS_SECRET`           | Secret key for access tokens                                                                          | `your_access_secret`                                      |
+| `JWT_REFRESH_SECRET`          | Secret key for refresh tokens                                                                         | `your_refresh_secret`                                     |
+| `SERVICE_TOKEN_SIGNING_KEYS`  | ES256 private keys for the `social-chat` token ([rotation](../docs/specs/auth/SERVICE-TOKEN-KEYS.md)) | empty (required in production)                            |
+| `SERVICE_TOKEN_ACTIVE_KEY_ID` | Key ID that signs new service tokens                                                                  | empty (required in production)                            |
+| `STORAGE_PROVIDER`            | Active storage provider                                                                               | `local` (or `s3`)                                         |
+| `FRONTEND_URL`                | Allowed CORS origin                                                                                   | `http://localhost:3000`                                   |
 
 ### 3. Start Database & Run Migrations
 

@@ -39,6 +39,10 @@ export default (): Config => ({
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
     cloudfrontDomain: process.env.AWS_CLOUDFRONT_DOMAIN,
   },
+  serviceToken: {
+    signingKeys: process.env.SERVICE_TOKEN_SIGNING_KEYS,
+    activeKeyId: process.env.SERVICE_TOKEN_ACTIVE_KEY_ID,
+  },
   learning: {
     operationSigningKeys: process.env.LEARNING_OPERATION_SIGNING_KEYS,
     operationActiveKeyVersion: process.env.LEARNING_OPERATION_ACTIVE_KEY_VERSION,

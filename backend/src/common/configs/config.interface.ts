@@ -5,6 +5,7 @@ export interface Config {
   security: SecurityConfig;
   email: EmailConfig;
   storage: StorageConfig;
+  serviceToken: ServiceTokenConfig;
   learning: LearningConfig;
 }
 
@@ -48,6 +49,11 @@ export interface StorageConfig {
   accessKeyId: string;
   secretAccessKey: string;
   cloudfrontDomain: string;
+}
+
+export interface ServiceTokenConfig {
+  signingKeys?: string;
+  activeKeyId?: string;
 }
 
 export interface LearningConfig {
