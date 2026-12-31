@@ -57,6 +57,9 @@ services:
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
         NEXT_PUBLIC_AUTH0_DOMAIN: ${NEXT_PUBLIC_AUTH0_DOMAIN:-}
         NEXT_PUBLIC_AUTH0_CLIENT_ID: ${NEXT_PUBLIC_AUTH0_CLIENT_ID:-}
+        SOCIAL_CHAT_URL: ${SOCIAL_CHAT_URL:-http://localhost:8100}
+        NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: ${NEXT_PUBLIC_SOCIAL_CHAT_ENABLED:-false}
+        NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: ${NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL:-http://localhost:8100/hubs/chat}
     restart: unless-stopped
     ports:
       - '3000:3000'

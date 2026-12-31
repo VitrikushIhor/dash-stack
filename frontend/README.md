@@ -98,11 +98,16 @@ Copy the example environment file and configure backend endpoints:
 cp .env.example .env
 ```
 
-| Variable                | Description                          | Default                     |
-| :---------------------- | :----------------------------------- | :-------------------------- |
-| `NEXT_PUBLIC_API_URL`   | Backend REST API base URL            | `http://localhost:8000/api` |
-| `NEXT_PUBLIC_APP_URL`   | Frontend application URL             | `http://localhost:3000`     |
-| `AWS_CLOUDFRONT_DOMAIN` | CDN domain for uploaded media assets | Optional                    |
+| Variable                          | Description                                                                             | Default                           |
+| :-------------------------------- | :-------------------------------------------------------------------------------------- | :-------------------------------- |
+| `NEXT_PUBLIC_API_URL`             | Backend REST API base URL                                                               | `http://localhost:8000/api`       |
+| `NEXT_PUBLIC_APP_URL`             | Frontend application URL                                                                | `http://localhost:3000`           |
+| `AWS_CLOUDFRONT_DOMAIN`           | CDN domain for uploaded media assets                                                    | Optional                          |
+| `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` | Turns on partner search and chat. Keep it `false` for real users until epic CH5 is done | `false`                           |
+| `SOCIAL_CHAT_URL`                 | Address of social-chat for the Next.js server. Required in production when chat is on   | `http://localhost:8100`           |
+| `NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL` | Address of the SignalR hub for the browser. Required in production when chat is on      | `http://localhost:8100/hubs/chat` |
+
+The `NEXT_PUBLIC_` values become part of the build, so build again after a change. How chat connects is in [ARCHITECTURE.md](./ARCHITECTURE.md#4-connection-to-social-chat).
 
 ### 3. Development Server
 

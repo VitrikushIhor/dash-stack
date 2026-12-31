@@ -2,7 +2,42 @@ import { z } from 'zod'
 import {
   isValidOAuthConfiguration,
   isValidProductionOrigin,
+  isValidProductionUrl,
 } from './env-validation'
+
+// Docker passes an unset build argument as an empty string.
+function blankAsUnset<T extends z.ZodType>(schema: T) {
+  return z.preprocess((value) => (value === '' ? undefined : value), schema)
+}
+
+type SocialChatEnv = {
+  NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: boolean
+  NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL?: string
+  SOCIAL_CHAT_URL?: string
+}
+
+function requireSocialChatUrls(
+  value: SocialChatEnv,
+  context: z.RefinementCtx
+): void {
+  if (!value.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED) return
+
+  if (!isValidProductionOrigin(value.SOCIAL_CHAT_URL ?? '')) {
+    context.addIssue({
+      code: 'custom',
+      path: ['SOCIAL_CHAT_URL'],
+      message: 'HTTPS origin required when chat is on',
+    })
+  }
+
+  if (!isValidProductionUrl(value.NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL ?? '')) {
+    context.addIssue({
+      code: 'custom',
+      path: ['NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL'],
+      message: 'HTTPS address required when chat is on',
+    })
+  }
+}
 
 export const envSchema = z
   .object({
@@ -17,6 +52,13 @@ export const envSchema = z
     FRONTEND_URL: z.string().optional(),
     API_URL: z.url().optional(),
     COOKIE_SECURE: z.string().optional(),
+    NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: blankAsUnset(
+      z.stringbool({ truthy: ['true'], falsy: ['false'] }).default(false)
+    ),
+    NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: blankAsUnset(
+      z.url({ protocol: /^https?$/ }).optional()
+    ),
+    SOCIAL_CHAT_URL: blankAsUnset(z.url({ protocol: /^https?$/ }).optional()),
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV !== 'production') return
@@ -62,4 +104,6 @@ export const envSchema = z
         message: 'HTTPS required',
       })
     }
+
+    requireSocialChatUrls(value, context)
   })

@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SERVICE_TOKEN_STATUS, getServiceToken } from './service-token-cache'
 import {
   COOKIE_CONFIG,
   clearAuthCookies,
@@ -133,6 +134,7 @@ describe('session-cookies', () => {
       const mockDelete = vi.fn()
 
       vi.mocked(cookies).mockResolvedValue({
+        get: vi.fn(),
         delete: mockDelete,
       } as unknown as Awaited<ReturnType<typeof cookies>>)
 
@@ -140,6 +142,24 @@ describe('session-cookies', () => {
 
       expect(mockDelete).toHaveBeenCalledWith('access_token')
       expect(mockDelete).toHaveBeenCalledWith('refresh_token')
+    })
+
+    it('should also forget the service token of the person', async () => {
+      const issue = vi.fn(async () => ({
+        status: SERVICE_TOKEN_STATUS.ISSUED,
+        token: 'service-token',
+        expiresAt: Date.now() + 300_000,
+      }))
+      await getServiceToken('access', issue)
+      vi.mocked(cookies).mockResolvedValue({
+        get: vi.fn(() => ({ value: 'access' })),
+        delete: vi.fn(),
+      } as unknown as Awaited<ReturnType<typeof cookies>>)
+
+      await clearAuthCookies()
+      await getServiceToken('access', issue)
+
+      expect(issue).toHaveBeenCalledTimes(2)
     })
   })
 })

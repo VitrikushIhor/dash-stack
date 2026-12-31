@@ -1,4 +1,4 @@
-import type { NextResponse } from 'next/server'
+import type { NextRequest, NextResponse } from 'next/server'
 import type { getCookieOptions } from '@/shared/lib/session-cookies'
 import type { PROXY_ERROR_CODES } from './errors/proxy-error-codes'
 
@@ -28,6 +28,16 @@ export interface ProxyRequestContext {
   refreshToken?: string
   headers: Record<string, string>
   body?: ArrayBuffer
+}
+
+export type SendProxyRequest = (
+  req: NextRequest,
+  context: ProxyRequestContext
+) => Promise<Response>
+
+export interface ProxyTarget {
+  isAllowedPath: (path: readonly string[]) => boolean
+  sendRequest: SendProxyRequest
 }
 
 export type ProxyRequestPreparation =
