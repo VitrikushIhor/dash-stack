@@ -8,19 +8,17 @@ Design for finding a conversation partner and chatting, one to one and in groups
 
 The PNG and HTML files are a snapshot of the canvas. Re-export both if the canvas changes. How to read the `.dc.html` files: [`../redesign/README.md`](../redesign/README.md#how-to-read-the-source-html).
 
-## Not confirmed yet
+## Decisions and differences from the artboards
 
-The product owner has not confirmed these rules. They are drawn and written into the cards as proposals. Check them before starting the cards named here.
+The product owner confirmed all rules on 2026-12-31; they are in [the backlog, §0.2](../../scrum/backlog/chat.md#02-decisions). The artboards were drawn earlier. Where they differ, follow this table.
 
-| Proposal | Cards |
-| --- | --- |
-| Groups are private. Only the owner invites, and only people they already have a one to one chat with. The invited person accepts or declines within 14 days | CH-B14, CH-F10 |
-| A group has up to 50 people, invited people included. A new member does not see earlier messages | CH-B14, CH-B15 |
-| When the owner leaves, the member who has been in the group longest becomes the owner | CH-B14 |
-| In a group, messages from a person you blocked are collapsed, not hidden | CH-B10, CH-F7 |
-| Every moderation role (Moderator, Senior, Admin) can see and close chat reports | CH-B13, CH-F9 |
-| Chat can be turned off for 1, 7, 14 or 30 days, or permanently | CH-B13, CH-F9, CH-F12 |
-| Deleting an account erases the text of its messages | CH-B12 |
+| Artboard | Shows | Build |
+| --- | --- | --- |
+| `c05`, `c20` | One native language | One to three native languages |
+| `c05`, `c20` | 8 interests | 20 interests, up to 8 chosen |
+| `c01`, `c13` | "Their level" enabled for Native speakers | Disabled for Native speakers, enabled for All |
+| `c22` | "The rules for groups are proposals" | The rules are confirmed |
+| `c24` | No way to end a restriction early | "End restriction" in the case, see CH-F9 |
 
 ## Tokens and themes
 
@@ -140,4 +138,5 @@ All other copy is in the `source/` files.
 
 - Age checks, corrections, push and email notifications, voice, calls, files and open topic groups. They come after the first version, see the backlog.
 - The new items in the app sidebar; follow [`../redesign/sidebar.md`](../redesign/sidebar.md).
+- Ending a restriction early in the console. Follow the decision form in `c24` and the confirmation in `c25`.
 - Tablet widths. Use the desktop layout while two columns fit, then the phone layout.
