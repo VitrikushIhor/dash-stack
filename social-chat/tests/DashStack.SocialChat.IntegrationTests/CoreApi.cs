@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
 
 namespace DashStack.SocialChat.IntegrationTests;
 
@@ -17,7 +18,8 @@ public sealed class CoreApi : IAsyncLifetime
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         _app = builder.Build();
-        _app.MapGet("/api/auth/.well-known/jwks.json", Answer);
+        _app.MapGet("/api/auth/.well-known/jwks.json", (Delegate)Answer);
+        _app.MapGet("/other/jwks.json", () => Results.Json(new { keys = PublicJwks }));
         PublishedKeys = [Key];
     }
 
@@ -39,7 +41,9 @@ public sealed class CoreApi : IAsyncLifetime
         Key.Dispose();
     }
 
-    private IResult Answer(HttpContext context)
+    private IEnumerable<PublicJwk> PublicJwks => PublishedKeys.Select(key => key.PublicJwk);
+
+    private async Task<IResult> Answer(HttpContext context)
     {
         Interlocked.Increment(ref _requests);
         switch (Failure)
@@ -53,8 +57,21 @@ public sealed class CoreApi : IAsyncLifetime
                 return Results.Text("<html>Bad gateway</html>");
             case CoreApiFailure.NoKeys:
                 return Results.Json(new { keys = Array.Empty<object>() });
+            case CoreApiFailure.NoAnswer:
+                await Task.Delay(Timeout.Infinite, context.RequestAborted);
+                return Results.Empty;
+            case CoreApiFailure.TooLarge:
+                return Results.Json(new { keys = PublicJwks, padding = new string(' ', 70 * 1024) });
+            case CoreApiFailure.Redirect:
+                return Results.Redirect("/other/jwks.json");
+            case CoreApiFailure.PointNotOnTheCurve:
+                return Results.Json(new { keys = PublishedKeys.Select(key => key.PublicJwk with { X = Base64UrlEncoder.Encode(new byte[32]) }) });
+            case CoreApiFailure.ShortCoordinate:
+                return Results.Json(new { keys = PublishedKeys.Select(key => key.PublicJwk with { Y = "AAAA" }) });
+            case CoreApiFailure.NotBase64:
+                return Results.Json(new { keys = PublishedKeys.Select(key => key.PublicJwk with { X = "%%%" }) });
             default:
-                return Results.Json(new { keys = PublishedKeys.Select(key => key.PublicJwk) });
+                return Results.Json(new { keys = PublicJwks });
         }
     }
 }
@@ -65,4 +82,10 @@ public enum CoreApiFailure
     ServerError,
     NotJson,
     NoKeys,
+    NoAnswer,
+    TooLarge,
+    Redirect,
+    PointNotOnTheCurve,
+    ShortCoordinate,
+    NotBase64,
 }

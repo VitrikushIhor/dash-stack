@@ -1,6 +1,7 @@
 using DashStack.SocialChat.Api.Hubs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace DashStack.SocialChat.Api.Authentication;
@@ -16,20 +17,22 @@ internal static class ServiceTokenAuthentication
     // life of a token.
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(5);
 
-    private static readonly TimeSpan KeySetTimeout = TimeSpan.FromSeconds(5);
-
-    public static void AddServiceTokenAuthentication(this IServiceCollection services)
+    public static void AddServiceTokenAuthentication(this IServiceCollection services, string readyTag)
     {
         services.AddOptions<ServiceTokenOptions>()
             .BindConfiguration(ServiceTokenOptions.SectionName)
-            .Validate(options => options.IsValid(), $"'{ServiceTokenOptions.SectionName}' needs an absolute http(s) KeySetUrl and positive intervals.");
+            .Validate(options => options.IsValid(), $"'{ServiceTokenOptions.SectionName}' needs an absolute http(s) KeySetUrl and valid intervals.");
 
-        services.AddHttpClient(ServiceTokenKeySet.HttpClientName, client =>
-        {
-            client.Timeout = KeySetTimeout;
-            client.MaxResponseContentBufferSize = MaxKeySetBytes;
-        });
+        services
+            .AddHttpClient(ServiceTokenKeySet.HttpClientName, (provider, client) =>
+            {
+                client.Timeout = provider.GetRequiredService<IOptions<ServiceTokenOptions>>().Value.ReadTimeout;
+                client.MaxResponseContentBufferSize = MaxKeySetBytes;
+            })
+            // Keys come only from the configured address.
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddSingleton<ServiceTokenKeySet>();
+        services.AddHealthChecks().AddCheck<ServiceTokenKeyHealthCheck>("service-token-keys", tags: [readyTag]);
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<ServiceTokenKeySet>(Configure);
@@ -43,6 +46,7 @@ internal static class ServiceTokenAuthentication
     {
         options.TokenHandlers.Clear();
         options.TokenHandlers.Add(new ServiceTokenHandler(keySet) { MapInboundClaims = false });
+        options.IncludeErrorDetails = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],

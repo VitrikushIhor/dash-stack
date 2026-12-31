@@ -17,7 +17,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddSafeLogging();
 builder.Services.AddInfrastructure();
-builder.Services.AddServiceTokenAuthentication();
+builder.Services.AddServiceTokenAuthentication(readyTag: InfrastructureServices.ReadyTag);
 builder.Services.AddHubs();
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ErrorCodes.AddTo);
 builder.Services.AddOpenApi();

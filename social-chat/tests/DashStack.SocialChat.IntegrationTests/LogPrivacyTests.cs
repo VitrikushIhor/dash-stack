@@ -16,7 +16,7 @@ public sealed class LogPrivacyTests(PostgresServer server, CoreApi coreApi)
     [Fact]
     public async Task Request_logs_have_a_request_id_and_no_token_at_the_most_detailed_level()
     {
-        await using var api = new SocialChatApi(server);
+        await using var api = new SocialChatApi(coreApi, server);
         using var client = api.CreateClient();
         client.DefaultRequestHeaders.Authorization = new("Bearer", Secret);
 
@@ -50,7 +50,8 @@ public sealed class LogPrivacyTests(PostgresServer server, CoreApi coreApi)
         }
 
         // The request log is written when the connection ends, after every other line about it.
-        await WaitForRequestLogsAsync(api, count: 2);
+        await Eventually.IsTrueAsync(() => Task.FromResult(
+            api.Logs.GetSnapshot().Count(record => IsFrom(record, "Microsoft.AspNetCore.HttpLogging")) == 2));
         var records = api.Logs.GetSnapshot();
         Assert.Contains(records, record => record.Level == LogLevel.Trace && IsFrom(record, "Microsoft.AspNetCore.Http.Connections"));
         Assert.Contains(records, record => record.Level == LogLevel.Debug && IsFrom(record, "Microsoft.AspNetCore.SignalR"));
@@ -61,7 +62,7 @@ public sealed class LogPrivacyTests(PostgresServer server, CoreApi coreApi)
     [Fact]
     public async Task Database_logs_have_no_values_at_the_most_detailed_level()
     {
-        await using var api = new SocialChatApi(server);
+        await using var api = new SocialChatApi(coreApi, server);
         await using var scope = api.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<SocialChatDbContext>().Database;
 
@@ -74,15 +75,6 @@ public sealed class LogPrivacyTests(PostgresServer server, CoreApi coreApi)
 
     private static async Task AssertFailsAsync(HubConnection connection, string method, params object[] arguments) =>
         await Assert.ThrowsAsync<HubException>(() => connection.InvokeCoreAsync<object>(method, arguments, TestContext.Current.CancellationToken));
-
-    private static async Task WaitForRequestLogsAsync(SocialChatApi api, int count)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (api.Logs.GetSnapshot().Count(record => IsFrom(record, "Microsoft.AspNetCore.HttpLogging")) < count)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(50), timeout.Token);
-        }
-    }
 
     private static bool IsFrom(FakeLogRecord record, string category) =>
         record.Category?.StartsWith(category, StringComparison.Ordinal) == true;

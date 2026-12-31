@@ -13,29 +13,21 @@ internal sealed class SocialChatApi : WebApplicationFactory<Program>
 {
     public const string AllowedOrigin = "https://app.example.com";
 
-    private readonly PostgresServer? _database;
     private readonly string _keySetUrl;
+    private readonly PostgresServer? _database;
     private readonly IReadOnlyDictionary<string, string> _settings;
 
-    /// <summary>The service without core-api.</summary>
-    public SocialChatApi(PostgresServer database)
-        : this("http://core-api.invalid/jwks.json", database, new Dictionary<string, string>())
-    {
-    }
-
     /// <summary>The service on a real port, because the hub needs a real WebSocket.</summary>
-    public SocialChatApi(CoreApi coreApi, IReadOnlyDictionary<string, string>? settings = null)
-        : this(coreApi.KeySetUrl, database: null, settings ?? new Dictionary<string, string>())
+    public SocialChatApi(
+        CoreApi coreApi,
+        PostgresServer? database = null,
+        IReadOnlyDictionary<string, string>? settings = null)
     {
-        UseKestrel(port: 0);
-        StartServer();
-    }
-
-    private SocialChatApi(string keySetUrl, PostgresServer? database, IReadOnlyDictionary<string, string> settings)
-    {
-        _keySetUrl = keySetUrl;
+        _keySetUrl = coreApi.KeySetUrl;
         _database = database;
-        _settings = settings;
+        _settings = settings ?? new Dictionary<string, string>();
+        UseKestrel();
+        StartServer();
     }
 
     public FakeLogCollector Logs => Services.GetFakeLogCollector();
@@ -57,6 +49,7 @@ internal sealed class SocialChatApi : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseUrls("http://127.0.0.1:0");
         if (_database is not null)
         {
             builder.UseSetting(

@@ -54,6 +54,7 @@ public sealed class HubSignInTests(CoreApi coreApi) : IClassFixture<CoreApi>
         await AssertRejectedAsync(api, coreApi.Key.Sign(new() { UserId = null }));
         await AssertRejectedAsync(api, coreApi.Key.Sign(new() { SessionId = null }));
         await AssertRejectedAsync(api, coreApi.Key.SignWithHs256(new()));
+        await AssertRejectedAsync(api, coreApi.Key.SignWithAlgorithmAlias(new()));
         await AssertRejectedAsync(api, SigningKey.LeaveUnsigned(new()));
         await AssertRejectedAsync(api, otherKey.Sign(new()));
         await AssertRejectedAsync(api, "not-a-token");
@@ -92,12 +93,19 @@ public sealed class HubSignInTests(CoreApi coreApi) : IClassFixture<CoreApi>
         second.On("Event", () => received.Enqueue("second"));
         stranger.On("Event", () => received.Enqueue("stranger"));
         HubConnection[] connections = [first, second, stranger];
+        var ends = connections.Select(connection =>
+        {
+            var end = new TaskCompletionSource();
+            connection.On("End", end.SetResult);
+            return end.Task;
+        }).ToArray();
         await Task.WhenAll(connections.Select(connection => connection.StartAsync(Cancellation)));
+        await Task.WhenAll(connections.Select(connection => connection.InvokeAsync<JsonElement>("Ping", "registered", Cancellation)));
 
         await api.Services.GetRequiredService<IHubContext<ChatHub>>().Clients.User("cm5user0000").SendAsync("Event", Cancellation);
 
-        // Messages of a connection keep their order, so after this answer the event would already be here.
-        await Task.WhenAll(connections.Select(connection => connection.InvokeAsync<JsonElement>("Ping", "after", Cancellation)));
+        await api.Services.GetRequiredService<IHubContext<ChatHub>>().Clients.All.SendAsync("End", Cancellation);
+        await Task.WhenAll(ends).WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
         Assert.Equal(["first", "second"], received.Order());
     }
 

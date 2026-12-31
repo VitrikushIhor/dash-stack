@@ -5,7 +5,7 @@ namespace DashStack.SocialChat.IntegrationTests;
 public sealed class ServiceTokenKeyTests : IAsyncLifetime
 {
     private static readonly TimeSpan ShortInterval = TimeSpan.FromMilliseconds(100);
-    private static readonly TimeSpan LongInterval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan LongInterval = TimeSpan.FromMinutes(30);
 
     private readonly CoreApi _coreApi = new();
     private readonly SigningKey _nextKey = new("key-2");
@@ -39,7 +39,7 @@ public sealed class ServiceTokenKeyTests : IAsyncLifetime
 
         _coreApi.PublishedKeys = [_nextKey];
 
-        await WaitUntilAsync(async () => !await IsSignedInAsync(api, _coreApi.Key));
+        await Eventually.IsTrueAsync(async () => !await IsSignedInAsync(api, _coreApi.Key));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class ServiceTokenKeyTests : IAsyncLifetime
 
         _coreApi.Failure = null;
 
-        await WaitUntilAsync(() => IsSignedInAsync(api, _coreApi.Key));
+        await Eventually.IsTrueAsync(() => IsSignedInAsync(api, _coreApi.Key));
     }
 
     [Theory]
@@ -79,23 +79,32 @@ public sealed class ServiceTokenKeyTests : IAsyncLifetime
     [InlineData(CoreApiFailure.ServerError)]
     [InlineData(CoreApiFailure.NotJson)]
     [InlineData(CoreApiFailure.NoKeys)]
-    public async Task Known_keys_keep_working_when_core_api_fails(CoreApiFailure failure)
+    [InlineData(CoreApiFailure.NoAnswer)]
+    [InlineData(CoreApiFailure.TooLarge)]
+    [InlineData(CoreApiFailure.Redirect)]
+    [InlineData(CoreApiFailure.PointNotOnTheCurve)]
+    [InlineData(CoreApiFailure.ShortCoordinate)]
+    [InlineData(CoreApiFailure.NotBase64)]
+    public async Task Bad_answer_does_not_replace_the_known_keys(CoreApiFailure failure)
     {
         await using var api = Start(minimumRefresh: ShortInterval, refresh: ShortInterval);
         Assert.True(await IsSignedInAsync(api, _coreApi.Key));
 
+        _coreApi.PublishedKeys = [_nextKey];
         _coreApi.Failure = failure;
         var requests = _coreApi.Requests;
-        await WaitUntilAsync(() => Task.FromResult(_coreApi.Requests > requests + 2));
+        // More than one: the service gives up on a read that hangs.
+        await Eventually.IsTrueAsync(() => Task.FromResult(_coreApi.Requests > requests + 2));
 
         Assert.True(await IsSignedInAsync(api, _coreApi.Key));
         Assert.False(await IsSignedInAsync(api, _nextKey));
     }
 
-    private SocialChatApi Start(TimeSpan minimumRefresh, TimeSpan refresh) => new(_coreApi, new Dictionary<string, string>
+    private SocialChatApi Start(TimeSpan minimumRefresh, TimeSpan refresh) => new(_coreApi, settings: new Dictionary<string, string>
     {
         ["ServiceToken:MinimumRefreshInterval"] = minimumRefresh.ToString(),
         ["ServiceToken:RefreshInterval"] = refresh.ToString(),
+        ["ServiceToken:ReadTimeout"] = "00:00:01",
     });
 
     /// <summary>A signed-in person gets 404 for an unknown path, anyone else 401.</summary>
@@ -106,15 +115,5 @@ public sealed class ServiceTokenKeyTests : IAsyncLifetime
         using var response = await client.GetAsync("/v1/nothing-here", TestContext.Current.CancellationToken);
         Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized, $"Unexpected {response.StatusCode}.");
         return response.StatusCode == HttpStatusCode.NotFound;
-    }
-
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
-        while (!await condition())
-        {
-            await Task.Delay(ShortInterval, timeout.Token);
-        }
     }
 }

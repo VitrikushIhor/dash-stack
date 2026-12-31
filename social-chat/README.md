@@ -10,7 +10,7 @@ With the rest of the stack, from the repository root:
 pnpm run docker:up:build
 ```
 
-The service answers on `http://localhost:8100`. `/health/live` says that the process works, `/health/ready` also needs the database.
+The service answers on `http://localhost:8100`. `/health/live` says that the process works. `/health/ready` also needs the database and the public keys of core-api ([Sign-in](#sign-in)), so the service starts without core-api and becomes ready by itself some seconds after core-api answers. Docker shows it as `unhealthy` until then; that does not stop or block any container.
 
 Only the service on the host, with the database in Docker:
 
@@ -29,13 +29,13 @@ The service checks tokens that core-api issues ([rules](../docs/social-chat/ARCH
 | `ServiceToken__KeySetUrl` | Address of the public keys in core-api. Use `https` outside a private network | `SOCIAL_CHAT_KEY_SET_URL`, by default the `backend` container | `localhost:8000` |
 | `Hub__AllowedOrigins__0`, `__1`, … | Pages that may open the hub, for example `https://example.com`: no path, no `/` at the end | `NEXT_PUBLIC_APP_URL`, by default `http://localhost:3000` | `http://localhost:3000` |
 
-core-api needs a key to sign with. Create one for local work, from the repository root, and restart core-api:
+core-api needs a key to sign with; without one, this service never becomes ready. Create a key for local work, from the repository root, and restart core-api:
 
 ```bash
-printf '\nSERVICE_TOKEN_SIGNING_KEYS={"local":"%s"}\nSERVICE_TOKEN_ACTIVE_KEY_ID=local\n' "$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER | base64 | tr -d '\n')" >> backend/.env
+id="local-$(date +%Y%m%d-%H%M%S)"; printf '\nSERVICE_TOKEN_SIGNING_KEYS={"%s":"%s"}\nSERVICE_TOKEN_ACTIVE_KEY_ID=%s\n' "$id" "$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER | base64 | tr -d '\n')" "$id" >> backend/.env
 ```
 
-`backend/.env` is not in Git; never commit a key. When core-api runs on the host and this service in Docker, set `SOCIAL_CHAT_KEY_SET_URL=http://host.docker.internal:8000/api/auth/.well-known/jwks.json`.
+Every key has its own ID, because a running service does not read the keys again for an ID it knows. `backend/.env` is not in Git; never commit a key. When core-api runs on the host and this service in Docker, set `SOCIAL_CHAT_KEY_SET_URL=http://host.docker.internal:8000/api/auth/.well-known/jwks.json`.
 
 ## Database
 

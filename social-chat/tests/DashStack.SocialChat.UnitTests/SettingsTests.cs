@@ -36,7 +36,8 @@ public sealed class SettingsTests
     [InlineData(true, 1, 1)]
     [InlineData(false, 0, 1)]
     [InlineData(false, 2, 1)]
-    public void Regular_refresh_cannot_be_more_frequent_than_the_limit(bool isValid, int minimumSeconds, int refreshSeconds)
+    [InlineData(false, 1, 3600)]
+    public void Regular_refresh_is_between_the_read_limit_and_the_key_age(bool isValid, int minimumSeconds, int refreshSeconds)
     {
         var options = new ServiceTokenOptions
         {

@@ -10,26 +10,19 @@ internal sealed class SigningKey(string id) : IDisposable
 {
     private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
-    public object PublicJwk
+    public PublicJwk PublicJwk
     {
         get
         {
             var point = _key.ExportParameters(includePrivateParameters: false).Q;
-            return new
-            {
-                kid = id,
-                kty = "EC",
-                crv = "P-256",
-                x = Base64UrlEncoder.Encode(point.X),
-                y = Base64UrlEncoder.Encode(point.Y),
-                alg = "ES256",
-                use = "sig",
-            };
+            return new PublicJwk(id, "EC", "P-256", Base64UrlEncoder.Encode(point.X), Base64UrlEncoder.Encode(point.Y), "ES256", "sig");
         }
     }
 
-    public string Sign(ServiceToken token) =>
-        Create(token, new SigningCredentials(new ECDsaSecurityKey(_key) { KeyId = id }, SecurityAlgorithms.EcdsaSha256));
+    public string Sign(ServiceToken token) => Sign(token, SecurityAlgorithms.EcdsaSha256);
+
+    /// <summary>The XML name of ES256. The library can check such a signature, so only the algorithm list rejects it.</summary>
+    public string SignWithAlgorithmAlias(ServiceToken token) => Sign(token, SecurityAlgorithms.EcdsaSha256Signature);
 
     /// <summary>The attack on services that trust "alg" of the token: the public key is used as an HMAC secret.</summary>
     public string SignWithHs256(ServiceToken token)
@@ -41,6 +34,9 @@ internal sealed class SigningKey(string id) : IDisposable
     public static string LeaveUnsigned(ServiceToken token) => Create(token, credentials: null);
 
     public void Dispose() => _key.Dispose();
+
+    private string Sign(ServiceToken token, string algorithm) =>
+        Create(token, new SigningCredentials(new ECDsaSecurityKey(_key) { KeyId = id }, algorithm));
 
     private static string Create(ServiceToken token, SigningCredentials? credentials) =>
         new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
@@ -59,6 +55,8 @@ internal sealed class SigningKey(string id) : IDisposable
             SigningCredentials = credentials,
         });
 }
+
+internal sealed record PublicJwk(string Kid, string Kty, string Crv, string X, string Y, string Alg, string Use);
 
 internal sealed record ServiceToken
 {

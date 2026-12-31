@@ -24,7 +24,20 @@ internal static class HubEndpoints
         {
             options.Transports = HttpTransportType.WebSockets;
             options.CloseOnAuthenticationExpiration = true;
-        });
+        }).Add(CloseNegotiation);
+    }
+
+    // Clients connect without negotiation, so several instances need no sticky sessions.
+    private static void CloseNegotiation(EndpointBuilder endpoint)
+    {
+        if (endpoint.Metadata.OfType<NegotiateMetadata>().Any())
+        {
+            endpoint.RequestDelegate = context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return Task.CompletedTask;
+            };
+        }
     }
 
     /// <summary>True when routing chose a hub, so the answer cannot differ from the real path rules.</summary>

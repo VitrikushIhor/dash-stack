@@ -40,13 +40,39 @@ public sealed class RestSignInTests(CoreApi coreApi) : IClassFixture<CoreApi>
     }
 
     [Fact]
-    public async Task Negotiation_checks_the_origin_too()
+    public async Task Rejected_token_gets_no_details()
     {
         await using var api = new SocialChatApi(coreApi);
 
-        using var response = await SendAsync(api, HttpMethod.Post, "/hubs/chat/negotiate", coreApi.Key.Sign(new()));
+        using var response = await SendAsync(api, HttpMethod.Get, UnknownPath, coreApi.Key.Sign(new() { Audience = "dash-stack-api" }));
 
-        await AssertErrorAsync(response, HttpStatusCode.Forbidden, "NOT_ALLOWED");
+        await AssertErrorAsync(response, HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
+        Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
+    }
+
+    [Fact]
+    public async Task Small_clock_difference_is_allowed()
+    {
+        await using var api = new SocialChatApi(coreApi);
+
+        // Again with a new token, because on a busy machine the first one can be too old when it arrives.
+        await Eventually.IsTrueAsync(async () =>
+        {
+            using var response = await SendAsync(api, HttpMethod.Get, UnknownPath, coreApi.Key.Sign(new() { Life = TimeSpan.FromSeconds(-3) }));
+            return response.StatusCode == HttpStatusCode.NotFound;
+        });
+    }
+
+    [Theory]
+    [InlineData(null, HttpStatusCode.Forbidden, "NOT_ALLOWED")]
+    [InlineData(SocialChatApi.AllowedOrigin, HttpStatusCode.NotFound, "NOT_FOUND")]
+    public async Task Hub_has_no_negotiation(string? origin, HttpStatusCode status, string code)
+    {
+        await using var api = new SocialChatApi(coreApi);
+
+        using var response = await SendAsync(api, HttpMethod.Post, "/hubs/chat/negotiate?negotiateVersion=1", coreApi.Key.Sign(new()), origin);
+
+        await AssertErrorAsync(response, status, code);
     }
 
     [Fact]
@@ -59,11 +85,21 @@ public sealed class RestSignInTests(CoreApi coreApi) : IClassFixture<CoreApi>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(SocialChatApi api, HttpMethod method, string path, string? token = null)
+    private static async Task<HttpResponseMessage> SendAsync(
+        SocialChatApi api,
+        HttpMethod method,
+        string path,
+        string? token = null,
+        string? origin = null)
     {
         using var client = api.CreateClient();
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = token is null ? null : new("Bearer", token);
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 

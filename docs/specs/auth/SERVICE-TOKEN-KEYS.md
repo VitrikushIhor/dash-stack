@@ -38,7 +38,7 @@ To roll back before step 5, set `SERVICE_TOKEN_ACTIVE_KEY_ID=old`.
 Do not wait: anyone with the key can sign in to `social-chat` as any user, with any platform role.
 
 1. Replace the object with a single new key, make it active, and deploy every core-api instance.
-2. Restart every `social-chat` instance after that, so it drops the cached key and closes open connections. Chat is unavailable for a short time.
+2. Restart every `social-chat` instance after that, so it drops the cached key and closes open connections. Chat is unavailable for a short time. Without a restart, an instance trusts the old key until its next successful read, normally within 5 minutes; if it cannot read the keys, for at most 1 hour after its last successful read.
 3. Check that a token signed with the old key is rejected. Then review the moderation audit in `social-chat` for the time of the leak.
 
 The access JWT secret and core-api sessions are not affected.
