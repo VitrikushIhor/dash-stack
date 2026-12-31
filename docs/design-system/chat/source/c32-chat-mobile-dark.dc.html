@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat on a phone, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+:root{--background:#16152B; --ground:#121124; --foreground:#FFFFFF; --card:#232140; --muted:#34315A; --bubble:#34315A; --muted-foreground:#B8B6D6; --accent:#34315A; --border:#34315A; --input:#4A4677; --primary:#8F84FF; --primary-foreground:#16152B; --primary-soft:rgba(143,132,255,.18); --primary-text:#A79EFF; --ring:#8F84FF; --tabs:#34315A; --tab-on:#16152B; color-scheme:dark; --overlay:rgba(0,0,0,.6); --success-soft:rgba(22,211,154,.15); --success-text:#34D399; --warning-soft:rgba(255,213,109,.14); --warning-text:#FCD34D; --destructive-soft:rgba(254,142,154,.14); --destructive-text:#FE8E9A; --destructive-fill:#A66276; --level-c-soft:rgba(168,85,247,.2); --level-c-text:#D8B4FE; --av-1:#33478A; --av-2:#1F5F55; --av-3:#6B4E12; --av-4:#643A78; --av-5:#3F4F9E;--sidebar:var(--background); --sidebar-foreground:var(--foreground); --sidebar-accent:var(--accent); --sidebar-accent-foreground:var(--foreground); --sidebar-primary:var(--primary); --sidebar-primary-foreground:var(--primary-foreground); --sidebar-border:var(--border); --sidebar-ring:var(--ring);}
+body{margin:0;background:var(--ground)}
+a{color:var(--primary-text);text-decoration:none}a:hover{color:var(--primary-text)}
+button{cursor:pointer}
+::placeholder{color:var(--muted-foreground);opacity:1}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: var(--foreground); background: var(--card); width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden"><header style="padding: 12px 20px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: center; position: relative"><a href="c31-chat-list-mobile-dark.dc.html" aria-label="Back to chats" style="width: 44px; height: 44px; margin-left: -12px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--foreground)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a><span aria-hidden="true" style="flex: none; width: 40px; height: 40px; border-radius: 9999px; background: var(--av-1); color: var(--foreground); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600">EW</span><div style="flex: 1 1 auto; min-width: 0"><h1 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600"><a href="c04-partner-profile.dc.html" style="color: var(--foreground)">Emma</a></h1><span style="font-size: 13px; color: var(--success-text)">Online</span></div>
+<button aria-label="Chat options" aria-expanded="{{menu}}" onClick="{{toggleMenu}}" style="width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="var(--foreground)" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; right: 16px; top: 60px; z-index: 2; background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04); padding: 6px; display: flex; flex-direction: column"><a href="c08-report-dialog.dc.html" style="padding: 12px 16px; color: var(--foreground); font-size: 14px; font-weight: 500">Report Emma</a><button onClick="{{block}}" style="padding: 12px 16px; border: 0; background: transparent; text-align: left; font: 500 14px Inter, sans-serif; color: var(--destructive-text)">Block Emma</button></div></sc-if></header>
+
+<div role="log" aria-label="Messages with Emma" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 8px; background: var(--card)">
+<p style="margin: 0 0 8px; text-align: center; font-size: 12px; font-weight: 500; color: var(--muted-foreground)">Today</p>
+<sc-for list="{{msgs}}" as="m" hint-placeholder-count="5"><div style="display: flex; flex-direction: column; gap: 4px; align-self: {{m.side}}; align-items: {{m.side}}; max-width: 84%"><p style="margin: 0; padding: 10px 14px; border-radius: 14px; background: {{m.bg}}; color: {{m.fg}}; font-size: 15px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere">{{m.text}}</p><span style="font-size: 12px; line-height: 16px; color: {{m.metaFg}}">{{m.meta}}</span><sc-if value="{{m.failed}}" hint-placeholder-val="{{ false }}"><button onClick="{{retry}}" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); font: 500 14px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box">Retry</button></sc-if></div></sc-for>
+</div>
+<sc-if value="{{open}}" hint-placeholder-val="{{ true }}"><div style="padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: flex-end"><textarea aria-label="Message to Emma" placeholder="Write a message" maxlength="2000" value="{{draft}}" onChange="{{setDraft}}" onKeyDown="{{key}}" style="flex: 1 1 auto; min-width: 0; height: 44px; box-sizing: border-box; resize: none; border: 1px solid var(--input); border-radius: 10px; padding: 10px 14px; font: 400 15px/22px Inter, sans-serif; color: var(--foreground); background: var(--card)"></textarea><button onClick="{{send}}" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--primary); background: var(--primary); color: var(--primary-foreground); font: 600 14px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px">Send</button></div></sc-if>
+<sc-if value="{{blocked}}" hint-placeholder-val="{{ false }}"><div role="status" style="padding: 16px 20px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; font-size: 14px"><span>You blocked Emma. You cannot message each other.</span><button onClick="{{unblock}}" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); font: 500 14px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box">Unblock</button></div></sc-if></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { menu: false, blocked: false, draft: '', msgs: [
+{ me: false, text: 'Hi Olena! Thanks for accepting. How was work today?', at: '14:02' },
+{ me: true, text: 'Hi! It was busy, a lot of tourists asked for maps.', st: 'Read', at: '14:05' },
+{ me: false, text: 'Nice, so you spoke English all day!', at: '14:06' },
+{ me: true, text: 'Almost. I was nervous, but everyone was kind.', st: 'Read', at: '14:09' },
+{ me: false, text: 'Is it more natural to say “I would like” or “Could I get”?', at: '14:12' }
+] };
+renderVals() {
+const s = this.state;
+const send = () => { const text = s.draft.trim(); if (text) this.setState({ draft: '', msgs: [...s.msgs, { me: true, text, st: 'Sent', at: 'Now' }] }); };
+return { menu: s.menu, blocked: s.blocked, open: !s.blocked, draft: s.draft, send,
+msgs: s.msgs.map((m) => ({ text: m.text, side: m.me ? 'flex-end' : 'flex-start', bg: m.me ? 'var(--primary)' : 'var(--bubble)', fg: m.me ? 'var(--primary-foreground)' : 'var(--foreground)', failed: m.st === 'Not sent', meta: m.me ? m.at + ' · ' + m.st : m.at, metaFg: m.st === 'Not sent' ? 'var(--destructive-text)' : 'var(--muted-foreground)' })),
+toggleMenu: () => this.setState({ menu: !s.menu }), block: () => this.setState({ blocked: true, menu: false }), unblock: () => this.setState({ blocked: false }),
+retry: () => this.setState({ msgs: s.msgs.map((m) => m.st === 'Not sent' ? { ...m, st: 'Sending' } : m) }),
+setDraft: (e) => this.setState({ draft: e.target.value }),
+key: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } } };
+}
+}
+</script>
+</body>
+</html>

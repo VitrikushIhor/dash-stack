@@ -1,0 +1,721 @@
+# Backlog: Chat and partner search
+
+Implementation backlog for finding a conversation partner, one to one chats, group chats and moderation of chat reports. The work is split into **epics → features (`[FEAT]`) and tech tasks (`[TECH]`)**, following [`templates/`](../templates) and the [card guide](../card-guide.md).
+
+- **Audience:** the implementing agent and the reviewer.
+- **Status:** planned, no code yet. The owner decides when to start. Take the epics in order.
+- **Estimates:** story points are first estimates, to be confirmed at sprint planning.
+
+---
+
+## 0. Read before taking any card
+
+### 0.1 Sources of truth
+
+| What | Where |
+|---|---|
+| Look, copy, error texts, interaction and a11y rules | [`design-system/chat/README.md`](../../design-system/chat/README.md), `chat/screens/cNN-*.png`, `chat/source/cNN-*.dc.html` |
+| Data model and API contract | §0.5 and §0.6 below |
+| Moderation console architecture | [`docs/admin-moderation/ARCHITECTURE.md`](../../admin-moderation/ARCHITECTURE.md) |
+| Moderation console design | [`design-system/moderation/README.md`](../../design-system/moderation/README.md) |
+| Session protocol of the main app | [ADR-0001](../../adr/0001-auth-session-protocol.md) |
+| Main app look, tokens and header | [`design-system/redesign/README.md`](../../design-system/redesign/README.md) |
+
+### 0.2 Decisions and proposals
+
+Confirmed by the product owner on 2026-12-25:
+
+| Question | Decision | Cards |
+|---|---|---|
+| Can you write to anyone? | No. First a request; the chat opens after the other person accepts | CH-B5, CH-F4 |
+| What is in the first version? | Text chats, one to one and in groups. Voice, calls and corrections come later | all |
+| Is there an age check or age separation? | Not in the first version. Planned for later, see L1 | L1 |
+| How do people find each other? | A "Native speakers / All" filter and a separate language filter. "All" shows native speakers and people who learn the language | CH-B4, CH-F3 |
+
+**Not confirmed.** These are proposals. Check them with the product owner before starting the listed cards; another answer changes only those cards.
+
+| Question | Proposal | Cards |
+|---|---|---|
+| Who can join a group? | Groups are private and not in search. Only the owner invites, and only people they already have a one to one chat with. The invited person accepts or declines | CH-B14, CH-F10 |
+| How big is a group, and what does a new member see? | Up to 50 people. A new member sees messages from the moment they join | CH-B14, CH-B15 |
+| What happens when the owner leaves? | The member who has been in the group longest becomes the owner | CH-B14, CH-F11 |
+| What about a blocked person in a shared group? | Nobody is removed. Their messages are collapsed for the person who blocked them | CH-B10, CH-F7 |
+| What happens to messages when an account is deleted? | The text is erased and "Deleted account" stays. Evidence in reports stays until the case is closed | CH-B12 |
+| Who handles chat reports? | Every moderation role: Moderator, Senior, Admin | CH-B13, CH-F9 |
+| How long can chat be turned off? | 1, 7, 14 or 30 days, or permanently | CH-B13, CH-F9, CH-F12 |
+| How are reports grouped? | One open case per reported person. New reports from anyone join it | CH-B10, CH-B13 |
+| What can a person with chat turned off still do? | Read, decline, leave, block and report. Not write, send or accept requests, create groups or accept invites | CH-B13, CH-F12 |
+
+### 0.3 What the code has today
+
+Checked on `dev` at `48ac6deb`. There is no chat, friends, .NET, Redis or Kafka in the repository.
+
+| Today | What it means for chat |
+|---|---|
+| The access JWT is signed with a shared HS256 secret and lives in an HttpOnly cookie | The browser cannot pass it to SignalR, and giving the secret to a second service is unsafe. A separate short token with an asymmetric signature is needed (CH-B2) |
+| Every request checks that the session is active (ADR-0001) | `social-chat` does not read the session table. After sign-out, chat access ends within 5 minutes, not at once. A new ADR records this |
+| An account has a name, avatar, bio and date of birth | Languages, levels and interests do not exist. They live in `social-chat` (CH-B3) |
+| Account deletion runs in one transaction in the core database | It cannot reach another database, so an outbox is needed (CH-B12) |
+| There is an Angular moderation console with roles | Chat reports go there; no new admin app (CH-F9) |
+| There is a `/api/proxy` route handler, `SiteHeader`, themes and design tokens | The chat frontend lives in the same Next.js app and reuses them |
+
+### 0.4 Architecture rules
+
+1. **Separate service.** `social-chat` is ASP.NET Core on .NET 10 with SignalR. It has its own database `social_chat` on the same PostgreSQL server and no access to the core database.
+2. **`seq` orders messages.** Every message has a number inside its conversation. The client sees a gap and reads the missing messages through REST, so a lost connection loses nothing.
+3. **Sending twice is safe.** The client creates `clientMessageId`; the same ID never makes two messages.
+4. **WebSocket only, without negotiation**, so several instances [do not need sticky sessions](https://learn.microsoft.com/aspnet/core/signalr/scale).
+5. **Token in the query string.** A browser [cannot set a header for a WebSocket](https://learn.microsoft.com/aspnet/core/signalr/authn-and-authz). The token therefore lives 5 minutes, and `access_token` is removed from logs.
+6. **Redis from CH5, Kafka later.** One instance does not need Redis. One deletion event needs only an outbox and HTTP.
+
+### 0.5 Data model (`social_chat`)
+
+| Table | Main fields | Constraints |
+|---|---|---|
+| `profiles` | `user_id`, `display_name`, `avatar_url`, `about`, `time_zone`, `is_discoverable`, `shows_presence`, `last_active_at` | PK `user_id` |
+| `profile_languages` | `user_id`, `language`, `kind` (NATIVE, LEARNING), `level` (A1–C2) | PK `user_id, language`; `level` only for LEARNING |
+| `profile_interests` | `user_id`, `interest` | Up to 8 per person, from a fixed list |
+| `chat_requests` | `id`, `sender_id`, `recipient_id`, `intro`, `status`, `expires_at` | One PENDING per pair of people, in either direction |
+| `conversations` | `id`, `kind` (DIRECT, GROUP), `title`, `user_low_id`, `user_high_id`, `last_seq`, `last_message_at` | DIRECT: unique pair, no `title`. GROUP: the opposite |
+| `conversation_members` | `conversation_id`, `user_id`, `role` (OWNER, MEMBER), `joined_seq`, `last_read_seq` | PK `conversation_id, user_id`; exactly one OWNER in a group, only MEMBER in DIRECT |
+| `group_invites` | `id`, `conversation_id`, `inviter_id`, `invitee_id`, `status`, `expires_at` | One PENDING per person and group |
+| `messages` | `id`, `conversation_id`, `seq`, `kind` (TEXT, SYSTEM), `sender_id`, `client_message_id`, `body`, `created_at` | Unique `conversation_id, seq` and `conversation_id, sender_id, client_message_id` |
+| `blocks` | `blocker_id`, `blocked_id`, `created_at` | PK `blocker_id, blocked_id` |
+| `report_cases` | `id`, `target_user_id`, `status` (NEW, IN_REVIEW, CLOSED), `decision`, `decision_reason`, `closed_by`, `closed_at`, `version` | One case that is not CLOSED per `target_user_id` |
+| `reports` | `id`, `case_id`, `reporter_id`, `reason`, `source` (PROFILE, REQUEST, CHAT, GROUP_MESSAGE), `details`, `evidence` | `evidence` is a copy of the messages at the time of the report |
+| `chat_restrictions` | `id`, `user_id`, `case_id`, `kind` (WARNING, TIMED, PERMANENT), `reason`, `ends_at`, `acknowledged_at` | `ends_at` only for TIMED |
+| `moderation_audit` | `id`, `actor_id`, `case_id`, `action`, `created_at` | Append only |
+
+### 0.6 API contract
+
+The browser calls these paths through `/api/social/*` in Next.js. Lists use cursor pagination.
+
+| Method and path | Purpose |
+|---|---|
+| `GET`, `PUT /v1/me/profile` | My language profile |
+| `GET /v1/me/counters` | Unread messages, open requests, open group invites |
+| `GET /v1/me/restriction`, `POST /v1/me/restriction/acknowledge` | Warning or turned off chat; "I understand" |
+| `GET /v1/partners` | Search with `speakers`, `language`, `level`, `interest` |
+| `GET /v1/partners/{userId}` | Public profile |
+| `POST /v1/requests` | Send a request |
+| `GET /v1/requests?box=incoming\|outgoing` | Received or sent requests |
+| `POST /v1/requests/{id}/accept`, `/decline`, `/cancel` | Answer or cancel |
+| `GET /v1/conversations?kind=` | Chats with the last message and unread count; optional DIRECT or GROUP |
+| `GET /v1/conversations/{id}/messages` | History: `beforeSeq` for older, `afterSeq` for missed |
+| `POST /v1/groups`, `PATCH /v1/groups/{id}` | Create a group or rename it |
+| `GET /v1/groups/{id}/members` | Members and roles |
+| `DELETE /v1/groups/{id}/members/{userId}` | Remove a member; with your own ID, leave |
+| `GET`, `POST /v1/groups/{id}/invites` | Open invites (owner only); invite partners |
+| `GET /v1/group-invites` | My invites to groups |
+| `POST /v1/group-invites/{id}/accept`, `/decline` | Join or decline |
+| `GET /v1/blocks`, `PUT`, `DELETE /v1/blocks/{userId}` | People I blocked; block; unblock |
+| `POST /v1/reports` | Report a profile, request, chat or group message |
+| `GET /v1/moderation/cases?status=&reason=` | Queue of report cases |
+| `GET /v1/moderation/cases/{id}` | Case with evidence, comments and earlier restrictions |
+| `POST /v1/moderation/cases/{id}/decision` | Close a case with a decision and a reason |
+
+Hub `/hubs/chat`:
+
+| Direction | Name | Data |
+|---|---|---|
+| Client → server | `SendMessage` | `conversationId`, `clientMessageId`, `body`; returns the saved message or an error code |
+| Client → server | `MarkRead` | `conversationId`, `seq` |
+| Client → server | `SetTyping` | `conversationId`, `isTyping` |
+| Server → client | `MessageCreated` | Message with `seq` |
+| Server → client | `ReadUpdated` | `conversationId`, `userId`, `seq` |
+| Server → client | `RequestReceived`, `RequestAccepted` | Request; an accepted one also has `conversationId` |
+| Server → client | `GroupInviteReceived` | Group, who invited, number of members |
+| Server → client | `GroupUpdated`, `GroupMembershipChanged` | `conversationId` and the new name or the change in members |
+| Server → client | `PresenceChanged`, `TypingChanged` | `userId` and the new state |
+| Server → client | `RestrictionChanged` | Warning, turned off chat, or its end |
+
+Error codes: `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_PENDING`, `NO_LONGER_ACTIVE`, `RATE_LIMITED`, `GROUP_FULL`, `CHAT_DISABLED`, `SELF_MODERATION`, `CASE_CLOSED`. The design README maps them to copy.
+
+### 0.7 Global rules (apply to every card)
+
+1. **Backend tests.** Unit tests plus integration tests on a real PostgreSQL. CI is green.
+2. **Ownership.** Every card checks the owner. A resource of another person returns `404`.
+3. **Frontend tokens.** Use design tokens and existing parts only: `Button`, `Card`, `Tabs`, `EmptyState`, `WidgetErrorState`, `SiteHeader`. Never copy hex values. Every screen works in Blue, Indigo and Teal, light and dark.
+4. **Frontend states.** Every screen works on a phone and with a keyboard, and has loading, empty and error states from the artboards.
+5. **FSD.** Respect `app → views → widgets → features → entities → shared` and import through the public `index.ts` / `server.ts`.
+6. **Copy** is English and comes from the design.
+7. **One card = one PR into `dev`** with a Conventional Commits title. Attach screenshots next to the artboards for UI cards.
+
+---
+
+## Epic overview and order
+
+| Epic | Result | Cards | Points |
+|---|---|---|---|
+| CH1 Foundation and profile | A person fills in a language profile, saved in the new service | CH-B1, CH-B2, CH-B3, CH-F1, CH-F2 | 15 |
+| CH2 Search and requests | A person finds a partner and sends a request, the other accepts | CH-B4, CH-B5, CH-B6, CH-F3, CH-F4 | 20 |
+| CH3 One to one chat | Two people write in real time, messages are not lost | CH-B7, CH-B8, CH-B9, CH-F5, CH-F6 | 20 |
+| CH4 Group chats | A person creates a private group and invites partners | CH-B14, CH-B15, CH-F10, CH-F11 | 16 |
+| CH5 Safety and launch | Blocking, reports, moderation, data deletion, presence | CH-B10 to CH-B13, CH-F7, CH-F8, CH-F9, CH-F12 | 28 |
+
+27 cards, 99 points. CH-B1 and the core-api part of CH-B2 are independent and can start in parallel. **Do not open chat to real users before CH5 is done.** The data model supports groups from CH-B7, so CH4 needs no rework.
+
+---
+
+# Epic CH1 — Foundation and profile
+
+**Card title:** `[EPIC] Set Up social-chat and the Language Profile`
+**Labels:** `🏔️ Epic`, `🛠️ Backend`, `🎨 Frontend`
+
+### 🏔️ Epic Overview & Business Goal
+Create the service and check the riskiest part first: signing in to a .NET service with a NestJS session, including a WebSocket. The language profile is the first real feature on top.
+
+## `[TECH] CH-B1 Scaffold the social-chat Service (3SP)`
+**Labels:** `⚙️ Tech Task`, `🛠️ Backend`
+
+### ⚙️ Technical Goal & Context
+An empty service runs locally and in CI, so later cards add only logic.
+
+### 📌 Prerequisites
+- [ ] None
+
+### 📋 Acceptance Criteria
+- [ ] `social-chat/` stands next to `backend/`: ASP.NET Core on .NET 10 with the layers Domain, Application, Infrastructure, Api.
+- [ ] An architecture test fails when Domain references Infrastructure or Api.
+- [ ] EF Core migrations target a separate database, `social_chat`. The service has no access to the core database.
+- [ ] `docker compose` starts the service with the rest; `/health/live` and `/health/ready` work.
+- [ ] A separate CI job builds, checks formatting and runs tests, only when `social-chat/` changes.
+- [ ] Structured logs contain no message text and no tokens.
+- [ ] An ADR explains why the service is separate.
+
+---
+
+## `[TECH] CH-B2 Issue a Short-Lived Token for social-chat (3SP)`
+**Labels:** `⚙️ Tech Task`, `🛠️ Backend`
+
+### ⚙️ Technical Goal & Context
+The browser and Next.js sign in to the new service without sharing the core secret.
+
+### 📌 Prerequisites
+- [ ] CH-B1 for the .NET side
+
+### 📋 Acceptance Criteria
+- [ ] `POST /api/auth/service-token` in core-api needs an active session and returns a token valid for 5 minutes.
+- [ ] The token is signed with ES256 and has a `kid`; public keys are in a JWKS. Key rotation without downtime is documented.
+- [ ] The token has `aud: dash-stack-social`, `sessionId` and the platform moderation role, if any. core-api does not accept it as an access JWT.
+- [ ] A test method `Ping` in `/hubs/chat` answers the browser over WebSocket. A foreign `Origin`, an expired token and another `aud` are rejected.
+- [ ] The connection closes when the token expires (`CloseOnAuthenticationExpiration`).
+- [ ] An ADR records that chat access ends within 5 minutes after sign-out.
+
+---
+
+## `[FEAT] CH-B3 Store the Language Profile (3SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **learner**, I want to **enter my languages, level and interests**, so that **the right people find me**.
+
+### 📌 Prerequisites
+- [ ] CH-B1, CH-B2
+
+### 📋 Acceptance Criteria
+- [ ] `PUT /v1/me/profile` creates or updates the profile in one transaction.
+- [ ] Required: name, at least one native language, and one language to learn with a CEFR level.
+- [ ] One language cannot be both native and learned. "About me" has up to 300 characters, interests up to 8.
+- [ ] The public profile has no email, date of birth or exact time of the last visit.
+- [ ] With `is_discoverable = false` the profile leaves search, and existing chats keep working.
+- [ ] `shows_presence` is stored here; CH-B11 applies it.
+
+---
+
+## `[TECH] CH-F1 Add the Social Proxy and SignalR Client (3SP)`
+**Labels:** `⚙️ Tech Task`, `🎨 Frontend`
+
+### 📌 Prerequisites
+- [ ] CH-B1, CH-B2
+
+### 📋 Acceptance Criteria
+- [ ] The route handler `/api/social/[...path]` gets the service token on the server and adds it to the request. The existing `Origin` checks and session error handling are kept.
+- [ ] The browser gets a token only for the hub and keeps it in memory.
+- [ ] One connection per tab, opened only on chat pages and for the header counter.
+- [ ] Reconnects with growing pauses and a new token. Sign-out closes the connection in every tab.
+- [ ] `/partners` and `/chat` are added to the protected paths in `route-access.ts`.
+- [ ] Partners and Chat are added to the `SiteHeader` navigation and to the Study group in `sidebar-data.ts`.
+
+---
+
+## `[FEAT] CH-F2 Build the Language Profile Form (3SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **new user**, I want to **fill in my profile quickly**, so that **I can start searching**.
+
+### 📌 Prerequisites
+- [ ] CH-B3, CH-F1
+- [ ] Artboards: `c05`, `c20`
+
+### 📋 Acceptance Criteria
+- [ ] Without a profile, `/partners` leads to the form and returns after saving.
+- [ ] Name and avatar are filled in from the account. Fields: languages, level, interests, about me, visibility in search, online status.
+- [ ] Errors stand at the fields and focus moves to the first one.
+- [ ] After 8 interests the others are disabled, with an explanation.
+- [ ] Saving, saved (visible or hidden in search) and failed states match `c20`. Entered values survive a failure.
+
+---
+
+# Epic CH2 — Search and requests
+
+**Card title:** `[EPIC] Find a Partner and Send a Request`
+**Labels:** `🏔️ Epic`, `🛠️ Backend`, `🎨 Frontend`
+
+## `[FEAT] CH-B4 Search for Conversation Partners (5SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **learner**, I want to **filter people by language, level and interests**, so that **I find someone to practise with**.
+
+### 📌 Prerequisites
+- [ ] CH-B3
+
+### 📋 Acceptance Criteria
+- [ ] `language` is required. `speakers=native` returns people whose native language it is; `speakers=all` adds people who learn it.
+- [ ] Order: mutual matches first (each speaks what the other learns), then shared interests, then recent activity. The response marks mutual matches.
+- [ ] Results leave out me, hidden profiles and people I already have a one to one chat with. CH-B10 removes blocked people.
+- [ ] Each result has the state of a request between us, so the card can show it.
+- [ ] Cursor pages of 20 have no duplicates while the order does not change.
+- [ ] Activity is a range: today, this week, earlier.
+- [ ] With 50,000 test profiles p95 is under 200 ms; the query plan is in the PR.
+
+---
+
+## `[FEAT] CH-B5 Send and Answer Chat Requests (5SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **learner**, I want to **get a request first and decide**, so that **strangers cannot write to me**.
+
+### 📌 Prerequisites
+- [ ] CH-B3
+
+### 📋 Acceptance Criteria
+- [ ] A request has an introduction of 10 to 300 characters. States: PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED after 14 days.
+- [ ] Accepting changes the state and creates one conversation in one transaction. After CH-B7 the introduction becomes its first message.
+- [ ] When two people send requests to each other at the same time, one conversation appears, not two requests.
+- [ ] Accepting again returns the same conversation. Only the recipient accepts, only the sender cancels.
+- [ ] Answering a cancelled or expired request returns `NO_LONGER_ACTIVE` with the state.
+- [ ] The sender does not see a decline: the request stays unanswered. A new request to the same person is possible after 30 days, also after cancelling.
+- [ ] `GET /v1/me/counters` returns the number of open received requests.
+
+---
+
+## `[TECH] CH-B6 Limit Requests, Messages and Searches (2SP)`
+**Labels:** `⚙️ Tech Task`, `🛠️ Backend`
+
+### 📌 Prerequisites
+- [ ] CH-B5
+
+### 📋 Acceptance Criteria
+- [ ] 10 new requests a day, 20 messages in 10 seconds, 60 searches a minute. Values are in configuration.
+- [ ] The daily limit is counted in the database, so a restart does not reset it.
+- [ ] Group limits: 5 new groups and 30 invites a day, switched on with CH-B14.
+- [ ] Over the limit returns `RATE_LIMITED` and the time of the next attempt.
+
+For comparison: free Tandem allows [10 new conversations a day](https://tandem.net/blog/tandem-app-overview).
+
+---
+
+## `[FEAT] CH-F3 Build Partner Search and the Partner Profile (5SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **learner**, I want to **look through people and filters**, so that **I choose who to write to**.
+
+### 📌 Prerequisites
+- [ ] CH-B4, CH-F2
+- [ ] Artboards: `c01`, `c04`, `c13`, `c20`, `c27`, `c34`
+
+### 📋 Acceptance Criteria
+- [ ] "Native speakers / All" switch and filters for language, level and interest. At first: the language I learn, native speakers.
+- [ ] Filters are in the URL. The first page renders on the server through TanStack Query hydration.
+- [ ] A card shows languages, level, interests, activity, "You can help each other" and the state of a request.
+- [ ] The card opens the partner profile. Its main action follows the state: send a request, answer a request, or open the chat.
+- [ ] Grid and card repeat the Learning catalog: filters in one card, columns from 280px, action in the footer. Level colours match `LearningLevelPill`; the shared part moves to `shared/ui`, so chat does not import the Learning domain.
+- [ ] An empty result has "Show all": it turns on All and clears level and interest, the language stays.
+
+---
+
+## `[FEAT] CH-F4 Build Requests (3SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **learner**, I want to **send requests and answer them**, so that **I start chats only with people I choose**.
+
+### 📌 Prerequisites
+- [ ] CH-B5, CH-B6, CH-F3
+- [ ] Artboards: `c02`, `c03`, `c20`, `c28`
+
+### 📋 Acceptance Criteria
+- [ ] The dialog has an introduction, a character counter and a hint about what to write.
+- [ ] The Requests page has Received and Sent tabs with counts, and the actions accept, decline and cancel. Cancelling asks for confirmation.
+- [ ] Accepting opens the chat. A new request appears without a reload.
+- [ ] For the daily limit the dialog says when the next request is possible.
+- [ ] `ALREADY_PENDING`, `NOT_ALLOWED` and `NO_LONGER_ACTIVE` show the copy from `c20`, not a general error.
+
+---
+
+# Epic CH3 — One to one chat
+
+**Card title:** `[EPIC] One to One Chat in Real Time`
+**Labels:** `🏔️ Epic`, `🛠️ Backend`, `🎨 Frontend`
+
+## `[FEAT] CH-B7 Serve Conversations and History (3SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **chat member**, I want to **see my chats and their history**, so that **I can come back to a conversation**.
+
+### 📌 Prerequisites
+- [ ] CH-B5
+
+### 📋 Acceptance Criteria
+- [ ] The list is sorted by the last message. A row has the partner, a preview and the time. `kind` filters it.
+- [ ] History comes in pages of 50 by `beforeSeq` or `afterSeq`. Both together return `400`.
+- [ ] A person who is not a member gets `404`, also with a guessed ID.
+- [ ] The list runs a constant number of SQL queries, whatever the number of conversations.
+- [ ] Conversations have `kind`, member roles and system messages from the start, although only DIRECT is created before CH-B14.
+
+---
+
+## `[FEAT] CH-B8 Send Messages in Real Time (5SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **chat member**, I want **messages to appear at once and never get lost**, so that **I can rely on the chat**.
+
+### 📌 Prerequisites
+- [ ] CH-B2, CH-B7
+
+### 📋 Acceptance Criteria
+- [ ] `SendMessage` checks membership, saves the message and only then broadcasts it.
+- [ ] `seq` grows without gaps, also with 50 parallel sends to one conversation.
+- [ ] A repeat with the same `clientMessageId` returns the first message and creates no second one.
+- [ ] Every tab of every member gets the event, including the sender's other tabs.
+- [ ] Text has 1 to 2000 characters after trimming and is stored as plain text.
+- [ ] If the broadcast fails after saving, the message is in the history through `afterSeq`.
+
+---
+
+## `[FEAT] CH-B9 Track Read State and Counters (2SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **chat member**, I want to **see unread chats and whether my message was read**, so that **I know what needs an answer**.
+
+### 📌 Prerequisites
+- [ ] CH-B8
+
+### 📋 Acceptance Criteria
+- [ ] `MarkRead` moves the mark only forward and not past the last message.
+- [ ] My own messages do not count as unread.
+- [ ] `GET /v1/me/counters` also returns the total of unread messages, the same in every tab.
+
+---
+
+## `[FEAT] CH-F5 Build the Chat Screen (5SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **chat member**, I want to **see all my chats and read the history**, so that **I can follow every conversation**.
+
+### 📌 Prerequisites
+- [ ] CH-B7, CH-F1
+- [ ] Artboards: `c06`, `c14`, `c15`, `c21`, `c29`, `c31`, `c32`
+
+### 📋 Acceptance Criteria
+- [ ] On desktop the list and the chat stand side by side, on a phone they are separate screens with a back button.
+- [ ] Older messages load upwards without a scroll jump; a long list is virtualised.
+- [ ] Messages are grouped by day and author. Times are in the user's time zone. A "New messages" line marks the first unread one.
+- [ ] Text is rendered without HTML. Links open after a confirmation.
+- [ ] A screen reader announces new messages through `aria-live`, and focus does not move.
+- [ ] A chat with a deleted account shows "Deleted account" and has no message field.
+
+---
+
+## `[FEAT] CH-F6 Send Messages and Handle a Lost Connection (5SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **chat member**, I want to **see what happened to each message**, so that **nothing is lost when the internet drops**.
+
+### 📌 Prerequisites
+- [ ] CH-B8, CH-B9, CH-F5
+- [ ] Artboards: `c06`, `c07`, `c21`
+
+### 📋 Acceptance Criteria
+- [ ] A message appears at once as Sending, then Sent, Read or Not sent with Retry.
+- [ ] Retry uses the same `clientMessageId`; there are no duplicates.
+- [ ] A banner shows a lost connection. After it returns, the client reads missed messages by `afterSeq`.
+- [ ] While the user reads older messages the scroll stays, and a button shows the number of new messages.
+- [ ] Enter sends, Shift+Enter adds a line, and typing with an IME does not send early.
+- [ ] The counter appears near the 2000 character limit. For `RATE_LIMITED` the text stays in the field.
+- [ ] An E2E test with two browsers covers sending, a lost connection and recovery.
+
+---
+
+# Epic CH4 — Group chats
+
+**Card title:** `[EPIC] Private Group Chats`
+**Labels:** `🏔️ Epic`, `🛠️ Backend`, `🎨 Frontend`
+
+> The group rules in this epic are **proposals**, see §0.2. Confirm them first.
+
+## `[FEAT] CH-B14 Create Groups and Invite Partners (5SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **learner**, I want to **bring my partners into one group**, so that **we practise together**.
+
+### 📌 Prerequisites
+- [ ] CH-B5, CH-B7
+
+### 📋 Acceptance Criteria
+- [ ] A group has a name of 3 to 60 characters and up to 50 people, invited people included. The creator becomes the owner and invites at least one person.
+- [ ] Only the owner invites, and only people they have a one to one chat with. Otherwise `NOT_ALLOWED`.
+- [ ] The invited person sees the name, the owner and the members before accepting. An invite is valid for 14 days; after that it returns `NO_LONGER_ACTIVE`.
+- [ ] The owner sees open invites and the days left. A decline is not shown to the owner.
+- [ ] Parallel joins do not pass the limit: the extra person gets `GROUP_FULL`, and their invite stays open. Accepting again creates no second member.
+- [ ] The owner renames the group and removes people. When the owner leaves, the longest-standing member becomes the owner; an empty group is deleted.
+- [ ] A removed person loses access at once: REST returns `404`, and an open connection gets no more group events.
+- [ ] `GET /v1/me/counters` also returns the number of open group invites.
+
+---
+
+## `[FEAT] CH-B15 Send Messages in a Group (3SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **group member**, I want to **write to everyone at once**, so that **we have one conversation**.
+
+### 📌 Prerequisites
+- [ ] CH-B8, CH-B9, CH-B14
+
+### 📋 Acceptance Criteria
+- [ ] `SendMessage`, `seq` and `clientMessageId` work as in a one to one chat. There is no separate method for groups.
+- [ ] A member sees only messages after `joined_seq`. No history parameter returns older ones.
+- [ ] Joining, leaving, renaming and a new owner become system messages with their own `seq`. They do not count as unread.
+- [ ] My own message shows how many people read it.
+- [ ] Load test: in a group of 50, p95 from sending to receiving is under 300 ms.
+
+---
+
+## `[FEAT] CH-F10 Create a Group and Answer Invites (5SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **learner**, I want to **create a group and answer invites**, so that **I practise with several people**.
+
+### 📌 Prerequisites
+- [ ] CH-B14, CH-F4, CH-F5
+- [ ] Artboards: `c03`, `c10`, `c16`, `c20`, `c22`
+
+### 📋 Acceptance Criteria
+- [ ] "New group" in the chat list opens a dialog with a name, a search among my partners, selected people and a counter to 50.
+- [ ] Without any one to one chat the dialog explains who can be invited and links to partner search.
+- [ ] Group invites are on the Requests page next to chat requests. They show the name, the owner, the members, and Join and Decline.
+- [ ] `GROUP_FULL`, an expired invite and the daily limits show the copy from `c20` and `c22`.
+
+---
+
+## `[FEAT] CH-F11 Build the Group Screen (3SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **group member**, I want to **see who writes and who is in the group**, so that **I can follow the conversation**.
+
+### 📌 Prerequisites
+- [ ] CH-B15, CH-F6, CH-F10
+- [ ] Artboards: `c11`, `c17`, `c19`, `c22`, `c30`, `c33`, `c35`
+
+### 📋 Acceptance Criteria
+- [ ] Groups are in the common chat list, and the preview has the author's name. "All / Direct / Groups" filters the list.
+- [ ] Messages of other people have a name and avatar; several in a row from one person are grouped. System messages are centred.
+- [ ] Group info shows members and roles. On a phone it is a separate screen.
+- [ ] The owner sees open invites, rename, invite and remove. Other members see only Leave group. Leaving and removing ask for confirmation.
+- [ ] A new owner is told so. The last person who leaves is warned that the group will be deleted.
+- [ ] If a person is removed while the group is open, the message field disappears and an explanation is shown.
+
+---
+
+# Epic CH5 — Safety and launch
+
+**Card title:** `[EPIC] Chat Safety, Moderation and Launch`
+**Labels:** `🏔️ Epic`, `🛠️ Backend`, `🎨 Frontend`, `🔥 High Priority`
+
+### 🏔️ Epic Overview & Business Goal
+Give people a way to stop unwanted contact, give moderators a way to act, and handle account deletion. Real users get chat only after this epic.
+
+## `[FEAT] CH-B10 Block and Report People (3SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **chat member**, I want to **stop unwanted contact and report it**, so that **I feel safe**.
+
+### 📌 Prerequisites
+- [ ] CH-B8, CH-B15
+
+### 📋 Acceptance Criteria
+- [ ] A block works at once: messages, requests, presence and search are closed in both directions.
+- [ ] The blocked person gets a general `NOT_ALLOWED` and does not learn the reason.
+- [ ] `GET /v1/blocks` lists the people I blocked with the date. Unblocking opens the existing chat again.
+- [ ] In a group a block removes nobody. Messages of the blocked person are marked, so the client can collapse them. The one to one chat is closed.
+- [ ] A person invited to a group with someone they blocked is warned before joining. The owner does not learn about it.
+- [ ] A report has a reason from a list, details up to 1000 characters and a copy of up to 20 last messages.
+- [ ] You can report a profile, a request, a chat or a message in a group, also after blocking.
+- [ ] For a group message the evidence is up to 20 messages around it, and only those the reporter could see.
+- [ ] One case is open per reported person. Every new report, from the same or another person, joins it.
+
+---
+
+## `[FEAT] CH-B11 Show Presence and Typing, Scale With Redis (3SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **chat member**, I want to **see whether my partner is online**, so that **I know when to expect an answer**. As the service owner, I want to run several instances.
+
+### 📌 Prerequisites
+- [ ] CH-B8
+
+### 📋 Acceptance Criteria
+- [ ] A person is online while at least one connection is open. After a server crash the state goes away within 60 seconds.
+- [ ] Only people with a one to one chat see presence, and it can be turned off in the profile.
+- [ ] Typing goes away after 5 seconds and is not stored.
+- [ ] In a group typing shows the name. Presence of people without a one to one chat is not visible.
+- [ ] With the Redis backplane, two people on different instances get each other's messages; an integration test covers it.
+- [ ] When Redis is down, sending still saves the message and clients read it through REST.
+
+---
+
+## `[FEAT] CH-B12 Delete Chat Data With the Account (5SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **user**, I want **account deletion to erase my chat data too**, so that **nothing personal stays behind**.
+
+### 📌 Prerequisites
+- [ ] CH-B8, CH-B10
+
+### 📋 Acceptance Criteria
+- [ ] core-api writes `user.deleted` to an outbox in the same transaction as the deletion.
+- [ ] A worker delivers it to a private endpoint of `social-chat` and retries with growing pauses.
+- [ ] A repeated delivery breaks nothing.
+- [ ] Profile, requests and message texts are erased; the partner sees "Deleted account".
+- [ ] If the deleted person owned a group, the longest-standing member becomes the owner.
+- [ ] Open connections close. Evidence in a report is deleted after the case is closed.
+- [ ] An event that is not delivered for 24 hours gives a warning in the logs.
+
+---
+
+## `[FEAT] CH-B13 Review Report Cases and Restrict Chat (5SP)`
+**Labels:** `✨ Feature`, `🛠️ Backend`
+
+### 🎯 User Story
+As a **moderator**, I want to **review reports and restrict people who break the rules**, so that **chat stays safe**.
+
+### 📌 Prerequisites
+- [ ] CH-B10
+
+### 📋 Acceptance Criteria
+- [ ] The queue filters by status and reason. A row has the reported user ID, reason, source, number of people who reported and status. New cases come first.
+- [ ] A case has the evidence and comments of each report and earlier restrictions of the person. The rest of the chat is not available.
+- [ ] The first time a moderator opens a NEW case, it becomes IN_REVIEW.
+- [ ] Decisions: dismiss, warn, turn off chat for 1, 7, 14 or 30 days, turn off permanently. A reason of 8 to 500 characters is required.
+- [ ] A person with chat turned off can read, decline, leave, block and report. Sending messages, sending or accepting requests, creating groups and accepting invites return `CHAT_DISABLED` with the reason and the end date. The limit ends by itself.
+- [ ] `GET /v1/me/restriction` returns an unread warning or an active restriction. `RestrictionChanged` reaches open tabs.
+- [ ] The role comes in the token from core-api. Without a role the answer is `403`.
+- [ ] A moderator who sent a report in the case or is the reported person gets `SELF_MODERATION`.
+- [ ] Every view and decision goes to an append-only audit.
+- [ ] Two moderators cannot close one case: the second gets `409` `CASE_CLOSED` with the decision and its time. If a new report joined after the case was loaded, the decision is refused until the case is read again (`version`).
+
+---
+
+## `[FEAT] CH-F7 Add Blocking and Reporting to the UI (3SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **chat member**, I want to **protect myself right from the chat**, so that **I do not have to look for help elsewhere**.
+
+### 📌 Prerequisites
+- [ ] CH-B10, CH-F5, CH-F11
+- [ ] Artboards: `c04`, `c08`, `c09`, `c12`, `c18`, `c21`, `c22`
+
+### 📋 Acceptance Criteria
+- [ ] The actions are available in a chat, a profile, a request and a group.
+- [ ] The report dialog has a reason, details, an explanation of what the moderator will see and an "Also block" checkbox.
+- [ ] After a block the message field is closed and Unblock is offered. The other person sees only "You can't send messages in this chat."
+- [ ] The list of blocked people is in user settings and is linked from the language profile.
+- [ ] In a group a message of a blocked person is a line "Message from someone you blocked" with Show and Hide.
+- [ ] Receipts match `c21`: sent, added to an open report, failed with the text kept.
+
+---
+
+## `[FEAT] CH-F8 Show Presence and the Header Counter (2SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **chat member**, I want to **see who is online and how many messages wait for me**, so that **I notice them on any page**.
+
+### 📌 Prerequisites
+- [ ] CH-B9, CH-B11, CH-F5
+- [ ] Artboards: `c06`, `c07`, `c21`
+
+### 📋 Acceptance Criteria
+- [ ] Online, Offline and typing… are words, not only colour. Without a connection the header says "Last known: online".
+- [ ] The unread counter in the header is the same in every tab.
+
+---
+
+## `[FEAT] CH-F9 Build the Chat Reports Queue in the Console (5SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **moderator**, I want to **review chat reports where I review content**, so that **I use one tool**.
+
+### 📌 Prerequisites
+- [ ] CH-B13
+- [ ] Artboards: `c23`, `c24`, `c25`, `c26`, `c36`
+
+### 📋 Acceptance Criteria
+- [ ] A new domain in `admin-moderation` follows ARCHITECTURE.md: Sheriff rules, SignalStore, lazy routes, Spartan components.
+- [ ] Unlike other domains it uses the REST API of `social-chat` with the service token from CH-B2. The dev proxy forwards `/api/social`. ARCHITECTURE.md is updated.
+- [ ] The sidebar has a Reports group with Chat reports and the number of open cases, for every moderation role.
+- [ ] The queue has status and reason filters and Load more. The case shows evidence, comments and earlier restrictions.
+- [ ] A decision needs a reason and a confirmation dialog; Cancel comes first. A retry after a network failure applies nothing twice.
+- [ ] `409` shows that the case is already closed, when and with which decision, and refreshes it. A new report during review shows "Show new messages".
+- [ ] `SELF_MODERATION`, `403`, loading, empty and error states match `c26`.
+
+This covers chat only. A queue of reports about tests and topics stays a gap of the Learning API (G3 in [`moderation-ui-logic-map.md`](../../design-system/moderation-ui-logic-map.md) §11).
+
+---
+
+## `[FEAT] CH-F12 Show Warnings and Turned Off Chat (2SP)`
+**Labels:** `✨ Feature`, `🎨 Frontend`
+
+### 🎯 User Story
+As a **person who got a moderator's decision**, I want to **see what happened, why and for how long**, so that **I know what I can still do**.
+
+### 📌 Prerequisites
+- [ ] CH-B13, CH-F6
+- [ ] Artboards: `c21`
+
+### 📋 Acceptance Criteria
+- [ ] A warning shows the reason once and closes with "I understand".
+- [ ] When chat is turned off for a time, a banner has the end date in the user's time zone and the reason. The message field is closed; history stays readable.
+- [ ] A permanent restriction says that decks, tests and topics still work.
+- [ ] Sending a request, creating a group and accepting an invite are not offered while chat is turned off.
+- [ ] The state changes in open tabs without a reload, also when the period ends.
+
+---
+
+## After the first version
+
+- **L1. Minors.** The first version does not check age. This card adds a check by date of birth from the account (token in CH-B2, screen in CH-F2), rules for search between age groups, parental consent and a separate report queue. It must be done **before** chat opens to people under 18.
+- **Corrections.** A partner suggests a correction to a sentence, as in [Tandem](https://tandem.net/blog/tandem-app-overview). The most useful of these for learning, so proposed first.
+- **Email or push notifications** when a person is offline.
+- **Voice messages, calls and files.**
+- **Open topic groups** that can be found in search. They need joining rules, more roles and more active moderation.
+- **Recommendations by AI** from interests, when there are enough profiles.

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New group on a phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+:root{--background:#FFFFFF; --ground:#F5F6FA; --foreground:#202224; --card:#FFFFFF; --muted:#F5F6FA; --bubble:#F1F2F6; --muted-foreground:#5F6670; --accent:#F5F6FA; --border:#E0E0E0; --input:#E0E0E0; --primary:#2F66E8; --primary-foreground:#FFFFFF; --primary-soft:#EEF3FF; --primary-text:#2F66E8; --ring:#2F66E8; --tabs:#E9EBF2; --tab-on:#FFFFFF; --overlay:rgba(32,34,36,.45); --success-soft:#E6F7F4; --success-text:#047857; --warning-soft:#FFF6DE; --warning-text:#92400E; --destructive-soft:#FDECEA; --destructive-text:#B42318; --destructive-fill:#D92A17; --level-c-soft:#F8EDFE; --level-c-text:#7E22CE; --av-1:#DCE7FF; --av-2:#D5F2EC; --av-3:#FFE9BF; --av-4:#F3DDFB; --av-5:#C9D8FF;--sidebar:var(--background); --sidebar-foreground:var(--foreground); --sidebar-accent:var(--accent); --sidebar-accent-foreground:var(--foreground); --sidebar-primary:var(--primary); --sidebar-primary-foreground:var(--primary-foreground); --sidebar-border:var(--border); --sidebar-ring:var(--ring);}
+body{margin:0;background:var(--ground)}
+a{color:var(--primary-text);text-decoration:none}a:hover{color:var(--primary-text)}
+button{cursor:pointer}
+::placeholder{color:var(--muted-foreground);opacity:1}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: var(--foreground); background: var(--card); width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden"><div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 20px"><sc-if value="{{form}}" hint-placeholder-val="{{ true }}"><h2 id="ng" style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">New group</h2>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="gname" style="font-size: 13px; font-weight: 500">Group name</label><input id="gname" maxlength="60" value="{{name}}" onChange="{{setName}}" aria-describedby="gnh" style="box-sizing: border-box; width: 100%; height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 12px; font: 400 14px Inter, sans-serif; background: var(--card); color: var(--foreground)"><span id="gnh" style="font-size: 13px; color: var(--muted-foreground)">3 to 60 characters</span></div>
+<fieldset style="margin: 0; padding: 0; border: 0; min-width: 0"><legend style="font-size: 13px; font-weight: 500; padding: 0; margin-bottom: 6px">Invite people you chat with</legend><input aria-label="Search your chats" placeholder="Search by name" value="{{q}}" onChange="{{setQ}}" style="box-sizing: border-box; width: 100%; height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 12px; font: 400 14px Inter, sans-serif; background: var(--card); color: var(--foreground); margin-bottom: 8px"><div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{people}}" as="p" hint-placeholder-count="4"><label style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px; box-sizing: border-box; border: 1px solid {{p.line}}; border-radius: 10px; background: {{p.on}}"><input type="checkbox" checked="{{p.checked}}" onChange="{{p.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: var(--primary)"><span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 9999px; background: {{p.bg}}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{p.init}}</span><span style="font-size: 14px; font-weight: 500">{{p.name}}</span><span style="margin-left: auto; font-size: 13px; color: var(--muted-foreground)">{{p.speaks}}</span></label></sc-for><sc-if value="{{none}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 12px 0; font-size: 14px; color: var(--muted-foreground)">None of your chats match this name.</p></sc-if></div></fieldset>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: var(--muted-foreground)">Only you and the people you invite can see this group. They join after they accept.</p>
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px"><span role="status" style="margin-right: auto; font-size: 13px; color: var(--muted-foreground)">{{total}} of 50 people</span><a href="c14-chat-list-mobile.dc.html" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); font: 500 14px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box">Cancel</a><button onClick="{{create}}" disabled="{{bad}}" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--primary); background: var(--primary); color: var(--primary-foreground); font: 600 14px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; opacity: {{fade}}">Create group</button></div></sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}"><h2 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">{{name}} is ready</h2><p role="status" style="margin: 0; font-size: 14px; line-height: 21px">We sent invites to {{sentTo}}. They appear in the group when they accept.</p><div style="display: flex; justify-content: flex-end"><a href="c17-group-mobile.dc.html" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--primary); background: var(--primary); color: var(--primary-foreground); font: 600 14px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box">Open the group</a></div></sc-if></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { name: 'Film club', q: '', picked: ['emma', 'marta', 'kenji'], done: false };
+renderVals() {
+const s = this.state;
+const all = [['emma', 'Emma', 'EW', 'var(--av-1)', 'English'], ['marta', 'Marta', 'MZ', 'var(--av-2)', 'Polish'], ['kenji', 'Kenji', 'KS', 'var(--av-3)', 'Japanese'], ['lucia', 'Lucía', 'LR', 'var(--av-4)', 'Spanish']].map(([id, name, init, bg, speaks]) => ({ id, name, init, bg, speaks }));
+const people = all.filter((p) => p.name.toLowerCase().includes(s.q.trim().toLowerCase())).map((p) => { const checked = s.picked.includes(p.id); return { ...p, checked, line: checked ? 'var(--primary)' : 'var(--border)', on: checked ? 'var(--primary-soft)' : 'var(--card)', toggle: () => this.setState({ picked: checked ? s.picked.filter((id) => id !== p.id) : [...s.picked, p.id] }) }; });
+const bad = s.name.trim().length < 3 || s.picked.length === 0;
+return { form: !s.done, done: s.done, name: s.name, q: s.q, people, none: people.length === 0, total: s.picked.length + 1, bad, fade: bad ? '0.5' : '1',
+sentTo: all.filter((p) => s.picked.includes(p.id)).map((p) => p.name).join(', '),
+setName: (e) => this.setState({ name: e.target.value }), setQ: (e) => this.setState({ q: e.target.value }), create: () => { if (!bad) this.setState({ done: true }); } };
+}
+}
+</script>
+</body>
+</html>
