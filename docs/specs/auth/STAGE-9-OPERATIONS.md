@@ -33,4 +33,6 @@ Auth endpoints мають окремі per-account/per-credential ліміти, 
 4. Спостерігати за 401/refresh/503 та логами за request ID протягом щонайменше одного access TTL. Rollback секрету має таку саму потребу в однорідній групі; не змішувати ключі.
 5. Якщо підозрюється компрометація session credentials, ротації JWT недостатньо: відкликати відповідні `AuthSession` і legacy refresh records; перевірити 401 на всіх пристроях. Якщо компрометований лише access signing key, ротація припиняє приймання старих JWT після coordinated switch.
 
+Ключі ES256 для service token (`social-chat`) ротуються окремо і без простою: [SERVICE-TOKEN-KEYS.md](SERVICE-TOKEN-KEYS.md).
+
 Auth0 client secret і SMTP/S3 credentials ротуються у відповідних провайдерах зі staged update; перевірити OAuth callback і доставку листів до видалення старих credentials. Не змінювати `AUTH0_DOMAIN` без звірення frontend і backend env та allowlisted callback URL.

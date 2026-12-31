@@ -18,6 +18,7 @@ import { EmailModule } from '../email/email.module';
 
 // Presentation
 import { AuthController } from './presentation/controllers/auth.controller';
+import { ServiceTokenController } from './presentation/controllers/service-token.controller';
 import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
 import { JwtStrategy } from './presentation/guards/jwt.strategy';
 
@@ -31,6 +32,8 @@ import { LogoutAllUseCase } from './application/use-cases/commands/logout-all.us
 import { ForgotPasswordUseCase } from './application/use-cases/commands/forgot-password.use-case';
 import { ResetPasswordUseCase } from './application/use-cases/commands/reset-password.use-case';
 import { OAuthExchangeUseCase } from './application/use-cases/commands/oauth-exchange.use-case';
+import { IssueServiceTokenUseCase } from './application/use-cases/commands/issue-service-token.use-case';
+import { GetServiceTokenKeysUseCase } from './application/use-cases/queries/get-service-token-keys.use-case';
 import { ValidateUserUseCase } from './application/use-cases/queries/validate-user.use-case';
 
 // Infrastructure — Persistence
@@ -41,6 +44,7 @@ import { PrismaAccountRepository } from './infrastructure/persistence/prisma-acc
 import { PrismaPasswordResetTransaction } from './infrastructure/persistence/prisma-password-reset-transaction';
 import { PrismaEmailVerificationTransaction } from './infrastructure/persistence/prisma-email-verification-transaction';
 import { PrismaSignupTransaction } from './infrastructure/persistence/prisma-signup-transaction';
+import { PrismaPlatformRoleRepository } from './infrastructure/persistence/prisma-platform-role.repository';
 import { AuthCredentialRetentionService } from './infrastructure/maintenance/auth-credential-retention.service';
 import { AccountDeletionController } from './presentation/controllers/account-deletion.controller';
 import { DeleteAccountUseCase } from './application/use-cases/commands/delete-account.use-case';
@@ -50,6 +54,7 @@ import { PrismaAccountDeletionRepository } from './infrastructure/persistence/pr
 import { BcryptPasswordHasherAdapter } from './infrastructure/security/bcrypt-password-hasher.adapter';
 import { JwtTokenGeneratorAdapter } from './infrastructure/security/jwt-token-generator.adapter';
 import { SessionCredentialAdapter } from './infrastructure/security/session-credential.adapter';
+import { Es256ServiceTokenSignerAdapter } from './infrastructure/security/es256-service-token-signer.adapter';
 import { OneTimeTokenAdapter } from './infrastructure/security/one-time-token.adapter';
 
 // Infrastructure — Integrations
@@ -92,6 +97,7 @@ import { GqlThrottlerGuard } from './presentation/guards/gql-throttler.guard';
     LinkedAccountsController,
     SessionsController,
     AccountDeletionController,
+    ServiceTokenController,
   ],
   providers: [
     ManageSessionsUseCase,
@@ -123,6 +129,8 @@ import { GqlThrottlerGuard } from './presentation/guards/gql-throttler.guard';
     ResetPasswordUseCase,
     OAuthExchangeUseCase,
     ValidateUserUseCase,
+    IssueServiceTokenUseCase,
+    GetServiceTokenKeysUseCase,
 
     // Infrastructure — Persistence
     PrismaUserRepository,
@@ -152,8 +160,12 @@ import { GqlThrottlerGuard } from './presentation/guards/gql-throttler.guard';
       provide: 'EmailVerificationTransactionPort',
       useExisting: PrismaEmailVerificationTransaction,
     },
+    PrismaPlatformRoleRepository,
+    { provide: 'PlatformRoleRepositoryPort', useExisting: PrismaPlatformRoleRepository },
 
     // Infrastructure — Security
+    Es256ServiceTokenSignerAdapter,
+    { provide: 'ServiceTokenSignerPort', useExisting: Es256ServiceTokenSignerAdapter },
     BcryptPasswordHasherAdapter,
     {
       provide: 'PasswordHasherPort',
