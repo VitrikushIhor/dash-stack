@@ -34,6 +34,11 @@ describe('Service token environment validation', () => {
     ['missing keys', { SERVICE_TOKEN_SIGNING_KEYS: undefined }],
     ['empty keys', { SERVICE_TOKEN_SIGNING_KEYS: '' }],
     ['missing active key ID', { SERVICE_TOKEN_ACTIVE_KEY_ID: undefined }],
+    [
+      'both variables absent',
+      { SERVICE_TOKEN_SIGNING_KEYS: undefined, SERVICE_TOKEN_ACTIVE_KEY_ID: undefined },
+    ],
+    ['both variables empty', { SERVICE_TOKEN_SIGNING_KEYS: '', SERVICE_TOKEN_ACTIVE_KEY_ID: '' }],
     ['unknown active key ID', { SERVICE_TOKEN_ACTIVE_KEY_ID: 'k2' }],
     ['malformed JSON', { SERVICE_TOKEN_SIGNING_KEYS: `{"k1":"${privateKey}"` }],
     ['no keys in the object', { SERVICE_TOKEN_SIGNING_KEYS: '{}' }],
