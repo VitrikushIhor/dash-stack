@@ -39,18 +39,30 @@ internal static class SafeLogging
         });
     }
 
-    // The last rule with the same provider and category wins, and a rule with a provider name beats one without.
-    // So the minimum is added at the end, once for every provider that configuration names.
+    // A rule for the provider beats one without, then the longest category wins, then the last rule. So the minimum
+    // is added last for every provider that configuration names, and longer wildcard rules are removed first.
     internal static void ApplyMinimumLevels(LoggerFilterOptions options)
     {
         string?[] providers = [null, .. options.Rules.Select(rule => rule.ProviderName).OfType<string>().Distinct()];
 
         foreach (var (category, minimum) in MinimumLevels)
         {
+            foreach (var rule in options.Rules.Where(rule => IsLongerWildcard(rule.CategoryName, category)).ToList())
+            {
+                options.Rules.Remove(rule);
+            }
+
             foreach (var provider in providers)
             {
                 options.Rules.Add(new LoggerFilterRule(provider, category, minimum, filter: null));
             }
         }
     }
+
+    // "Some.Category*" also matches "Some.Category" and is longer.
+    private static bool IsLongerWildcard(string? pattern, string category) =>
+        pattern?.Split('*') is [var prefix, var suffix]
+        && pattern.Length > category.Length
+        && category.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        && category.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
 }

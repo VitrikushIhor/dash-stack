@@ -1,66 +1,60 @@
 using System.Runtime.CompilerServices;
-using System.Xml.Linq;
 
 namespace DashStack.SocialChat.ArchitectureTests;
 
-/// <summary>
-/// Reads the project files instead of the compiled layers. A reference from an inner layer to an outer one
-/// is a cycle that does not compile, and the compiler drops references that no code uses yet.
-/// </summary>
 public sealed class LayerDependencyTests
 {
     private const string Prefix = "DashStack.SocialChat.";
-    private static readonly string ServiceRoot = FindServiceRoot();
+    private const string BaseFramework = "Microsoft.NETCore.App";
+
+    private static readonly string[] ExternalItemTypes =
+        ["PackageReference", "GlobalPackageReference", "FrameworkReference", "Reference"];
+
+    // Before adding a package, check that nothing it brings in is EF Core, a database driver or ASP.NET Core.
+    private static readonly string[] AllowedApplicationPackages = [];
+
+    private static readonly string SourceRoot = FindSourceRoot();
 
     [Theory]
     [InlineData("Domain")]
     [InlineData("Application", "Domain")]
     [InlineData("Infrastructure", "Application", "Domain")]
     [InlineData("Api", "Application", "Domain", "Infrastructure")]
-    public void Layer_references_only_inner_layers(string layer, params string[] allowedLayers)
+    public async Task Layer_references_only_inner_layers(string layer, params string[] allowedLayers)
     {
-        var references = GetItems(layer, "ProjectReference")
+        var project = await LoadAsync(layer);
+
+        var references = project.GetItems("ProjectReference")
             .Select(path => Path.GetFileNameWithoutExtension(path.Replace('\\', '/')));
 
         Assert.Empty(references.Except(allowedLayers.Select(allowed => Prefix + allowed)));
     }
 
-    [Theory]
-    [InlineData("PackageReference")]
-    [InlineData("GlobalPackageReference")]
-    [InlineData("FrameworkReference")]
-    [InlineData("Reference")]
-    public void Domain_has_no_external_references(string itemType)
+    [Fact]
+    public async Task Domain_has_no_external_references()
     {
-        Assert.Empty(GetItems("Domain", itemType));
+        Assert.Empty(ExternalReferences(await LoadAsync("Domain")));
     }
 
     [Fact]
-    public void Application_does_not_reference_the_database_or_the_web_framework()
+    public async Task Application_references_only_allowed_packages()
     {
-        string[] forbidden = ["Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore"];
-
-        var references = GetItems("Application", "PackageReference")
-            .Concat(GetItems("Application", "FrameworkReference"))
-            .Concat(GetItems("Application", "Reference"));
-
-        Assert.DoesNotContain(references, reference => forbidden.Any(
-            name => reference.StartsWith(name, StringComparison.OrdinalIgnoreCase)));
+        Assert.Empty(ExternalReferences(await LoadAsync("Application")).Except(AllowedApplicationPackages));
     }
 
     [Theory]
-    [InlineData("Domain", "Microsoft.NET.Sdk")]
-    [InlineData("Application", "Microsoft.NET.Sdk")]
-    [InlineData("Infrastructure", "Microsoft.NET.Sdk")]
-    public void Only_the_api_uses_the_web_sdk(string layer, string sdk)
+    [InlineData("Domain")]
+    [InlineData("Application")]
+    [InlineData("Infrastructure")]
+    public async Task Only_the_api_uses_the_web_sdk(string layer)
     {
-        Assert.Equal(sdk, XDocument.Load(ProjectFile(layer)).Root?.Attribute("Sdk")?.Value);
+        Assert.False((await LoadAsync(layer)).UsesWebSdk);
     }
 
     [Fact]
     public void Api_uses_infrastructure_only_to_register_services()
     {
-        var apiDirectory = Path.GetDirectoryName(ProjectFile("Api"))!;
+        var apiDirectory = Path.Combine(SourceRoot, Prefix + "Api");
 
         var files = Directory.EnumerateFiles(apiDirectory, "*.cs", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(apiDirectory, file))
@@ -70,43 +64,15 @@ public sealed class LayerDependencyTests
         Assert.Equal(["Program.cs"], files);
     }
 
-    private static string ProjectFile(string layer) =>
-        Path.Combine(ServiceRoot, "src", Prefix + layer, $"{Prefix}{layer}.csproj");
+    private static Task<EvaluatedProject> LoadAsync(string layer) => EvaluatedProject.LoadAsync(
+        Path.Combine(SourceRoot, Prefix + layer, $"{Prefix}{layer}.csproj"),
+        TestContext.Current.CancellationToken);
 
-    private static List<string> GetItems(string layer, string itemType)
-    {
-        var projectFile = ProjectFile(layer);
+    private static IEnumerable<string> ExternalReferences(EvaluatedProject project) =>
+        ExternalItemTypes
+            .SelectMany(project.GetItems)
+            .Where(reference => reference != BaseFramework);
 
-        return [.. SharedBuildFiles(projectFile)
-            .Prepend(projectFile)
-            .SelectMany(file => XDocument.Load(file).Descendants(itemType))
-            .Select(item => item.Attribute("Include")?.Value)
-            .OfType<string>()];
-    }
-
-    private static IEnumerable<string> SharedBuildFiles(string projectFile)
-    {
-        string[] names = ["Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props"];
-
-        for (var directory = Path.GetDirectoryName(projectFile)!;
-             directory.StartsWith(ServiceRoot, StringComparison.Ordinal);
-             directory = Path.GetDirectoryName(directory)!)
-        {
-            foreach (var file in names.Select(name => Path.Combine(directory, name)).Where(File.Exists))
-            {
-                yield return file;
-            }
-        }
-    }
-
-    private static string FindServiceRoot([CallerFilePath] string thisFile = "")
-    {
-        var directory = Path.GetDirectoryName(thisFile);
-        while (directory is not null && !File.Exists(Path.Combine(directory, "global.json")))
-        {
-            directory = Path.GetDirectoryName(directory);
-        }
-
-        return directory ?? throw new InvalidOperationException("The social-chat folder was not found.");
-    }
+    private static string FindSourceRoot([CallerFilePath] string thisFile = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "..", "src"));
 }

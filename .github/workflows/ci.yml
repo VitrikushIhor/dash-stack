@@ -575,6 +575,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: changes
     if: ${{ needs.changes.outputs.social-chat == 'true' }}
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: social-chat
@@ -593,7 +595,14 @@ jobs:
 
       # The build writes the OpenAPI document of the service.
       - name: Check that the committed OpenAPI document is current
-        run: git diff --exit-code -- openapi
+        run: |
+          git diff -- openapi
+          changes="$(git status --porcelain -- openapi)"
+          if [ -n "$changes" ]; then
+            echo "::error::Build social-chat and commit the openapi folder."
+            echo "$changes"
+            exit 1
+          fi
 
       - name: Check code formatting
         run: dotnet format --verify-no-changes

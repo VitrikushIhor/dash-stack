@@ -8,9 +8,9 @@ public sealed class PostgresServer : IAsyncLifetime
 {
     public const string CoreDatabase = "core";
     public const string ServiceDatabase = "social_chat";
+    public const string ServicePassword = "it's a; test=password";
 
     private const string ServiceUser = "social_chat";
-    private const string ServicePassword = "it's a test password";
     private const string ScriptPath = "/tmp/ensure-database.sh";
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:15-alpine")
@@ -39,6 +39,11 @@ public sealed class PostgresServer : IAsyncLifetime
     }
 
     public Task StopAsync() => _container.StopAsync();
+
+    /// <summary>The server still accepts TCP connections but does not answer.</summary>
+    public Task PauseAsync() => _container.PauseAsync();
+
+    public Task UnpauseAsync() => _container.UnpauseAsync();
 
     public string ServiceConnectionStringFor(string database) =>
         new NpgsqlConnectionStringBuilder(_container.GetConnectionString())

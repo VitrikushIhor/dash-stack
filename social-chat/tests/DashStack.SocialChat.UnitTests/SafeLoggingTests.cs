@@ -40,6 +40,8 @@ public sealed class SafeLoggingTests
                 [$"LogLevel:{category}"] = "Trace",
                 ["Console:LogLevel:Default"] = "Trace",
                 [$"Console:LogLevel:{category}"] = "Trace",
+                [$"Console:LogLevel:{category}*"] = "Trace",
+                [$"LogLevel:{category}*"] = "Trace",
             })
             .Build();
 

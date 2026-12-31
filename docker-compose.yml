@@ -87,9 +87,13 @@ services:
       SOCIAL_CHAT_DB_PASSWORD: ${SOCIAL_CHAT_DB_PASSWORD:-social_chat}
     volumes:
       - ./social-chat/database/ensure-database.sh:/ensure-database.sh:ro
+    # The image declares a volume for its data; without this, every run would leave an anonymous one behind.
+    tmpfs:
+      - /var/lib/postgresql/data
     entrypoint: ['sh', '/ensure-database.sh']
 
   social-chat-migrate:
+    image: &social-chat-image dash-stack-social-chat
     build:
       context: ./social-chat
     command: ['migrate']
@@ -98,11 +102,13 @@ services:
       social-chat-db-init:
         condition: service_completed_successfully
     environment: &social-chat-environment
-      ConnectionStrings__SocialChat: Host=postgres;Database=social_chat;Username=social_chat;Password=${SOCIAL_CHAT_DB_PASSWORD:-social_chat}
+      ConnectionStrings__SocialChat: Host=postgres;Database=social_chat;Username=social_chat
+      SOCIAL_CHAT_DB_PASSWORD: ${SOCIAL_CHAT_DB_PASSWORD:-social_chat}
 
+  # Uses the image that social-chat-migrate builds, so the code and the schema stay in step.
   social-chat:
-    build:
-      context: ./social-chat
+    image: *social-chat-image
+    pull_policy: never
     restart: unless-stopped
     ports:
       - '8100:8080'

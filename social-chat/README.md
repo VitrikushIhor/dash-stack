@@ -23,7 +23,12 @@ dotnet run --project src/DashStack.SocialChat.Api
 ## Database
 
 - `database/ensure-database.sh` creates the `social_chat` database and user and closes the core database to that user. Compose runs it on every start (`social-chat-db-init`), so it also works on a volume that already has data. Elsewhere, run it once as the server administrator.
-- The password comes from `SOCIAL_CHAT_DB_PASSWORD`. Without it Compose uses a default for local work only.
+- The password comes from `SOCIAL_CHAT_DB_PASSWORD`. Without it Compose uses a default for local work only. The service reads the same variable, and it replaces the password in the connection string. If you changed it for Compose, also set it when you run the service or a migration on the host:
+
+  ```bash
+  SOCIAL_CHAT_DB_PASSWORD='<password>' dotnet run --project src/DashStack.SocialChat.Api
+  ```
+
 - Migrations are a separate step. In Compose it is `social-chat-migrate`; on the host:
 
 ```bash

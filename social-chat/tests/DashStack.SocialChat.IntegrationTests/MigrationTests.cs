@@ -11,7 +11,7 @@ public sealed class MigrationTests(PostgresServer server) : IClassFixture<Postgr
     [Fact]
     public async Task Migrations_run_only_in_their_own_step()
     {
-        await using var api = new SocialChatApi(server.ServiceConnectionString);
+        await using var api = new SocialChatApi(server);
         await using var scope = api.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<SocialChatDbContext>().Database;
 
@@ -30,7 +30,7 @@ public sealed class MigrationTests(PostgresServer server) : IClassFixture<Postgr
     [Fact]
     public async Task Model_has_no_changes_without_a_migration()
     {
-        await using var api = new SocialChatApi(server.ServiceConnectionString);
+        await using var api = new SocialChatApi(server);
         await using var scope = api.Services.CreateAsyncScope();
 
         Assert.False(scope.ServiceProvider.GetRequiredService<SocialChatDbContext>().Database.HasPendingModelChanges());

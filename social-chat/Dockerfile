@@ -8,7 +8,7 @@ RUN dotnet publish src/DashStack.SocialChat.Api \
   --output /app \
   -p:OpenApiGenerateDocumentsOnBuild=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 USER $APP_UID

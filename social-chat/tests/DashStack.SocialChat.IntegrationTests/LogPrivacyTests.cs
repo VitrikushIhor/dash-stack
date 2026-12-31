@@ -12,7 +12,7 @@ public sealed class LogPrivacyTests(PostgresServer server) : IClassFixture<Postg
     [Fact]
     public async Task Request_logs_have_a_request_id_and_no_token_at_the_most_detailed_level()
     {
-        await using var api = new SocialChatApi(server.ServiceConnectionString);
+        await using var api = new SocialChatApi(server);
         using var client = api.CreateClient();
         client.DefaultRequestHeaders.Authorization = new("Bearer", Secret);
 
@@ -28,7 +28,7 @@ public sealed class LogPrivacyTests(PostgresServer server) : IClassFixture<Postg
     [Fact]
     public async Task Database_logs_have_no_values_at_the_most_detailed_level()
     {
-        await using var api = new SocialChatApi(server.ServiceConnectionString);
+        await using var api = new SocialChatApi(server);
         await using var scope = api.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<SocialChatDbContext>().Database;
 
