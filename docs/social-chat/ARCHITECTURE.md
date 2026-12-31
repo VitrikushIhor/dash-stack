@@ -59,8 +59,13 @@ core-api issues a service token (CH-B2). social-chat only checks it.
 | `platformRole` | `MODERATOR`, `SENIOR_MODERATOR` or `PLATFORM_ADMIN`; absent for other people |
 | Life | 5 minutes |
 
-- Accept only ES256, this issuer and this audience.
+- Accept only ES256, this issuer and this audience. The allowed clock difference is 5 seconds.
+- Everything needs sign-in, also an unknown path. An endpoint that does not, such as health, says so with `AllowAnonymous`.
 - The token is in the `Authorization` header for REST and in `access_token` for the hub only.
+- The hub works only over WebSocket and closes the connection when the token expires. The client then connects again with a new token.
+- The hub rejects a request with a missing or foreign `Origin` (`403`), because browsers do not apply CORS to a WebSocket. REST has no CORS rules: the browser reaches it through Next.js.
+- The public keys are read at start and every 5 minutes. A token with an unknown `kid` causes one more read, but reads are at least 10 seconds apart. If core-api does not answer, the known keys stay in use. Until the first successful read every token is rejected with `401`.
+- Endpoints and hub methods get the person with `User.GetCurrentUser()` and pass this `CurrentUser` (ID, session ID, role) to the handler. A user ID in the input is never the caller. A role that the service does not know counts as no role.
 
 ## 6. Logs and privacy
 

@@ -20,6 +20,23 @@ cd social-chat
 dotnet run --project src/DashStack.SocialChat.Api
 ```
 
+## Sign-in
+
+The service checks tokens that core-api issues ([rules](../docs/social-chat/ARCHITECTURE.md#5-sign-in)). It does not start without these settings:
+
+| Setting | Value | Compose | `dotnet run` |
+|---|---|---|---|
+| `ServiceToken__KeySetUrl` | Address of the public keys in core-api. Use `https` outside a private network | `SOCIAL_CHAT_KEY_SET_URL`, by default the `backend` container | `localhost:8000` |
+| `Hub__AllowedOrigins__0`, `__1`, … | Pages that may open the hub, for example `https://example.com`: no path, no `/` at the end | `NEXT_PUBLIC_APP_URL`, by default `http://localhost:3000` | `http://localhost:3000` |
+
+core-api needs a key to sign with. Create one for local work, from the repository root, and restart core-api:
+
+```bash
+printf '\nSERVICE_TOKEN_SIGNING_KEYS={"local":"%s"}\nSERVICE_TOKEN_ACTIVE_KEY_ID=local\n' "$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER | base64 | tr -d '\n')" >> backend/.env
+```
+
+`backend/.env` is not in Git; never commit a key. When core-api runs on the host and this service in Docker, set `SOCIAL_CHAT_KEY_SET_URL=http://host.docker.internal:8000/api/auth/.well-known/jwks.json`.
+
 ## Database
 
 - `database/ensure-database.sh` creates the `social_chat` database and user and closes the core database to that user. Compose runs it on every start (`social-chat-db-init`), so it also works on a volume that already has data. Elsewhere, run it once as the server administrator.
