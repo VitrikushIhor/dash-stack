@@ -1,0 +1,86 @@
+# social-chat architecture
+
+Rules for the chat and partner search service. The service does not exist yet; CH-B1 creates it by these rules. The work is in the [backlog](../scrum/backlog/chat.md), the look and copy in the [design spec](../design-system/chat/README.md).
+
+## 1. Stack
+
+- ASP.NET Core on .NET 10, C# with nullable reference types, SignalR, EF Core with Npgsql, PostgreSQL. The product owner chose .NET on 2026-12-31 to work with it in a real service.
+- The SDK version is pinned in `social-chat/global.json`, package versions in `Directory.Packages.props`. Warnings are errors.
+- Do not add MediatR, AutoMapper or FluentAssertions: their current versions need a commercial licence, and the service does not need them. Call handlers directly, map by hand, assert with xUnit.
+
+## 2. Layout and dependencies
+
+```
+social-chat/
+├── src/
+│   ├── DashStack.SocialChat.Domain/          entities, value objects, policies, domain errors
+│   ├── DashStack.SocialChat.Application/     handlers, commands, queries, ports, read models
+│   ├── DashStack.SocialChat.Infrastructure/  EF Core, repositories, clock, Redis, HTTP clients
+│   └── DashStack.SocialChat.Api/             endpoints, hub, authentication, error mapping
+└── tests/
+    ├── DashStack.SocialChat.UnitTests/
+    ├── DashStack.SocialChat.IntegrationTests/
+    └── DashStack.SocialChat.ArchitectureTests/
+```
+
+- Dependencies go inward: `Api → Application → Domain`, `Infrastructure → Application → Domain`. `Api` references `Infrastructure` only to register services. Architecture tests check this.
+- `Domain` has no package references: no EF Core, no ASP.NET Core.
+- Inside a layer, group files by feature: `Profiles`, `Partners`, `Requests`, `Conversations`, `Groups`, `Safety`, `Moderation`.
+- One handler per scenario. Reads return read models, not entities.
+- Hub methods and endpoints only read input, call a handler and map the result.
+
+## 3. API
+
+- Minimal APIs under `/v1`, one endpoint group per feature. JSON is camelCase, enum values are `UPPER_SNAKE_CASE`, times are UTC in ISO 8601.
+- Errors are `application/problem+json` with an extra `code` from the list in the backlog (§0.6). Hub methods return the same codes. Expected failures are results, not exceptions.
+- A resource of another person is `404`, not `403`.
+- The contract is the OpenAPI document of the service. It is committed, and CI fails when it differs from the code. The frontend generates its types from it.
+
+## 4. Data
+
+- A user ID comes from core-api as a cuid string. Store it as `text`; never parse it. Our own IDs are UUID v7.
+- Constraints from the data model live in the database (unique and check constraints), not only in code. Concurrency rules are tested with parallel calls.
+- Migrations are a separate step before the service starts, never a side effect of starting in production.
+- Use `TimeProvider`, never `DateTime.UtcNow`.
+- Reads use `AsNoTracking` and projections. List endpoints run a constant number of queries.
+
+## 5. Sign-in
+
+core-api issues a service token (CH-B2). social-chat only checks it.
+
+| Part | Value |
+|---|---|
+| Endpoint in core-api | `POST /api/auth/service-token` returns `{ "token", "expiresAt" }` |
+| Public keys | `GET /api/auth/.well-known/jwks.json` |
+| Algorithm | ES256 with `kid` |
+| `iss`, `aud` | `dash-stack-auth`, `dash-stack-social` |
+| `sub` | User ID |
+| `sessionId` | Session ID in core-api |
+| `platformRole` | `MODERATOR`, `SENIOR_MODERATOR` or `PLATFORM_ADMIN`; absent for other people |
+| Life | 5 minutes |
+
+- Accept only ES256, this issuer and this audience.
+- The token is in the `Authorization` header for REST and in `access_token` for the hub only.
+
+## 6. Logs and privacy
+
+- Never log message text, introductions, report details, tokens or the query string of the hub.
+- Log IDs, codes, counts and durations. Every line has a request ID.
+
+## 7. Tests
+
+- xUnit. Unit tests for domain and handlers with fake ports. Integration tests with Testcontainers on a real PostgreSQL; the EF Core in-memory provider and SQLite are not allowed.
+- Hub tests use a real SignalR client against the test server.
+- Test names say the behaviour. Cover success, every error code, access of another person and, where the card asks for it, parallel calls.
+
+## 8. Before a PR
+
+From `social-chat/`:
+
+```bash
+dotnet build
+dotnet format --verify-no-changes
+dotnet test
+```
+
+Integration tests need a running Docker.

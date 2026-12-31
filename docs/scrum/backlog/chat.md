@@ -3,7 +3,7 @@
 Implementation backlog for finding a conversation partner, one to one chats, group chats and moderation of chat reports. The work is split into **epics → features (`[FEAT]`) and tech tasks (`[TECH]`)**, following [`templates/`](../templates) and the [card guide](../card-guide.md).
 
 - **Audience:** the implementing agent and the reviewer.
-- **Status:** planned, no code yet. The owner decides when to start. Take the epics in order.
+- **Status:** approved on 2026-12-31, in progress. Take the epics in order.
 - **Estimates:** story points are first estimates, to be confirmed at sprint planning.
 
 ---
@@ -16,12 +16,13 @@ Implementation backlog for finding a conversation partner, one to one chats, gro
 |---|---|
 | Look, copy, error texts, interaction and a11y rules | [`design-system/chat/README.md`](../../design-system/chat/README.md), `chat/screens/cNN-*.png`, `chat/source/cNN-*.dc.html` |
 | Data model and API contract | §0.5 and §0.6 below |
+| Architecture and rules of the .NET service | [`docs/social-chat/ARCHITECTURE.md`](../../social-chat/ARCHITECTURE.md) |
 | Moderation console architecture | [`docs/admin-moderation/ARCHITECTURE.md`](../../admin-moderation/ARCHITECTURE.md) |
 | Moderation console design | [`design-system/moderation/README.md`](../../design-system/moderation/README.md) |
 | Session protocol of the main app | [ADR-0001](../../adr/0001-auth-session-protocol.md) |
 | Main app look, tokens and header | [`design-system/redesign/README.md`](../../design-system/redesign/README.md) |
 
-### 0.2 Decisions and proposals
+### 0.2 Decisions
 
 Confirmed by the product owner on 2026-12-25:
 
@@ -32,10 +33,11 @@ Confirmed by the product owner on 2026-12-25:
 | Is there an age check or age separation? | Not in the first version. Planned for later, see L1 | L1 |
 | How do people find each other? | A "Native speakers / All" filter and a separate language filter. "All" shows native speakers and people who learn the language | CH-B4, CH-F3 |
 
-**Not confirmed.** These are proposals. Check them with the product owner before starting the listed cards; another answer changes only those cards.
+Confirmed by the product owner on 2026-12-31:
 
-| Question | Proposal | Cards |
+| Question | Decision | Cards |
 |---|---|---|
+| Which stack? | A separate .NET service. The owner wants to work with .NET; a NestJS module was considered and rejected | CH-B1, CH-B2 |
 | Who can join a group? | Groups are private and not in search. Only the owner invites, and only people they already have a one to one chat with. The invited person accepts or declines | CH-B14, CH-F10 |
 | How big is a group, and what does a new member see? | Up to 50 people. A new member sees messages from the moment they join | CH-B14, CH-B15 |
 | What happens when the owner leaves? | The member who has been in the group longest becomes the owner | CH-B14, CH-F11 |
@@ -45,6 +47,10 @@ Confirmed by the product owner on 2026-12-25:
 | How long can chat be turned off? | 1, 7, 14 or 30 days, or permanently | CH-B13, CH-F9, CH-F12 |
 | How are reports grouped? | One open case per reported person. New reports from anyone join it | CH-B10, CH-B13 |
 | What can a person with chat turned off still do? | Read, decline, leave, block and report. Not write, send or accept requests, create groups or accept invites | CH-B13, CH-F12 |
+| Can a moderator end a restriction early? | Yes, also a permanent one, with a reason. Every moderation role can do it | CH-B13, CH-F9, CH-F12 |
+| How many languages are in a profile? | One to three native languages and one language to learn | CH-B3, CH-F2 |
+| How many interests are there? | A fixed list of 20 (§0.5), a person chooses up to 8 | CH-B3, CH-F2 |
+| What does the level filter mean? | The level of learners in the selected language. It works only in "All"; for native speakers it is disabled | CH-B4, CH-F3 |
 
 ### 0.3 What the code has today
 
@@ -81,10 +87,12 @@ Checked on `dev` at `48ac6deb`. There is no chat, friends, .NET, Redis or Kafka 
 | `group_invites` | `id`, `conversation_id`, `inviter_id`, `invitee_id`, `status`, `expires_at` | One PENDING per person and group |
 | `messages` | `id`, `conversation_id`, `seq`, `kind` (TEXT, SYSTEM), `sender_id`, `client_message_id`, `body`, `created_at` | Unique `conversation_id, seq` and `conversation_id, sender_id, client_message_id` |
 | `blocks` | `blocker_id`, `blocked_id`, `created_at` | PK `blocker_id, blocked_id` |
-| `report_cases` | `id`, `target_user_id`, `status` (NEW, IN_REVIEW, CLOSED), `decision`, `decision_reason`, `closed_by`, `closed_at`, `version` | One case that is not CLOSED per `target_user_id` |
+| `report_cases` | `id`, `target_user_id`, `status` (NEW, IN_REVIEW, CLOSED), `decision`, `decision_reason`, `closed_by`, `closed_at`, `decision_key`, `version` | One case that is not CLOSED per `target_user_id` |
 | `reports` | `id`, `case_id`, `reporter_id`, `reason`, `source` (PROFILE, REQUEST, CHAT, GROUP_MESSAGE), `details`, `evidence` | `evidence` is a copy of the messages at the time of the report |
-| `chat_restrictions` | `id`, `user_id`, `case_id`, `kind` (WARNING, TIMED, PERMANENT), `reason`, `ends_at`, `acknowledged_at` | `ends_at` only for TIMED |
+| `chat_restrictions` | `id`, `user_id`, `case_id`, `kind` (WARNING, TIMED, PERMANENT), `reason`, `ends_at`, `acknowledged_at`, `lifted_at`, `lifted_by`, `lift_reason` | `ends_at` only for TIMED; the `lifted_*` fields are set together, never for WARNING |
 | `moderation_audit` | `id`, `actor_id`, `case_id`, `action`, `created_at` | Append only |
+
+Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES, HEALTH, HISTORY, MUSIC, NATURE, PHOTOGRAPHY, SCIENCE, SPORT, TECHNOLOGY, THEATRE, TRAVEL, WORK. Languages are ISO 639-1 codes. The client shows the English names.
 
 ### 0.6 API contract
 
@@ -112,7 +120,9 @@ The browser calls these paths through `/api/social/*` in Next.js. Lists use curs
 | `POST /v1/reports` | Report a profile, request, chat or group message |
 | `GET /v1/moderation/cases?status=&reason=` | Queue of report cases |
 | `GET /v1/moderation/cases/{id}` | Case with evidence, comments and earlier restrictions |
-| `POST /v1/moderation/cases/{id}/decision` | Close a case with a decision and a reason |
+| `POST /v1/moderation/cases/{id}/decision` | Close a case with a decision and a reason. Needs an `Idempotency-Key` header |
+| `GET /v1/moderation/counters` | Number of open cases (NEW and IN_REVIEW) for the sidebar |
+| `POST /v1/moderation/restrictions/{id}/lift` | End a restriction early, with a reason |
 
 Hub `/hubs/chat`:
 
@@ -140,6 +150,16 @@ Error codes: `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_FOUND`, `NOT_ALLOWED`
 5. **FSD.** Respect `app → views → widgets → features → entities → shared` and import through the public `index.ts` / `server.ts`.
 6. **Copy** is English and comes from the design.
 7. **One card = one PR into `dev`** with a Conventional Commits title. Attach screenshots next to the artboards for UI cards.
+8. **Contract changes go first.** If a card needs another field, path or code, change §0.5 or §0.6 in the same PR and say so in its description.
+
+### 0.8 Working on a card in a parallel session
+
+1. Work in your own worktree from fresh `origin/dev`: `git worktree add .claude/worktrees/<card-id> -b <type>/<card-id>-<name> origin/dev`. Do not switch branches in the main folder.
+2. Agent rules in `.agents/` and `.claude/` are not in Git, so a worktree does not have them. Read them from the main folder.
+3. Read §0, the card, its artboards (PNG and HTML) and the rules of the package you change.
+4. Stay inside the card. Report other problems, do not fix them.
+5. Open the PR into `dev`, wait for CI and fix failures. Do not merge: the coordinating session reviews and merges.
+6. Finish with a short report: PR link, how each acceptance criterion was checked, what is not done, open questions.
 
 ---
 
@@ -181,7 +201,8 @@ An empty service runs locally and in CI, so later cards add only logic.
 - [ ] `docker compose` starts the service with the rest; `/health/live` and `/health/ready` work.
 - [ ] A separate CI job builds, checks formatting and runs tests, only when `social-chat/` changes.
 - [ ] Structured logs contain no message text and no tokens.
-- [ ] An ADR explains why the service is separate.
+- [ ] ADR-0014 explains why the service is separate and why it is .NET.
+- [ ] The layout and rules follow [`docs/social-chat/ARCHITECTURE.md`](../../social-chat/ARCHITECTURE.md).
 
 ---
 
@@ -194,13 +215,15 @@ The browser and Next.js sign in to the new service without sharing the core secr
 ### 📌 Prerequisites
 - [ ] CH-B1 for the .NET side
 
+This card is two PRs: first core-api (token and JWKS), then social-chat (checking the token, `Ping`). The first can go in parallel with CH-B1. The token format is in [ARCHITECTURE.md §5](../../social-chat/ARCHITECTURE.md#5-sign-in).
+
 ### 📋 Acceptance Criteria
 - [ ] `POST /api/auth/service-token` in core-api needs an active session and returns a token valid for 5 minutes.
 - [ ] The token is signed with ES256 and has a `kid`; public keys are in a JWKS. Key rotation without downtime is documented.
 - [ ] The token has `aud: dash-stack-social`, `sessionId` and the platform moderation role, if any. core-api does not accept it as an access JWT.
 - [ ] A test method `Ping` in `/hubs/chat` answers the browser over WebSocket. A foreign `Origin`, an expired token and another `aud` are rejected.
 - [ ] The connection closes when the token expires (`CloseOnAuthenticationExpiration`).
-- [ ] An ADR records that chat access ends within 5 minutes after sign-out.
+- [ ] ADR-0015 records that chat access ends within 5 minutes after sign-out.
 
 ---
 
@@ -215,8 +238,8 @@ As a **learner**, I want to **enter my languages, level and interests**, so that
 
 ### 📋 Acceptance Criteria
 - [ ] `PUT /v1/me/profile` creates or updates the profile in one transaction.
-- [ ] Required: name, at least one native language, and one language to learn with a CEFR level.
-- [ ] One language cannot be both native and learned. "About me" has up to 300 characters, interests up to 8.
+- [ ] Required: name, one to three native languages, and one language to learn with a CEFR level.
+- [ ] One language cannot be both native and learned. "About me" has up to 300 characters, interests up to 8 from the list in §0.5.
 - [ ] The public profile has no email, date of birth or exact time of the last visit.
 - [ ] With `is_discoverable = false` the profile leaves search, and existing chats keep working.
 - [ ] `shows_presence` is stored here; CH-B11 applies it.
@@ -253,6 +276,7 @@ As a **new user**, I want to **fill in my profile quickly**, so that **I can sta
 - [ ] Without a profile, `/partners` leads to the form and returns after saving.
 - [ ] Name and avatar are filled in from the account. Fields: languages, level, interests, about me, visibility in search, online status.
 - [ ] Errors stand at the fields and focus moves to the first one.
+- [ ] Several native languages can be chosen, up to three. All 20 interests are shown.
 - [ ] After 8 interests the others are disabled, with an explanation.
 - [ ] Saving, saved (visible or hidden in search) and failed states match `c20`. Entered values survive a failure.
 
@@ -274,6 +298,7 @@ As a **learner**, I want to **filter people by language, level and interests**, 
 
 ### 📋 Acceptance Criteria
 - [ ] `language` is required. `speakers=native` returns people whose native language it is; `speakers=all` adds people who learn it.
+- [ ] `level` leaves only people who learn the selected language at that level. With `speakers=native` it returns `VALIDATION_FAILED`.
 - [ ] Order: mutual matches first (each speaks what the other learns), then shared interests, then recent activity. The response marks mutual matches.
 - [ ] Results leave out me, hidden profiles and people I already have a one to one chat with. CH-B10 removes blocked people.
 - [ ] Each result has the state of a request between us, so the card can show it.
@@ -330,7 +355,7 @@ As a **learner**, I want to **look through people and filters**, so that **I cho
 - [ ] Artboards: `c01`, `c04`, `c13`, `c20`, `c27`, `c34`
 
 ### 📋 Acceptance Criteria
-- [ ] "Native speakers / All" switch and filters for language, level and interest. At first: the language I learn, native speakers.
+- [ ] "Native speakers / All" switch and filters for language, level and interest. At first: the language I learn, native speakers. For native speakers the level filter is disabled; switching to them clears it.
 - [ ] Filters are in the URL. The first page renders on the server through TanStack Query hydration.
 - [ ] A card shows languages, level, interests, activity, "You can help each other" and the state of a request.
 - [ ] The card opens the partner profile. Its main action follows the state: send a request, answer a request, or open the chat.
@@ -461,8 +486,6 @@ As a **chat member**, I want to **see what happened to each message**, so that *
 
 **Card title:** `[EPIC] Private Group Chats`
 **Labels:** `🏔️ Epic`, `🛠️ Backend`, `🎨 Frontend`
-
-> The group rules in this epic are **proposals**, see §0.2. Confirm them first.
 
 ## `[FEAT] CH-B14 Create Groups and Invite Partners (5SP)`
 **Labels:** `✨ Feature`, `🛠️ Backend`
@@ -630,6 +653,9 @@ As a **moderator**, I want to **review reports and restrict people who break the
 - [ ] A moderator who sent a report in the case or is the reported person gets `SELF_MODERATION`.
 - [ ] Every view and decision goes to an append-only audit.
 - [ ] Two moderators cannot close one case: the second gets `409` `CASE_CLOSED` with the decision and its time. If a new report joined after the case was loaded, the decision is refused until the case is read again (`version`).
+- [ ] Repeating a decision with the same `Idempotency-Key` returns the saved result, not `409`.
+- [ ] A moderator can end an active timed or permanent restriction with a reason of 8 to 500 characters. The person can write again at once, `RestrictionChanged` is sent, and the action is in the audit. `SELF_MODERATION` applies here too; lifting again changes nothing.
+- [ ] `GET /v1/moderation/counters` returns the number of open cases.
 
 ---
 
@@ -684,7 +710,8 @@ As a **moderator**, I want to **review chat reports where I review content**, so
 - [ ] Unlike other domains it uses the REST API of `social-chat` with the service token from CH-B2. The dev proxy forwards `/api/social`. ARCHITECTURE.md is updated.
 - [ ] The sidebar has a Reports group with Chat reports and the number of open cases, for every moderation role.
 - [ ] The queue has status and reason filters and Load more. The case shows evidence, comments and earlier restrictions.
-- [ ] A decision needs a reason and a confirmation dialog; Cancel comes first. A retry after a network failure applies nothing twice.
+- [ ] A decision needs a reason and a confirmation dialog; Cancel comes first. A retry after a network failure uses the same `Idempotency-Key` and applies nothing twice.
+- [ ] An active restriction in the case has "End restriction" with a reason and a confirmation. It is not drawn: follow the decision form and `c25`, and show the screen to the owner in the PR.
 - [ ] `409` shows that the case is already closed, when and with which decision, and refreshes it. A new report during review shows "Show new messages".
 - [ ] `SELF_MODERATION`, `403`, loading, empty and error states match `c26`.
 
@@ -707,7 +734,7 @@ As a **person who got a moderator's decision**, I want to **see what happened, w
 - [ ] When chat is turned off for a time, a banner has the end date in the user's time zone and the reason. The message field is closed; history stays readable.
 - [ ] A permanent restriction says that decks, tests and topics still work.
 - [ ] Sending a request, creating a group and accepting an invite are not offered while chat is turned off.
-- [ ] The state changes in open tabs without a reload, also when the period ends.
+- [ ] The state changes in open tabs without a reload, also when the period ends or a moderator ends it early.
 
 ---
 
