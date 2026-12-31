@@ -32,7 +32,8 @@ social-chat/
 ## 3. API
 
 - Minimal APIs under `/v1`, one endpoint group per feature. JSON is camelCase, enum values are `UPPER_SNAKE_CASE`, times are UTC in ISO 8601.
-- Errors are `application/problem+json` with an extra `code` from the list in the backlog (§0.6). Hub methods return the same codes. Expected failures are results, not exceptions.
+- Errors are `application/problem+json` with an extra `code` from the list in the backlog (§0.6). Hub methods return the same codes. Expected failures are results (`Result<T>` with a `Failure`), not exceptions.
+- A request DTO accepts null and any text, and the domain checks it. So `VALIDATION_FAILED` names every wrong field at once ([§0.6](../scrum/backlog/chat.md#06-api-contract)), and the rules are in one place.
 - A resource of another person is `404`, not `403`.
 - The contract is the OpenAPI document of the service. It is committed, and CI fails when it differs from the code. The frontend generates its types from it.
 
@@ -40,6 +41,7 @@ social-chat/
 
 - A user ID comes from core-api as a cuid string. Store it as `text`; never parse it. Our own IDs are UUID v7.
 - Constraints from the data model live in the database (unique and check constraints), not only in code. Concurrency rules are tested with parallel calls.
+- Take the lists and lengths in a constraint from the domain code, so they cannot differ. Enums are stored as text with the same `UPPER_SNAKE_CASE` codes as in the API (`EnumCode`).
 - Migrations are a separate step before the service starts, never a side effect of starting in production.
 - Use `TimeProvider`, never `DateTime.UtcNow`.
 - Reads use `AsNoTracking` and projections. List endpoints run a constant number of queries.
@@ -71,6 +73,8 @@ core-api issues a service token (CH-B2). social-chat only checks it.
 ## 6. Logs and privacy
 
 - Never log message text, introductions, report details, tokens or the query string of the hub.
+- The same goes for profile text. An error names a field and a reason, never the value.
+- Other people get `PublicProfile`, never `MyProfile`. It has no time zone, settings or exact time of the last visit.
 - Log IDs, codes, counts and durations. Every line has a request ID.
 
 ## 7. Tests

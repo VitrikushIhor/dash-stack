@@ -78,9 +78,9 @@ Checked on `dev` at `48ac6deb`. There is no chat, friends, .NET, Redis or Kafka 
 
 | Table | Main fields | Constraints |
 |---|---|---|
-| `profiles` | `user_id`, `display_name`, `avatar_url`, `about`, `time_zone`, `is_discoverable`, `shows_presence`, `last_active_at` | PK `user_id` |
-| `profile_languages` | `user_id`, `language`, `kind` (NATIVE, LEARNING), `level` (A1–C2) | PK `user_id, language`; `level` only for LEARNING |
-| `profile_interests` | `user_id`, `interest` | Up to 8 per person, from a fixed list |
+| `profiles` | `user_id`, `display_name`, `avatar_key`, `about`, `time_zone`, `is_discoverable`, `shows_presence`, `last_active_at` | PK `user_id`; name up to 80 characters, `about` up to 300, `avatar_key` is a storage key |
+| `profile_languages` | `user_id`, `language`, `kind` (NATIVE, LEARNING), `position`, `level` (A1–C2) | PK `user_id, language`; `level` only for LEARNING; unique `user_id, kind, position` with positions 1 to 3 for NATIVE and only 1 for LEARNING |
+| `profile_interests` | `user_id`, `interest`, `position` | PK `user_id, interest`; unique `user_id, position` with positions 1 to 8; from a fixed list |
 | `chat_requests` | `id`, `sender_id`, `recipient_id`, `intro`, `status`, `expires_at` | One PENDING per pair of people, in either direction |
 | `conversations` | `id`, `kind` (DIRECT, GROUP), `title`, `user_low_id`, `user_high_id`, `last_seq`, `last_message_at` | DIRECT: unique pair, no `title`. GROUP: the opposite |
 | `conversation_members` | `conversation_id`, `user_id`, `role` (OWNER, MEMBER), `joined_seq`, `last_read_seq` | PK `conversation_id, user_id`; exactly one OWNER in a group, only MEMBER in DIRECT |
@@ -92,7 +92,11 @@ Checked on `dev` at `48ac6deb`. There is no chat, friends, .NET, Redis or Kafka 
 | `chat_restrictions` | `id`, `user_id`, `case_id`, `kind` (WARNING, TIMED, PERMANENT), `reason`, `ends_at`, `acknowledged_at`, `lifted_at`, `lifted_by`, `lift_reason` | `ends_at` only for TIMED; the `lifted_*` fields are set together, never for WARNING |
 | `moderation_audit` | `id`, `actor_id`, `case_id`, `action`, `created_at` | Append only |
 
-Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES, HEALTH, HISTORY, MUSIC, NATURE, PHOTOGRAPHY, SCIENCE, SPORT, TECHNOLOGY, THEATRE, TRAVEL, WORK. Languages are ISO 639-1 codes. The client shows the English names.
+Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES, HEALTH, HISTORY, MUSIC, NATURE, PHOTOGRAPHY, SCIENCE, SPORT, TECHNOLOGY, THEATRE, TRAVEL, WORK. Languages are the 183 current ISO 639-1 codes. The client shows the English names.
+
+- `avatar_key` is the storage key of an image in core-api, such as `images/123.webp`, not an address: other people's browsers load it. The client builds the address like for the avatar of an account. An account created with Google can have an external address instead of a key; it is not accepted, so the client sends no avatar.
+- Texts are saved without spaces around them. A character is one Unicode code point, the same in the service, in PostgreSQL and in OpenAPI: `[...text].length` in JavaScript, not `text.length`. A composed emoji, such as a family, counts as several.
+- `last_active_at` moves when a person saves their profile, or reads it more than an hour after the last activity. It is never in a response.
 
 ### 0.6 API contract
 
@@ -141,6 +145,9 @@ Hub `/hubs/chat`:
 | Server → client | `RestrictionChanged` | Warning, turned off chat, or its end |
 
 Error codes: `UNAUTHENTICATED` (`401`, no valid token), `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_PENDING`, `NO_LONGER_ACTIVE`, `RATE_LIMITED`, `GROUP_FULL`, `CHAT_DISABLED`, `SELF_MODERATION`, `CASE_CLOSED`. The design README maps them to copy, except `UNAUTHENTICATED`: there the client gets a new token.
+
+- `VALIDATION_FAILED` (`400`) names every wrong field once: `"errors": [{ "field": "learningLanguage", "reason": "SAME_AS_NATIVE" }]`. `field` is the property name in the request. `reason` is `REQUIRED`, `TOO_LONG`, `TOO_MANY`, `DUPLICATE`, `NOT_SUPPORTED` or `SAME_AS_NATIVE`; a card adds a reason when it needs one. `errors` is empty when the body is not JSON or a value has the wrong JSON type, because that is an error in the client, not in the form.
+- `PROFILE_REQUIRED` (`404`) means that I have no language profile yet. `GET /v1/me/profile` also returns it, so the client can tell it from a wrong path (`NOT_FOUND`).
 
 ### 0.7 Global rules (apply to every card)
 
