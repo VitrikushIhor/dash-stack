@@ -180,11 +180,18 @@ public sealed class ProfileTests
     [Theory]
     [InlineData("UTC")]
     [InlineData("Europe/Kyiv")]
-    [InlineData("Europe/Kiev")]
     [InlineData("America/Argentina/Buenos_Aires")]
     public void Time_zone_is_an_iana_name(string timeZone)
     {
         Assert.Equal(timeZone, Create(Valid with { TimeZone = timeZone }).TimeZone);
+    }
+
+    [Fact]
+    public void Older_time_zone_name_that_browsers_still_send_is_accepted()
+    {
+        Assert.SkipUnless(File.Exists("/usr/share/zoneinfo/Europe/Kiev"), "The system has no older names, for example Ubuntu without tzdata-legacy.");
+
+        Assert.Equal("Europe/Kiev", Create(Valid with { TimeZone = "Europe/Kiev" }).TimeZone);
     }
 
     [Theory]
