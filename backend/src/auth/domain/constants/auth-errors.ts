@@ -34,6 +34,9 @@ export const AUTH_ERRORS = {
   AUTH0_UNAVAILABLE: 'Auth0 is temporarily unavailable',
   AUTH0_NOT_CONFIGURED: 'Auth0 code exchange is not configured',
 
+  SERVICE_TOKEN_NOT_CONFIGURED: 'Service token signing is not configured',
+  UNKNOWN_PLATFORM_ROLE: 'Stored platform role is unknown',
+
   ACCOUNT_NOT_FOUND: 'Account not found',
   ACCOUNT_DELETION_CONFIRMATION_REQUIRED: 'Type DELETE MY ACCOUNT to confirm account deletion',
   ACCOUNT_DELETION_SOLE_ORGANIZATION_OWNER:
