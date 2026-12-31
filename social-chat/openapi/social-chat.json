@@ -24,6 +24,16 @@
               }
             }
           },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -74,6 +84,16 @@
               }
             }
           },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -86,6 +106,26 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -118,7 +158,8 @@
           "VALIDATION_FAILED",
           "PROFILE_REQUIRED",
           "NOT_FOUND",
-          "NOT_ALLOWED"
+          "NOT_ALLOWED",
+          "INTERNAL_ERROR"
         ],
         "type": "string",
         "description": "What the client reacts to."
@@ -153,7 +194,7 @@
             "items": {
               "$ref": "#/components/schemas/FieldErrorResponse"
             },
-            "description": "Every wrong field, once each. Only for VALIDATION_FAILED. Empty when the body is not JSON or a value has the wrong JSON type."
+            "description": "Every wrong field, once each. Only for VALIDATION_FAILED. Empty when the request cannot be read, for example when the body is not JSON or a value has the wrong JSON type."
           },
           "traceId": {
             "type": [

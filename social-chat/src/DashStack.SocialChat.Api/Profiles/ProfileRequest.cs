@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using DashStack.SocialChat.Domain;
 using DashStack.SocialChat.Domain.Profiles;
 
 namespace DashStack.SocialChat.Api.Profiles;
@@ -24,17 +25,17 @@ internal sealed record ProfileRequest
     [Description("IANA name, such as Europe/Kyiv.")]
     public string? TimeZone { get; init; }
 
-    [Required, MinLength(1), MaxLength(Profile.MaxNativeLanguages)]
+    [Required, MinLength(1), MaxLength(Profile.MaxNativeLanguages), CodeOf(typeof(Languages))]
     [Description("Without duplicates, the main one first.")]
     public IReadOnlyList<string?>? NativeLanguages { get; init; }
 
-    [Required]
+    [Required, CodeOf(typeof(Languages))]
     public string? LearningLanguage { get; init; }
 
-    [Required]
+    [Required, CodeOf(typeof(CefrLevel))]
     public string? LearningLevel { get; init; }
 
-    [MaxLength(Profile.MaxInterests)]
+    [MaxLength(Profile.MaxInterests), CodeOf(typeof(Interest))]
     [Description("Without duplicates.")]
     public IReadOnlyList<string?>? Interests { get; init; }
 

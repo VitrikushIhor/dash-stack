@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
+using DashStack.SocialChat.Application.Profiles;
 using DashStack.SocialChat.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Testing;
 using Npgsql;
 
@@ -152,6 +154,43 @@ public sealed class ProfileTests(PostgresServer server, CoreApi coreApi)
     }
 
     [Theory]
+    [InlineData("DELETE", "application/json", 2, HttpStatusCode.MethodNotAllowed, "NOT_FOUND")]
+    [InlineData("PUT", "text/plain", 2, HttpStatusCode.UnsupportedMediaType, "VALIDATION_FAILED")]
+    [InlineData("PUT", "application/json; charset=nothing", 2, HttpStatusCode.UnsupportedMediaType, "VALIDATION_FAILED")]
+    [InlineData("PUT", "application/json", 70_000, HttpStatusCode.RequestEntityTooLarge, "VALIDATION_FAILED")]
+    [InlineData("PUT", "application/json; charset=\"utf-8\"", 2, HttpStatusCode.UnsupportedMediaType, "VALIDATION_FAILED")]
+    [InlineData("PUT", "application/json; charset=UTF-8", 60_000, HttpStatusCode.BadRequest, "VALIDATION_FAILED")]
+    public async Task Request_that_cannot_be_used_has_a_code(string method, string type, int length, HttpStatusCode expected, string code)
+    {
+        var content = new ByteArrayContent(Encoding.UTF8.GetBytes("{}".PadRight(length)));
+        content.Headers.TryAddWithoutValidation("Content-Type", type);
+
+        var (status, body) = await SendAsync(new HttpMethod(method), content);
+
+        Assert.Equal(expected, status);
+        Assert.Equal(code, (string?)body["code"]);
+        Assert.Equal(code == "VALIDATION_FAILED", body["errors"] is not null);
+    }
+
+    [Fact]
+    public async Task Unexpected_error_has_a_code_and_no_details()
+    {
+        await ExecuteAsync("ALTER TABLE profile_interests RENAME TO hidden");
+        try
+        {
+            var (status, body) = await SendAsync(HttpMethod.Get);
+
+            Assert.Equal(HttpStatusCode.InternalServerError, status);
+            Assert.Equal("INTERNAL_ERROR", (string?)body["code"]);
+            Assert.DoesNotContain("profile_interests", body.ToJsonString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            await ExecuteAsync("ALTER TABLE hidden RENAME TO profile_interests");
+        }
+    }
+
+    [Theory]
     [InlineData("a")]
     [InlineData("😀")]
     public async Task Longest_texts_fit_in_the_database(string character)
@@ -179,6 +218,23 @@ public sealed class ProfileTests(PostgresServer server, CoreApi coreApi)
         var (_, read) = await SendAsync(HttpMethod.Get);
         Assert.Contains(versions, version => JsonNode.DeepEquals(version, read));
         Assert.Equal(1L, await CountAsync("profiles"));
+    }
+
+    [Fact]
+    public async Task Many_parallel_saves_of_one_person_leave_connections_for_others()
+    {
+        var profile = MinimalProfile();
+        var saves = Task.WhenAll(Enumerable.Range(0, 150).Select(_ => SendAsync(HttpMethod.Put, profile.DeepClone())));
+        var mostConnections = 0L;
+        while (!saves.IsCompleted)
+        {
+            var connections = await ExecuteAsync("SELECT count(*) FROM pg_stat_activity WHERE usename = current_user AND pid <> pg_backend_pid()");
+            mostConnections = Math.Max(mostConnections, (long)connections!);
+        }
+
+        Assert.All(await saves, save => Assert.Equal(HttpStatusCode.OK, save.Status));
+        // 20 of the pool and the one of the health check.
+        Assert.InRange(mostConnections, 2, 21);
     }
 
     [Fact]
@@ -216,6 +272,25 @@ public sealed class ProfileTests(PostgresServer server, CoreApi coreApi)
         await ExecuteAsync($"UPDATE profiles SET last_active_at = now() - interval '2 hours' WHERE user_id = '{_userId}'");
         await SendAsync(HttpMethod.Get);
         Assert.InRange(await ReadActivityAsync(), DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(5));
+    }
+
+    [Fact]
+    public async Task Activity_never_moves_back()
+    {
+        await SendAsync(HttpMethod.Put, MinimalProfile());
+        await ExecuteAsync($"UPDATE profiles SET last_active_at = now() + interval '1 day' WHERE user_id = '{_userId}'");
+        var latest = await ReadActivityAsync();
+
+        await SendAsync(HttpMethod.Put, MinimalProfile());
+        Assert.Equal(latest, await ReadActivityAsync());
+
+        await using var scope = _api.Services.CreateAsyncScope();
+        var profiles = scope.ServiceProvider.GetRequiredService<IProfileRepository>();
+        await profiles.RecordActivityAsync(_userId, latest.AddHours(-1), TestContext.Current.CancellationToken);
+        Assert.Equal(latest, await ReadActivityAsync());
+
+        await profiles.RecordActivityAsync(_userId, latest.AddHours(1), TestContext.Current.CancellationToken);
+        Assert.Equal(latest.AddHours(1), await ReadActivityAsync());
     }
 
     [Theory]

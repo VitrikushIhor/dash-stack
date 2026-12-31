@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Reflection;
 using System.Text.Json.Nodes;
+using DashStack.SocialChat.Domain;
 using DashStack.SocialChat.Domain.Profiles;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -9,21 +11,13 @@ namespace DashStack.SocialChat.Api.OpenApi;
 /// <summary>Adds what the framework cannot read from the types, so the frontend gets exact types from the document.</summary>
 internal static class OpenApiContract
 {
-    private const string LanguageSchema = "Language";
-
-    // Requests read these properties as text to report a wrong value, and languages are text everywhere.
-    private static readonly Dictionary<string, string> SchemaByProperty = new()
-    {
-        ["nativeLanguages"] = LanguageSchema,
-        ["learningLanguage"] = LanguageSchema,
-        ["learningLevel"] = nameof(CefrLevel),
-        ["interests"] = nameof(Interest),
-    };
+    // Metadata of a schema is not written to the document.
+    private const string ListKey = "code-of";
 
     public static void AddOpenApiContract(this IServiceCollection services) => services.AddOpenApi(options =>
     {
         options.AddSchemaTransformer(DescribeProperty);
-        options.AddDocumentTransformer(UseSharedSchemas);
+        options.AddDocumentTransformer(UseSharedSchemasAsync);
     });
 
     private static Task DescribeProperty(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)
@@ -33,40 +27,75 @@ internal static class OpenApiContract
             schema.Type = JsonSchemaType.String;
         }
 
+        var property = context.JsonPropertyInfo?.AttributeProvider as MemberInfo;
+
         // A required property is nullable only in C#, where null means that it is missing.
-        if (context.JsonPropertyInfo?.AttributeProvider?.IsDefined(typeof(RequiredAttribute), inherit: false) == true)
+        if (property?.IsDefined(typeof(RequiredAttribute)) == true)
         {
             schema.Type &= ~JsonSchemaType.Null;
+        }
+
+        if (property?.GetCustomAttribute<CodeOfAttribute>() is { } codes)
+        {
+            schema.Metadata ??= new Dictionary<string, object>();
+            schema.Metadata[ListKey] = codes.List;
         }
 
         return Task.CompletedTask;
     }
 
-    private static Task UseSharedSchemas(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
+    // The framework replaces a reference that a schema transformer sets with a copy of the schema, so this is a second step.
+    private static async Task UseSharedSchemasAsync(
+        OpenApiDocument document,
+        OpenApiDocumentTransformerContext context,
+        CancellationToken cancellationToken)
     {
-        document.AddComponent(LanguageSchema, new OpenApiSchema
+        // Copies of the lists, because the loop changes both.
+        foreach (var properties in document.Components!.Schemas!.Values.Select(schema => schema.Properties).OfType<IDictionary<string, IOpenApiSchema>>().ToList())
         {
-            Type = JsonSchemaType.String,
-            Description = "ISO 639-1 code.",
-            Enum = [.. Languages.All.Select(code => (JsonNode)code)],
-        });
-
-        foreach (var properties in document.Components!.Schemas!.Values.Select(schema => schema.Properties).OfType<IDictionary<string, IOpenApiSchema>>())
-        {
-            foreach (var (property, schemaName) in SchemaByProperty.Where(entry => properties.ContainsKey(entry.Key)))
+            foreach (var (name, value) in properties.ToList())
             {
-                var reference = new OpenApiSchemaReference(schemaName, document);
-                if (properties[property] is OpenApiSchema { Items: not null } list)
+                if (value is OpenApiSchema schema && schema.Metadata?.TryGetValue(ListKey, out var list) == true)
                 {
-                    list.Items = reference;
-                }
-                else
-                {
-                    properties[property] = reference;
+                    properties[name] = UseReference(schema, await ShareAsync((Type)list, document, context, cancellationToken));
                 }
             }
         }
+    }
 
-        return Task.CompletedTask;
+    private static IOpenApiSchema UseReference(OpenApiSchema property, OpenApiSchemaReference reference)
+    {
+        if (property.Items is not null)
+        {
+            property.Items = reference;
+            return property;
+        }
+
+        return property.Type?.HasFlag(JsonSchemaType.Null) == true
+            ? new OpenApiSchema { OneOf = [new OpenApiSchema { Type = JsonSchemaType.Null }, reference], Description = property.Description }
+            : reference;
+    }
+
+    private static async Task<OpenApiSchemaReference> ShareAsync(
+        Type list,
+        OpenApiDocument document,
+        OpenApiDocumentTransformerContext context,
+        CancellationToken cancellationToken)
+    {
+        var isLanguage = list == typeof(Languages);
+        var name = isLanguage ? "Language" : list.Name;
+        if (!document.Components!.Schemas!.ContainsKey(name))
+        {
+            document.AddComponent(name, isLanguage
+                ? new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    Description = "ISO 639-1 code.",
+                    Enum = [.. Languages.All.Select(code => (JsonNode)code)],
+                }
+                : await context.GetOrCreateSchemaAsync(list, parameterDescription: null, cancellationToken));
+        }
+
+        return new OpenApiSchemaReference(name, document);
     }
 }

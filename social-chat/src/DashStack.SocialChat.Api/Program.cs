@@ -20,6 +20,7 @@ if (!CommandLine.TryParse(args, out var isMigration))
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddSafeLogging();
+builder.AddRequestBodyLimits();
 builder.Services.AddInfrastructure();
 builder.Services.AddServiceTokenAuthentication(readyTag: InfrastructureServices.ReadyTag);
 builder.Services.AddHubs();
@@ -55,6 +56,7 @@ app.UseStatusCodePages();
 app.UseMiddleware<HubOriginCheck>();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseUtf8Bodies();
 app.MapHealthEndpoints(readyTag: InfrastructureServices.ReadyTag);
 app.MapHubs();
 app.MapProfileEndpoints();

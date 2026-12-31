@@ -37,11 +37,22 @@ internal static class ErrorResponses
     {
         foreach (var status in codes.Select(StatusOf).Distinct())
         {
-            builder.WithMetadata(new ProducesResponseTypeMetadata(status, typeof(ErrorResponse), [ContentType]));
+            builder.ProducesError(status);
         }
 
         return builder;
     }
+
+    /// <summary>For an endpoint with a JSON body: wrong fields, a body that is too large, and a body that is not JSON.</summary>
+    public static TBuilder ProducesBodyErrors<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder => builder
+            .ProducesError(StatusCodes.Status400BadRequest)
+            .ProducesError(StatusCodes.Status413PayloadTooLarge)
+            .ProducesError(StatusCodes.Status415UnsupportedMediaType);
+
+    private static TBuilder ProducesError<TBuilder>(this TBuilder builder, int status)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(new ProducesResponseTypeMetadata(status, typeof(ErrorResponse), [ContentType]));
 
     private static int StatusOf(ErrorCode code) => code switch
     {
@@ -49,22 +60,24 @@ internal static class ErrorResponses
         ErrorCode.ValidationFailed => StatusCodes.Status400BadRequest,
         ErrorCode.ProfileRequired or ErrorCode.NotFound => StatusCodes.Status404NotFound,
         ErrorCode.NotAllowed => StatusCodes.Status403Forbidden,
+        ErrorCode.InternalError => StatusCodes.Status500InternalServerError,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "The code has no status."),
     };
 
-    // For an error that has only a status, such as a rejected token, an unknown path or an unreadable body.
+    // For an error that has only a status, such as a rejected token, an unknown path or an unreadable body. Every status
+    // gets a code: what remains of 4xx says that the request cannot be read.
     private static void AddCode(ProblemDetailsContext context)
     {
-        ErrorCode? code = context.ProblemDetails.Status switch
+        var code = context.ProblemDetails.Status switch
         {
-            StatusCodes.Status400BadRequest => ErrorCode.ValidationFailed,
             StatusCodes.Status401Unauthorized => ErrorCode.Unauthenticated,
             StatusCodes.Status403Forbidden => ErrorCode.NotAllowed,
-            StatusCodes.Status404NotFound => ErrorCode.NotFound,
-            _ => null,
+            StatusCodes.Status404NotFound or StatusCodes.Status405MethodNotAllowed => ErrorCode.NotFound,
+            >= StatusCodes.Status500InternalServerError => ErrorCode.InternalError,
+            _ => ErrorCode.ValidationFailed,
         };
 
-        if (code is not null && context.ProblemDetails.Extensions.TryAdd(CodeKey, code) && code == ErrorCode.ValidationFailed)
+        if (context.ProblemDetails.Extensions.TryAdd(CodeKey, code) && code == ErrorCode.ValidationFailed)
         {
             context.ProblemDetails.Extensions[ErrorsKey] = Array.Empty<FieldErrorResponse>();
         }

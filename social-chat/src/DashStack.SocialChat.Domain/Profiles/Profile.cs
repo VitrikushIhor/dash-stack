@@ -1,6 +1,5 @@
-using System.Globalization;
-using System.Text;
 using DashStack.SocialChat.Domain.Errors;
+using DashStack.SocialChat.Domain.Text;
 
 namespace DashStack.SocialChat.Domain.Profiles;
 
@@ -46,14 +45,14 @@ public sealed record Profile
         var errors = new List<FieldError>();
         var displayName = draft.DisplayName?.Trim() ?? "";
         var avatarKey = NullIfBlank(draft.AvatarKey);
-        var about = NullIfBlank(draft.About);
+        var about = UserText.IsVisible(draft.About) ? draft.About!.Trim() : null;
         var timeZone = NullIfBlank(draft.TimeZone);
         var nativeLanguages = draft.NativeLanguages ?? [];
         var interests = draft.Interests ?? [];
 
-        Check(nameof(draft.DisplayName), CheckDisplayName(displayName));
+        Check(nameof(draft.DisplayName), UserText.IsVisible(displayName) ? UserText.CheckLine(displayName, MaxDisplayNameLength) : FieldErrorReason.Required);
         Check(nameof(draft.AvatarKey), avatarKey is null || Profiles.AvatarKey.IsValid(avatarKey) ? null : FieldErrorReason.NotSupported);
-        Check(nameof(draft.About), about is null ? null : CheckAbout(about));
+        Check(nameof(draft.About), about is null ? null : UserText.CheckText(about, MaxAboutLength));
         Check(nameof(draft.TimeZone), timeZone is null || TimeZoneName.IsKnown(timeZone) ? null : FieldErrorReason.NotSupported);
         Check(nameof(draft.NativeLanguages), nativeLanguages is [] ? FieldErrorReason.Required : CheckList(nativeLanguages, MaxNativeLanguages, Languages.Contains));
         Check(nameof(draft.LearningLanguage), CheckLearningLanguage(draft.LearningLanguage, nativeLanguages));
@@ -90,31 +89,6 @@ public sealed record Profile
                 errors.Add(new FieldError(field, reason.Value));
             }
         }
-    }
-
-    private static FieldErrorReason? CheckDisplayName(string name)
-    {
-        if (!name.EnumerateRunes().Any(IsVisible))
-        {
-            return FieldErrorReason.Required;
-        }
-
-        return CheckText(name, MaxDisplayNameLength, isForbidden: char.IsControl);
-    }
-
-    private static FieldErrorReason? CheckAbout(string about) =>
-        CheckText(about, MaxAboutLength, isForbidden: character => char.IsControl(character) && character is not ('\n' or '\r' or '\t'));
-
-    // Counts Unicode characters, like char_length in PostgreSQL and maxLength in OpenAPI. string.Length counts most
-    // emoji twice.
-    private static FieldErrorReason? CheckText(string text, int maxLength, Func<char, bool> isForbidden)
-    {
-        if (text.EnumerateRunes().Count() > maxLength)
-        {
-            return FieldErrorReason.TooLong;
-        }
-
-        return text.Any(isForbidden) ? FieldErrorReason.NotSupported : null;
     }
 
     private static FieldErrorReason? CheckLearningLanguage(string? language, IReadOnlyList<string?> nativeLanguages)
@@ -158,8 +132,4 @@ public sealed record Profile
     }
 
     private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-
-    // A name of only zero-width characters would look empty.
-    private static bool IsVisible(Rune rune) =>
-        !Rune.IsWhiteSpace(rune) && Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Control or UnicodeCategory.Format);
 }

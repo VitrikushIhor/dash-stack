@@ -11,7 +11,7 @@ internal sealed record ErrorResponse(
     int Status,
     ErrorCode Code,
     [property: Description(
-        "Every wrong field, once each. Only for VALIDATION_FAILED. Empty when the body is not JSON or a value has the wrong JSON type.")]
+        "Every wrong field, once each. Only for VALIDATION_FAILED. Empty when the request cannot be read, for example when the body is not JSON or a value has the wrong JSON type.")]
     IReadOnlyList<FieldErrorResponse>? Errors = null,
     string? TraceId = null);
 

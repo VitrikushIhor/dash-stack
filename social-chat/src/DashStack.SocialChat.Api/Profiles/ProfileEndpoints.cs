@@ -18,7 +18,7 @@ internal static class ProfileEndpoints
     {
         var profile = endpoints.MapGroup("/v1/me/profile")
             .WithTags("Profiles")
-            .ProducesErrors(ErrorCode.Unauthenticated);
+            .ProducesErrors(ErrorCode.Unauthenticated, ErrorCode.InternalError);
 
         profile.MapGet("", GetAsync)
             .WithName("GetMyProfile")
@@ -30,7 +30,7 @@ internal static class ProfileEndpoints
             .WithName("SaveMyProfile")
             .WithSummary("Create or replace my language profile")
             .WithDescription("Replaces the whole profile: an optional field that is missing becomes empty.")
-            .ProducesErrors(ErrorCode.ValidationFailed);
+            .ProducesBodyErrors();
     }
 
     private static async Task<Results<Ok<MyProfile>, ProblemHttpResult>> GetAsync(

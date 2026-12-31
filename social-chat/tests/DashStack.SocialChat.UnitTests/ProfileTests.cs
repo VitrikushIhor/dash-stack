@@ -44,6 +44,7 @@ public sealed class ProfileTests
         Assert.Equal("Hi\nthere", profile.About);
         Assert.Null(profile.TimeZone);
         Assert.Null(profile.AvatarKey);
+        Assert.Null(Create(Valid with { About = "\u200b \n" }).About);
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public sealed class ProfileTests
     [InlineData(" \t ", FieldErrorReason.Required)]
     [InlineData("\u200b\u200d", FieldErrorReason.Required)]
     [InlineData("Ole\nna", FieldErrorReason.NotSupported)]
-    [InlineData("Ole\0na", FieldErrorReason.NotSupported)]
+    [InlineData("Olena\u202eadmin", FieldErrorReason.NotSupported)]
     public void Name_must_be_visible_text_on_one_line(string name, FieldErrorReason reason)
     {
         AssertError(Valid with { DisplayName = name }, nameof(ProfileDraft.DisplayName), reason);
@@ -100,9 +101,9 @@ public sealed class ProfileTests
     }
 
     [Fact]
-    public void About_cannot_have_control_characters()
+    public void About_cannot_turn_the_text_around()
     {
-        AssertError(Valid with { About = "a\0b" }, nameof(ProfileDraft.About), FieldErrorReason.NotSupported);
+        AssertError(Valid with { About = "a\u202eb" }, nameof(ProfileDraft.About), FieldErrorReason.NotSupported);
     }
 
     [Theory]

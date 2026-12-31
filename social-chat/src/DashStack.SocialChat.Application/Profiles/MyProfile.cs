@@ -1,3 +1,4 @@
+using DashStack.SocialChat.Domain;
 using DashStack.SocialChat.Domain.Profiles;
 
 namespace DashStack.SocialChat.Application.Profiles;
@@ -8,8 +9,8 @@ public sealed record MyProfile(
     string? AvatarKey,
     string? About,
     string? TimeZone,
-    IReadOnlyList<string> NativeLanguages,
-    string LearningLanguage,
+    [property: CodeOf(typeof(Languages))] IReadOnlyList<string> NativeLanguages,
+    [property: CodeOf(typeof(Languages))] string LearningLanguage,
     CefrLevel LearningLevel,
     IReadOnlyList<Interest> Interests,
     bool IsDiscoverable,

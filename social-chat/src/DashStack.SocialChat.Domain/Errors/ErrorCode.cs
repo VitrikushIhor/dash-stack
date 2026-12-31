@@ -9,4 +9,5 @@ public enum ErrorCode
     ProfileRequired,
     NotFound,
     NotAllowed,
+    InternalError,
 }

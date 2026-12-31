@@ -6,8 +6,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace DashStack.SocialChat.Infrastructure.Persistence.Profiles;
 
 /// <summary>
-/// The rules of <see cref="Profile"/> as constraints. Positions also limit the number of rows per person. Only one
-/// rule is not here, because a check sees a single row: a profile has at least one native and one learned language.
+/// The rules of <see cref="Profile"/> as constraints. Positions also limit the number of rows per person. Not here:
+/// which characters a text may have, and that a profile has at least one native and one learned language, because a check
+/// sees a single row.
 /// </summary>
 internal sealed class ProfileConfiguration :
     IEntityTypeConfiguration<ProfileRow>,

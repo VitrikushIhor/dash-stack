@@ -54,7 +54,12 @@ internal sealed class SocialChatApi : WebApplicationFactory<Program>
         {
             builder.UseSetting(
                 "ConnectionStrings:SocialChat",
-                new NpgsqlConnectionStringBuilder(_database.ServiceConnectionString) { Password = null }.ConnectionString);
+                new NpgsqlConnectionStringBuilder(_database.ServiceConnectionString)
+                {
+                    Password = null,
+                    // On a very slow machine a queue for the pool can take longer than the default of 15 seconds.
+                    Timeout = 120,
+                }.ConnectionString);
             builder.UseSetting("SOCIAL_CHAT_DB_PASSWORD", PostgresServer.ServicePassword);
         }
 

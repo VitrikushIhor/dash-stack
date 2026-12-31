@@ -46,6 +46,7 @@ Every key has its own ID, because a running service does not read the keys again
   SOCIAL_CHAT_DB_PASSWORD='<password>' dotnet run --project src/DashStack.SocialChat.Api
   ```
 
+- Each instance keeps at most 20 connections for requests (`DatabaseConnectionString`), because core-api uses the same server and PostgreSQL allows 100 by default. Count this when you add instances.
 - Migrations are a separate step. In Compose it is `social-chat-migrate`; on the host:
 
 ```bash
