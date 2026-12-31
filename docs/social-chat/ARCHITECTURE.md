@@ -1,6 +1,6 @@
 # social-chat architecture
 
-Rules for the chat and partner search service. The service does not exist yet; CH-B1 creates it by these rules. The work is in the [backlog](../scrum/backlog/chat.md), the look and copy in the [design spec](../design-system/chat/README.md).
+Rules for the chat and partner search service. How to run it is in [`social-chat/README.md`](../../social-chat/README.md), why it is separate and why it is .NET in [ADR-0014](../adr/0014-social-chat-dotnet-service.md). The work is in the [backlog](../scrum/backlog/chat.md), the look and copy in the [design spec](../design-system/chat/README.md).
 
 ## 1. Stack
 

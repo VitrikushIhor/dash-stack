@@ -70,6 +70,59 @@ services:
       timeout: 10s
       retries: 3
 
+  # ============================================
+  # SOCIAL-CHAT (ASP.NET Core): database, migrations, service
+  # ============================================
+  # Runs on every start, because the init scripts of the postgres image skip a volume that already has data.
+  social-chat-db-init:
+    image: postgres:15-alpine
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      PGHOST: postgres
+      SOCIAL_CHAT_DB_PASSWORD: ${SOCIAL_CHAT_DB_PASSWORD:-social_chat}
+    volumes:
+      - ./social-chat/database/ensure-database.sh:/ensure-database.sh:ro
+    # The image declares a volume for its data; without this, every run would leave an anonymous one behind.
+    tmpfs:
+      - /var/lib/postgresql/data
+    entrypoint: ['sh', '/ensure-database.sh']
+
+  social-chat-migrate:
+    image: &social-chat-image dash-stack-social-chat
+    build:
+      context: ./social-chat
+    command: ['migrate']
+    restart: 'no'
+    depends_on:
+      social-chat-db-init:
+        condition: service_completed_successfully
+    environment: &social-chat-environment
+      ConnectionStrings__SocialChat: Host=postgres;Database=social_chat;Username=social_chat
+      SOCIAL_CHAT_DB_PASSWORD: ${SOCIAL_CHAT_DB_PASSWORD:-social_chat}
+
+  # Uses the image that social-chat-migrate builds, so the code and the schema stay in step.
+  social-chat:
+    image: *social-chat-image
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - '8100:8080'
+    depends_on:
+      social-chat-migrate:
+        condition: service_completed_successfully
+    environment: *social-chat-environment
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:8080/health/ready']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
 
 volumes:
   postgres_data:

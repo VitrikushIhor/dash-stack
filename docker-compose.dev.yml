@@ -78,6 +78,24 @@ services:
     environment:
       PORT: 3000
 
+  # ============================================
+  # SOCIAL-CHAT (ASP.NET Core) - the same as in docker-compose.yml, no hot-reload
+  # ============================================
+  social-chat-db-init:
+    extends:
+      file: docker-compose.yml
+      service: social-chat-db-init
+
+  social-chat-migrate:
+    extends:
+      file: docker-compose.yml
+      service: social-chat-migrate
+
+  social-chat:
+    extends:
+      file: docker-compose.yml
+      service: social-chat
+
 
 volumes:
   postgres_data_dev:
