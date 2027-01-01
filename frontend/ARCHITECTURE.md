@@ -160,10 +160,10 @@ All Server Actions are constructed through robust builder patterns:
 | `/api/proxy/*` | core-api, `/api/*` | access token from the cookie |
 | `/api/social/*` | social-chat, only `/v1/*` | service token that core-api issues for this person |
 
-Both use `forwardProxyRequestFacade` from `shared/api/proxy`: the same `Origin` check, path and body limits, session refresh and error format. Cookies are never forwarded.
+Both use `forwardProxyRequestFacade` from `shared/api/proxy`: the same `Origin` check, path and body limits, session refresh and error format. `/api/proxy` passes other cookies of core-api to the browser, but not the session cookies. `/api/social` passes no cookies in either direction; it also forwards `Idempotency-Key` to social-chat and `Retry-After` back.
 
 * The service token stays on the Next.js server. It is kept in memory until 30 seconds before it expires, under the whole access token of the person, and `clearAuthCookies()` removes it at sign-out. With several Next.js instances, the others keep it for at most 5 minutes, the limit that [ADR-0015](../docs/adr/0015-social-chat-service-token.md) accepts.
-* Only core-api decides that a person is signed out. A `401` from social-chat becomes `502`.
+* Only core-api decides that a person is signed out. A `401` from social-chat becomes `502`, and its token is replaced only when it is at least 30 seconds old, because core-api issues at most 30 a minute per person.
 
 ### 4. Connection to social-chat
 `shared/api/social-chat` holds the only SignalR connection of a browser tab.

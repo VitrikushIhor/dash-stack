@@ -35,7 +35,13 @@ export type SendProxyRequest = (
   context: ProxyRequestContext
 ) => Promise<Response>
 
+export interface ProxyResponsePolicy {
+  forwardsCookies: boolean
+  extraHeaders: readonly string[]
+}
+
 export interface ProxyTarget {
+  responsePolicy: ProxyResponsePolicy
   isAllowedPath: (path: readonly string[]) => boolean
   sendRequest: SendProxyRequest
 }

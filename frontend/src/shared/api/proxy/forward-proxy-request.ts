@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { PROXY_ERROR_CONFIG } from './errors/proxy-error-config'
 import { proxyErrorResponse } from './errors/proxy-errors'
-import { buildProxyResponse } from './proxy-response'
+import { CORE_API_RESPONSE_POLICY, buildProxyResponse } from './proxy-response'
 import { handleUnauthorizedResponse } from './proxy-session'
 import { sendUpstreamRequest } from './proxy-upstream'
 import type { ProxyTarget } from './proxy.types'
@@ -16,6 +16,7 @@ import { isTopicMediaRead } from './request/topic-media-route'
 const CORE_API_TARGET: ProxyTarget = {
   isAllowedPath: () => true,
   sendRequest: sendUpstreamRequest,
+  responsePolicy: CORE_API_RESPONSE_POLICY,
 }
 
 function responseBodyLimitFor(
@@ -66,6 +67,7 @@ export async function forwardProxyRequestFacade(
     context.requestId,
     session.cookiesToSet,
     session.cookiesToDelete,
-    responseBodyLimitFor(req.method, context.normalizedPath)
+    responseBodyLimitFor(req.method, context.normalizedPath),
+    target.responsePolicy
   )
 }

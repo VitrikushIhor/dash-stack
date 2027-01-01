@@ -15,12 +15,14 @@ export type ServiceTokenOutcome =
 
 type CacheEntry = {
   outcome: Promise<ServiceTokenOutcome>
+  requestedAt: number
   usableUntil: number
 }
 
 type TokenCache = Map<string, CacheEntry>
 
 const EXPIRY_MARGIN_MS = 30_000
+const MIN_AGE_TO_REPLACE_MS = 30_000
 const CACHE_KEY = Symbol.for('dash-stack.service-token-cache')
 
 // A server action and a route handler can load separate copies of this module, and
@@ -50,12 +52,17 @@ export function getServiceToken(
   issue: () => Promise<ServiceTokenOutcome>
 ): Promise<ServiceTokenOutcome> {
   const cache = getCache()
-  removeExpired(cache, Date.now())
+  const now = Date.now()
+  removeExpired(cache, now)
 
   const known = cache.get(accessToken)
   if (known) return known.outcome
 
-  const entry: CacheEntry = { outcome: issue(), usableUntil: Infinity }
+  const entry: CacheEntry = {
+    outcome: issue(),
+    requestedAt: now,
+    usableUntil: Infinity,
+  }
   cache.set(accessToken, entry)
   void entry.outcome.then((outcome) => {
     if (outcome.status === SERVICE_TOKEN_STATUS.ISSUED) {
@@ -65,6 +72,17 @@ export function getServiceToken(
     }
   })
   return entry.outcome
+}
+
+/**
+ * Lets the next call ask for a new token after social-chat rejected this one. A fresh token
+ * stays: another one would be rejected too, and core-api issues only 30 a minute per person.
+ */
+export function replaceRejectedServiceToken(accessToken: string): void {
+  const entry = getCache().get(accessToken)
+  if (entry && Date.now() - entry.requestedAt >= MIN_AGE_TO_REPLACE_MS) {
+    forgetServiceToken(accessToken)
+  }
 }
 
 export function forgetServiceToken(accessToken: string | undefined): void {

@@ -170,6 +170,29 @@ describe('Frontend environment validation', () => {
       ).toBe(true)
     })
 
+    it.each(['development', 'production'])(
+      'should ignore malformed addresses in %s while chat is off',
+      (nodeEnv) => {
+        expect(
+          parseFrontendEnv({
+            ...production,
+            NODE_ENV: nodeEnv,
+            SOCIAL_CHAT_URL: 'social-chat',
+            NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'social-chat/hubs/chat',
+          }).NEXT_PUBLIC_SOCIAL_CHAT_ENABLED
+        ).toBe(false)
+      }
+    )
+
+    it.each([
+      { SOCIAL_CHAT_URL: 'social-chat' },
+      { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'ftp://localhost/hubs/chat' },
+    ])('should reject %j in development when chat is on', (change) => {
+      expect(() =>
+        parseFrontendEnv({ NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: 'true', ...change })
+      ).toThrow('Invalid environment variables')
+    })
+
     it('should not need the addresses in development', () => {
       expect(
         parseFrontendEnv({ NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: 'true' })

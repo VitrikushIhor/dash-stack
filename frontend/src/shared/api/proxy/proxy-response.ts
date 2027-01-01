@@ -2,13 +2,18 @@ import { NextResponse } from 'next/server'
 import { COOKIE_CONFIG } from '@/shared/lib/session-cookies'
 import { PROXY_ERROR_CONFIG } from './errors/proxy-error-config'
 import { proxyErrorResponse } from './errors/proxy-errors'
-import type { PendingCookie } from './proxy.types'
+import type { PendingCookie, ProxyResponsePolicy } from './proxy.types'
 import { readBoundedBody } from './request/proxy-request'
 
 const AUTH_COOKIE_NAMES = new Set<string>([
   COOKIE_CONFIG.ACCESS_TOKEN.name,
   COOKIE_CONFIG.REFRESH_TOKEN.name,
 ])
+
+export const CORE_API_RESPONSE_POLICY: ProxyResponsePolicy = {
+  forwardsCookies: true,
+  extraHeaders: [],
+}
 
 const NO_CONTENT_STATUS = 204
 const TOO_LARGE = Symbol('proxy-response-too-large')
@@ -40,12 +45,35 @@ function payloadTooLargeResponse(
   return proxyErrorResponse(PROXY_ERROR_CONFIG.PAYLOAD_TOO_LARGE, headers)
 }
 
+function copyExtraHeaders(
+  from: Headers,
+  to: Headers,
+  names: readonly string[]
+): void {
+  for (const name of names) {
+    const value = from.get(name)
+    if (value !== null) to.set(name, value)
+  }
+}
+
+// Auth cookies are exclusively owned by this proxy layer.
+function copyNonAuthCookies(from: Headers, to: Headers): void {
+  for (const cookie of from.getSetCookie()) {
+    const cookieName = cookie.split('=', 1)[0]
+
+    if (!AUTH_COOKIE_NAMES.has(cookieName)) {
+      to.append('set-cookie', cookie)
+    }
+  }
+}
+
 export async function buildProxyResponse(
   res: Response,
   requestId: string,
   cookiesToSet: PendingCookie[],
   cookiesToDelete: string[],
-  maxResponseBodyBytes?: number
+  maxResponseBodyBytes?: number,
+  policy: ProxyResponsePolicy = CORE_API_RESPONSE_POLICY
 ): Promise<NextResponse> {
   const resHeaders = new Headers()
   const resContentType = res.headers.get('content-type')
@@ -62,15 +90,8 @@ export async function buildProxyResponse(
 
   setBaseProxyHeaders(resHeaders, requestId)
 
-  // Forward non-auth upstream Set-Cookie headers individually.
-  // Auth cookies are exclusively owned by this proxy layer.
-  for (const cookie of res.headers.getSetCookie()) {
-    const cookieName = cookie.split('=', 1)[0]
-
-    if (!AUTH_COOKIE_NAMES.has(cookieName)) {
-      resHeaders.append('set-cookie', cookie)
-    }
-  }
+  copyExtraHeaders(res.headers, resHeaders, policy.extraHeaders)
+  if (policy.forwardsCookies) copyNonAuthCookies(res.headers, resHeaders)
 
   const body = await readProxyResponseBody(res, maxResponseBodyBytes)
   const response =

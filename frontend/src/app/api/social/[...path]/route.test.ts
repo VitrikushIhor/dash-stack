@@ -75,6 +75,7 @@ describe('Social proxy route (/api/social/[...path])', () => {
 
   afterEach(() => {
     env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED = false
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -110,6 +111,39 @@ describe('Social proxy route (/api/social/[...path])', () => {
       ])
       expect(headers.get('authorization')).toBe('Bearer service-of-access-a')
       await expect(response.json()).resolves.toEqual({ name: 'Olena' })
+    })
+
+    it('should forward the idempotency key', async () => {
+      const social = vi.fn<Upstream>(() => Response.json({}))
+      mockUpstreams({ [TOKEN_URL]: issueTokenFor, [PROFILE_URL]: social })
+
+      await call(POST, PROFILE, {
+        method: 'POST',
+        headers: { 'idempotency-key': 'key-1' },
+      })
+
+      const headers = new Headers(social.mock.calls[0]?.[0].headers)
+      expect(headers.get('idempotency-key')).toBe('key-1')
+    })
+
+    it('should return Retry-After but no cookie of social-chat', async () => {
+      mockUpstreams({
+        [TOKEN_URL]: issueTokenFor,
+        [PROFILE_URL]: () =>
+          Response.json(
+            { code: 'RATE_LIMITED' },
+            {
+              status: 429,
+              headers: { 'retry-after': '20', 'set-cookie': 'tracking=1' },
+            }
+          ),
+      })
+
+      const response = await call(GET, PROFILE)
+
+      expect(response.status).toBe(429)
+      expect(response.headers.get('retry-after')).toBe('20')
+      expect(response.headers.getSetCookie()).toEqual([])
     })
 
     it('should not expose the service token to the browser', async () => {
@@ -280,17 +314,32 @@ describe('Social proxy route (/api/social/[...path])', () => {
     })
 
     it('should not treat a 401 from social-chat as a sign-out', async () => {
+      mockUpstreams({
+        [TOKEN_URL]: issueTokenFor,
+        [PROFILE_URL]: () => new Response(null, { status: 401 }),
+      })
+
+      const first = await call(GET, PROFILE)
+      expect(first.status).toBe(502)
+      expect(first.headers.getSetCookie()).toEqual([])
+    })
+
+    it('should not use up the token limit while social-chat rejects every token', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
       const issue = vi.fn<Upstream>(issueTokenFor)
       mockUpstreams({
         [TOKEN_URL]: issue,
         [PROFILE_URL]: () => new Response(null, { status: 401 }),
       })
 
-      const first = await call(GET, PROFILE)
       await call(GET, PROFILE)
+      vi.setSystemTime(Date.now() + 29_000)
+      await call(GET, PROFILE)
+      expect(issue).toHaveBeenCalledOnce()
 
-      expect(first.status).toBe(502)
-      expect(first.headers.getSetCookie()).toEqual([])
+      vi.setSystemTime(Date.now() + 1_000)
+      await call(GET, PROFILE)
+      await call(GET, PROFILE)
       expect(issue).toHaveBeenCalledTimes(2)
     })
   })

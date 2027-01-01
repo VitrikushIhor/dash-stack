@@ -21,12 +21,14 @@ const signalr = vi.hoisted(() => {
   const WEB_SOCKETS = 1
   const state = {
     serverIsUp: true,
+    opensAfterMs: 0,
     connections: [] as FakeConnection[],
   }
 
   class FakeConnection {
     isOpen = false
     token = ''
+    private isStopping = false
     invoke = vi.fn(async (method: string, ...args: unknown[]) => [method, args])
     private readonly handlers = new Map<
       string,
@@ -42,10 +44,15 @@ const signalr = vi.hoisted(() => {
     async start() {
       this.token = await this.options.accessTokenFactory()
       if (!state.serverIsUp) throw new Error('WebSocket failed to connect')
+      if (state.opensAfterMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, state.opensAfterMs))
+      }
+      if (this.isStopping) throw new Error('The connection was stopped')
       this.isOpen = true
     }
 
     async stop() {
+      this.isStopping = true
       this.drop()
     }
 
@@ -131,6 +138,7 @@ describe('createChatHub', () => {
     env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED = true
     state.connections.length = 0
     state.serverIsUp = true
+    state.opensAfterMs = 0
     mockTokens()
   })
 
@@ -330,6 +338,26 @@ describe('createChatHub', () => {
       expect(openConnections()).toHaveLength(0)
     })
 
+    it('should never open when the person signs out while the socket is opening', async () => {
+      state.opensAfterMs = 5_000
+      const hub = createChatHub()
+      const statuses: string[] = []
+      hub.subscribeToStatus(() => statuses.push(hub.getStatus()))
+      hub.acquire()
+      await settle(1_000)
+      expect(state.connections).toHaveLength(1)
+
+      publishAuthSessionEvent(AUTH_SESSION_EVENT_KIND.SIGNED_OUT)
+      await settle(LONG_ENOUGH_MS)
+
+      expect(openConnections()).toHaveLength(0)
+      expect(state.connections).toHaveLength(1)
+      expect(statuses).toEqual([
+        CHAT_HUB_STATUS.CONNECTING,
+        CHAT_HUB_STATUS.IDLE,
+      ])
+    })
+
     it('should connect again for the next person', async () => {
       const hub = createChatHub()
       const release = hub.acquire()
@@ -381,6 +409,22 @@ describe('createChatHub', () => {
         [{ seq: 3 }],
       ])
       expect(late.mock.calls).toEqual([[{ seq: 1 }], [{ seq: 2 }]])
+    })
+
+    it('should keep one of two subscriptions with the same handler', async () => {
+      const hub = createChatHub()
+      const handler = vi.fn()
+      hub.on('MessageCreated', handler)
+      hub.acquire()
+      await settle()
+      const stopSecond = hub.on('MessageCreated', handler)
+
+      latestConnection().receive('MessageCreated', { seq: 1 })
+      expect(handler).toHaveBeenCalledTimes(2)
+
+      stopSecond()
+      latestConnection().receive('MessageCreated', { seq: 2 })
+      expect(handler).toHaveBeenCalledTimes(3)
     })
 
     it('should call a hub method and return its answer', async () => {

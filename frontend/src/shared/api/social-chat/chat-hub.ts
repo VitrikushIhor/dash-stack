@@ -97,12 +97,14 @@ export function createChatHub(): ChatHub {
       return () => statusListeners.delete(listener)
     },
     on: (event, handler) => {
-      const subscription = { event, handler }
+      // SignalR ignores a second registration of the same function, so each one gets its own.
+      const deliver: HubEventHandler = (...args) => handler(...args)
+      const subscription = { event, handler: deliver }
       subscriptions.add(subscription)
-      connection?.on(event, handler)
+      connection?.on(event, deliver)
       return () => {
         subscriptions.delete(subscription)
-        connection?.off(event, handler)
+        connection?.off(event, deliver)
       }
     },
     invoke: (method, ...args) =>

@@ -11,30 +11,44 @@ function blankAsUnset<T extends z.ZodType>(schema: T) {
 }
 
 type SocialChatEnv = {
+  NODE_ENV: string
   NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: boolean
   NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL?: string
   SOCIAL_CHAT_URL?: string
 }
 
-function requireSocialChatUrls(
+const optionalHttpUrl = z.url({ protocol: /^https?$/ }).optional()
+
+// A wrong address must not break the app while chat is off, so the fields accept any text
+// and are checked here.
+function checkSocialChatUrls(
   value: SocialChatEnv,
   context: z.RefinementCtx
 ): void {
   if (!value.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED) return
 
-  if (!isValidProductionOrigin(value.SOCIAL_CHAT_URL ?? '')) {
+  const { SOCIAL_CHAT_URL: url, NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: hubUrl } =
+    value
+  const isProduction = value.NODE_ENV === 'production'
+  const isUrlValid = isProduction
+    ? isValidProductionOrigin(url ?? '')
+    : optionalHttpUrl.safeParse(url).success
+  const isHubUrlValid = isProduction
+    ? isValidProductionUrl(hubUrl ?? '')
+    : optionalHttpUrl.safeParse(hubUrl).success
+
+  if (!isUrlValid) {
     context.addIssue({
       code: 'custom',
       path: ['SOCIAL_CHAT_URL'],
-      message: 'HTTPS origin required when chat is on',
+      message: 'Valid origin required when chat is on (HTTPS in production)',
     })
   }
-
-  if (!isValidProductionUrl(value.NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL ?? '')) {
+  if (!isHubUrlValid) {
     context.addIssue({
       code: 'custom',
       path: ['NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL'],
-      message: 'HTTPS address required when chat is on',
+      message: 'Valid address required when chat is on (HTTPS in production)',
     })
   }
 }
@@ -55,11 +69,10 @@ export const envSchema = z
     NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: blankAsUnset(
       z.stringbool({ truthy: ['true'], falsy: ['false'] }).default(false)
     ),
-    NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: blankAsUnset(
-      z.url({ protocol: /^https?$/ }).optional()
-    ),
-    SOCIAL_CHAT_URL: blankAsUnset(z.url({ protocol: /^https?$/ }).optional()),
+    NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: blankAsUnset(z.string().optional()),
+    SOCIAL_CHAT_URL: blankAsUnset(z.string().optional()),
   })
+  .superRefine(checkSocialChatUrls)
   .superRefine((value, context) => {
     if (value.NODE_ENV !== 'production') return
 
@@ -104,6 +117,4 @@ export const envSchema = z
         message: 'HTTPS required',
       })
     }
-
-    requireSocialChatUrls(value, context)
   })
