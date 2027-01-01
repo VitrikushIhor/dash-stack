@@ -3,13 +3,24 @@ using DashStack.SocialChat.Domain.Partners;
 
 namespace DashStack.SocialChat.Application.Partners;
 
-/// <summary>Other people who let others find them. Never returns me or a hidden profile.</summary>
+/// <summary>Profiles of other people.</summary>
 public interface IPartnerRepository
 {
-    /// <summary>The next partners after a position, in the order of <see cref="PartnerPosition"/>.</summary>
+    /// <summary>
+    /// The next partners after a position, in the order of <see cref="PartnerPosition"/>. Never returns me, a hidden profile
+    /// or a person I already have a one to one chat with.
+    /// </summary>
     Task<IReadOnlyList<RankedPartner>> SearchAsync(PartnerSearch search, CancellationToken cancellationToken);
 
-    Task<StoredPartner?> FindAsync(string myId, string partnerId, CancellationToken cancellationToken);
+    /// <summary>
+    /// A person whom I may see: not hidden, or we have a one to one chat, or one of us sent the other a request after a
+    /// moment. The state of the request does not matter: otherwise a hidden person who declines would disappear for the
+    /// sender. It is one query, so the time of the answer does not tell a hidden person from an unknown one.
+    /// </summary>
+    Task<StoredPartner?> FindVisibleAsync(string myId, string partnerId, DateTimeOffset requestsAfter, CancellationToken cancellationToken);
+
+    /// <summary>Also returns hidden profiles. A person without a profile is missing in the result.</summary>
+    Task<IReadOnlyList<StoredPartner>> FindManyAsync(IReadOnlyCollection<string> userIds, CancellationToken cancellationToken);
 }
 
 /// <summary>

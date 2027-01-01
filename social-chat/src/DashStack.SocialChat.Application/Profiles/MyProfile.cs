@@ -14,4 +14,9 @@ public sealed record MyProfile(
     CefrLevel LearningLevel,
     IReadOnlyList<Interest> Interests,
     bool IsDiscoverable,
-    bool ShowsPresence);
+    bool ShowsPresence)
+{
+    /// <summary>The part that other people see.</summary>
+    internal PublicProfile ToPublic(string userId) =>
+        new(userId, DisplayName, AvatarKey, About, NativeLanguages, LearningLanguage, LearningLevel, Interests);
+}

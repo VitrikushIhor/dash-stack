@@ -24,7 +24,7 @@ internal static class PartnerEndpoints
             .WithName("SearchPartners")
             .WithSummary("Find conversation partners")
             .WithDescription(
-                $"Pages of {SearchPartnersHandler.PageSize}: mutual matches first, then more shared interests, then later activity. "
+                $"Pages of {SearchPartnersHandler.PageSize}: mutual matches first, then more shared interests, then later activity. People I already have a one to one chat with are left out. "
                 + "Without a profile of my own the answer is 404 with the code PROFILE_REQUIRED.")
             .ProducesErrors(ErrorCode.ValidationFailed, ErrorCode.ProfileRequired);
 
@@ -32,7 +32,8 @@ internal static class PartnerEndpoints
             .WithName("GetPartner")
             .WithSummary("Public profile of another person")
             .WithDescription(
-                "404 with the code NOT_FOUND for a hidden profile, a person without one, an unknown ID and my own ID; "
+                "404 with the code NOT_FOUND for a hidden profile, a person without one, an unknown ID and my own ID. A hidden profile is "
+                + "shown when we have a chat or one of us sent the other a request in the last 30 days; "
                 + "404 with the code PROFILE_REQUIRED without a profile of my own.")
             .ProducesErrors(ErrorCode.NotFound);
     }

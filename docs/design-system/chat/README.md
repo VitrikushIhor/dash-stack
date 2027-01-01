@@ -21,6 +21,7 @@ The product owner confirmed all rules on 2026-12-31; they are in [the backlog, Â
 | `c05`, `c20` | Text of chosen interests in `text-primary` | `text-foreground` on the same tint: the contrast of `text-primary` there is below 4.5 |
 | `c05` | "People you blocked" link | Comes with its page in CH-F7 |
 | `c01`, `c13` | "Their level" enabled for Native speakers | Disabled for Native speakers, enabled for All |
+| `c20` | In the dialog before cancelling: "You can write to James again in 30 days" | The date, `sentAt` of the request plus 30 days: the wait counts from sending, not from cancelling. After cancelling, `nextRequestAt` of the partner has the same date |
 | `c22` | "The rules for groups are proposals" | The rules are confirmed |
 | `c24` | No way to end a restriction early | "End restriction" in the case, see CH-F9 |
 

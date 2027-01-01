@@ -1,5 +1,6 @@
 using DashStack.SocialChat.Application.Partners;
 using DashStack.SocialChat.Application.Profiles;
+using DashStack.SocialChat.Domain;
 using DashStack.SocialChat.Domain.Partners;
 using DashStack.SocialChat.Domain.Profiles;
 using DashStack.SocialChat.Infrastructure.Persistence.Profiles;
@@ -14,7 +15,7 @@ internal sealed class PartnerRepository(SocialChatDbContext database) : IPartner
 
     public async Task<IReadOnlyList<RankedPartner>> SearchAsync(PartnerSearch search, CancellationToken cancellationToken)
     {
-        var candidates = Rank(Filter(Discoverable(search.MyId), search.Filter), search.Mine);
+        var candidates = Rank(Filter(NewPeople(search.MyId), search.Filter), search.Mine);
 
         if (search.After is { } after)
         {
@@ -35,17 +36,42 @@ internal sealed class PartnerRepository(SocialChatDbContext database) : IPartner
         return await Read(page).ToListAsync(cancellationToken);
     }
 
-    public async Task<StoredPartner?> FindAsync(string myId, string partnerId, CancellationToken cancellationToken)
+    public async Task<StoredPartner?> FindVisibleAsync(
+        string myId,
+        string partnerId,
+        DateTimeOffset requestsAfter,
+        CancellationToken cancellationToken)
     {
-        var partner = Discoverable(myId)
-            .Where(profile => profile.UserId == partnerId)
-            .Select(profile => new Candidate { Profile = profile, Rank = 0 });
+        var pair = UserPair.Of(myId, partnerId);
+        var people = database.Profiles.Where(profile =>
+            profile.UserId == partnerId
+            && (profile.IsDiscoverable
+                || database.Conversations.Any(chat => chat.UserLowId == pair.LowId && chat.UserHighId == pair.HighId)
+                || database.ChatRequests.Any(request =>
+                    request.SenderId == myId && request.RecipientId == partnerId && request.CreatedAt > requestsAfter)
+                || database.ChatRequests.Any(request =>
+                    request.SenderId == partnerId && request.RecipientId == myId && request.CreatedAt > requestsAfter)));
 
-        return (await Read(partner).SingleOrDefaultAsync(cancellationToken))?.Partner;
+        return (await ReadAsync(people, cancellationToken)).SingleOrDefault();
     }
 
-    private IQueryable<ProfileRow> Discoverable(string myId) =>
-        database.Profiles.AsNoTracking().Where(profile => profile.IsDiscoverable && profile.UserId != myId);
+    public Task<IReadOnlyList<StoredPartner>> FindManyAsync(IReadOnlyCollection<string> userIds, CancellationToken cancellationToken) =>
+        ReadAsync(database.Profiles.Where(profile => userIds.Contains(profile.UserId)), cancellationToken);
+
+    private static async Task<IReadOnlyList<StoredPartner>> ReadAsync(IQueryable<ProfileRow> people, CancellationToken cancellationToken)
+    {
+        var candidates = people.AsNoTracking().Select(profile => new Candidate { Profile = profile, Rank = 0 });
+        return [.. (await Read(candidates).ToListAsync(cancellationToken)).Select(ranked => ranked.Partner)];
+    }
+
+    // Two conditions without OR, and not NOT IN: only so PostgreSQL knows that few people are left out. With a wrong guess it
+    // sorts all profiles before it looks at the language, which takes twice the time.
+    private IQueryable<ProfileRow> NewPeople(string myId) =>
+        database.Profiles.AsNoTracking().Where(profile =>
+            profile.IsDiscoverable
+            && profile.UserId != myId
+            && !database.Conversations.Any(chat => chat.UserLowId == myId && chat.UserHighId == profile.UserId)
+            && !database.Conversations.Any(chat => chat.UserHighId == myId && chat.UserLowId == profile.UserId));
 
     private static IQueryable<ProfileRow> Filter(IQueryable<ProfileRow> profiles, PartnerFilter filter)
     {

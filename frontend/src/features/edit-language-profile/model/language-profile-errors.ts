@@ -25,6 +25,7 @@ const UNKNOWN_REASON_MESSAGE = 'Check this field.'
 
 const DEFAULT_MESSAGES: Record<FieldErrorReason, string> = {
   REQUIRED: 'Fill in this field.',
+  TOO_SHORT: 'This text is too short.',
   TOO_LONG: 'This text is too long.',
   TOO_MANY: 'You have chosen too many.',
   DUPLICATE: 'Choose each item once.',

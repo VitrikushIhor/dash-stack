@@ -31,7 +31,7 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
     public async ValueTask InitializeAsync()
     {
         _api = await StartAsync();
-        await ExecuteAsync("DELETE FROM profiles");
+        await ExecuteAsync("DELETE FROM profiles; DELETE FROM conversations");
         await SaveAsync(Me, ["uk", "pl"], "en", interests: [Interest.Travel, Interest.Books, Interest.Music]);
     }
 
@@ -70,6 +70,57 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
         await SaveAsync("hidden", ["en"], "uk", isDiscoverable: false);
 
         Assert.Equal(["visible"], Ids(await SearchAsync("speakers=all&language=en")));
+    }
+
+    [Fact]
+    public async Task Result_leaves_out_people_I_have_a_chat_with_and_keeps_order_and_pages()
+    {
+        // One chat partner has a smaller ID than me and one a greater one, and the chats are on both pages.
+        await SaveManyAsync(40);
+        await SaveAsync("a-partner", ["en"], "de", activeAt: Now.AddHours(1));
+        await SaveAsync("a-other-chat", ["en"], "de", activeAt: Now.AddMinutes(1));
+        foreach (var (first, second) in new[] { ("a-partner", Me), (Me, "person-12"), (Me, "person-35"), ("a-other-chat", "person-20") })
+        {
+            await ExecuteAsync(
+                $"""
+                INSERT INTO conversations (id, kind, user_low_id, user_high_id, last_seq, created_at)
+                VALUES (gen_random_uuid(), 'DIRECT', '{first}', '{second}', 0, now())
+                """);
+        }
+
+        var pages = await ReadAllAsync("language=en");
+
+        // The others have two shared interests less.
+        string[] expected = [.. Enumerable.Range(10, 40).Select(number => $"person-{number}").Except(["person-12", "person-35"]), "a-other-chat"];
+        Assert.Equal([20, 19], pages.Select(page => page.Count));
+        Assert.Equal(expected, pages.SelectMany(page => page));
+    }
+
+    [Fact]
+    public async Task Result_and_profile_show_the_open_request_between_us()
+    {
+        foreach (var id in new[] { "asked-me", "asked-by-me", "cancelled", "expired", "other-people" })
+        {
+            await SaveAsync(id, ["en"], "de");
+        }
+
+        await InsertRequestAsync("asked-me", Me, "PENDING");
+        await InsertRequestAsync(Me, "asked-by-me", "PENDING");
+        await InsertRequestAsync(Me, "cancelled", "CANCELLED");
+        await InsertRequestAsync(Me, "expired", "PENDING", daysAgo: 15);
+        await InsertRequestAsync("other-people", "asked-me", "PENDING");
+
+        var items = (await SearchAsync("language=en"))["items"]!.AsArray().ToDictionary(Id, item => item!);
+
+        Assert.Equal(5, items.Count);
+        Assert.Equal("INCOMING", (string?)items["asked-me"]["request"]!["box"]);
+        Assert.Equal("OUTGOING", (string?)items["asked-by-me"]["request"]!["box"]);
+        Assert.Equal(["box", "expiresAt", "id", "sentAt"], Names(items["asked-me"]["request"]!));
+        Assert.All(["cancelled", "expired", "other-people"], id => Assert.Null(items[id]["request"]));
+        foreach (var (id, item) in items)
+        {
+            AssertJson(item, (await SendAsync($"{Path}/{id}")).Body);
+        }
     }
 
     [Fact]
@@ -286,7 +337,7 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
         var page = await SearchAsync("language=en");
 
         Assert.Equal(["items", "nextCursor"], Names(page));
-        Assert.Equal(["activity", "isMutualMatch", "profile"], Names(page["items"]![0]!));
+        Assert.Equal(["activity", "conversationId", "isMutualMatch", "nextRequestAt", "profile", "request"], Names(page["items"]![0]!));
         Assert.Equal(
             ["about", "avatarKey", "displayName", "interests", "learningLanguage", "learningLevel", "nativeLanguages", "userId"],
             Names(page["items"]![0]!["profile"]!));
@@ -319,9 +370,9 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
         await SaveManyAsync(25);
         var cursor = await ReadCursorAsync("language=en");
 
-        Assert.Equal(2, forOnePerson);
-        Assert.Equal(2, await CountQueriesAsync(() => SearchAsync("language=en")));
-        Assert.Equal(2, await CountQueriesAsync(() => SearchAsync($"language=en&cursor={cursor}")));
+        Assert.Equal(3, forOnePerson);
+        Assert.Equal(3, await CountQueriesAsync(() => SearchAsync("language=en")));
+        Assert.Equal(3, await CountQueriesAsync(() => SearchAsync($"language=en&cursor={cursor}")));
     }
 
     [Fact]
@@ -374,6 +425,9 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
             },
             ["activity"] = "TODAY",
             ["isMutualMatch"] = true,
+            ["request"] = null,
+            ["conversationId"] = null,
+            ["nextRequestAt"] = null,
         };
         Assert.Equal(HttpStatusCode.OK, status);
         AssertJson(expected, body);
@@ -478,6 +532,13 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
             await SaveAsync($"person-{number}", ["en"], "de", interests: [Interest.Art, Interest.Books]);
         }
     }
+
+    private Task<object?> InsertRequestAsync(string senderId, string recipientId, string status, int daysAgo = 0) => ExecuteAsync(
+        $"""
+        INSERT INTO chat_requests (id, sender_id, recipient_id, intro, status, created_at, expires_at)
+        VALUES (gen_random_uuid(), '{senderId}', '{recipientId}', 'Long enough text', '{status}',
+            now() - interval '{daysAgo * 24} hours', now() - interval '{daysAgo * 24} hours' + interval '336 hours')
+        """);
 
     private async Task<JsonNode> SearchAsync(string query)
     {
