@@ -1,4 +1,3 @@
-import { type ReactNode } from 'react'
 import Link from 'next/link'
 import { UserIcon } from 'lucide-react'
 import { ROUTES } from '@/shared/config'
@@ -6,15 +5,7 @@ import { Button } from '@/shared/ui/core/button'
 import { EmptyState } from '@/shared/ui/feedback'
 import { getMyLanguageProfile } from '@/entities/language-profile/server'
 import { LoadFailedState } from './load-failed-state'
-
-function PartnersLayout({ children }: { children?: ReactNode }) {
-  return (
-    <main className='mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8'>
-      <h1 className='text-3xl font-bold tracking-tight'>Find a partner</h1>
-      {children}
-    </main>
-  )
-}
+import { PartnersLayout } from './partners-layout'
 
 /** The search is a placeholder: CH-F3 adds it for people who have a language profile. */
 export async function PartnersPage() {
