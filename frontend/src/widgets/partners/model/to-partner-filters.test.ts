@@ -35,6 +35,13 @@ describe('toPartnerFilters', () => {
     })
   })
 
+  it('should ignore an unknown level of learners', () => {
+    expect(toPartnerFilters(load('?speakers=all&level=Z9'), 'uk')).toEqual({
+      ...DEFAULTS,
+      speakers: 'all',
+    })
+  })
+
   it('should leave out a level for native speakers', () => {
     expect(toPartnerFilters(load('?level=B1'), 'uk')).toEqual(DEFAULTS)
   })

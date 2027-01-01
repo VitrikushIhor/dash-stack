@@ -3,6 +3,7 @@ import {
   QueryClient,
   QueryClientProvider,
   dehydrate,
+  onlineManager,
 } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -118,6 +119,7 @@ describe('PartnerSearch', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    onlineManager.setOnline(true)
   })
 
   describe('first page', () => {
@@ -285,6 +287,16 @@ describe('PartnerSearch', () => {
         await screen.findByRole('link', { name: 'Emma' })
       ).toBeInTheDocument()
       expect(lastParams()).toMatchObject({ speakers: 'all', level: 'B1' })
+    })
+
+    it('should say so at once without a connection', async () => {
+      onlineManager.setOnline(false)
+      get.mockRejectedValue(new TypeError('Failed to fetch'))
+      renderSearch()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Couldn’t load partners'
+      )
     })
 
     it('should lead to the form when I have no profile any more', async () => {

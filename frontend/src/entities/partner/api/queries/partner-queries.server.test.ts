@@ -72,6 +72,17 @@ describe('prefetchPartnerSearch', () => {
     expect(JSON.stringify(second)).not.toContain('of the first person')
   })
 
+  it('should not give the search of one person to the next with other filters', async () => {
+    get.mockResolvedValueOnce({ items: [], nextCursor: 'of the first person' })
+    get.mockResolvedValueOnce({ items: [], nextCursor: 'of the second person' })
+
+    await prefetchPartnerSearch({ ...FILTERS, language: 'de' })
+    const second = await prefetchPartnerSearch(FILTERS)
+
+    expect(second.queries).toHaveLength(1)
+    expect(JSON.stringify(second)).not.toContain('of the first person')
+  })
+
   it('should not wait for the limit on the server', async () => {
     get.mockRejectedValue(failure(429, 'RATE_LIMITED'))
 
