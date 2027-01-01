@@ -6,6 +6,7 @@ export interface WidgetErrorStateProps {
   title?: string
   description?: string
   onRetry?: () => void
+  retryLabel?: string
   className?: string
   size?: 'default' | 'compact'
 }
@@ -14,6 +15,7 @@ export function WidgetErrorState({
   title = 'Failed to load content',
   description = 'An error occurred while fetching the data. Please try again.',
   onRetry,
+  retryLabel = 'Retry',
   className,
   size = 'default',
 }: WidgetErrorStateProps) {
@@ -64,7 +66,7 @@ export function WidgetErrorState({
           )}
         >
           <RotateCcw className='h-3.5 w-3.5' />
-          Retry
+          {retryLabel}
         </Button>
       )}
     </div>
