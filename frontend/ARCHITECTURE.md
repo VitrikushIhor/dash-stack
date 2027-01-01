@@ -191,8 +191,21 @@ The language profile form is `/partners/profile`. After saving it always opens `
 * The filters live in the URL (`widgets/partners/model/search-params.ts`). The server loads the first page with the same options as the browser (`entities/partner`) and passes it through `HydrationBoundary`, so the browser does not search again.
 * `usePartnerSearch` loads the next pages. One page is one search of the 60 a minute, so nothing repeats by itself except a limited search, which waits for `Retry-After`. People who appear on two pages are shown once.
 * Responses depend on the person: every request on the server has its own `QueryClient`, and nothing is cached between requests.
-* Everything about partners in TanStack Query starts with `partnerKeys.all`. After a change of the profile, a request or a block, drop this key and refresh the route, or the page shows old data.
-* `PartnerMainAction` shows one action by priority: chat, incoming request, sent request, waiting time, send. The last one is the `sendAction` slot; without it there is no button.
+* Everything about partners in TanStack Query starts with `partnerKeys.all`. After a change of the profile or a block, drop this key and refresh the route, or the page shows old data.
+* `PartnerMainAction` shows one action by priority: chat, incoming request, sent request, waiting time, send. The last one is the `sendAction` slot, filled with `SendRequestButton`.
+
+**Requests** are `/partners/requests`; the tab lives in the URL (`?tab=sent`).
+
+* The server loads the first page of both lists (`entities/chat-request`), because both numbers are in the tabs. The browser reads them again on focus, after every connection of the hub and after every change: other tabs of the same person get no event about an answer.
+* A change of a request also changes what partner pages show:
+  * Sending from a card updates that person in the loaded searches (`updatePartnerContact`). A new search would cost one of the 60 a minute and would lose the loaded pages.
+  * Sending from a profile also refreshes the route at once.
+  * An answer, a cancelled request or an event drops `partnerKeys.all`.
+  * `useRefreshOnLeave` refreshes the route when the page closes, because the router cache would show the old page after going back.
+* Use `useRequestEvents` for hub events. It validates them and calls `onConnected` after every connection, because events sent while the browser was away are lost.
+* `RATE_LIMITED` comes from the daily limit and from the limit of attempts a minute. The daily one has `nextAttemptAt` and a wait of more than a minute.
+
+The features of partner search and chat live in the group `features/chat/`: the FSD linter allows 20 ungrouped slices in a layer. Slices in a group still cannot import each other.
 
 Partner search and chat are behind `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED`, off by default. Read it as `env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` from `@/shared/config`. Every page under `app/(social)` calls `ensureSocialChatEnabled()` first, because Next.js renders a page alongside its layout and can render it without the layout. `socialServerApi` and `/api/social` also send nothing while the flag is off.
 
