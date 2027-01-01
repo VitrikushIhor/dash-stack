@@ -1,3 +1,5 @@
+using DashStack.SocialChat.Domain.Conversations;
+
 namespace DashStack.SocialChat.Infrastructure.Persistence.Conversations;
 
 internal sealed class ConversationRow
@@ -14,6 +16,7 @@ internal sealed class ConversationRow
 
     public string? UserHighId { get; init; }
 
+    /// <summary>The <c>seq</c> of the newest message. 0 while there are no messages.</summary>
     public long LastSeq { get; init; }
 
     /// <summary>Null while there are no messages.</summary>
@@ -22,6 +25,8 @@ internal sealed class ConversationRow
     public required DateTimeOffset CreatedAt { get; init; }
 
     public List<ConversationMemberRow> Members { get; init; } = [];
+
+    public List<MessageRow> Messages { get; init; } = [];
 }
 
 internal sealed class ConversationMemberRow
@@ -41,10 +46,26 @@ internal sealed class ConversationMemberRow
     public long LastReadSeq { get; init; }
 }
 
-internal enum ConversationKind
+internal sealed class MessageRow
 {
-    Direct,
-    Group,
+    public required Guid Id { get; init; }
+
+    public Guid ConversationId { get; init; }
+
+    public required long Seq { get; init; }
+
+    public required MessageKind Kind { get; init; }
+
+    /// <summary>Always there for TEXT. It stays after the account is deleted.</summary>
+    public string? SenderId { get; init; }
+
+    /// <summary>From the app of the sender, so sending twice makes one message. Null for the introduction of a request.</summary>
+    public Guid? ClientMessageId { get; init; }
+
+    /// <summary>Null for TEXT means that it was erased with the account of the sender.</summary>
+    public string? Body { get; init; }
+
+    public required DateTimeOffset CreatedAt { get; init; }
 }
 
 internal enum MemberRole

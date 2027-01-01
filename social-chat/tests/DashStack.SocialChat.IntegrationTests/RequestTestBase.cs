@@ -116,6 +116,12 @@ public abstract class RequestTestBase(PostgresServer server, CoreApi coreApi) : 
 
     protected async Task<long> CountAsync(string from) => (long)(await ExecuteAsync($"SELECT count(*) FROM {from}"))!;
 
+    protected int CountQueries() =>
+        Api.Logs.GetSnapshot().Count(record => record.Message.StartsWith("Executed DbCommand", StringComparison.Ordinal));
+
+    protected static IEnumerable<string> Errors(Answer answer) =>
+        answer.Body!["errors"]!.AsArray().Select(error => $"{error!["field"]}:{error["reason"]}");
+
     protected static void AssertFails(Answer answer, HttpStatusCode status, string code, string? state = null, string? box = null)
     {
         Assert.True(answer.Status == status, answer.ToString());

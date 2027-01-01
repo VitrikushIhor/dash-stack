@@ -825,6 +825,232 @@
           }
         }
       }
+    },
+    "/v1/conversations": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "My chats",
+        "description": "Pages of 20, the chat with the latest message first. A chat that gets a message while I read the pages moves to the first one, so it can be missing in the next pages but is never there twice.",
+        "operationId": "GetConversations",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Only chats of this kind. Without it, all of them.",
+            "schema": {
+              "$ref": "#/components/schemas/ConversationKind"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "nextCursor of the page before. It works only for the same person and the same kind.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "One of my chats",
+        "description": "The same as in the list. 404 NOT_FOUND: there is no such chat, or I am not a member.",
+        "operationId": "GetConversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/messages": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "History of a chat",
+        "description": "Pages of 50, always the oldest message first. Without parameters: the newest messages. 404 NOT_FOUND: there is no such chat, or I am not a member.",
+        "operationId": "GetMessages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "beforeSeq",
+            "in": "query",
+            "description": "The messages just before this one. Not together with afterSeq.",
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "afterSeq",
+            "in": "query",
+            "description": "The messages just after this one. 0 is the start of the chat. Not together with beforeSeq.",
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -849,6 +1075,95 @@
         ],
         "type": "string",
         "description": "How well a person knows the language they learn."
+      },
+      "ConversationKind": {
+        "enum": [
+          "DIRECT",
+          "GROUP"
+        ],
+        "type": "string",
+        "description": "DIRECT is a one to one chat, GROUP is a private group."
+      },
+      "ConversationPage": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationView"
+            },
+            "description": "The chat with the latest message first."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `cursor` with the same kind to get the next page. Null on the last page."
+          }
+        },
+        "description": "A part of my chats."
+      },
+      "ConversationView": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "partner",
+          "lastMessage",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the chat.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "DIRECT or GROUP.",
+            "$ref": "#/components/schemas/ConversationKind"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of the group. Null for DIRECT."
+          },
+          "partner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The other person of a DIRECT chat, also with a hidden profile. Null means that the account was deleted. Always null for GROUP.",
+                "$ref": "#/components/schemas/PublicProfile"
+              }
+            ]
+          },
+          "lastMessage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The newest message. Null when there is none.",
+                "$ref": "#/components/schemas/MessageView"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the last message was saved, or when the chat was created if there is none. The list is sorted by it.",
+            "format": "date-time"
+          }
+        },
+        "description": "A chat in my list."
       },
       "Counters": {
         "required": [
@@ -1193,6 +1508,97 @@
         ],
         "type": "string",
         "description": "ISO 639-1 code."
+      },
+      "MessageKind": {
+        "enum": [
+          "TEXT",
+          "SYSTEM"
+        ],
+        "type": "string",
+        "description": "TEXT is written by a member. SYSTEM says what happened in a group, such as a new member."
+      },
+      "MessagePage": {
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessageView"
+            },
+            "description": "The oldest first, whatever the direction of reading is."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "There are more messages in the direction of reading: newer ones with `afterSeq`, older ones otherwise."
+          }
+        },
+        "description": "A part of the history."
+      },
+      "MessageView": {
+        "required": [
+          "id",
+          "conversationId",
+          "seq",
+          "kind",
+          "senderId",
+          "clientMessageId",
+          "body",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the message.",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "description": "The chat.",
+            "format": "uuid"
+          },
+          "seq": {
+            "type": "integer",
+            "description": "Place in the chat, from 1 and without gaps.",
+            "format": "int64"
+          },
+          "kind": {
+            "description": "TEXT when a member wrote it, SYSTEM when it says what happened in a group.",
+            "$ref": "#/components/schemas/MessageKind"
+          },
+          "senderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who wrote it. Always there for TEXT, also when the account was deleted."
+          },
+          "clientMessageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The ID that the app of the sender gave the message. Null for the introduction of a request.",
+            "format": "uuid"
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Plain text. Null for TEXT means that it was erased with the account of the sender."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was saved.",
+            "format": "date-time"
+          }
+        },
+        "description": "A message as the members see it."
       },
       "MyProfile": {
         "required": [
@@ -1629,6 +2035,9 @@
     },
     {
       "name": "Requests"
+    },
+    {
+      "name": "Conversations"
     }
   ]
 }

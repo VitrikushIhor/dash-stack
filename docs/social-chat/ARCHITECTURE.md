@@ -49,6 +49,8 @@ social-chat/
 - The service opens at most 20 connections: the PostgreSQL server is shared with core-api and allows 100 by default. A request holds one only while it uses the database.
 - Migrations are a separate step before the service starts, never a side effect of starting in production.
 - Code that changes the requests or the chat of two people runs inside of `IRequestRepository.LockPairAsync` and reads the state again after it. Sending uses `LockSenderAndPairAsync`: the sender first, the pair second. Never wait for a sender while you hold a pair.
+- Write every index by hand, also for a foreign key: the automatic ones are off. `ConversationPlanTests` shows how to check the plan of a query that the service sends.
+- A migration that changes rows is tested from the migration before it, with and without rows, and in both directions.
 - Use `TimeProvider`, never `DateTime.UtcNow`.
 - Reads use `AsNoTracking` and projections. List endpoints run a constant number of queries.
 

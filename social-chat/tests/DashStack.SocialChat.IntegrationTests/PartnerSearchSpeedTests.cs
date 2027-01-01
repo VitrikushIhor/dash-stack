@@ -2,9 +2,6 @@ using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using DashStack.SocialChat.Infrastructure;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Npgsql;
 
 namespace DashStack.SocialChat.IntegrationTests;
 
@@ -203,69 +200,17 @@ public sealed class PartnerSearchSpeedTests(PostgresServer server, CoreApi coreA
     private async Task<string> ExplainAsync(HttpClient client, string filter)
     {
         using var commands = new SentCommands();
-        using (commands.Listen())
+        using (commands.Listen(server.ServiceConnectionString))
         {
             (await client.GetAsync($"/v1/partners?{filter}", TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
         }
 
         var search = Assert.Single(commands.All, command => command.CommandText.Contains("LIMIT", StringComparison.Ordinal) && command.CommandText.Contains("GROUP BY", StringComparison.Ordinal));
-        await using var connection = new NpgsqlConnection(server.ServiceConnectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var explain = search.Clone();
-        explain.Connection = connection;
-        explain.Transaction = null;
-        explain.CommandText = $"EXPLAIN (ANALYZE, BUFFERS) {search.CommandText}";
-        var lines = new List<string> { search.CommandText, "" };
-        await using var reader = await explain.ExecuteReaderAsync(TestContext.Current.CancellationToken);
-        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
-        {
-            lines.Add(reader.GetString(0));
-        }
-
-        return string.Join('\n', lines);
+        return $"{search.CommandText}\n\n{await SentCommands.ExplainAsync(search, server.ServiceConnectionString)}";
     }
 
     private sealed record Times(double P50, double P95, double Max)
     {
         public override string ToString() => FormattableString.Invariant($"p50 {P50:F0} ms, p95 {P95:F0} ms, max {Max:F0} ms");
-    }
-
-    private sealed class SentCommands : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
-    {
-        private readonly List<IDisposable> _subscriptions = [];
-
-        public List<NpgsqlCommand> All { get; } = [];
-
-        public IDisposable Listen() => DiagnosticListener.AllListeners.Subscribe(this);
-
-        public void OnNext(DiagnosticListener value)
-        {
-            if (value.Name == DbLoggerCategory.Name)
-            {
-                _subscriptions.Add(value.Subscribe(this));
-            }
-        }
-
-        public void OnNext(KeyValuePair<string, object?> value)
-        {
-            if (value.Value is CommandEventData { Command: NpgsqlCommand command } && value.Key == RelationalEventId.CommandExecuting.Name)
-            {
-                All.Add(command.Clone());
-            }
-        }
-
-        public void OnCompleted()
-        {
-        }
-
-        public void OnError(Exception error)
-        {
-        }
-
-        public void Dispose()
-        {
-            _subscriptions.ForEach(subscription => subscription.Dispose());
-            All.ForEach(command => command.Dispose());
-        }
     }
 }

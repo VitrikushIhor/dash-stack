@@ -172,6 +172,11 @@ public sealed class RequestRaceTests(PostgresServer server, CoreApi coreApi)
         // No chat of any round misses a member.
         Assert.Equal(0, await CountAsync("conversations c WHERE (SELECT count(*) FROM conversation_members m WHERE m.conversation_id = c.id AND m.user_id IN (c.user_low_id, c.user_high_id)) <> 2"));
         Assert.Equal(2 * await CountAsync("conversations"), await CountAsync("conversation_members"));
+        // And every chat has the introduction of its request once.
+        Assert.Equal(await CountAsync("conversations"), await CountAsync("messages"));
+        Assert.Equal(
+            await CountAsync("conversations"),
+            await CountAsync("conversations c JOIN chat_requests r ON r.conversation_id = c.id JOIN messages m ON m.conversation_id = c.id WHERE c.last_seq = 1 AND m.seq = 1 AND m.sender_id = r.sender_id AND m.body = r.intro"));
     }
 
     private async Task AssertOneWinnerAsync(string sender, string recipient, Answer accept, Answer other, string otherState)

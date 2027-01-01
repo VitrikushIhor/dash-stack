@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using DashStack.SocialChat.Domain;
@@ -65,12 +66,27 @@ internal static class OpenApiContract
             parameter.Required = attributes.IsDefined(typeof(RequiredAttribute));
             parameter.Schema = attributes.GetCustomAttribute<CodeOfAttribute>() is { } codes
                 ? await ShareAsync(codes.List, context.Document!, context.GetOrCreateSchemaAsync, cancellationToken)
-                : new OpenApiSchema
-                {
-                    Type = JsonSchemaType.String,
-                    Enum = attributes.GetCustomAttribute<AllowedValuesAttribute>()?.Values.Select(value => (JsonNode)(string)value!).ToList(),
-                };
+                : CreateQuerySchema(attributes);
         }
+    }
+
+    private static OpenApiSchema CreateQuerySchema(ParameterInfo attributes)
+    {
+        if (attributes.GetCustomAttribute<WholeNumberAttribute>() is { } number)
+        {
+            return new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Format = "int64",
+                Minimum = number.Minimum.ToString(CultureInfo.InvariantCulture),
+            };
+        }
+
+        return new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Enum = attributes.GetCustomAttribute<AllowedValuesAttribute>()?.Values.Select(value => (JsonNode)(string)value!).ToList(),
+        };
     }
 
     private static Task DescribeRetryAfter(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)

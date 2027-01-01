@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using DashStack.SocialChat.Api;
 using DashStack.SocialChat.Api.Authentication;
+using DashStack.SocialChat.Api.Conversations;
 using DashStack.SocialChat.Api.Errors;
 using DashStack.SocialChat.Api.Health;
 using DashStack.SocialChat.Api.Hubs;
@@ -37,6 +38,7 @@ builder.Services.AddErrorResponses();
 builder.Services.AddProfiles();
 builder.Services.AddPartners();
 builder.Services.AddRequests();
+builder.Services.AddConversations();
 builder.Services.AddLimits();
 builder.Services.AddOpenApiContract();
 
@@ -72,6 +74,7 @@ app.MapHubs();
 app.MapProfileEndpoints();
 app.MapPartnerEndpoints();
 app.MapRequestEndpoints();
+app.MapConversationEndpoints();
 
 await app.RunAsync();
 return 0;
