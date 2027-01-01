@@ -30,7 +30,7 @@ public sealed class RequestTests(PostgresServer server, CoreApi coreApi)
     }
 
     [Fact]
-    public async Task Accepting_creates_one_chat_with_both_members_and_keeps_the_introduction()
+    public async Task Accepting_creates_one_chat_with_both_members_and_makes_the_introduction_its_first_message()
     {
         await SavePeopleAsync("anna", "ben");
         var id = await RequestAsync("anna", "ben");
@@ -42,7 +42,7 @@ public sealed class RequestTests(PostgresServer server, CoreApi coreApi)
         Assert.Equal(first.Text("conversationId"), second.Text("conversationId"));
         Assert.Equal(1, await CountAsync("conversations"));
         Assert.Equal(
-            "DIRECT:anna,ben:0:MEMBER,MEMBER:anna,ben",
+            "DIRECT:anna,ben:1:MEMBER,MEMBER:anna,ben",
             await ExecuteAsync(
                 $"""
                 SELECT kind || ':' || user_low_id || ',' || user_high_id || ':' || last_seq || ':'
@@ -50,8 +50,10 @@ public sealed class RequestTests(PostgresServer server, CoreApi coreApi)
                     || (SELECT string_agg(user_id, ',' ORDER BY user_id) FROM conversation_members WHERE conversation_id = c.id)
                 FROM conversations c WHERE id = '{first.Text("conversationId")}'
                 """));
-        // CH-B7 makes the introduction the first message.
-        Assert.Equal(Intro, await ExecuteAsync($"SELECT intro FROM chat_requests WHERE conversation_id = '{first.Text("conversationId")}'"));
+        Assert.Equal(
+            $"1:TEXT:anna:{Intro}",
+            await ExecuteAsync("SELECT string_agg(seq || ':' || kind || ':' || sender_id || ':' || body, ',') FROM messages"));
+        Assert.Equal(1, await CountAsync("messages m JOIN conversations c ON c.id = m.conversation_id AND c.created_at = m.created_at AND c.last_message_at = m.created_at"));
         Assert.Empty((await ListAsync("ben", "incoming")).Ids);
         Assert.Empty((await ListAsync("anna", "outgoing")).Ids);
         Assert.Equal(0, await OpenRequestsAsync("ben"));
@@ -389,16 +391,10 @@ public sealed class RequestTests(PostgresServer server, CoreApi coreApi)
         Assert.DoesNotContain(logs, log => log.Contains(secret, StringComparison.Ordinal) || log.Contains("Name of", StringComparison.Ordinal));
     }
 
-    private int CountQueries() =>
-        Api.Logs.GetSnapshot().Count(record => record.Message.StartsWith("Executed DbCommand", StringComparison.Ordinal));
-
     private async Task<int> OpenRequestsAsync(string userId)
     {
         var answer = await CallAsync(userId, HttpMethod.Get, "/v1/me/counters");
         Assert.Equal(HttpStatusCode.OK, answer.Status);
         return (int)answer.Body!["openRequests"]!;
     }
-
-    private static IEnumerable<string> Errors(Answer answer) =>
-        answer.Body!["errors"]!.AsArray().Select(error => $"{error!["field"]}:{error["reason"]}");
 }

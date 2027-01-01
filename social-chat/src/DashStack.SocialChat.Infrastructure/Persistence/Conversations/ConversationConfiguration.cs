@@ -1,3 +1,4 @@
+using DashStack.SocialChat.Domain.Conversations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -7,7 +8,10 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Conversations;
 /// Not here, because a check sees a single row: that a DIRECT chat has exactly its two people as members, and that a group
 /// has an owner at all.
 /// </summary>
-internal sealed class ConversationConfiguration : IEntityTypeConfiguration<ConversationRow>, IEntityTypeConfiguration<ConversationMemberRow>
+internal sealed class ConversationConfiguration :
+    IEntityTypeConfiguration<ConversationRow>,
+    IEntityTypeConfiguration<ConversationMemberRow>,
+    IEntityTypeConfiguration<MessageRow>
 {
     public void Configure(EntityTypeBuilder<ConversationRow> builder)
     {
@@ -21,6 +25,7 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
                 """);
             table.HasCheckConstraint("ck_conversations_pair", "user_low_id COLLATE \"C\" < user_high_id COLLATE \"C\"");
             table.HasCheckConstraint("ck_conversations_last_seq", "last_seq >= 0");
+            table.HasCheckConstraint("ck_conversations_last_message_at", "(last_seq = 0) = (last_message_at IS NULL)");
         });
         builder.HasKey(conversation => conversation.Id);
         builder.HasAlternateKey(conversation => new { conversation.Id, conversation.Kind });
@@ -32,6 +37,7 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
         builder.HasMany(conversation => conversation.Members).WithOne()
             .HasForeignKey(member => new { member.ConversationId, member.Kind })
             .HasPrincipalKey(conversation => new { conversation.Id, conversation.Kind });
+        builder.HasMany(conversation => conversation.Messages).WithOne().HasForeignKey(message => message.ConversationId);
     }
 
     public void Configure(EntityTypeBuilder<ConversationMemberRow> builder)
@@ -47,7 +53,29 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
             .IsUnique()
             .HasFilter("role = 'OWNER'")
             .HasDatabaseName("ix_conversation_members_owner");
+        // For the list of my chats.
+        builder.HasIndex(member => new { member.UserId, member.ConversationId });
         builder.Property(member => member.Kind).HasEnumCode();
         builder.Property(member => member.Role).HasEnumCode();
+    }
+
+    public void Configure(EntityTypeBuilder<MessageRow> builder)
+    {
+        builder.ToTable("messages", table =>
+        {
+            table.HasCheckConstraint("ck_messages_seq", "seq >= 1");
+            table.HasCheckConstraint(
+                "ck_messages_kind",
+                "(kind = 'TEXT' AND sender_id IS NOT NULL) OR (kind = 'SYSTEM' AND client_message_id IS NULL)");
+            table.HasCheckConstraint(
+                "ck_messages_body",
+                $"char_length(body) BETWEEN 1 AND {TextMessage.MaxLength} AND body = btrim(body)");
+        });
+        builder.HasKey(message => message.Id);
+        builder.Property(message => message.Id).ValueGeneratedNever();
+        builder.Property(message => message.Kind).HasEnumCode();
+        // Also finds the history and the last message of a chat.
+        builder.HasIndex(message => new { message.ConversationId, message.Seq }).IsUnique();
+        builder.HasIndex(message => new { message.ConversationId, message.SenderId, message.ClientMessageId }).IsUnique();
     }
 }

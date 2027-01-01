@@ -82,10 +82,10 @@ Checked on `dev` at `48ac6deb`. There is no chat, friends, .NET, Redis or Kafka 
 | `profile_languages` | `user_id`, `language`, `kind` (NATIVE, LEARNING), `position`, `level` (A1–C2) | PK `user_id, language`; `level` only for LEARNING; unique `user_id, kind, position` with positions 1 to 3 for NATIVE and only 1 for LEARNING |
 | `profile_interests` | `user_id`, `interest`, `position` | PK `user_id, interest`; unique `user_id, position` with positions 1 to 8; from a fixed list |
 | `chat_requests` | `id`, `sender_id`, `recipient_id`, `user_low_id`, `user_high_id`, `intro`, `status` (PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED), `created_at`, `expires_at`, `conversation_id` | One PENDING per pair of people, in either direction; `intro` 10 to 300 characters; `expires_at` is 14 days after `created_at`; `conversation_id` is unique and only for ACCEPTED; deleted with the profile of either person |
-| `conversations` | `id`, `kind` (DIRECT, GROUP), `title`, `user_low_id`, `user_high_id`, `last_seq`, `last_message_at`, `created_at` | DIRECT: unique pair with the smaller ID first, no `title`. GROUP: the opposite |
+| `conversations` | `id`, `kind` (DIRECT, GROUP), `title`, `user_low_id`, `user_high_id`, `last_seq`, `last_message_at`, `created_at` | DIRECT: unique pair with the smaller ID first, no `title`. GROUP: the opposite. `last_message_at` is null exactly when `last_seq` is 0 |
 | `conversation_members` | `conversation_id`, `user_id`, `kind`, `role` (OWNER, MEMBER), `joined_seq`, `last_read_seq` | PK `conversation_id, user_id`; at most one OWNER per conversation, only MEMBER in DIRECT. `kind` is a copy from the conversation for this check. The code makes sure that a group has an owner and that DIRECT has exactly its two people |
 | `group_invites` | `id`, `conversation_id`, `inviter_id`, `invitee_id`, `status`, `expires_at` | One PENDING per person and group |
-| `messages` | `id`, `conversation_id`, `seq`, `kind` (TEXT, SYSTEM), `sender_id`, `client_message_id`, `body`, `created_at` | Unique `conversation_id, seq` and `conversation_id, sender_id, client_message_id` |
+| `messages` | `id`, `conversation_id`, `seq`, `kind` (TEXT, SYSTEM), `sender_id`, `client_message_id`, `body`, `created_at` | Unique `conversation_id, seq` and `conversation_id, sender_id, client_message_id`; `seq` from 1; `body` 1 to 2000 characters; `sender_id` always for TEXT, `client_message_id` (a UUID) never for SYSTEM |
 | `blocks` | `blocker_id`, `blocked_id`, `created_at` | PK `blocker_id, blocked_id` |
 | `report_cases` | `id`, `target_user_id`, `status` (NEW, IN_REVIEW, CLOSED), `decision`, `decision_reason`, `closed_by`, `closed_at`, `decision_key`, `version` | One case that is not CLOSED per `target_user_id` |
 | `reports` | `id`, `case_id`, `reporter_id`, `reason`, `source` (PROFILE, REQUEST, CHAT, GROUP_MESSAGE), `details`, `evidence` | `evidence` is a copy of the messages at the time of the report |
@@ -103,7 +103,9 @@ Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES,
 - A request is over at `expires_at`, without a background job: a PENDING row after that moment counts as EXPIRED everywhere. The row itself becomes EXPIRED when the next request of the pair is sent.
 - Everything that changes the requests or the chat of two people takes one PostgreSQL advisory lock for the pair, so parallel calls follow one another. Sending a request first takes a lock for the sender, because the daily limit is about requests to different people. The two kinds of locks have separate number spaces in PostgreSQL, and the order is always the same, so there is no deadlock.
 - The daily limit counts the rows of `chat_requests` by `sender_id` and `created_at`, in any state. A request that disappears with a deleted profile does not count any more.
-- `last_message_at` is null and `last_seq` is 0 until CH-B7. CH-B7 makes `intro` of the ACCEPTED request with this `conversation_id` the first message, with `created_at` of the conversation as its time, also for chats that exist by then.
+- The first message of a DIRECT chat is `intro` of the ACCEPTED request: from its sender, `seq` 1, without `client_message_id`, with `created_at` of the conversation as its time. Accepting saves it in the same transaction. A chat that is older than CH-B7 and whose request is already deleted has no messages.
+- `last_seq` and `last_message_at` belong to the newest message. Who adds a message moves both in the same transaction and takes the next `seq` while the row of the conversation is locked. So `seq` has no gaps, and nobody can read a message before the one in front of it is saved.
+- `body` is null when the text was erased with the account of the sender (CH-B12); `sender_id` stays. What a SYSTEM message says is decided in CH-B14 and CH-B15.
 
 ### 0.6 API contract
 
@@ -119,7 +121,8 @@ The browser calls these paths through `/api/social/*` in Next.js. Lists use curs
 | `POST /v1/requests` | Send a request |
 | `GET /v1/requests?box=incoming\|outgoing` | Received or sent requests |
 | `POST /v1/requests/{id}/accept`, `/decline`, `/cancel` | Answer or cancel |
-| `GET /v1/conversations?kind=` | Chats with the last message and unread count; optional DIRECT or GROUP |
+| `GET /v1/conversations?kind=` | Chats with the last message and unread count (from CH-B9); optional DIRECT or GROUP |
+| `GET /v1/conversations/{id}` | One chat, the same as in the list |
 | `GET /v1/conversations/{id}/messages` | History: `beforeSeq` for older, `afterSeq` for missed |
 | `POST /v1/groups`, `PATCH /v1/groups/{id}` | Create a group or rename it |
 | `GET /v1/groups/{id}/members` | Members and roles |
@@ -185,6 +188,18 @@ Requests:
 - A request makes the two people visible to each other for 30 days after it was sent, in any state, also with a hidden profile. So hiding cannot show a decline, and the recipient of an expired request can open the profile of the sender. A chat does it for good.
 - `GET /v1/me/counters` is `{ openRequests }` for now: received requests that wait for my answer.
 - `RequestReceived` goes to the recipient, `RequestAccepted` to the sender, to every open tab, after the change is saved. An event can get lost; the lists are the truth.
+
+Conversations:
+
+- A chat is `{ id, kind, title, partner, lastMessage, updatedAt }`. `partner` is the public profile of the other person of a DIRECT chat, also a hidden one; null means "Deleted account". A GROUP has `title` and no `partner`. CH-B9 adds the unread count.
+- A message is `{ id, conversationId, seq, kind, senderId, clientMessageId, body, createdAt }`, the same in the list, in the history and in `MessageCreated`. `lastMessage` has the whole text, the client shortens it. It is null in a chat without messages. `clientMessageId` lets the sender find a message that was saved although the answer got lost; it is null for the introduction. `body` is null for a deleted text.
+- The list has pages of 20: `{ items, nextCursor }`. Order: `updatedAt`, the later first, then the greater ID. `updatedAt` is the time of the last message, or of the creation without one. The cursor works only for the same person and the same `kind`.
+- A chat that gets a message while I read the pages moves to the first page. So it is never in two pages, no other chat gets lost, and the client finds it by the event or by reading the first page again.
+- `GET /v1/conversations/{id}` is for a direct link and for an event about a chat that is not loaded yet.
+- History is `{ items, hasMore }` in pages of 50, always the oldest message first. `beforeSeq` gives the messages just before it, `afterSeq` the ones just after it, and without both I get the newest ones. `hasMore` is about the direction of reading: newer messages with `afterSeq`, older ones otherwise.
+- To catch up, send the greatest `seq` that I have as `afterSeq` and repeat with the last one of the page while `hasMore` is true. `afterSeq=0` starts at the first message. An empty page is not an error.
+- Both parameters together are `NOT_SUPPORTED` for both fields, and so is a value that is not a whole number from 0. An empty parameter counts as missing. Wrong parameters are reported before `NOT_FOUND`.
+- A person who is not a member, an unknown ID and a malformed ID get the same `NOT_FOUND`. A member never gets messages up to their `joined_seq`, also not as `lastMessage`.
 
 Partner search:
 
