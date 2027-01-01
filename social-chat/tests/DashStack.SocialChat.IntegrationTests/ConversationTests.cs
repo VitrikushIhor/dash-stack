@@ -154,6 +154,22 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
         Assert.Equal(["cursor:NOT_SUPPORTED"], Errors(await ChatsAsync("person-1", $"cursor={all}")));
     }
 
+    [Fact]
+    public async Task Cursor_of_another_list_is_not_supported()
+    {
+        await SaveAsync("anna");
+        foreach (var number in Enumerable.Range(1, 21))
+        {
+            await SaveAsync($"person-{number}");
+            await StoreAsync("anna", $"person-{number}");
+        }
+
+        var requests = (await ListAsync("anna", "outgoing")).Text("nextCursor");
+
+        Assert.NotNull(requests);
+        Assert.Equal(["cursor:NOT_SUPPORTED"], Errors(await ChatsAsync("anna", $"cursor={requests}")));
+    }
+
     [Theory]
     [InlineData("kind=direct", "kind:NOT_SUPPORTED")]
     [InlineData("kind=0", "kind:NOT_SUPPORTED")]
@@ -297,6 +313,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     [InlineData("beforeSeq=-1", "beforeSeq:NOT_SUPPORTED")]
     [InlineData("afterSeq=1.5", "afterSeq:NOT_SUPPORTED")]
     [InlineData("afterSeq=%201", "afterSeq:NOT_SUPPORTED")]
+    [InlineData("afterSeq=0%00", "afterSeq:NOT_SUPPORTED")]
     [InlineData("afterSeq=9223372036854775808", "afterSeq:NOT_SUPPORTED")]
     [InlineData("afterSeq=1&afterSeq=2", "afterSeq:TOO_MANY")]
     [InlineData("beforeSeq=x&afterSeq=1&afterSeq=2", "beforeSeq:NOT_SUPPORTED", "afterSeq:TOO_MANY")]

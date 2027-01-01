@@ -76,13 +76,14 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
             UpdatedAt = conversation.LastMessageAt ?? conversation.CreatedAt,
         };
 
-    // The last message is found by its seq, so there is one index lookup for each chat of the page.
+    // One index lookup for each chat of the page. Not by LastSeq: when the statistics are older than the growth of a chat,
+    // PostgreSQL can read all of its messages and compare each one with it.
     private IQueryable<StoredConversation> Read(IQueryable<MyChat> chats, string userId) =>
         from chat in chats
         from message in database.Messages
-            .Where(message => message.ConversationId == chat.Conversation.Id
-                && message.Seq == chat.Conversation.LastSeq
-                && message.Seq > chat.JoinedSeq)
+            .Where(message => message.ConversationId == chat.Conversation.Id && message.Seq > chat.JoinedSeq)
+            .OrderByDescending(message => message.Seq)
+            .Take(1)
             .DefaultIfEmpty()
         orderby chat.UpdatedAt descending, chat.Conversation.Id descending
         select new StoredConversation(

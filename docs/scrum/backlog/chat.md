@@ -171,7 +171,7 @@ Limits, each for one person. The values are the defaults of the settings in [`so
 | Calls of `GET /v1/partners` | 60 in any minute; every page is one search | In memory |
 | Calls of `PUT /v1/me/profile` | 10 in any minute | In memory |
 
-- A limit of a minute counts every call, also one that fails or reaches the daily limit, but not the calls that it rejects itself. It is checked right after sign-in, before every other error, so such a call does not use the database.
+- A limit of a minute counts every call, also one that fails or reaches the daily limit, but not the calls that it rejects itself and not a body with a wrong content type (`415`). It is checked right after sign-in, before every other error, so such a call does not use the database.
 - No person reaches the limits of a minute for sending and saving by hand. They stop a script from taking the whole connection pool: parallel calls of one person wait for the same lock, each with its own connection, and each limit is below the 20 connections. 60 searches at once can still fill the pool for a moment; making them cheaper is CH-B16.
 - "In memory" means per instance. One instance is planned until CH5; with more, a person gets the limit on each of them. A restart starts from zero.
 
