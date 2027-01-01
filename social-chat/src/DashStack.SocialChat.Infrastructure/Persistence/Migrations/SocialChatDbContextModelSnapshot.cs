@@ -39,6 +39,9 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "Interest")
                         .HasName("pk_profile_interests");
 
+                    b.HasIndex("Interest", "UserId")
+                        .HasDatabaseName("ix_profile_interests_interest_user_id");
+
                     b.HasIndex("UserId", "Position")
                         .IsUnique()
                         .HasDatabaseName("ix_profile_interests_user_id_position");
@@ -80,6 +83,9 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "Kind", "Position")
                         .IsUnique()
                         .HasDatabaseName("ix_profile_languages_user_id_kind_position");
+
+                    b.HasIndex("Language", "Kind", "Level", "UserId")
+                        .HasDatabaseName("ix_profile_languages_language_kind_level_user_id");
 
                     b.ToTable("profile_languages", null, t =>
                         {
@@ -141,6 +147,29 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_profiles_user_id", "user_id <> ''");
                         });
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("text")
+                        .HasColumnName("friendly_name");
+
+                    b.Property<string>("Xml")
+                        .HasColumnType("text")
+                        .HasColumnName("xml");
+
+                    b.HasKey("Id")
+                        .HasName("pk_data_protection_keys");
+
+                    b.ToTable("data_protection_keys", (string)null);
                 });
 
             modelBuilder.Entity("DashStack.SocialChat.Infrastructure.Persistence.Profiles.ProfileInterestRow", b =>

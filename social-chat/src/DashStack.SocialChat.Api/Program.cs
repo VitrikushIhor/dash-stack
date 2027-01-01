@@ -8,6 +8,7 @@ using DashStack.SocialChat.Api.Health;
 using DashStack.SocialChat.Api.Hubs;
 using DashStack.SocialChat.Api.Observability;
 using DashStack.SocialChat.Api.OpenApi;
+using DashStack.SocialChat.Api.Partners;
 using DashStack.SocialChat.Api.Profiles;
 using DashStack.SocialChat.Infrastructure;
 
@@ -32,6 +33,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 builder.Services.AddErrorResponses();
 builder.Services.AddProfiles();
+builder.Services.AddPartners();
 builder.Services.AddOpenApiContract();
 
 // The build also starts this host, without settings and core-api, to write the OpenAPI document.
@@ -40,6 +42,7 @@ if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
     builder.Services.AddOptions<ServiceTokenOptions>().ValidateOnStart();
     builder.Services.AddOptions<HubAccessOptions>().ValidateOnStart();
     builder.Services.AddHostedService<ServiceTokenKeyRefresher>();
+    builder.Services.AddSharedEncryptionKeys();
 }
 
 var app = builder.Build();
@@ -60,6 +63,7 @@ app.UseUtf8Bodies();
 app.MapHealthEndpoints(readyTag: InfrastructureServices.ReadyTag);
 app.MapHubs();
 app.MapProfileEndpoints();
+app.MapPartnerEndpoints();
 
 await app.RunAsync();
 return 0;

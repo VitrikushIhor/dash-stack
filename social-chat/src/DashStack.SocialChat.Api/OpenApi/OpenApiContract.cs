@@ -3,7 +3,10 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using DashStack.SocialChat.Domain;
 using DashStack.SocialChat.Domain.Profiles;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.Primitives;
 using Microsoft.OpenApi;
 
 namespace DashStack.SocialChat.Api.OpenApi;
@@ -17,6 +20,7 @@ internal static class OpenApiContract
     public static void AddOpenApiContract(this IServiceCollection services) => services.AddOpenApi(options =>
     {
         options.AddSchemaTransformer(DescribeProperty);
+        options.AddOperationTransformer(DescribeQueryAsync);
         options.AddDocumentTransformer(UseSharedSchemasAsync);
     });
 
@@ -44,6 +48,28 @@ internal static class OpenApiContract
         return Task.CompletedTask;
     }
 
+    // A parameter of StringValues looks like a required list, but it only keeps repeated values apart to reject them.
+    private static async Task DescribeQueryAsync(
+        OpenApiOperation operation,
+        OpenApiOperationTransformerContext context,
+        CancellationToken cancellationToken)
+    {
+        foreach (var description in context.Description.ParameterDescriptions.Where(parameter => parameter.Type == typeof(StringValues?)))
+        {
+            var parameter = (OpenApiParameter)operation.Parameters!.Single(parameter => parameter.Name == description.Name);
+            var attributes = ((IParameterInfoParameterDescriptor)description.ParameterDescriptor).ParameterInfo;
+
+            parameter.Required = attributes.IsDefined(typeof(RequiredAttribute));
+            parameter.Schema = attributes.GetCustomAttribute<CodeOfAttribute>() is { } codes
+                ? await ShareAsync(codes.List, context.Document!, context.GetOrCreateSchemaAsync, cancellationToken)
+                : new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    Enum = attributes.GetCustomAttribute<AllowedValuesAttribute>()?.Values.Select(value => (JsonNode)(string)value!).ToList(),
+                };
+        }
+    }
+
     // The framework replaces a reference that a schema transformer sets with a copy of the schema, so this is a second step.
     private static async Task UseSharedSchemasAsync(
         OpenApiDocument document,
@@ -57,7 +83,7 @@ internal static class OpenApiContract
             {
                 if (value is OpenApiSchema schema && schema.Metadata?.TryGetValue(ListKey, out var list) == true)
                 {
-                    properties[name] = UseReference(schema, await ShareAsync((Type)list, document, context, cancellationToken));
+                    properties[name] = UseReference(schema, await ShareAsync((Type)list, document, context.GetOrCreateSchemaAsync, cancellationToken));
                 }
             }
         }
@@ -79,12 +105,12 @@ internal static class OpenApiContract
     private static async Task<OpenApiSchemaReference> ShareAsync(
         Type list,
         OpenApiDocument document,
-        OpenApiDocumentTransformerContext context,
+        Func<Type, ApiParameterDescription?, CancellationToken, Task<OpenApiSchema>> createSchemaAsync,
         CancellationToken cancellationToken)
     {
         var isLanguage = list == typeof(Languages);
         var name = isLanguage ? "Language" : list.Name;
-        if (!document.Components!.Schemas!.ContainsKey(name))
+        if (document.Components?.Schemas?.ContainsKey(name) != true)
         {
             document.AddComponent(name, isLanguage
                 ? new OpenApiSchema
@@ -93,7 +119,7 @@ internal static class OpenApiContract
                     Description = "ISO 639-1 code.",
                     Enum = [.. Languages.All.Select(code => (JsonNode)code)],
                 }
-                : await context.GetOrCreateSchemaAsync(list, parameterDescription: null, cancellationToken));
+                : await createSchemaAsync(list, null, cancellationToken));
         }
 
         return new OpenApiSchemaReference(name, document);

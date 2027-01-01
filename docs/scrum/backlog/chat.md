@@ -91,13 +91,15 @@ Checked on `dev` at `48ac6deb`. There is no chat, friends, .NET, Redis or Kafka 
 | `reports` | `id`, `case_id`, `reporter_id`, `reason`, `source` (PROFILE, REQUEST, CHAT, GROUP_MESSAGE), `details`, `evidence` | `evidence` is a copy of the messages at the time of the report |
 | `chat_restrictions` | `id`, `user_id`, `case_id`, `kind` (WARNING, TIMED, PERMANENT), `reason`, `ends_at`, `acknowledged_at`, `lifted_at`, `lifted_by`, `lift_reason` | `ends_at` only for TIMED; the `lifted_*` fields are set together, never for WARNING |
 | `moderation_audit` | `id`, `actor_id`, `case_id`, `action`, `created_at` | Append only |
+| `data_protection_keys` | `id`, `friendly_name`, `xml` | Written by ASP.NET Core: the keys that encrypt search cursors, the same for every instance |
 
 Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES, HEALTH, HISTORY, MUSIC, NATURE, PHOTOGRAPHY, SCIENCE, SPORT, TECHNOLOGY, THEATRE, TRAVEL, WORK. Languages are the 183 current ISO 639-1 codes. The client shows the English names.
 
 - `avatar_key` is the storage key of an image in core-api, such as `images/123.webp`, not an address: other people's browsers load it. The client builds the address like for the avatar of an account. An account created with Google can have an external address instead of a key; it is not accepted, so the client sends no avatar.
 - Texts are saved without spaces around them. A character is one Unicode code point, the same in the service, in PostgreSQL and in OpenAPI: `[...text].length` in JavaScript, not `text.length`. A composed emoji, such as a family, counts as several.
 - A name cannot have hidden characters, line breaks or characters that turn the direction of the text. `about` can have line breaks. Text that looks empty counts as empty.
-- `last_active_at` moves when a person saves their profile, or reads it more than an hour after the last activity. It is never in a response.
+- `last_active_at` moves when a person saves their profile, or when they read it or search for partners more than an hour after the last activity. It is never in a response: other people see a range.
+- The range counts calendar days in UTC: `TODAY`, `THIS_WEEK` (the 6 days before today) or `EARLIER`. With "the last 24 hours" the moment of the change would give away the exact time.
 
 ### 0.6 API contract
 
@@ -108,8 +110,8 @@ The browser calls these paths through `/api/social/*` in Next.js. Lists use curs
 | `GET`, `PUT /v1/me/profile` | My language profile |
 | `GET /v1/me/counters` | Unread messages, open requests, open group invites |
 | `GET /v1/me/restriction`, `POST /v1/me/restriction/acknowledge` | Warning or turned off chat; "I understand" |
-| `GET /v1/partners` | Search with `speakers`, `language`, `level`, `interest` |
-| `GET /v1/partners/{userId}` | Public profile |
+| `GET /v1/partners` | Search with `speakers`, `language`, `level`, `interest`, `cursor` |
+| `GET /v1/partners/{userId}` | One partner from the search: public profile, activity, mutual match |
 | `POST /v1/requests` | Send a request |
 | `GET /v1/requests?box=incoming\|outgoing` | Received or sent requests |
 | `POST /v1/requests/{id}/accept`, `/decline`, `/cancel` | Answer or cancel |
@@ -151,6 +153,15 @@ Error codes: `UNAUTHENTICATED` (`401`, no valid token), `VALIDATION_FAILED`, `PR
 - `PROFILE_REQUIRED` (`404`) means that I have no language profile yet. `GET /v1/me/profile` also returns it, so the client can tell it from a wrong path or method (`NOT_FOUND`, `404` or `405`).
 - `INTERNAL_ERROR` (`500`) is every unexpected error.
 
+Partner search:
+
+- A partner is `{ profile, activity, isMutualMatch }`, a page is `{ items, nextCursor }`. `nextCursor` is null on the last page.
+- `speakers` is `native` (the default) or `all`. `language` is required. An empty parameter counts as missing, and each one can appear only once (`TOO_MANY`). `level` with native speakers is `NOT_SUPPORTED`.
+- Order: mutual matches, then the number of shared interests, then `last_active_at`, then the user ID. So the order tells which of two people was active later.
+- The cursor is encrypted, because it has the exact time of a visit. It works only for the same person and the same filters; any other cursor is `NOT_SUPPORTED`.
+- Both paths need a profile of my own (`PROFILE_REQUIRED`), because a mutual match is about two profiles. Wrong parameters are reported first.
+- `GET /v1/partners/{userId}` answers the same `NOT_FOUND` for a hidden profile, a person without one, an unknown ID and my own ID. Opening a partner does not count as activity.
+
 ### 0.7 Global rules (apply to every card)
 
 1. **Backend tests.** Unit tests plus integration tests on a real PostgreSQL. CI is green.
@@ -182,9 +193,9 @@ Error codes: `UNAUTHENTICATED` (`401`, no valid token), `VALIDATION_FAILED`, `PR
 | CH2 Search and requests | A person finds a partner and sends a request, the other accepts | CH-B4, CH-B5, CH-B6, CH-F3, CH-F4 | 20 |
 | CH3 One to one chat | Two people write in real time, messages are not lost | CH-B7, CH-B8, CH-B9, CH-F5, CH-F6 | 20 |
 | CH4 Group chats | A person creates a private group and invites partners | CH-B14, CH-B15, CH-F10, CH-F11 | 16 |
-| CH5 Safety and launch | Blocking, reports, moderation, data deletion, presence | CH-B10 to CH-B13, CH-F7, CH-F8, CH-F9, CH-F12 | 28 |
+| CH5 Safety and launch | Blocking, reports, moderation, data deletion, presence | CH-B10 to CH-B13, CH-B16, CH-F7, CH-F8, CH-F9, CH-F12 | 30 |
 
-27 cards, 99 points. CH-B1 and the core-api part of CH-B2 are independent and can start in parallel. **Do not open chat to real users before CH5 is done.** The data model supports groups from CH-B7, so CH4 needs no rework.
+28 cards, 101 points. CH-B1 and the core-api part of CH-B2 are independent and can start in parallel. **Do not open chat to real users before CH5 is done.** The data model supports groups from CH-B7, so CH4 needs no rework.
 
 ---
 
@@ -312,8 +323,7 @@ As a **learner**, I want to **filter people by language, level and interests**, 
 - [ ] `language` is required. `speakers=native` returns people whose native language it is; `speakers=all` adds people who learn it.
 - [ ] `level` leaves only people who learn the selected language at that level. With `speakers=native` it returns `VALIDATION_FAILED`.
 - [ ] Order: mutual matches first (each speaks what the other learns), then shared interests, then recent activity. The response marks mutual matches.
-- [ ] Results leave out me, hidden profiles and people I already have a one to one chat with. CH-B10 removes blocked people.
-- [ ] Each result has the state of a request between us, so the card can show it.
+- [ ] Results leave out me and hidden profiles. CH-B5 removes people I already have a one to one chat with, CH-B10 removes blocked people.
 - [ ] Cursor pages of 20 have no duplicates while the order does not change.
 - [ ] Activity is a range: today, this week, earlier.
 - [ ] With 50,000 test profiles p95 is under 200 ms; the query plan is in the PR.
@@ -327,7 +337,7 @@ As a **learner**, I want to **filter people by language, level and interests**, 
 As a **learner**, I want to **get a request first and decide**, so that **strangers cannot write to me**.
 
 ### 📌 Prerequisites
-- [ ] CH-B3
+- [ ] CH-B3, CH-B4
 
 ### 📋 Acceptance Criteria
 - [ ] A request has an introduction of 10 to 300 characters. States: PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED after 14 days.
@@ -337,6 +347,9 @@ As a **learner**, I want to **get a request first and decide**, so that **strang
 - [ ] Answering a cancelled or expired request returns `NO_LONGER_ACTIVE` with the state.
 - [ ] The sender does not see a decline: the request stays unanswered. A new request to the same person is possible after 30 days, also after cancelling.
 - [ ] `GET /v1/me/counters` returns the number of open received requests.
+- [ ] Partner search leaves out people I already have a one to one chat with.
+- [ ] Each search result and `GET /v1/partners/{userId}` have the state of a request between us, so the card can show it.
+- [ ] `GET /v1/partners/{userId}` also shows a hidden profile to a person who has a request or a chat with its owner.
 
 ---
 
@@ -363,7 +376,7 @@ For comparison: free Tandem allows [10 new conversations a day](https://tandem.n
 As a **learner**, I want to **look through people and filters**, so that **I choose who to write to**.
 
 ### 📌 Prerequisites
-- [ ] CH-B4, CH-F2
+- [ ] CH-B4, CH-B5, CH-F2
 - [ ] Artboards: `c01`, `c04`, `c13`, `c20`, `c27`, `c34`
 
 ### 📋 Acceptance Criteria
@@ -668,6 +681,25 @@ As a **moderator**, I want to **review reports and restrict people who break the
 - [ ] Repeating a decision with the same `Idempotency-Key` returns the saved result, not `409`.
 - [ ] A moderator can end an active timed or permanent restriction with a reason of 8 to 500 characters. The person can write again at once, `RestrictionChanged` is sent, and the action is in the audit. `SELF_MODERATION` applies here too; lifting again changes nothing.
 - [ ] `GET /v1/moderation/counters` returns the number of open cases.
+
+---
+
+## `[TECH] CH-B16 Speed Up Partner Search (2SP)`
+**Labels:** `⚙️ Tech Task`, `🛠️ Backend`
+
+### ⚙️ Technical Goal & Context
+Partner search needs much processor time, because it counts the shared interests of every candidate. With 50,000 profiles one search is fast enough. From about 20 searches at the same time p95 was 629 ms, and other endpoints waited for a connection: p95 of `GET /v1/me/profile` was 170 ms. Required before launch.
+
+### 📌 Prerequisites
+- [ ] CH-B4, CH-B5
+
+### 📋 Acceptance Criteria
+- [ ] With 50,000 profiles and 20 searches at the same time, p95 of search is under 200 ms.
+- [ ] `GET /v1/me/profile` does not wait for a connection meanwhile; its p95 is in the PR, before and after.
+- [ ] Shared interests are counted without reading `profile_interests` for every candidate, for example with a bit mask in `profiles`. In a trial the mask cut the median of the query from 56 to 19 ms.
+- [ ] The mask cannot differ from the saved interests, and the migration fills it for existing profiles.
+- [ ] `ix_profile_interests_interest_user_id` is removed if no query needs it any more.
+- [ ] The order and the pages of CH-B4 stay the same.
 
 ---
 

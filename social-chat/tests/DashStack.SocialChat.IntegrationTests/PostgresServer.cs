@@ -24,12 +24,16 @@ public sealed class PostgresServer : IAsyncLifetime
         .WithWaitStrategy(Wait.ForUnixContainer().UntilDatabaseIsAvailable(NpgsqlFactory.Instance))
         .Build();
 
+    // Kept, because Docker does not tell the port of a paused container.
+    private string _adminConnectionString = "";
+
     public string ServiceConnectionString => ServiceConnectionStringFor(ServiceDatabase);
 
     public async ValueTask InitializeAsync()
     {
         await _container.StartAsync();
-        await ExecuteAsync(_container.GetConnectionString(), "CREATE TABLE core_data (id int)");
+        _adminConnectionString = _container.GetConnectionString();
+        await ExecuteAsync(_adminConnectionString, "CREATE TABLE core_data (id int)");
 
         var script = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "ensure-database.sh"));
         await _container.CopyAsync(script, ScriptPath);
@@ -50,7 +54,7 @@ public sealed class PostgresServer : IAsyncLifetime
     public Task UnpauseAsync() => _container.UnpauseAsync();
 
     public string ServiceConnectionStringFor(string database) =>
-        new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
+        new NpgsqlConnectionStringBuilder(_adminConnectionString)
         {
             Database = database,
             Username = ServiceUser,

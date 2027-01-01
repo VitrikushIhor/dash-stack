@@ -7,7 +7,8 @@ public sealed record FieldError(string Field, FieldErrorReason Reason);
 
 /// <summary>
 /// Why a field is wrong. REQUIRED: missing or empty. TOO_LONG: too much text. TOO_MANY: too many items. DUPLICATE: the same
-/// item twice. NOT_SUPPORTED: not in the fixed list, or a wrong format. SAME_AS_NATIVE: the learned language is also a native one.
+/// item twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.
+/// SAME_AS_NATIVE: the learned language is also a native one.
 /// </summary>
 public enum FieldErrorReason
 {

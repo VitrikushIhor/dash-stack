@@ -49,6 +49,8 @@ internal sealed class ProfileConfiguration :
         });
         builder.HasKey(language => new { language.UserId, language.Language });
         builder.HasIndex(language => new { language.UserId, language.Kind, language.Position }).IsUnique();
+        // For partner search: who speaks or learns a language, also at a level.
+        builder.HasIndex(language => new { language.Language, language.Kind, language.Level, language.UserId });
         builder.Property(language => language.Kind).HasEnumCode();
         builder.Property(language => language.Level).HasEnumCode();
     }
@@ -62,6 +64,8 @@ internal sealed class ProfileConfiguration :
         });
         builder.HasKey(interest => new { interest.UserId, interest.Interest });
         builder.HasIndex(interest => new { interest.UserId, interest.Position }).IsUnique();
+        // For partner search: who has an interest.
+        builder.HasIndex(interest => new { interest.Interest, interest.UserId });
         builder.Property(interest => interest.Interest).HasEnumCode();
     }
 
