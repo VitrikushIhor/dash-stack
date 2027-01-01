@@ -11,7 +11,7 @@ import { fetchSocialChat } from '../proxy/social-chat/fetch-social-chat'
 export const socialServerApi = createHttpClient({
   baseURL: '',
   getHeaders: () => ({}),
-  fetch: async (path, { headers, ...init }) => {
+  fetch: async (path, { headers, signal, ...init }) => {
     const store = await cookies()
 
     return fetchSocialChat({
@@ -22,6 +22,7 @@ export const socialServerApi = createHttpClient({
         ...init,
         headers: Object.fromEntries(new Headers(headers)),
       },
+      signal: signal ?? undefined,
     })
   },
 })

@@ -52,6 +52,21 @@ describe('socialServerApi', () => {
     expect(headers.get('authorization')).toBe('Bearer service-token')
   })
 
+  it('should stop the request when the caller aborts it', async () => {
+    const fetchSpy = mockServices({
+      [TOKEN_URL]: issueToken,
+      [PROFILE_URL]: () => Response.json({}),
+    })
+    const controller = new AbortController()
+
+    await socialServerApi.get('/v1/me/profile', { signal: controller.signal })
+    const sent = fetchSpy.mock.calls[1]?.[1]?.signal
+    expect(sent?.aborted).toBe(false)
+    controller.abort()
+
+    expect(sent?.aborted).toBe(true)
+  })
+
   it('should fail with 401 and call nothing without a session', async () => {
     signInWith(undefined)
     const fetchSpy = mockServices({})
