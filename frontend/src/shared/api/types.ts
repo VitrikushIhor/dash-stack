@@ -1,10 +1,16 @@
 import type { HTTP_METHODS } from './http-methods'
 import type { QUERY_ERROR_CODES } from './query/query-error-codes'
 
+export type ApiFieldError = { field: string; reason: string }
+
 export interface ApiErrorResponse {
   statusCode: number
   message: string | string[]
   error: string
+  /** Sent by social-chat and by the proxies in Next.js */
+  code?: string
+  /** Sent by social-chat with `VALIDATION_FAILED` */
+  errors?: ApiFieldError[] | null
 }
 
 export type ApiSuccessResponse<T> = T
