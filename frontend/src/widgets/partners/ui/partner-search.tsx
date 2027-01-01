@@ -98,9 +98,7 @@ export function PartnerSearch({
         aria-label='Results'
         className='space-y-6 outline-none'
       >
-        <p role='status' className='sr-only'>
-          {getSearchStatus(partnerSearch)}
-        </p>
+        <output className='sr-only'>{getSearchStatus(partnerSearch)}</output>
         {renderResults()}
       </section>
     </>

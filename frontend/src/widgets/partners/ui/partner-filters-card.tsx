@@ -58,8 +58,7 @@ export function PartnerFiltersCard({
         >
           Show
         </span>
-        <div
-          role='group'
+        <fieldset
           aria-labelledby={`${id}-speakers`}
           className='bg-muted text-muted-foreground flex h-9 w-fit rounded-lg p-[3px]'
         >
@@ -74,7 +73,7 @@ export function PartnerFiltersCard({
               {label}
             </button>
           ))}
-        </div>
+        </fieldset>
       </div>
       <div className={FIELD_CLASS_NAME}>
         <Label htmlFor={`${id}-language`}>Language</Label>
