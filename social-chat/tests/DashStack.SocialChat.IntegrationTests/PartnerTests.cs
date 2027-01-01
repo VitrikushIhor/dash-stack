@@ -1,10 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using DashStack.SocialChat.Application.Partners;
 using DashStack.SocialChat.Application.Profiles;
 using DashStack.SocialChat.Domain;
+using DashStack.SocialChat.Domain.Partners;
 using DashStack.SocialChat.Domain.Profiles;
 using DashStack.SocialChat.Infrastructure;
+using DashStack.SocialChat.Infrastructure.Persistence.Partners;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Testing;
 
@@ -70,12 +75,15 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
     [Fact]
     public async Task Mutual_matches_come_first_then_shared_interests_then_recent_activity()
     {
+        Interest[] mine = [Interest.Travel, Interest.Books, Interest.Music, Interest.Films, Interest.Games, Interest.Nature, Interest.Cooking, Interest.Family];
+        await SaveAsync(Me, ["uk", "pl"], "en", interests: mine);
+        await SaveAsync("bilingual", ["en", "uk"], "de", activeAt: Now.AddDays(-40));
         await SaveAsync("b-same-time", ["en"], "de", activeAt: Now.AddDays(-30));
         await SaveAsync("a-same-time", ["en"], "de", activeAt: Now.AddDays(-30));
         await SaveAsync("recent", ["en"], "de", activeAt: Now);
         await SaveAsync("other-interests", ["en"], "de", interests: [Interest.Art, Interest.Work, Interest.Sport], activeAt: Now.AddDays(-1));
         await SaveAsync("one-shared", ["en"], "de", interests: [Interest.Art, Interest.Books], activeAt: Now.AddDays(-50));
-        await SaveAsync("all-shared", ["en"], "de", interests: [Interest.Travel, Interest.Books, Interest.Music], activeAt: Now.AddDays(-60));
+        await SaveAsync("all-shared", ["en"], "de", interests: mine, activeAt: Now.AddDays(-60));
         await SaveAsync("mutual", ["en"], "uk", activeAt: Now.AddDays(-90));
         await SaveAsync("mutual-recent", ["fr", "en"], "pl", activeAt: Now.AddDays(-80));
         await SaveAsync("mutual-shared", ["en"], "pl", interests: [Interest.Music], activeAt: Now.AddDays(-95));
@@ -83,9 +91,9 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
         var items = (await SearchAsync("language=en"))["items"]!.AsArray();
 
         Assert.Equal(
-            ["mutual-shared", "mutual-recent", "mutual", "all-shared", "one-shared", "recent", "other-interests", "a-same-time", "b-same-time"],
+            ["mutual-shared", "mutual-recent", "mutual", "all-shared", "one-shared", "recent", "other-interests", "a-same-time", "b-same-time", "bilingual"],
             items.Select(Id));
-        Assert.Equal([true, true, true, false, false, false, false, false, false], items.Select(item => (bool)item!["isMutualMatch"]!));
+        Assert.Equal([true, true, true, false, false, false, false, false, false, false], items.Select(item => (bool)item!["isMutualMatch"]!));
     }
 
     [Fact]
@@ -211,7 +219,63 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Single(Ids(page));
         // On one machine the instances would also share a folder with keys.
-        Assert.Equal(1L, await ExecuteAsync("SELECT count(*) FROM data_protection_keys"));
+        Assert.NotEqual(0L, await ExecuteAsync("SELECT count(*) FROM data_protection_keys"));
+    }
+
+    [Fact]
+    public async Task Instances_that_start_together_without_keys_read_the_cursors_of_each_other()
+    {
+        await SaveManyAsync(21);
+        await ExecuteAsync("DELETE FROM data_protection_keys");
+        await using var second = await StartAsync();
+        await using var third = await StartAsync();
+        SocialChatApi[] instances = [_api, second, third];
+        Assert.Equal(0L, await ExecuteAsync("SELECT count(*) FROM data_protection_keys"));
+
+        var pages = await Task.WhenAll(instances.Select(api => SendAsync($"{Path}?language=en", api: api)));
+
+        foreach (var page in pages)
+        {
+            foreach (var api in instances)
+            {
+                var (status, next) = await SendAsync($"{Path}?language=en&cursor={page.Body["nextCursor"]}", api: api);
+                Assert.True(status == HttpStatusCode.OK, next.ToJsonString());
+                Assert.Single(Ids(next));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Correct_cursor_is_not_called_wrong_when_the_keys_cannot_be_read()
+    {
+        await SaveManyAsync(21);
+        var cursor = await ReadCursorAsync("language=en");
+        await using var other = await StartAsync();
+
+        await ExecuteAsync("ALTER TABLE data_protection_keys RENAME TO hidden");
+        try
+        {
+            var (status, body) = await SendAsync($"{Path}?language=en&cursor={cursor}", api: other);
+
+            Assert.Equal(HttpStatusCode.InternalServerError, status);
+            Assert.Equal("INTERNAL_ERROR", (string?)body["code"]);
+        }
+        finally
+        {
+            await ExecuteAsync("ALTER TABLE hidden RENAME TO data_protection_keys");
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync($"{Path}?language=en&cursor={cursor}", api: other)).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync($"{Path}?language=en&cursor={cursor}AAAA", api: other)).Status);
+    }
+
+    [Fact]
+    public void Cursor_is_read_when_the_keys_come_back_after_the_first_try()
+    {
+        var cursors = new PartnerCursors(new UnavailableOnceProtection());
+        var cursor = new PartnerCursor(new PartnerFilter(Speakers.All, "en", CefrLevel.B1, Interest.Art), new PartnerPosition(9, Now, "emma"));
+
+        Assert.Equal(cursor, cursors.Read(Me, cursors.Write(Me, cursor)));
     }
 
     [Fact]
@@ -484,4 +548,24 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
 
     private static string Describe(FakeLogRecord record) =>
         $"{record.Message} {record.Exception} {string.Join(' ', record.StructuredState ?? [])}";
+
+    private sealed class UnavailableOnceProtection : IDataProtectionProvider, IDataProtector
+    {
+        private bool _wasUnavailable;
+
+        public IDataProtector CreateProtector(string purpose) => this;
+
+        public byte[] Protect(byte[] plaintext) => plaintext;
+
+        public byte[] Unprotect(byte[] protectedData)
+        {
+            if (_wasUnavailable)
+            {
+                return protectedData;
+            }
+
+            _wasUnavailable = true;
+            throw new CryptographicException();
+        }
+    }
 }

@@ -18,11 +18,33 @@ internal sealed class PartnerCursors(IDataProtectionProvider protection) : IPart
 
     public PartnerCursor? Read(string userId, string text)
     {
+        var protector = ProtectorOf(userId);
+        var json = Decrypt(protector, text);
+        if (json is null)
+        {
+            // The error is the same when the keys cannot be read from the database. Encrypting needs them too, so then it
+            // throws here, and a correct cursor is not called wrong. The second try is for keys that came back meanwhile.
+            protector.Protect("");
+            json = Decrypt(protector, text);
+        }
+
         try
         {
-            return JsonSerializer.Deserialize<PartnerCursor>(ProtectorOf(userId).Unprotect(text), Json);
+            return json is null ? null : JsonSerializer.Deserialize<PartnerCursor>(json, Json);
         }
-        catch (Exception exception) when (exception is CryptographicException or JsonException)
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Decrypt(IDataProtector protector, string text)
+    {
+        try
+        {
+            return protector.Unprotect(text);
+        }
+        catch (CryptographicException)
         {
             return null;
         }

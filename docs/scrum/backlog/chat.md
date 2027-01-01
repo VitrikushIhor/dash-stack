@@ -193,9 +193,9 @@ Partner search:
 | CH2 Search and requests | A person finds a partner and sends a request, the other accepts | CH-B4, CH-B5, CH-B6, CH-F3, CH-F4 | 20 |
 | CH3 One to one chat | Two people write in real time, messages are not lost | CH-B7, CH-B8, CH-B9, CH-F5, CH-F6 | 20 |
 | CH4 Group chats | A person creates a private group and invites partners | CH-B14, CH-B15, CH-F10, CH-F11 | 16 |
-| CH5 Safety and launch | Blocking, reports, moderation, data deletion, presence | CH-B10 to CH-B13, CH-F7, CH-F8, CH-F9, CH-F12 | 28 |
+| CH5 Safety and launch | Blocking, reports, moderation, data deletion, presence | CH-B10 to CH-B13, CH-B16, CH-F7, CH-F8, CH-F9, CH-F12 | 30 |
 
-27 cards, 99 points. CH-B1 and the core-api part of CH-B2 are independent and can start in parallel. **Do not open chat to real users before CH5 is done.** The data model supports groups from CH-B7, so CH4 needs no rework.
+28 cards, 101 points. CH-B1 and the core-api part of CH-B2 are independent and can start in parallel. **Do not open chat to real users before CH5 is done.** The data model supports groups from CH-B7, so CH4 needs no rework.
 
 ---
 
@@ -681,6 +681,25 @@ As a **moderator**, I want to **review reports and restrict people who break the
 - [ ] Repeating a decision with the same `Idempotency-Key` returns the saved result, not `409`.
 - [ ] A moderator can end an active timed or permanent restriction with a reason of 8 to 500 characters. The person can write again at once, `RestrictionChanged` is sent, and the action is in the audit. `SELF_MODERATION` applies here too; lifting again changes nothing.
 - [ ] `GET /v1/moderation/counters` returns the number of open cases.
+
+---
+
+## `[TECH] CH-B16 Speed Up Partner Search (2SP)`
+**Labels:** `⚙️ Tech Task`, `🛠️ Backend`
+
+### ⚙️ Technical Goal & Context
+Partner search needs much processor time, because it counts the shared interests of every candidate. With 50,000 profiles one search is fast enough. From about 20 searches at the same time p95 was 629 ms, and other endpoints waited for a connection: p95 of `GET /v1/me/profile` was 170 ms. Required before launch.
+
+### 📌 Prerequisites
+- [ ] CH-B4, CH-B5
+
+### 📋 Acceptance Criteria
+- [ ] With 50,000 profiles and 20 searches at the same time, p95 of search is under 200 ms.
+- [ ] `GET /v1/me/profile` does not wait for a connection meanwhile; its p95 is in the PR, before and after.
+- [ ] Shared interests are counted without reading `profile_interests` for every candidate, for example with a bit mask in `profiles`. In a trial the mask cut the median of the query from 56 to 19 ms.
+- [ ] The mask cannot differ from the saved interests, and the migration fills it for existing profiles.
+- [ ] `ix_profile_interests_interest_user_id` is removed if no query needs it any more.
+- [ ] The order and the pages of CH-B4 stay the same.
 
 ---
 

@@ -35,11 +35,15 @@ public static class InfrastructureServices
 
     /// <summary>
     /// Keeps the keys that encrypt search cursors in the database. The default is a folder of the container: a restart
-    /// would break every cursor, and another instance could not read it. The host reads the keys when it starts.
+    /// would break every cursor, and another instance could not read it. They are read on first use.
     /// </summary>
     public static IServiceCollection AddSharedEncryptionKeys(this IServiceCollection services)
     {
         services.AddDataProtection().SetApplicationName("social-chat").PersistKeysToDbContext<SocialChatDbContext>();
+
+        // The framework would read the keys before the service listens, so a database that does not answer would also take
+        // down /health/live. The type is internal; Single fails at start if a new version renames it.
+        services.Remove(services.Single(service => service.ImplementationType?.Name == "DataProtectionHostedService"));
 
         return services;
     }
