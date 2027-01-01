@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { ensureSocialChatEnabled } from '@/shared/lib/server'
 import { PartnerPage } from '@/views/partners'
 
 // The name of the person stays out of the browser history.
@@ -11,6 +12,8 @@ export default async function PartnerRoute({
 }: {
   params: Promise<{ userId: string }>
 }) {
+  ensureSocialChatEnabled()
+
   const { userId } = await params
 
   return <PartnerPage userId={userId} />

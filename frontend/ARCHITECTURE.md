@@ -194,7 +194,7 @@ The language profile form is `/partners/profile`. After saving it always opens `
 * Everything about partners in TanStack Query starts with `partnerKeys.all`. After a change of the profile, a request or a block, drop this key and refresh the route, or the page shows old data.
 * `PartnerMainAction` shows one action by priority: chat, incoming request, sent request, waiting time, send. The last one is the `sendAction` slot; without it there is no button.
 
-Partner search and chat are behind `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED`, off by default. Read it as `env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` from `@/shared/config`.
+Partner search and chat are behind `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED`, off by default. Read it as `env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` from `@/shared/config`. Every page under `app/(social)` calls `ensureSocialChatEnabled()` first, because Next.js renders a page alongside its layout and can render it without the layout. `socialServerApi` and `/api/social` also send nothing while the flag is off.
 
 ---
 
