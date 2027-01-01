@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -16,16 +17,19 @@ internal sealed class SocialChatApi : WebApplicationFactory<Program>
     private readonly string _keySetUrl;
     private readonly PostgresServer? _database;
     private readonly IReadOnlyDictionary<string, string> _settings;
+    private readonly TimeProvider _time;
 
     /// <summary>The service on a real port, because the hub needs a real WebSocket.</summary>
     public SocialChatApi(
         CoreApi coreApi,
         PostgresServer? database = null,
-        IReadOnlyDictionary<string, string>? settings = null)
+        IReadOnlyDictionary<string, string>? settings = null,
+        TimeProvider? time = null)
     {
         _keySetUrl = coreApi.KeySetUrl;
         _database = database;
         _settings = settings ?? new Dictionary<string, string>();
+        _time = time ?? TimeProvider.System;
         UseKestrel();
         StartServer();
     }
@@ -73,6 +77,7 @@ internal sealed class SocialChatApi : WebApplicationFactory<Program>
             builder.UseSetting(name, value);
         }
 
+        builder.ConfigureTestServices(services => services.AddSingleton(_time));
         builder.ConfigureLogging(logging => logging.AddFakeLogging());
     }
 }

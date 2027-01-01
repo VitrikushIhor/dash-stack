@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using DashStack.SocialChat.Domain.Errors;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -12,6 +13,7 @@ internal static class ErrorResponses
     private const string ErrorsKey = "errors";
     private const string StateKey = "state";
     private const string BoxKey = "box";
+    private const string NextAttemptAtKey = "nextAttemptAt";
 
     public static void AddErrorResponses(this IServiceCollection services)
     {
@@ -20,7 +22,7 @@ internal static class ErrorResponses
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
     }
 
-    public static ProblemHttpResult ToProblem(this Failure failure)
+    public static ProblemHttpResult ToProblem(this Failure failure, HttpContext context)
     {
         var extensions = new Dictionary<string, object?> { [CodeKey] = failure.Code };
         if (failure.Code == ErrorCode.ValidationFailed)
@@ -40,7 +42,16 @@ internal static class ErrorResponses
             extensions[BoxKey] = box;
         }
 
-        return TypedResults.Problem(statusCode: StatusOf(failure.Code), extensions: extensions);
+        if (failure.NextAttemptAt is { } next)
+        {
+            // A browser has no smaller unit than a millisecond. Without rounding up it would try too early.
+            var nextAttemptAt = RoundUp(next, TimeSpan.FromMilliseconds(1));
+            var wait = nextAttemptAt - context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
+            extensions[NextAttemptAtKey] = nextAttemptAt;
+            context.Response.Headers.RetryAfter = Math.Max(0, (long)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        return TypedResults.Problem(statusCode: StatusOf(failure.Code), type: TypeOf(failure.Code), extensions: extensions);
     }
 
     /// <summary>Describes the errors of an endpoint or a group in the OpenAPI document.</summary>
@@ -66,6 +77,13 @@ internal static class ErrorResponses
         where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(new ProducesResponseTypeMetadata(status, typeof(ErrorResponse), [ContentType]));
 
+    // The framework has an address for every other status.
+    private static string? TypeOf(ErrorCode code) =>
+        code == ErrorCode.RateLimited ? "https://tools.ietf.org/html/rfc6585#section-4" : null;
+
+    private static DateTimeOffset RoundUp(DateTimeOffset time, TimeSpan unit) =>
+        time.Ticks % unit.Ticks is var rest && rest > 0 ? time.AddTicks(unit.Ticks - rest) : time;
+
     private static int StatusOf(ErrorCode code) => code switch
     {
         ErrorCode.Unauthenticated => StatusCodes.Status401Unauthorized,
@@ -73,6 +91,7 @@ internal static class ErrorResponses
         ErrorCode.ProfileRequired or ErrorCode.NotFound => StatusCodes.Status404NotFound,
         ErrorCode.NotAllowed => StatusCodes.Status403Forbidden,
         ErrorCode.AlreadyPending or ErrorCode.NoLongerActive => StatusCodes.Status409Conflict,
+        ErrorCode.RateLimited => StatusCodes.Status429TooManyRequests,
         ErrorCode.InternalError => StatusCodes.Status500InternalServerError,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "The code has no status."),
     };

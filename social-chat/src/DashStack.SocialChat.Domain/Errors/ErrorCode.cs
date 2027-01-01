@@ -11,5 +11,6 @@ public enum ErrorCode
     NotAllowed,
     AlreadyPending,
     NoLongerActive,
+    RateLimited,
     InternalError,
 }

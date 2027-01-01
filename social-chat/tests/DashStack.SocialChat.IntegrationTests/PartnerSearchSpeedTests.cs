@@ -122,9 +122,10 @@ public sealed class PartnerSearchSpeedTests(PostgresServer server, CoreApi coreA
     [Fact(Explicit = true)]
     public async Task Page_of_50_000_profiles_takes_less_than_200_ms()
     {
-        // The detailed logs of other tests would take most of the time.
+        // The detailed logs of other tests would take most of the time, and one person sends every search.
         await using var api = new SocialChatApi(coreApi, server, new Dictionary<string, string>
         {
+            ["Limits:SearchesPerMinute"] = "1000000",
             ["Logging:LogLevel:Default"] = "Warning",
             ["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning",
             ["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command"] = "Warning",

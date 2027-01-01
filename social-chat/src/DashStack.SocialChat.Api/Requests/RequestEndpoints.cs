@@ -1,5 +1,6 @@
 using DashStack.SocialChat.Api.Authentication;
 using DashStack.SocialChat.Api.Errors;
+using DashStack.SocialChat.Api.Limits;
 using DashStack.SocialChat.Application.Requests;
 using DashStack.SocialChat.Domain.Errors;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -31,7 +32,9 @@ internal static class RequestEndpoints
             .WithDescription(
                 "409 ALREADY_PENDING: there is an open request between us, and box says who sent it. 403 NOT_ALLOWED: we already "
                 + "have a chat, or I sent this person a request less than 30 days ago. 404 NOT_FOUND: nobody visible has this ID. "
-                + "404 PROFILE_REQUIRED: I have no profile.")
+                + "404 PROFILE_REQUIRED: I have no profile. 429 RATE_LIMITED: I have sent too many requests in the last "
+                + "24 hours or tried too often in the last minute, and nextAttemptAt says when I can try again.")
+            .LimitCalls(CallLimits.RequestAttempts)
             .ProducesBodyErrors()
             .ProducesErrors(ErrorCode.ProfileRequired, ErrorCode.NotFound, ErrorCode.NotAllowed, ErrorCode.AlreadyPending);
 
@@ -73,7 +76,7 @@ internal static class RequestEndpoints
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(context.User.GetCurrentUser(), request.ToDraft(), cancellationToken);
-        return result.IsSuccess ? TypedResults.Created((string?)null, result.Value) : result.Failure.ToProblem();
+        return result.IsSuccess ? TypedResults.Created((string?)null, result.Value) : result.Failure.ToProblem(context);
     }
 
     private static async Task<Results<Ok<RequestPage>, ProblemHttpResult>> ListAsync(
@@ -83,7 +86,7 @@ internal static class RequestEndpoints
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(context.User.GetCurrentUser(), request.ToQuery(), cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem(context);
     }
 
     private static async Task<Results<Ok<OpenedChat>, ProblemHttpResult>> AcceptAsync(
@@ -93,7 +96,7 @@ internal static class RequestEndpoints
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(context.User.GetCurrentUser(), id, cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem(context);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeclineAsync(
@@ -103,7 +106,7 @@ internal static class RequestEndpoints
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(context.User.GetCurrentUser(), id, cancellationToken);
-        return result.IsSuccess ? TypedResults.NoContent() : result.Failure.ToProblem();
+        return result.IsSuccess ? TypedResults.NoContent() : result.Failure.ToProblem(context);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> CancelAsync(
@@ -113,7 +116,7 @@ internal static class RequestEndpoints
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(context.User.GetCurrentUser(), id, cancellationToken);
-        return result.IsSuccess ? TypedResults.NoContent() : result.Failure.ToProblem();
+        return result.IsSuccess ? TypedResults.NoContent() : result.Failure.ToProblem(context);
     }
 
     private static async Task<Ok<Counters>> CountAsync(HttpContext context, GetCountersHandler handler, CancellationToken cancellationToken) =>

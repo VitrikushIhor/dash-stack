@@ -37,6 +37,19 @@ id="local-$(date +%Y%m%d-%H%M%S)"; printf '\nSERVICE_TOKEN_SIGNING_KEYS={"%s":"%
 
 Every key has its own ID, because a running service does not read the keys again for an ID it knows. `backend/.env` is not in Git; never commit a key. When core-api runs on the host and this service in Docker, set `SOCIAL_CHAT_KEY_SET_URL=http://host.docker.internal:8000/api/auth/.well-known/jwks.json`.
 
+## Limits
+
+What one person can do. Every value has a default and must be greater than 0, otherwise the service does not start. The [contract](../docs/scrum/backlog/chat.md#06-api-contract) says how they work.
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `Limits__RequestsPerDay` | 10 | New chat requests in any 24 hours, counted in the database |
+| `Limits__RequestAttemptsPerMinute` | 15 | Calls to send a request, also those that fail |
+| `Limits__SearchesPerMinute` | 60 | Partner searches; every page is one |
+| `Limits__ProfileSavesPerMinute` | 10 | Saves of the profile |
+
+The limits per minute are in memory: each instance counts for itself, and a restart starts from zero.
+
 ## Database
 
 - `database/ensure-database.sh` creates the `social_chat` database and user and closes the core database to that user. Compose runs it on every start (`social-chat-db-init`), so it also works on a volume that already has data. Elsewhere, run it once as the server administrator.

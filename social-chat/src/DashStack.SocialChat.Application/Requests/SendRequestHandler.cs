@@ -7,13 +7,14 @@ using DashStack.SocialChat.Domain.Requests;
 
 namespace DashStack.SocialChat.Application.Requests;
 
-/// <summary>Asks another person for a chat.</summary>
+/// <summary>Asks another person for a chat. Only a request that is saved counts for the daily limit.</summary>
 public sealed class SendRequestHandler(
     IProfileRepository profiles,
     IPartnerRepository partners,
     IRequestRepository requests,
     IConversationRepository conversations,
     IRequestEvents events,
+    DailyRequestLimit limit,
     TimeProvider time)
 {
     public async Task<Result<RequestView>> HandleAsync(CurrentUser user, ChatRequestDraft draft, CancellationToken cancellationToken)
@@ -37,7 +38,7 @@ public sealed class SendRequestHandler(
             return new Failure(ErrorCode.NotFound);
         }
 
-        await using (var transaction = await requests.LockPairAsync(request.Pair, cancellationToken))
+        await using (var transaction = await requests.LockSenderAndPairAsync(user.Id, request.Pair, cancellationToken))
         {
             var contact = new Contact(
                 user.Id,
@@ -46,6 +47,13 @@ public sealed class SendRequestHandler(
             if (contact.CheckNewRequest(now) is { } failure)
             {
                 return failure;
+            }
+
+            // Last, so the limit changes no other answer.
+            var lastCounted = await requests.FindSentTimeAsync(user.Id, limit.Count, cancellationToken);
+            if (DailyRequestLimit.FindNextTime(lastCounted, now) is { } nextAttemptAt)
+            {
+                return new Failure(ErrorCode.RateLimited) { NextAttemptAt = nextAttemptAt };
             }
 
             await requests.AddAsync(request, cancellationToken);

@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using DashStack.SocialChat.Application.Profiles;
+using DashStack.SocialChat.Application.Requests;
 using DashStack.SocialChat.Domain.Profiles;
+using DashStack.SocialChat.Domain.Requests;
 using DashStack.SocialChat.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +19,8 @@ public abstract class RequestTestBase(PostgresServer server, CoreApi coreApi) : 
     private protected SocialChatApi Api { get; private set; } = null!;
 
     private protected CoreApi CoreApi => coreApi;
+
+    private protected PostgresServer Server => server;
 
     public async ValueTask InitializeAsync()
     {
@@ -70,6 +74,15 @@ public abstract class RequestTestBase(PostgresServer server, CoreApi coreApi) : 
         var answer = await SendAsync(from, to);
         Assert.True(answer.Status == HttpStatusCode.Created, answer.ToString());
         return answer.Text("id")!;
+    }
+
+    /// <summary>Saves a request without the service, so the limits do not count the call.</summary>
+    protected async Task<string> StoreAsync(string from, string to)
+    {
+        var request = ChatRequest.Create(from, new ChatRequestDraft { RecipientId = to, Intro = Intro }, DateTimeOffset.UtcNow).Value!;
+        await using var scope = Api.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IRequestRepository>().AddAsync(request, TestContext.Current.CancellationToken);
+        return request.Id.ToString();
     }
 
     protected Task<Answer> AcceptAsync(string userId, string id) => CallAsync(userId, HttpMethod.Post, $"{Path}/{id}/accept");

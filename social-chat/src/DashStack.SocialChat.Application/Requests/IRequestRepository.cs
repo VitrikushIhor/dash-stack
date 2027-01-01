@@ -11,6 +11,12 @@ public interface IRequestRepository
     /// </summary>
     Task<IPairTransaction> LockPairAsync(UserPair pair, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The same, and nobody else sends a request of this person meanwhile. It waits for the sender first and for the pair
+    /// after that, so two people who send cannot block each other for good.
+    /// </summary>
+    Task<IPairTransaction> LockSenderAndPairAsync(string senderId, UserPair pair, CancellationToken cancellationToken);
+
     Task<ChatRequest?> FindAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>Requests between me and each of the others, in either direction and any state, sent after a moment.</summary>
@@ -19,6 +25,12 @@ public interface IRequestRepository
         IReadOnlyCollection<string> otherIds,
         DateTimeOffset sentAfter,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// When this person sent their request number <paramref name="number"/>, counted from the newest one, in any state. Null
+    /// when they sent fewer.
+    /// </summary>
+    Task<DateTimeOffset?> FindSentTimeAsync(string senderId, int number, CancellationToken cancellationToken);
 
     /// <summary>The requests of a box that are open for its owner, the newest first.</summary>
     Task<IReadOnlyList<ChatRequest>> ListOpenAsync(RequestSearch search, CancellationToken cancellationToken);

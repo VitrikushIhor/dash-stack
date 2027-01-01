@@ -56,6 +56,7 @@ export const ErrorCode = {
   NOT_ALLOWED: 'NOT_ALLOWED',
   ALREADY_PENDING: 'ALREADY_PENDING',
   NO_LONGER_ACTIVE: 'NO_LONGER_ACTIVE',
+  RATE_LIMITED: 'RATE_LIMITED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const
 
@@ -78,6 +79,10 @@ export type ErrorResponse = {
   errors?: null | Array<FieldErrorResponse>
   state?: null | RequestStatus
   box?: null | RequestBox
+  /**
+   * When the same call works again, in UTC. Only for RATE_LIMITED. The header Retry-After has the same as seconds from now.
+   */
+  nextAttemptAt?: null | string
   traceId?: null | string
 }
 
@@ -646,6 +651,10 @@ export type SaveMyProfileErrors = {
    */
   415: ErrorResponse
   /**
+   * Too Many Requests
+   */
+  429: ErrorResponse
+  /**
    * Internal Server Error
    */
   500: ErrorResponse
@@ -704,6 +713,10 @@ export type SearchPartnersErrors = {
    * Not Found
    */
   404: ErrorResponse
+  /**
+   * Too Many Requests
+   */
+  429: ErrorResponse
   /**
    * Internal Server Error
    */
@@ -837,6 +850,10 @@ export type SendRequestErrors = {
    * Unsupported Media Type
    */
   415: ErrorResponse
+  /**
+   * Too Many Requests
+   */
+  429: ErrorResponse
   /**
    * Internal Server Error
    */
