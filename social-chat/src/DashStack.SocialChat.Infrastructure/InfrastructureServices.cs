@@ -1,4 +1,6 @@
+using DashStack.SocialChat.Application.Profiles;
 using DashStack.SocialChat.Infrastructure.Persistence;
+using DashStack.SocialChat.Infrastructure.Persistence.Profiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,9 @@ public static class InfrastructureServices
         services.AddDbContext<SocialChatDbContext>((provider, options) => options
             .UseNpgsql(DatabaseConnectionString.Read(provider.GetRequiredService<IConfiguration>()).ConnectionString)
             .UseSnakeCaseNamingConvention());
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IProfileRepository, ProfileRepository>();
 
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
 

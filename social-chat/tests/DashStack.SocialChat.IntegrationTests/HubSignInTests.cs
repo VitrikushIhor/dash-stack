@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Text.Json;
 using DashStack.SocialChat.Api.Hubs;
 using Microsoft.AspNetCore.SignalR;
@@ -65,7 +64,9 @@ public sealed class HubSignInTests(CoreApi coreApi) : IClassFixture<CoreApi>
     public async Task Connection_closes_when_the_token_expires()
     {
         await using var api = new SocialChatApi(coreApi);
-        await using var connection = api.CreateHubConnection(coreApi.Key.Sign(new() { Life = TimeSpan.FromSeconds(2) }));
+        var life = TimeSpan.FromSeconds(5);
+        var expiresAt = DateTime.UtcNow + life;
+        await using var connection = api.CreateHubConnection(coreApi.Key.Sign(new() { Life = life }));
         var closed = new TaskCompletionSource();
         connection.Closed += _ =>
         {
@@ -74,11 +75,11 @@ public sealed class HubSignInTests(CoreApi coreApi) : IClassFixture<CoreApi>
         };
         await connection.StartAsync(Cancellation);
         await connection.InvokeAsync<JsonElement>("Ping", "still valid", Cancellation);
-        var watch = Stopwatch.StartNew();
 
-        await closed.Task.WaitAsync(TimeSpan.FromSeconds(15), Cancellation);
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(20), Cancellation);
 
-        Assert.InRange(watch.Elapsed, TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(10));
+        // The time in a token is in whole seconds, so it can expire up to a second earlier.
+        Assert.InRange(DateTime.UtcNow, expiresAt.AddSeconds(-1), expiresAt.AddSeconds(10));
     }
 
     [Fact]

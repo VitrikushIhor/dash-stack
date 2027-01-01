@@ -9,6 +9,9 @@ RUN dotnet publish src/DashStack.SocialChat.Api \
   -p:OpenApiGenerateDocumentsOnBuild=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24 AS runtime
+# The image has no time zone data, and without it every time zone except UTC is unknown. The Alpine package also has
+# older names that browsers still send, such as Europe/Kiev. Debian and Ubuntu keep those in tzdata-legacy.
+RUN apk add --no-cache tzdata
 WORKDIR /app
 COPY --from=build /app .
 USER $APP_UID

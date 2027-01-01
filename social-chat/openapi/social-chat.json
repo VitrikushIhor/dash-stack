@@ -4,5 +4,595 @@
     "title": "DashStack.SocialChat.Api | v1",
     "version": "1.0.0"
   },
-  "paths": { }
+  "paths": {
+    "/v1/me/profile": {
+      "get": {
+        "tags": [
+          "Profiles"
+        ],
+        "summary": "My language profile",
+        "description": "Without a profile the answer is 404 with the code PROFILE_REQUIRED.",
+        "operationId": "GetMyProfile",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProfile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Profiles"
+        ],
+        "summary": "Create or replace my language profile",
+        "description": "Replaces the whole profile: an optional field that is missing becomes empty.",
+        "operationId": "SaveMyProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CefrLevel": {
+        "enum": [
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "C1",
+          "C2"
+        ],
+        "type": "string",
+        "description": "How well a person knows the language they learn."
+      },
+      "ErrorCode": {
+        "enum": [
+          "UNAUTHENTICATED",
+          "VALIDATION_FAILED",
+          "PROFILE_REQUIRED",
+          "NOT_FOUND",
+          "NOT_ALLOWED",
+          "INTERNAL_ERROR"
+        ],
+        "type": "string",
+        "description": "What the client reacts to."
+      },
+      "ErrorResponse": {
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FieldErrorResponse"
+            },
+            "description": "Every wrong field, once each. Only for VALIDATION_FAILED. Empty when the request cannot be read, for example when the body is not JSON or a value has the wrong JSON type."
+          },
+          "traceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The body of every error."
+      },
+      "FieldErrorReason": {
+        "enum": [
+          "REQUIRED",
+          "TOO_LONG",
+          "TOO_MANY",
+          "DUPLICATE",
+          "NOT_SUPPORTED",
+          "SAME_AS_NATIVE"
+        ],
+        "type": "string",
+        "description": "Why a field is wrong. REQUIRED: missing or empty. TOO_LONG: too much text. TOO_MANY: too many items. DUPLICATE: the same\nitem twice. NOT_SUPPORTED: not in the fixed list, or a wrong format. SAME_AS_NATIVE: the learned language is also a native one."
+      },
+      "FieldErrorResponse": {
+        "required": [
+          "field",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Property name in the request, such as displayName."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FieldErrorReason"
+          }
+        }
+      },
+      "Interest": {
+        "enum": [
+          "ANIMALS",
+          "ART",
+          "BOOKS",
+          "COOKING",
+          "CULTURE",
+          "FAMILY",
+          "FASHION",
+          "FILMS",
+          "GAMES",
+          "HEALTH",
+          "HISTORY",
+          "MUSIC",
+          "NATURE",
+          "PHOTOGRAPHY",
+          "SCIENCE",
+          "SPORT",
+          "TECHNOLOGY",
+          "THEATRE",
+          "TRAVEL",
+          "WORK"
+        ],
+        "type": "string",
+        "description": "What a person likes to talk about."
+      },
+      "Language": {
+        "enum": [
+          "aa",
+          "ab",
+          "ae",
+          "af",
+          "ak",
+          "am",
+          "an",
+          "ar",
+          "as",
+          "av",
+          "ay",
+          "az",
+          "ba",
+          "be",
+          "bg",
+          "bi",
+          "bm",
+          "bn",
+          "bo",
+          "br",
+          "bs",
+          "ca",
+          "ce",
+          "ch",
+          "co",
+          "cr",
+          "cs",
+          "cu",
+          "cv",
+          "cy",
+          "da",
+          "de",
+          "dv",
+          "dz",
+          "ee",
+          "el",
+          "en",
+          "eo",
+          "es",
+          "et",
+          "eu",
+          "fa",
+          "ff",
+          "fi",
+          "fj",
+          "fo",
+          "fr",
+          "fy",
+          "ga",
+          "gd",
+          "gl",
+          "gn",
+          "gu",
+          "gv",
+          "ha",
+          "he",
+          "hi",
+          "ho",
+          "hr",
+          "ht",
+          "hu",
+          "hy",
+          "hz",
+          "ia",
+          "id",
+          "ie",
+          "ig",
+          "ii",
+          "ik",
+          "io",
+          "is",
+          "it",
+          "iu",
+          "ja",
+          "jv",
+          "ka",
+          "kg",
+          "ki",
+          "kj",
+          "kk",
+          "kl",
+          "km",
+          "kn",
+          "ko",
+          "kr",
+          "ks",
+          "ku",
+          "kv",
+          "kw",
+          "ky",
+          "la",
+          "lb",
+          "lg",
+          "li",
+          "ln",
+          "lo",
+          "lt",
+          "lu",
+          "lv",
+          "mg",
+          "mh",
+          "mi",
+          "mk",
+          "ml",
+          "mn",
+          "mr",
+          "ms",
+          "mt",
+          "my",
+          "na",
+          "nb",
+          "nd",
+          "ne",
+          "ng",
+          "nl",
+          "nn",
+          "no",
+          "nr",
+          "nv",
+          "ny",
+          "oc",
+          "oj",
+          "om",
+          "or",
+          "os",
+          "pa",
+          "pi",
+          "pl",
+          "ps",
+          "pt",
+          "qu",
+          "rm",
+          "rn",
+          "ro",
+          "ru",
+          "rw",
+          "sa",
+          "sc",
+          "sd",
+          "se",
+          "sg",
+          "si",
+          "sk",
+          "sl",
+          "sm",
+          "sn",
+          "so",
+          "sq",
+          "sr",
+          "ss",
+          "st",
+          "su",
+          "sv",
+          "sw",
+          "ta",
+          "te",
+          "tg",
+          "th",
+          "ti",
+          "tk",
+          "tl",
+          "tn",
+          "to",
+          "tr",
+          "ts",
+          "tt",
+          "tw",
+          "ty",
+          "ug",
+          "uk",
+          "ur",
+          "uz",
+          "ve",
+          "vi",
+          "vo",
+          "wa",
+          "wo",
+          "xh",
+          "yi",
+          "yo",
+          "za",
+          "zh",
+          "zu"
+        ],
+        "type": "string",
+        "description": "ISO 639-1 code."
+      },
+      "MyProfile": {
+        "required": [
+          "displayName",
+          "avatarKey",
+          "about",
+          "timeZone",
+          "nativeLanguages",
+          "learningLanguage",
+          "learningLevel",
+          "interests",
+          "isDiscoverable",
+          "showsPresence"
+        ],
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "avatarKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "about": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nativeLanguages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            }
+          },
+          "learningLanguage": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "learningLevel": {
+            "$ref": "#/components/schemas/CefrLevel"
+          },
+          "interests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Interest"
+            }
+          },
+          "isDiscoverable": {
+            "type": "boolean"
+          },
+          "showsPresence": {
+            "type": "boolean"
+          }
+        },
+        "description": "My language profile, with the private settings."
+      },
+      "ProfileRequest": {
+        "required": [
+          "displayName",
+          "nativeLanguages",
+          "learningLanguage",
+          "learningLevel",
+          "isDiscoverable",
+          "showsPresence"
+        ],
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "description": "Spaces around it are removed. The length is in Unicode characters."
+          },
+          "avatarKey": {
+            "pattern": "^(images|avatars)/[A-Za-z0-9_-]{1,100}[.][a-z0-9]{1,10}$",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Storage key of an image uploaded to core-api. An address is not accepted."
+          },
+          "about": {
+            "maxLength": 300,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Spaces around it are removed. The length is in Unicode characters."
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IANA name, such as Europe/Kyiv."
+          },
+          "nativeLanguages": {
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            },
+            "description": "Without duplicates, the main one first."
+          },
+          "learningLanguage": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "learningLevel": {
+            "$ref": "#/components/schemas/CefrLevel"
+          },
+          "interests": {
+            "maxItems": 8,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Interest"
+            },
+            "description": "Without duplicates."
+          },
+          "isDiscoverable": {
+            "type": "boolean",
+            "description": "Show me in partner search. Existing chats work either way."
+          },
+          "showsPresence": {
+            "type": "boolean",
+            "description": "Show when I am online to people I chat with."
+          }
+        },
+        "description": "The whole language profile."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Profiles"
+    }
+  ]
 }

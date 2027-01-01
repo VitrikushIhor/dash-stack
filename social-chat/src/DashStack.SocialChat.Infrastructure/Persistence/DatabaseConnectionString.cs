@@ -16,6 +16,9 @@ internal static class DatabaseConnectionString
         {
             // The image has no Kerberos library, and trying to load it prints plain text between the JSON logs.
             GssEncryptionMode = GssEncryptionMode.Disable,
+            // The server allows 100 connections by default, and core-api needs its share of them. A request that finds
+            // none free waits.
+            MaxPoolSize = 20,
         };
 
         // A separate setting, because a ';' in the password would end it inside a connection string.
