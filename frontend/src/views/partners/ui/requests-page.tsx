@@ -1,11 +1,15 @@
-import { PartnersLayout } from './partners-layout'
+import { HydrationBoundary } from '@tanstack/react-query'
+import { prefetchRequestLists } from '@/entities/chat-request/server'
+import { getLanguageOptions } from '@/entities/language-profile/server'
+import { RequestLists } from '@/widgets/chat-requests'
+import { RequestsLayout } from './requests-layout'
 
-/** Placeholder: CH-F4 adds the lists of received and sent requests. */
-export function RequestsPage() {
+export async function RequestsPage() {
   return (
-    <PartnersLayout
-      title='Requests'
-      description='Accept a request to open a chat. If you decline, the sender is not told.'
-    />
+    <RequestsLayout>
+      <HydrationBoundary state={await prefetchRequestLists()}>
+        <RequestLists languages={getLanguageOptions()} />
+      </HydrationBoundary>
+    </RequestsLayout>
   )
 }

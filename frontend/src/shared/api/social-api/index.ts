@@ -1,3 +1,4 @@
+export { isCursorRejected, readProblem } from './problem'
 export { socialApi } from './social-api'
 export {
   ActivityRange,
@@ -7,15 +8,26 @@ export {
   Interest,
   Language,
   RequestBox,
+  RequestStatus,
+  type AcceptRequestData,
+  type CancelRequestData,
   type Counters,
+  type DeclineRequestData,
+  type ErrorResponse,
   type GetMyCountersData,
   type GetMyProfileData,
   type GetPartnerData,
   type MyProfile,
+  type GetRequestsData,
+  type OpenedChat,
   type Partner,
   type PartnerPage,
   type ProfileRequest,
   type PublicProfile,
+  type RequestPage,
+  type RequestView,
   type SaveMyProfileData,
   type SearchPartnersData,
+  type SendChatRequest,
+  type SendRequestData,
 } from './generated/social-chat'

@@ -5,7 +5,3 @@ export const LANGUAGE_PROFILE_LIMITS = {
   nativeLanguages: 3,
   interests: 8,
 } as const
-
-export function countCharacters(text: string): number {
-  return [...text.trim()].length
-}

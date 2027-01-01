@@ -47,15 +47,18 @@ export function PartnerMainAction({
       )
     case PARTNER_ACTION.SENT:
       return (
-        <p className='bg-muted text-muted-foreground flex min-h-9 items-center justify-center rounded-md px-4 text-sm font-medium'>
+        <p
+          tabIndex={-1}
+          className='bg-muted text-muted-foreground flex min-h-9 items-center justify-center rounded-md px-4 text-sm font-medium outline-none'
+        >
           Request sent
         </p>
       )
     case PARTNER_ACTION.WAIT:
       return (
-        <p className='text-muted-foreground text-sm'>
+        <p tabIndex={-1} className='text-muted-foreground text-sm outline-none'>
           You can send a new request from{' '}
-          <LocalDateTime value={action.nextRequestAt} />.
+          <LocalDateTime value={action.nextRequestAt} roundUp />.
         </p>
       )
     case PARTNER_ACTION.SEND:

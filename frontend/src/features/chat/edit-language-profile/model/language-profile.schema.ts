@@ -5,11 +5,9 @@ import {
   Interest,
   Language,
 } from '@/shared/api/social-api'
+import { countCharacters } from '@/shared/lib'
 import { getFieldErrorMessage } from './language-profile-errors'
-import {
-  LANGUAGE_PROFILE_LIMITS,
-  countCharacters,
-} from './language-profile-limits'
+import { LANGUAGE_PROFILE_LIMITS } from './language-profile-limits'
 
 const { REQUIRED, TOO_LONG, TOO_MANY, SAME_AS_NATIVE } = FieldErrorReason
 
