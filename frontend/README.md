@@ -76,7 +76,7 @@ frontend/src/
 
 ### Prerequisites
 
-- **Node.js**: `v20.0.0` or higher
+- **Node.js**: `v20.0.0` or higher; `v22.18.0` or higher to generate or check the social-chat types
 - **npm**: `v10.0.0` or higher (or pnpm/yarn)
 - **Docker** (Optional, for containerized local runs)
 
