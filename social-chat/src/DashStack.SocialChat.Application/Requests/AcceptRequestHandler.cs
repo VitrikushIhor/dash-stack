@@ -6,7 +6,7 @@ using DashStack.SocialChat.Domain.Errors;
 
 namespace DashStack.SocialChat.Application.Requests;
 
-/// <summary>Accepts a request and opens the chat in one transaction. Accepting again returns the same chat.</summary>
+/// <summary>Accepts a request and opens the chat with its first message in one transaction. Accepting again returns the same chat.</summary>
 public sealed class AcceptRequestHandler(
     IProfileRepository profiles,
     IRequestRepository requests,
@@ -29,7 +29,7 @@ public sealed class AcceptRequestHandler(
             requestId,
             user.Id,
             request => request.Accept(user.Id, newId, now),
-            accepted => conversations.AddDirectAsync(new DirectConversation(newId, accepted.Pair, now), cancellationToken),
+            accepted => conversations.AddDirectAsync(DirectConversation.Open(newId, accepted, now), cancellationToken),
             cancellationToken);
         if (!result.IsSuccess)
         {

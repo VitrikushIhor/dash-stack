@@ -21,6 +21,8 @@ internal sealed class SocialChatDbContext(DbContextOptions<SocialChatDbContext> 
 
     public DbSet<ConversationMemberRow> ConversationMembers => Set<ConversationMemberRow>();
 
+    public DbSet<MessageRow> Messages => Set<MessageRow>();
+
     /// <summary>Keys that encrypt search cursors, the same for every instance of the service.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

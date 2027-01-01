@@ -16,14 +16,29 @@ internal sealed class ConversationRepository(SocialChatDbContext database) : ICo
     public Task AddDirectAsync(DirectConversation conversation, CancellationToken cancellationToken)
     {
         var (lowId, highId) = (conversation.Members.LowId, conversation.Members.HighId);
+        var message = conversation.FirstMessage;
         database.Conversations.Add(new ConversationRow
         {
             Id = conversation.Id,
             Kind = ConversationKind.Direct,
             UserLowId = lowId,
             UserHighId = highId,
+            LastSeq = message.Seq,
+            LastMessageAt = message.CreatedAt,
             CreatedAt = conversation.CreatedAt,
             Members = [Member(lowId), Member(highId)],
+            Messages =
+            [
+                new MessageRow
+                {
+                    Id = message.Id,
+                    Seq = message.Seq,
+                    Kind = MessageKind.Text,
+                    SenderId = message.SenderId,
+                    Body = message.Body,
+                    CreatedAt = message.CreatedAt,
+                },
+            ],
         });
         return database.SaveChangesAsync(cancellationToken);
     }

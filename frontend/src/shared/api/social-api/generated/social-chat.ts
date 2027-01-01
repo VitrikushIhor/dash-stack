@@ -36,6 +36,55 @@ export const CefrLevel = {
 export type CefrLevel = (typeof CefrLevel)[keyof typeof CefrLevel]
 
 /**
+ * DIRECT is a one to one chat, GROUP is a private group.
+ */
+export const ConversationKind = { DIRECT: 'DIRECT', GROUP: 'GROUP' } as const
+
+/**
+ * DIRECT is a one to one chat, GROUP is a private group.
+ */
+export type ConversationKind =
+  (typeof ConversationKind)[keyof typeof ConversationKind]
+
+/**
+ * A part of my chats.
+ */
+export type ConversationPage = {
+  /**
+   * The chat with the latest message first.
+   */
+  items: Array<ConversationView>
+  /**
+   * Send it as `cursor` with the same kind to get the next page. Null on the last page.
+   */
+  nextCursor: null | string
+}
+
+/**
+ * A chat in my list.
+ */
+export type ConversationView = {
+  /**
+   * ID of the chat.
+   */
+  id: string
+  /**
+   * DIRECT or GROUP.
+   */
+  kind: ConversationKind
+  /**
+   * Name of the group. Null for DIRECT.
+   */
+  title: null | string
+  partner: null | PublicProfile
+  lastMessage: null | MessageView
+  /**
+   * When the last message was saved, or when the chat was created if there is none. The list is sorted by it.
+   */
+  updatedAt: string
+}
+
+/**
  * Numbers that show what waits for me.
  */
 export type Counters = {
@@ -341,6 +390,68 @@ export const Language = {
  * ISO 639-1 code.
  */
 export type Language = (typeof Language)[keyof typeof Language]
+
+/**
+ * TEXT is written by a member. SYSTEM says what happened in a group, such as a new member.
+ */
+export const MessageKind = { TEXT: 'TEXT', SYSTEM: 'SYSTEM' } as const
+
+/**
+ * TEXT is written by a member. SYSTEM says what happened in a group, such as a new member.
+ */
+export type MessageKind = (typeof MessageKind)[keyof typeof MessageKind]
+
+/**
+ * A part of the history.
+ */
+export type MessagePage = {
+  /**
+   * The oldest first, whatever the direction of reading is.
+   */
+  items: Array<MessageView>
+  /**
+   * There are more messages in the direction of reading: newer ones with `afterSeq`, older ones otherwise.
+   */
+  hasMore: boolean
+}
+
+/**
+ * A message as the members see it.
+ */
+export type MessageView = {
+  /**
+   * ID of the message.
+   */
+  id: string
+  /**
+   * The chat.
+   */
+  conversationId: string
+  /**
+   * Place in the chat, from 1 and without gaps.
+   */
+  seq: number
+  /**
+   * TEXT when a member wrote it, SYSTEM when it says what happened in a group.
+   */
+  kind: MessageKind
+  /**
+   * Who wrote it. Always there for TEXT, also when the account was deleted.
+   */
+  senderId: null | string
+  /**
+   * The ID that the app of the sender gave the message. Null for the introduction of a request.
+   */
+  clientMessageId: null | string
+  /**
+   * Plain text. Null for TEXT means that it was erased with the account of the sender.
+   */
+  body: null | string
+  /**
+   * When it was saved.
+   */
+  createdAt: string
+}
 
 /**
  * My language profile, with the private settings.
@@ -1004,3 +1115,133 @@ export type CancelRequestResponses = {
 
 export type CancelRequestResponse =
   CancelRequestResponses[keyof CancelRequestResponses]
+
+export type GetConversationsData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Only chats of this kind. Without it, all of them.
+     */
+    kind?: ConversationKind
+    /**
+     * nextCursor of the page before. It works only for the same person and the same kind.
+     */
+    cursor?: string
+  }
+  url: '/v1/conversations'
+}
+
+export type GetConversationsErrors = {
+  /**
+   * Bad Request
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type GetConversationsError =
+  GetConversationsErrors[keyof GetConversationsErrors]
+
+export type GetConversationsResponses = {
+  /**
+   * OK
+   */
+  200: ConversationPage
+}
+
+export type GetConversationsResponse =
+  GetConversationsResponses[keyof GetConversationsResponses]
+
+export type GetConversationData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/conversations/{id}'
+}
+
+export type GetConversationErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type GetConversationError =
+  GetConversationErrors[keyof GetConversationErrors]
+
+export type GetConversationResponses = {
+  /**
+   * OK
+   */
+  200: ConversationView
+}
+
+export type GetConversationResponse =
+  GetConversationResponses[keyof GetConversationResponses]
+
+export type GetMessagesData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: {
+    /**
+     * The messages just before this one. Not together with afterSeq.
+     */
+    beforeSeq?: number
+    /**
+     * The messages just after this one. 0 is the start of the chat. Not together with beforeSeq.
+     */
+    afterSeq?: number
+  }
+  url: '/v1/conversations/{id}/messages'
+}
+
+export type GetMessagesErrors = {
+  /**
+   * Bad Request
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type GetMessagesError = GetMessagesErrors[keyof GetMessagesErrors]
+
+export type GetMessagesResponses = {
+  /**
+   * OK
+   */
+  200: MessagePage
+}
+
+export type GetMessagesResponse =
+  GetMessagesResponses[keyof GetMessagesResponses]
