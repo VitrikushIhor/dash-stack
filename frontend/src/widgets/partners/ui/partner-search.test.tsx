@@ -73,20 +73,26 @@ const lastUrl = () => onUrlUpdate.mock.lastCall?.[0].queryString
 const loadMore = () => screen.findByRole('button', { name: 'Load more people' })
 const results = () => screen.getByRole('region', { name: 'Results' })
 
-function renderSearch(searchParams = '', serverPage?: ReturnType<typeof page>) {
+const FIRST_SEARCH = partnerKeys.search({
+  speakers: 'native',
+  language: 'en',
+  level: null,
+  interest: null,
+})
+const SIX_MINUTES_MS = 6 * 60_000
+
+function renderSearch(
+  searchParams = '',
+  serverPage?: ReturnType<typeof page>,
+  queryClient = new QueryClient()
+) {
   const serverClient = new QueryClient()
   if (serverPage) {
-    serverClient.setQueryData(
-      partnerKeys.search({
-        speakers: 'native',
-        language: 'en',
-        level: null,
-        interest: null,
-      }),
-      { pages: [serverPage], pageParams: [null] }
-    )
+    serverClient.setQueryData(FIRST_SEARCH, {
+      pages: [serverPage],
+      pageParams: [null],
+    })
   }
-  const queryClient = new QueryClient()
 
   return render(
     <NuqsTestingAdapter
@@ -134,6 +140,28 @@ describe('PartnerSearch', () => {
         window.dispatchEvent(new Event('visibilitychange'))
       })
       await act(() => Promise.resolve())
+      expect(get).not.toHaveBeenCalled()
+    })
+
+    it('should show the new page of the server instead of old pages', async () => {
+      const queryClient = new QueryClient()
+      queryClient.setQueryData(
+        FIRST_SEARCH,
+        {
+          pages: [page(['Old'], 'next'), page(['Older'])],
+          pageParams: [null, 'next'],
+        },
+        { updatedAt: Date.now() - SIX_MINUTES_MS }
+      )
+
+      renderSearch('', page(['Emma']), queryClient)
+
+      expect(
+        await screen.findByRole('link', { name: 'Emma' })
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Old' })
+      ).not.toBeInTheDocument()
       expect(get).not.toHaveBeenCalled()
     })
 

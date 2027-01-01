@@ -58,21 +58,21 @@ export function PartnerFiltersCard({
         >
           Show
         </span>
-        <fieldset
-          aria-labelledby={`${id}-speakers`}
-          className='bg-muted text-muted-foreground flex h-9 w-fit rounded-lg p-[3px]'
-        >
-          {SPEAKER_OPTIONS.map(({ value, label }) => (
-            <button
-              key={value}
-              type='button'
-              aria-pressed={filters.speakers === value}
-              onClick={() => onChange({ speakers: value })}
-              className='focus-visible:ring-ring aria-pressed:bg-background aria-pressed:text-foreground cursor-pointer rounded-md px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 aria-pressed:shadow-sm'
-            >
-              {label}
-            </button>
-          ))}
+        {/* Chromium does not stretch the children of a flex fieldset, so the track is inside. */}
+        <fieldset aria-labelledby={`${id}-speakers`}>
+          <div className='bg-muted text-muted-foreground flex h-9 w-fit rounded-lg p-[3px]'>
+            {SPEAKER_OPTIONS.map(({ value, label }) => (
+              <button
+                key={value}
+                type='button'
+                aria-pressed={filters.speakers === value}
+                onClick={() => onChange({ speakers: value })}
+                className='focus-visible:ring-ring aria-pressed:bg-background aria-pressed:text-foreground cursor-pointer rounded-md px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 aria-pressed:shadow-sm'
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </fieldset>
       </div>
       <div className={FIELD_CLASS_NAME}>

@@ -35,6 +35,8 @@ export function usePartnerSearch(filters: PartnerFilters) {
     select: selectPartners,
     staleTime: STALE_TIME_MS,
     refetchOnWindowFocus: false,
+    // The server has just sent the first page, and a refetch would replace it with old pages.
+    refetchOnMount: false,
     // Without a connection the search fails at once instead of waiting without a message.
     networkMode: 'always',
     retry: (_failureCount, error) => isSearchLimited(error),

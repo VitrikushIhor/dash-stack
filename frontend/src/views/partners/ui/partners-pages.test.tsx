@@ -1,14 +1,19 @@
 import { type ReactNode } from 'react'
 import { notFound, unauthorized, useRouter } from 'next/navigation'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  dehydrate,
+} from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QUERY_ERROR_CODES, type QueryErrorCode } from '@/shared/api'
+import { socialApi } from '@/shared/api/social-api'
 import type { LanguageProfile } from '@/entities/language-profile'
 import { getMyLanguageProfile } from '@/entities/language-profile/server'
-import type { Partner } from '@/entities/partner'
+import { type Partner, partnerKeys } from '@/entities/partner'
 import {
   getMyCounters,
   getPartner,
@@ -162,6 +167,27 @@ describe('PartnersPage', () => {
     expect(
       screen.getByRole('combobox', { name: 'Language' })
     ).toHaveTextContent('English')
+  })
+
+  it('should show the page that the server has loaded, without a request', async () => {
+    withProfile()
+    const get = vi.spyOn(socialApi, 'get')
+    const serverClient = new QueryClient()
+    serverClient.setQueryData(
+      partnerKeys.search({
+        speakers: 'native',
+        language: 'en',
+        level: null,
+        interest: null,
+      }),
+      { pages: [{ items: [PARTNER], nextCursor: null }], pageParams: [null] }
+    )
+    vi.mocked(prefetchPartnerSearch).mockResolvedValue(dehydrate(serverClient))
+
+    renderPage(await openSearch())
+
+    expect(screen.getByRole('link', { name: 'Emma' })).toBeInTheDocument()
+    expect(get).not.toHaveBeenCalled()
   })
 
   it('should search with the filters of the URL', async () => {

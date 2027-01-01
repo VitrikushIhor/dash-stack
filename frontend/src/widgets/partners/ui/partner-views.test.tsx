@@ -61,6 +61,17 @@ describe.each([
     expect(screen.getByText(/You can help each other/)).toBeInTheDocument()
   })
 
+  it.each(['B1', 'B2'] as const)(
+    'should use the readable text colour for %s',
+    (learningLevel) => {
+      show({ profile: { ...EMMA.profile, learningLevel } })
+
+      const level = screen.getByText(learningLevel)
+      expect(level).toHaveClass('text-foreground')
+      expect(level).not.toHaveClass('text-primary')
+    }
+  )
+
   it('should not promise help without a mutual match', () => {
     show({ isMutualMatch: false })
 

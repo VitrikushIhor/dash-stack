@@ -25,7 +25,7 @@ The product owner confirmed all rules on 2026-12-31; they are in [the backlog, Â
 | `c04` | Report and Block | Come with their dialogs in CH-F7 |
 | `c01`, `c13`, `c27`, `c34` | "Same level as you" on a card | Not shown: only "You can help each other" comes from the service |
 | `c01`, `c13` | A plain select for the language | A list with a search, as in the profile |
-| `c01`, `c04`, `c13` | Text of B1 and B2 in `text-primary` | `text-foreground` on the same tint: the contrast of `text-primary` there is below 4.5. Other levels match `LearningLevelPill` |
+| `c01`, `c04`, `c13` | Text of B1 and B2 in `text-primary` | `text-foreground` on the same tint: the contrast of `text-primary` there is below 4.5 in three of six themes. Other levels match `LearningLevelPill`. The same fix in the shared `LevelPill`, for the Learning screens, belongs to its own card |
 | `c20` | In the dialog before cancelling: "You can write to James again in 30 days" | The date, `sentAt` of the request plus 30 days: the wait counts from sending, not from cancelling. After cancelling, `nextRequestAt` of the partner has the same date |
 | `c22` | "The rules for groups are proposals" | The rules are confirmed |
 | `c24` | No way to end a restriction early | "End restriction" in the case, see CH-F9 |
