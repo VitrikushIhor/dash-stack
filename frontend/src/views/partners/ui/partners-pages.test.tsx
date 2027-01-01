@@ -1,12 +1,22 @@
-import { unauthorized, useRouter } from 'next/navigation'
+import { type ReactNode } from 'react'
+import { notFound, unauthorized, useRouter } from 'next/navigation'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QUERY_ERROR_CODES, type QueryErrorCode } from '@/shared/api'
 import type { LanguageProfile } from '@/entities/language-profile'
 import { getMyLanguageProfile } from '@/entities/language-profile/server'
+import type { Partner } from '@/entities/partner'
+import {
+  getMyCounters,
+  getPartner,
+  prefetchPartnerSearch,
+} from '@/entities/partner/server'
 import { requireAuthenticatedUser } from '@/entities/user/server'
 import { LanguageProfilePage } from './language-profile-page'
+import { PartnerPage } from './partner-page'
 import { PartnersPage } from './partners-page'
 
 vi.mock('next/navigation', () => ({
@@ -14,6 +24,18 @@ vi.mock('next/navigation', () => ({
   unauthorized: vi.fn(() => {
     throw new Error('UNAUTHORIZED')
   }),
+  notFound: vi.fn(() => {
+    throw new Error('NOT_FOUND')
+  }),
+}))
+vi.mock('@/entities/partner/server', () => ({
+  MISSING_PARTNER: {
+    NOT_FOUND: 'NOT_FOUND',
+    PROFILE_REQUIRED: 'PROFILE_REQUIRED',
+  },
+  getMyCounters: vi.fn(),
+  getPartner: vi.fn(),
+  prefetchPartnerSearch: vi.fn(),
 }))
 vi.mock('@/entities/user/server', () => ({ requireAuthenticatedUser: vi.fn() }))
 vi.mock('@/entities/language-profile/server', () => ({
@@ -37,7 +59,44 @@ const PROFILE: LanguageProfile = {
   showsPresence: true,
 }
 
+const PARTNER: Partner = {
+  profile: {
+    userId: 'user-2',
+    displayName: 'Emma',
+    avatarKey: null,
+    about: null,
+    nativeLanguages: ['en'],
+    learningLanguage: 'uk',
+    learningLevel: 'A2',
+    interests: [],
+  },
+  activity: 'TODAY',
+  isMutualMatch: false,
+  request: null,
+  conversationId: null,
+  nextRequestAt: null,
+}
+
 const refresh = vi.fn()
+
+function Providers({ children }: { children: ReactNode }) {
+  return (
+    <NuqsTestingAdapter>
+      <QueryClientProvider client={new QueryClient()}>
+        {children}
+      </QueryClientProvider>
+    </NuqsTestingAdapter>
+  )
+}
+
+const renderPage = (page: ReactNode) => render(page, { wrapper: Providers })
+
+const openSearch = (searchParams = {}) =>
+  PartnersPage({ searchParams: Promise.resolve(searchParams) })
+
+function withProfile() {
+  vi.mocked(getMyLanguageProfile).mockResolvedValue({ ok: true, data: PROFILE })
+}
 
 function failWith(code: QueryErrorCode) {
   vi.mocked(getMyLanguageProfile).mockResolvedValue({
@@ -56,13 +115,21 @@ beforeEach(() => {
     firstName: 'Olena',
     email: 'olena@example.test',
   })
+  vi.mocked(prefetchPartnerSearch).mockResolvedValue({
+    mutations: [],
+    queries: [],
+  })
+  vi.mocked(getMyCounters).mockResolvedValue({
+    ok: true,
+    data: { openRequests: 4 },
+  })
 })
 
 describe('PartnersPage', () => {
   it('should lead a person without a profile to the form', async () => {
     vi.mocked(getMyLanguageProfile).mockResolvedValue({ ok: true, data: null })
 
-    render(await PartnersPage())
+    renderPage(await openSearch())
 
     expect(
       screen.getByText('Tell us which languages you speak')
@@ -72,18 +139,60 @@ describe('PartnersPage', () => {
     ).toHaveAttribute('href', '/partners/profile')
   })
 
-  it('should not ask for a profile that exists', async () => {
-    vi.mocked(getMyLanguageProfile).mockResolvedValue({
-      ok: true,
-      data: PROFILE,
+  it('should not search for a person without a profile', async () => {
+    vi.mocked(getMyLanguageProfile).mockResolvedValue({ ok: true, data: null })
+
+    await openSearch()
+
+    expect(prefetchPartnerSearch).not.toHaveBeenCalled()
+  })
+
+  it('should search for native speakers of the language I learn', async () => {
+    withProfile()
+
+    renderPage(await openSearch())
+
+    expect(prefetchPartnerSearch).toHaveBeenCalledExactlyOnceWith({
+      speakers: 'native',
+      language: 'en',
+      level: null,
+      interest: null,
     })
-
-    render(await PartnersPage())
-
     expect(
-      screen.getByRole('heading', { name: 'Find a partner' })
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+      screen.getByRole('combobox', { name: 'Language' })
+    ).toHaveTextContent('English')
+  })
+
+  it('should search with the filters of the URL', async () => {
+    withProfile()
+
+    await openSearch({ speakers: 'all', language: 'uk', level: 'B1' })
+
+    expect(prefetchPartnerSearch).toHaveBeenCalledExactlyOnceWith({
+      speakers: 'all',
+      language: 'uk',
+      level: 'B1',
+      interest: null,
+    })
+  })
+
+  it.each([
+    [{ ok: true, data: { openRequests: 4 } }, 'Requests (4)'],
+    [{ ok: true, data: { openRequests: 0 } }, 'Requests'],
+    [{ ok: false, error: { code: 'UNKNOWN', message: 'Failed' } }, 'Requests'],
+  ] as const)('should link to my requests with %o', async (counters, name) => {
+    withProfile()
+    vi.mocked(getMyCounters).mockResolvedValue(counters)
+
+    renderPage(await openSearch())
+
+    expect(screen.getByRole('link', { name })).toHaveAttribute(
+      'href',
+      '/partners/requests'
+    )
+    expect(
+      screen.getByRole('link', { name: 'Edit my profile' })
+    ).toHaveAttribute('href', '/partners/profile')
   })
 
   it.each([QUERY_ERROR_CODES.UNKNOWN, QUERY_ERROR_CODES.NOT_FOUND])(
@@ -91,7 +200,7 @@ describe('PartnersPage', () => {
     async (code) => {
       failWith(code)
 
-      render(await PartnersPage())
+      renderPage(await openSearch())
 
       expect(screen.getByRole('alert')).toHaveTextContent(
         'Couldn’t load partners'
@@ -104,10 +213,68 @@ describe('PartnersPage', () => {
   it('should stop when the person is signed out', async () => {
     failWith(QUERY_ERROR_CODES.UNAUTHORIZED)
 
-    const page = await PartnersPage()
+    const page = await openSearch()
 
     expect(() => render(page)).toThrow('UNAUTHORIZED')
     expect(unauthorized).toHaveBeenCalled()
+  })
+})
+
+describe('PartnerPage', () => {
+  const open = () => PartnerPage({ userId: 'user-2' })
+
+  it('should show the partner', async () => {
+    vi.mocked(getPartner).mockResolvedValue({
+      ok: true,
+      data: { partner: PARTNER, missing: null },
+    })
+
+    renderPage(await open())
+
+    expect(getPartner).toHaveBeenCalledWith('user-2')
+    expect(screen.getByRole('heading', { name: 'Emma' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'All partners' })).toHaveAttribute(
+      'href',
+      '/partners'
+    )
+  })
+
+  it('should answer not found for a person I may not see', async () => {
+    vi.mocked(getPartner).mockResolvedValue({
+      ok: true,
+      data: { partner: null, missing: 'NOT_FOUND' },
+    })
+
+    await expect(open()).rejects.toThrow('NOT_FOUND')
+    expect(notFound).toHaveBeenCalledOnce()
+  })
+
+  it('should lead to the form without a profile of my own', async () => {
+    vi.mocked(getPartner).mockResolvedValue({
+      ok: true,
+      data: { partner: null, missing: 'PROFILE_REQUIRED' },
+    })
+
+    renderPage(await open())
+
+    expect(
+      screen.getByRole('link', { name: 'Fill in my profile' })
+    ).toBeInTheDocument()
+  })
+
+  it('should offer to try again after a failure', async () => {
+    vi.mocked(getPartner).mockResolvedValue({
+      ok: false,
+      error: { code: 'UNKNOWN', message: 'Failed' },
+    })
+
+    renderPage(await open())
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Couldn’t load this profile'
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refresh).toHaveBeenCalledOnce()
   })
 })
 
@@ -118,7 +285,7 @@ describe('LanguageProfilePage', () => {
       data: PROFILE,
     })
 
-    render(await LanguageProfilePage())
+    renderPage(await LanguageProfilePage())
 
     expect(screen.getByLabelText('Name')).toHaveValue('Olena in Kyiv')
     expect(
@@ -129,7 +296,7 @@ describe('LanguageProfilePage', () => {
   it('should show no form when the saved profile cannot be read', async () => {
     failWith(QUERY_ERROR_CODES.UNKNOWN)
 
-    render(await LanguageProfilePage())
+    renderPage(await LanguageProfilePage())
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Couldn’t load your profile'

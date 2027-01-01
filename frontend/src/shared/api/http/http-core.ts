@@ -36,6 +36,13 @@ async function parseBody(response: Response): Promise<unknown> {
     : response.text()
 }
 
+/** Reads `Retry-After` in seconds. The other form of the header, a date, counts as missing. */
+function readRetryAfter(response: Response): number | null {
+  const value = response.headers.get('retry-after')
+
+  return value && /^\d+$/.test(value) ? Number(value) : null
+}
+
 /**
  * Factory that produces an isomorphic-shaped HTTP client.
  * Both the browser client and the server client wrap this — only
@@ -101,7 +108,12 @@ export function createHttpClient(config: HttpClientConfig) {
     if (!response.ok) {
       const raw = data as ApiErrorResponse | null
 
-      throw new ApiError(response.status, extractErrorMessage(raw), raw)
+      throw new ApiError(
+        response.status,
+        extractErrorMessage(raw),
+        raw,
+        readRetryAfter(response)
+      )
     }
 
     return data as T

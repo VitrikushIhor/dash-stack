@@ -6,4 +6,5 @@ export const QUERY_KEYS = {
   FLASHCARDS: 'flashcards',
   UNSPLASH: 'unsplash',
   VOCAB: 'vocab',
+  PARTNERS: 'partners',
 } as const

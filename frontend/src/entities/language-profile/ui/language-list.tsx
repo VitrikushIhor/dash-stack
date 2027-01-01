@@ -11,8 +11,8 @@ import {
   CommandItem,
   CommandList,
 } from '@/shared/ui/core/command'
-import { type LanguageOption } from '@/entities/language-profile'
 import { matchLanguage } from '../model/match-language'
+import { type LanguageOption } from '../model/types'
 
 type LanguageListProps = {
   label: string

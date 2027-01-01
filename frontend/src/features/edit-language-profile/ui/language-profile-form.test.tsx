@@ -1,5 +1,6 @@
-import { use, useState } from 'react'
+import { type ReactNode, use, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
@@ -10,6 +11,7 @@ import {
   type LanguageProfile,
   languageProfileApi,
 } from '@/entities/language-profile'
+import { partnerKeys } from '@/entities/partner'
 import { LanguageProfileForm } from './language-profile-form'
 
 vi.mock('next/navigation', () => ({ useRouter: vi.fn() }))
@@ -36,6 +38,14 @@ const PROFILE: LanguageProfile = {
 }
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const FAILURE_TITLE = 'Couldn’t save your profile'
+
+let queryClient: QueryClient
+
+function Providers({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  )
+}
 
 const push = vi.fn()
 const refresh = vi.fn()
@@ -74,13 +84,15 @@ function renderForm(
       profile={PROFILE}
       languages={LANGUAGES}
       {...props}
-    />
+    />,
+    { wrapper: Providers }
   )
 }
 
 describe('LanguageProfileForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    queryClient = new QueryClient()
     Element.prototype.scrollIntoView = vi.fn()
     Element.prototype.hasPointerCapture = vi.fn()
     vi.mocked(useRouter).mockReturnValue({
@@ -258,6 +270,23 @@ describe('LanguageProfileForm', () => {
       }
     )
 
+    it('should forget the partners that were found with the old profile', async () => {
+      const key = partnerKeys.search({
+        speakers: 'native',
+        language: 'en',
+        level: null,
+        interest: null,
+      })
+      queryClient.setQueryData(key, 'old partners')
+      queryClient.setQueryData(['decks'], 'my decks')
+      renderForm()
+
+      await save()
+
+      expect(queryClient.getQueryData(key)).toBeUndefined()
+      expect(queryClient.getQueryData(['decks'])).toBe('my decks')
+    })
+
     it('should save once while the first request is running', async () => {
       saveMine.mockReturnValue(new Promise(() => {}))
       renderForm()
@@ -349,7 +378,7 @@ describe('LanguageProfileForm', () => {
           />
         )
       }
-      render(<App />)
+      render(<App />, { wrapper: Providers })
 
       await save()
       expect(toast.success).toHaveBeenCalledOnce()

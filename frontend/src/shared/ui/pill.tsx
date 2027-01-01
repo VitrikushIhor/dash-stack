@@ -2,10 +2,7 @@ import { type ComponentProps } from 'react'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/core/badge'
 
-export function LearningPill({
-  className,
-  ...props
-}: ComponentProps<typeof Badge>) {
+export function Pill({ className, ...props }: ComponentProps<typeof Badge>) {
   return (
     <Badge
       variant='outline'

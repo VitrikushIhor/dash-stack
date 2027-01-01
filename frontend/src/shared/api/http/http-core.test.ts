@@ -167,3 +167,36 @@ describe('createHttpClient error bodies', () => {
     })
   })
 })
+
+describe('createHttpClient Retry-After', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['20', 20],
+    ['0', 0],
+    [null, null],
+    ['Fri, 01 Jan 2027 10:00:00 GMT', null],
+    ['-5', null],
+  ])('should read %s as %s seconds', async (header, seconds) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json(
+          { code: 'RATE_LIMITED' },
+          {
+            status: 429,
+            headers: header === null ? {} : { 'Retry-After': header },
+          }
+        )
+      )
+    )
+    const client = createHttpClient({ baseURL: '', getHeaders: () => ({}) })
+
+    await expect(client.get('/v1/partners')).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+      retryAfterSeconds: seconds,
+    })
+  })
+})

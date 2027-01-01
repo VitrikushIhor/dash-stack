@@ -1,12 +1,21 @@
 export { socialApi } from './social-api'
 export {
+  ActivityRange,
   CefrLevel,
   ErrorCode,
   FieldErrorReason,
   Interest,
   Language,
+  RequestBox,
+  type Counters,
+  type GetMyCountersData,
   type GetMyProfileData,
+  type GetPartnerData,
   type MyProfile,
+  type Partner,
+  type PartnerPage,
   type ProfileRequest,
+  type PublicProfile,
   type SaveMyProfileData,
+  type SearchPartnersData,
 } from './generated/social-chat'

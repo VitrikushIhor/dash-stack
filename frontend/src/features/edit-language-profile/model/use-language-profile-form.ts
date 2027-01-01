@@ -4,10 +4,12 @@ import { type FormEvent, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ApiError } from '@/shared/api'
 import { ROUTES } from '@/shared/config'
 import { type LanguageProfile } from '@/entities/language-profile'
+import { partnerKeys } from '@/entities/partner'
 import { type User } from '@/entities/user'
 import { saveLanguageProfile } from '../api/save-language-profile'
 import { toAvatarKey } from './avatar-key'
@@ -54,6 +56,7 @@ function showSavedMessage({ isDiscoverable }: LanguageProfile): void {
 
 export function useLanguageProfileForm(options: UseLanguageProfileFormOptions) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [hasFailed, setHasFailed] = useState(false)
   const [isLeaving, startLeaving] = useTransition()
   const avatarKey = toAvatarKey(options.account.avatar)
@@ -92,6 +95,8 @@ export function useLanguageProfileForm(options: UseLanguageProfileFormOptions) {
       })
 
       showSavedMessage(saved)
+      // The order, the matches and the first language of the search come from this profile.
+      queryClient.removeQueries({ queryKey: partnerKeys.all })
       startLeaving(() => {
         router.push(ROUTES.partners)
         // Without this, going back would show the form with the values before saving.
