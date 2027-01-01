@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { env } from '@/shared/config/env'
 import { forgetServiceToken } from '@/shared/lib/service-token-cache'
 import { socialServerApi } from './social-api.server'
 
@@ -33,11 +34,25 @@ const issueToken = () =>
 describe('socialServerApi', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED = true
     forgetServiceToken(ACCESS_TOKEN)
     signInWith(ACCESS_TOKEN)
   })
 
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED = false
+    vi.restoreAllMocks()
+  })
+
+  it('should fail and call nothing while chat is off', async () => {
+    env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED = false
+    const fetchSpy = mockServices({})
+
+    await expect(socialServerApi.get('/v1/me/profile')).rejects.toMatchObject({
+      statusCode: 502,
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
 
   it('should call social-chat with the service token of the person', async () => {
     const fetchSpy = mockServices({

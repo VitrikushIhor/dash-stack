@@ -21,9 +21,16 @@ The product owner confirmed all rules on 2026-12-31; they are in [the backlog, �
 | `c05`, `c20` | Text of chosen interests in `text-primary` | `text-foreground` on the same tint: the contrast of `text-primary` there is below 4.5 |
 | `c05` | "People you blocked" link | Comes with its page in CH-F7 |
 | `c01`, `c13` | "Their level" enabled for Native speakers | Disabled for Native speakers, enabled for All |
+| `c01`, `c04`, `c13` | "Send a request" on a card and in a profile | Comes with its dialog in CH-F4. Until then this state has no button |
+| `c04` | Report and Block | Come with their dialogs in CH-F7 |
+| `c01`, `c13`, `c27`, `c34` | "Same level as you" on a card | Not shown: only "You can help each other" comes from the service |
+| `c01`, `c13` | A plain select for the language | A list with a search, as in the profile |
+| `c01`, `c04`, `c13` | Text of B1 and B2 in `text-primary` | `text-foreground` on the same tint: the contrast of `text-primary` there is below 4.5 in three of six themes. Other levels match `LearningLevelPill`. The same fix in the shared `LevelPill`, for the Learning screens, belongs to its own card |
 | `c20` | In the dialog before cancelling: "You can write to James again in 30 days" | The date, `sentAt` of the request plus 30 days: the wait counts from sending, not from cancelling. After cancelling, `nextRequestAt` of the partner has the same date |
 | `c22` | "The rules for groups are proposals" | The rules are confirmed |
 | `c24` | No way to end a restriction early | "End restriction" in the case, see CH-F9 |
+
+Search and the partner profile show activity only as a range (today, this week, earlier), as drawn. They have no online status: only people with a one to one chat see it (CH-B11).
 
 ## Tokens and themes
 
@@ -42,7 +49,7 @@ Mockup-only helper variables:
 | `--destructive-soft`, `--destructive-text` | `bg-destructive/10`, `text-destructive` |
 | `--destructive-fill` | `Button variant='destructive'` |
 | `--level-c-soft`, `--level-c-text` | same classes as `LearningLevelPill` for C1 and C2 |
-| `--av-1` … `--av-5` | background of the avatar fallback, for people without a photo |
+| `--av-1` … `--av-5` | `bg-chart-1/20` … `bg-chart-5/20`, background of the avatar fallback, for people without a photo |
 | `--overlay` | dialog backdrop from `shared/ui/core` |
 
 Your own message uses `bg-primary text-primary-foreground`. Radii and control height follow [`../redesign/README.md`](../redesign/README.md).
@@ -129,6 +136,19 @@ Language profile, copy that the artboards do not have:
 | Too long, too many | Use up to 80 characters. · Use up to 300 characters. · Choose up to 3 languages. · Choose up to 8 interests. |
 | Characters that cannot be saved | This text has characters we can’t save. Type it again. |
 | Load failed | Couldn’t load your profile · Check your connection and try again. + Try again |
+
+Partner search and profile, copy that the artboards do not have:
+
+| Where | Copy |
+| --- | --- |
+| Link to a request that waits for me | Answer the request. For screen readers: Answer the request from Emma, Open chat with Emma |
+| Waiting time, `nextRequestAt` | You can send a new request from 26 January, 11:58. |
+| Level filter | A1, beginner … B1, intermediate … as in the profile form |
+| Nobody at all for a language | No one matches these filters · No one speaks or learns this language yet. Choose another language. (no button) |
+| Next page failed | Couldn’t load more people. Check your connection and try again. + Try again |
+| Hidden, unknown or own profile | This profile is not available · The person may have hidden it, or the link is wrong. |
+| Load failed, profile | Couldn’t load this profile + Try again |
+| Only for screen readers | Loading partners · 20 people shown. · Partner profile (heading of a page without a profile) |
 
 All other copy is in the `source/` files.
 

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
-import { NO_INDEX_ROBOTS, env } from '@/shared/config'
+import { NO_INDEX_ROBOTS } from '@/shared/config'
+import { ensureSocialChatEnabled } from '@/shared/lib/server'
 import { getCurrentUser } from '@/entities/user/server'
 import { LearningHeader } from '@/widgets/site-header'
 
@@ -17,7 +17,7 @@ export default async function SocialLayout({
 }: {
   children: React.ReactNode
 }) {
-  if (!env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED) notFound()
+  ensureSocialChatEnabled()
 
   const { data: user } = await getCurrentUser()
 

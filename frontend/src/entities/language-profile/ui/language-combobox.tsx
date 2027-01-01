@@ -10,7 +10,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/shared/ui/core/popover'
-import { type LanguageOption } from '@/entities/language-profile'
+import { getLanguageName } from '../model/language-name'
+import { type LanguageOption } from '../model/types'
 import { LanguageList } from './language-list'
 
 type LanguageComboboxProps = Omit<
@@ -22,7 +23,7 @@ type LanguageComboboxProps = Omit<
   languages: readonly LanguageOption[]
   value: readonly Language[]
   maxCount?: number
-  isReadOnly: boolean
+  isReadOnly?: boolean
   onChange: (value: Language[]) => void
 }
 
@@ -35,14 +36,12 @@ export function LanguageCombobox({
   languages,
   value,
   maxCount = 1,
-  isReadOnly,
+  isReadOnly = false,
   onChange,
   ...triggerProps
 }: LanguageComboboxProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const chosenNames = value.map(
-    (code) => languages.find((language) => language.code === code)?.name ?? code
-  )
+  const chosenNames = value.map((code) => getLanguageName(languages, code))
 
   const changeOpen = (open: boolean) => setIsOpen(open && !isReadOnly)
 

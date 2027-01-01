@@ -186,7 +186,15 @@ Both use `forwardProxyRequestFacade` from `shared/api/proxy`: the same `Origin` 
 
 The language profile form is `/partners/profile`. After saving it always opens `/partners` and takes no return address, so it cannot redirect to another site.
 
-Partner search and chat are behind `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED`, off by default. Read it as `env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` from `@/shared/config`.
+**Partner search** is `/partners`, a partner is `/partners/<userId>`.
+
+* The filters live in the URL (`widgets/partners/model/search-params.ts`). The server loads the first page with the same options as the browser (`entities/partner`) and passes it through `HydrationBoundary`, so the browser does not search again.
+* `usePartnerSearch` loads the next pages. One page is one search of the 60 a minute, so nothing repeats by itself except a limited search, which waits for `Retry-After`. People who appear on two pages are shown once.
+* Responses depend on the person: every request on the server has its own `QueryClient`, and nothing is cached between requests.
+* Everything about partners in TanStack Query starts with `partnerKeys.all`. After a change of the profile, a request or a block, drop this key and refresh the route, or the page shows old data.
+* `PartnerMainAction` shows one action by priority: chat, incoming request, sent request, waiting time, send. The last one is the `sendAction` slot; without it there is no button.
+
+Partner search and chat are behind `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED`, off by default. Read it as `env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` from `@/shared/config`. Every page under `app/(social)` calls `ensureSocialChatEnabled()` first, because Next.js renders a page alongside its layout and can render it without the layout. `socialServerApi` and `/api/social` also send nothing while the flag is off.
 
 ---
 

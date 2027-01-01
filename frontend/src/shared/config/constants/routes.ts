@@ -71,7 +71,11 @@ export const ROUTES = {
   // Partner search and chat
   partners: '/partners',
   partnersProfile: '/partners/profile',
+  partnersRequests: '/partners/requests',
+  partner: (userId: string) => `/partners/${encodeURIComponent(userId)}`,
   chat: '/chat',
+  chatConversation: (conversationId: string) =>
+    `/chat/${encodeURIComponent(conversationId)}`,
 
   // Legal
   terms: '/terms',

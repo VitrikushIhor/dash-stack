@@ -20,11 +20,14 @@ export class ApiError extends Error {
   readonly code: string | null
   /** Wrong fields that social-chat names; empty for every other error */
   readonly fieldErrors: ApiFieldError[]
+  /** Seconds from the `Retry-After` header; null without one */
+  readonly retryAfterSeconds: number | null
 
   constructor(
     statusCode: number,
     message: string,
-    raw: ApiErrorResponse | null = null
+    raw: ApiErrorResponse | null = null,
+    retryAfterSeconds: number | null = null
   ) {
     super(message)
     this.name = 'ApiError'
@@ -36,6 +39,7 @@ export class ApiError extends Error {
     this.fieldErrors = Array.isArray(raw?.errors)
       ? raw.errors.filter(isFieldError)
       : []
+    this.retryAfterSeconds = retryAfterSeconds
   }
 
   get isValidationError(): boolean {

@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react'
-import { LearningPill } from './learning-pill'
+import { Pill } from '@/shared/ui/pill'
 
 export const LEARNING_PILL_TONE = {
   SUCCESS: 'success',
@@ -27,7 +27,5 @@ export function LearningStatusPill({
   tone: LearningPillTone
   children: ReactNode
 }) {
-  return (
-    <LearningPill className={TONE_CLASS_NAMES[tone]}>{children}</LearningPill>
-  )
+  return <Pill className={TONE_CLASS_NAMES[tone]}>{children}</Pill>
 }

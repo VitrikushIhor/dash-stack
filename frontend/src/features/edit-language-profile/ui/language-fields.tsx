@@ -19,6 +19,7 @@ import {
 import {
   CEFR_LEVELS,
   CEFR_LEVEL_LABELS,
+  LanguageCombobox,
   type LanguageOption,
 } from '@/entities/language-profile'
 import { LANGUAGE_PROFILE_LIMITS } from '../model/language-profile-limits'
@@ -26,7 +27,6 @@ import type {
   LanguageProfileFormInput,
   LanguageProfileFormValues,
 } from '../model/language-profile.schema'
-import { LanguageCombobox } from './language-combobox'
 
 const LABELS = {
   native: `Native languages, up to ${LANGUAGE_PROFILE_LIMITS.nativeLanguages}`,

@@ -5,10 +5,15 @@ import { RetryableError } from './retryable-error'
 type LoadFailedStateProps = {
   error: { code: QueryErrorCode }
   title: string
+  description?: string
 }
 
-export function LoadFailedState({ error, title }: LoadFailedStateProps) {
+export function LoadFailedState({
+  error,
+  title,
+  description,
+}: LoadFailedStateProps) {
   if (error.code === QUERY_ERROR_CODES.UNAUTHORIZED) unauthorized()
 
-  return <RetryableError title={title} />
+  return <RetryableError title={title} description={description} />
 }
