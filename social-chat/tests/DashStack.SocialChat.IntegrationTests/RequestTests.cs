@@ -281,7 +281,7 @@ public sealed class RequestTests(PostgresServer server, CoreApi coreApi)
         foreach (var number in Enumerable.Range(1, 45))
         {
             await SaveAsync($"person-{number}");
-            expected.Insert(0, box == "incoming" ? await RequestAsync($"person-{number}", "anna") : await RequestAsync("anna", $"person-{number}"));
+            expected.Insert(0, box == "incoming" ? await RequestAsync($"person-{number}", "anna") : await StoreAsync("anna", $"person-{number}"));
         }
 
         // Equal times, also at the borders of pages: then the greater ID comes first.

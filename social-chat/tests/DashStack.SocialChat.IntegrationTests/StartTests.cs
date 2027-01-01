@@ -8,6 +8,7 @@ public sealed class StartTests
     [Theory]
     [InlineData("ServiceToken__KeySetUrl", "not-an-address", "KeySetUrl")]
     [InlineData("Hub__AllowedOrigins__0", "*", "AllowedOrigins")]
+    [InlineData("Limits__RequestsPerDay", "0", "Limits")]
     public async Task Wrong_setting_stops_the_start(string setting, string value, string expectedError)
     {
         var start = new ProcessStartInfo("dotnet", [typeof(Program).Assembly.Location]) { RedirectStandardError = true };

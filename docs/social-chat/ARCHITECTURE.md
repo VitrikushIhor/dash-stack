@@ -37,6 +37,7 @@ social-chat/
 - A request DTO accepts null and any text, and the domain checks it. So `VALIDATION_FAILED` names every wrong field at once ([§0.6](../scrum/backlog/chat.md#06-api-contract)), and the rules are in one place. Check text that other people see with `UserText`: `CheckLine` for names and titles, `CheckText` for the rest.
 - A property that holds a code as text, such as a language, has `[CodeOf(...)]`. Then the OpenAPI document lists the allowed values.
 - A resource of another person is `404`, not `403`.
+- Limits are for one person, never for an address or for everyone. A limit per minute is an ASP.NET Core rate limiting policy (`LimitCalls` with a name from `CallLimits`), in the memory of the instance. It runs after sign-in and before the handler. A limit per day is a rule in the handler and is counted in the database. Both answer `RATE_LIMITED`, and the values are in `LimitOptions`.
 - A cursor is encrypted and bound to the person and the filters (`EncryptedCursor`), because some hold a hidden value.
 - The contract is the OpenAPI document of the service. It is committed, and CI fails when it differs from the code. The frontend generates its types from it.
 
@@ -47,7 +48,7 @@ social-chat/
 - Take the lists and lengths in a constraint from the domain code, so they cannot differ. Enums are stored as text with the same `UPPER_SNAKE_CASE` codes as in the API (`EnumCode`).
 - The service opens at most 20 connections: the PostgreSQL server is shared with core-api and allows 100 by default. A request holds one only while it uses the database.
 - Migrations are a separate step before the service starts, never a side effect of starting in production.
-- Code that changes the requests or the chat of two people runs inside of `IRequestRepository.LockPairAsync` and reads the state again after it.
+- Code that changes the requests or the chat of two people runs inside of `IRequestRepository.LockPairAsync` and reads the state again after it. Sending uses `LockSenderAndPairAsync`: the sender first, the pair second. Never wait for a sender while you hold a pair.
 - Use `TimeProvider`, never `DateTime.UtcNow`.
 - Reads use `AsNoTracking` and projections. List endpoints run a constant number of queries.
 

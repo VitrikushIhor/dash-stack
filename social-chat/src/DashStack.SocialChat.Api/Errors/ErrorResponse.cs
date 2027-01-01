@@ -18,6 +18,8 @@ internal sealed record ErrorResponse(
     RequestStatus? State = null,
     [property: Description("INCOMING when the other person already asked me, OUTGOING when I asked them. Only for ALREADY_PENDING.")]
     RequestBox? Box = null,
+    [property: Description("When the same call works again, in UTC. Only for RATE_LIMITED. The header Retry-After has the same as seconds from now.")]
+    DateTimeOffset? NextAttemptAt = null,
     string? TraceId = null);
 
 internal sealed record FieldErrorResponse(

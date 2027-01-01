@@ -17,4 +17,7 @@ public sealed record Failure(ErrorCode Code, IReadOnlyList<FieldError> Fields)
 
     /// <summary>Who sent the open request; only for <see cref="ErrorCode.AlreadyPending"/>.</summary>
     public RequestBox? Box { get; init; }
+
+    /// <summary>When the same call works again; only for <see cref="ErrorCode.RateLimited"/>.</summary>
+    public DateTimeOffset? NextAttemptAt { get; init; }
 }

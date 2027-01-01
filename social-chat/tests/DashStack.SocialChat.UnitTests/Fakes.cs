@@ -14,6 +14,20 @@ internal sealed class FixedTime(DateTimeOffset now) : TimeProvider
     public override DateTimeOffset GetUtcNow() => now;
 }
 
+/// <summary>Stands still until a test moves it.</summary>
+internal sealed class MovingTime(DateTimeOffset start) : TimeProvider
+{
+    private DateTimeOffset _now = start;
+
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    public override DateTimeOffset GetUtcNow() => _now;
+
+    public override long GetTimestamp() => _now.Ticks;
+
+    public void Advance(TimeSpan time) => _now += time;
+}
+
 internal sealed class FakeProfiles : IProfileRepository
 {
     public StoredProfile? Stored { get; set; }
@@ -76,6 +90,8 @@ internal sealed class FakeRequests : IRequestRepository, IConversationRepository
 
     public int Locks { get; private set; }
 
+    public List<string> LockedSenders { get; } = [];
+
     public Task<IPairTransaction> LockPairAsync(UserPair pair, CancellationToken cancellationToken)
     {
         Locks++;
@@ -83,6 +99,18 @@ internal sealed class FakeRequests : IRequestRepository, IConversationRepository
         (_uncommittedRequests, _uncommittedChats) = ([.. Stored], [.. Chats]);
         return Task.FromResult<IPairTransaction>(new Transaction(this));
     }
+
+    public Task<IPairTransaction> LockSenderAndPairAsync(string senderId, UserPair pair, CancellationToken cancellationToken)
+    {
+        LockedSenders.Add(senderId);
+        return LockPairAsync(pair, cancellationToken);
+    }
+
+    public Task<DateTimeOffset?> FindSentTimeAsync(string senderId, int number, CancellationToken cancellationToken) =>
+        Task.FromResult(Stored.Where(request => request.SenderId == senderId)
+            .Select(request => (DateTimeOffset?)request.SentAt)
+            .OrderDescending()
+            .ElementAtOrDefault(number - 1));
 
     public Task<ChatRequest?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(Stored.SingleOrDefault(request => request.Id == id));

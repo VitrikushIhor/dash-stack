@@ -1,5 +1,6 @@
 using DashStack.SocialChat.Api.Authentication;
 using DashStack.SocialChat.Api.Errors;
+using DashStack.SocialChat.Api.Limits;
 using DashStack.SocialChat.Application.Profiles;
 using DashStack.SocialChat.Domain.Errors;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -30,6 +31,7 @@ internal static class ProfileEndpoints
             .WithName("SaveMyProfile")
             .WithSummary("Create or replace my language profile")
             .WithDescription("Replaces the whole profile: an optional field that is missing becomes empty.")
+            .LimitCalls(CallLimits.ProfileSaves)
             .ProducesBodyErrors();
     }
 
@@ -37,15 +39,15 @@ internal static class ProfileEndpoints
         HttpContext context,
         GetMyProfileHandler handler,
         CancellationToken cancellationToken) =>
-        ToResponse(await handler.HandleAsync(context.User.GetCurrentUser(), cancellationToken));
+        ToResponse(context, await handler.HandleAsync(context.User.GetCurrentUser(), cancellationToken));
 
     private static async Task<Results<Ok<MyProfile>, ProblemHttpResult>> SaveAsync(
         HttpContext context,
         ProfileRequest request,
         SaveMyProfileHandler handler,
         CancellationToken cancellationToken) =>
-        ToResponse(await handler.HandleAsync(context.User.GetCurrentUser(), request.ToDraft(), cancellationToken));
+        ToResponse(context, await handler.HandleAsync(context.User.GetCurrentUser(), request.ToDraft(), cancellationToken));
 
-    private static Results<Ok<MyProfile>, ProblemHttpResult> ToResponse(Result<MyProfile> result) =>
-        result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem();
+    private static Results<Ok<MyProfile>, ProblemHttpResult> ToResponse(HttpContext context, Result<MyProfile> result) =>
+        result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem(context);
 }

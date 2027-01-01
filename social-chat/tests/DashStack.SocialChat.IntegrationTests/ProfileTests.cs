@@ -19,9 +19,11 @@ public sealed class ProfileTests(PostgresServer server, CoreApi coreApi)
     private readonly string _userId = $"cm5{Guid.NewGuid():N}";
     private SocialChatApi _api = null!;
 
-    public async ValueTask InitializeAsync()
+    public ValueTask InitializeAsync() => StartAsync();
+
+    private async ValueTask StartAsync(IReadOnlyDictionary<string, string>? settings = null)
     {
-        _api = new SocialChatApi(coreApi, server);
+        _api = new SocialChatApi(coreApi, server, settings);
         await _api.Services.MigrateDatabaseAsync(TestContext.Current.CancellationToken);
         using var client = _api.CreateClient();
         await Eventually.IsTrueAsync(async () =>
@@ -32,6 +34,13 @@ public sealed class ProfileTests(PostgresServer server, CoreApi coreApi)
     }
 
     public ValueTask DisposeAsync() => _api.DisposeAsync();
+
+    /// <summary>For a test that saves one profile many times.</summary>
+    private async Task AllowManySavesAsync()
+    {
+        await _api.DisposeAsync();
+        await StartAsync(new Dictionary<string, string> { ["Limits:ProfileSavesPerMinute"] = "1000" });
+    }
 
     [Fact]
     public async Task Saved_profile_is_read_back_in_full()
@@ -210,6 +219,7 @@ public sealed class ProfileTests(PostgresServer server, CoreApi coreApi)
     [Fact]
     public async Task Parallel_first_saves_leave_one_complete_profile()
     {
+        await AllowManySavesAsync();
         JsonObject[] versions = [.. Enumerable.Range(0, 12).Select(Version)];
 
         var results = await Task.WhenAll(versions.Select(version => SendAsync(HttpMethod.Put, version)));
@@ -223,6 +233,7 @@ public sealed class ProfileTests(PostgresServer server, CoreApi coreApi)
     [Fact]
     public async Task Many_parallel_saves_of_one_person_leave_connections_for_others()
     {
+        await AllowManySavesAsync();
         var profile = MinimalProfile();
         var saves = Task.WhenAll(Enumerable.Range(0, 150).Select(_ => SendAsync(HttpMethod.Put, profile.DeepClone())));
         var mostConnections = 0L;
@@ -240,13 +251,14 @@ public sealed class ProfileTests(PostgresServer server, CoreApi coreApi)
     [Fact]
     public async Task Reads_during_saves_never_see_a_mixed_profile()
     {
+        await AllowManySavesAsync();
         JsonObject[] versions = [Version(0), Version(1)];
         await SendAsync(HttpMethod.Put, versions[0]);
         var saves = Task.Run(async () =>
         {
             for (var round = 0; round < 30; round++)
             {
-                await SendAsync(HttpMethod.Put, versions[round % 2]);
+                Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, versions[round % 2])).Status);
             }
         }, TestContext.Current.CancellationToken);
 

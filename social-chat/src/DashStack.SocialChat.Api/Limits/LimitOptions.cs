@@ -1,0 +1,21 @@
+namespace DashStack.SocialChat.Api.Limits;
+
+/// <summary>What one person can do. The reasons are in docs/scrum/backlog/chat.md §0.6.</summary>
+internal sealed class LimitOptions
+{
+    public const string SectionName = "Limits";
+
+    /// <summary>New requests in any 24 hours, counted in the database.</summary>
+    public int RequestsPerDay { get; set; } = 10;
+
+    /// <summary>Calls to send a request, also those that fail.</summary>
+    public int RequestAttemptsPerMinute { get; set; } = 15;
+
+    /// <summary>Every page is one search.</summary>
+    public int SearchesPerMinute { get; set; } = 60;
+
+    public int ProfileSavesPerMinute { get; set; } = 10;
+
+    public bool IsValid() =>
+        RequestsPerDay > 0 && RequestAttemptsPerMinute > 0 && SearchesPerMinute > 0 && ProfileSavesPerMinute > 0;
+}

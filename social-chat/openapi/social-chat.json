@@ -145,6 +145,25 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until nextAttemptAt, rounded up.",
+                "required": true,
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -264,6 +283,25 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until nextAttemptAt, rounded up.",
+                "required": true,
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -355,7 +393,7 @@
           "Requests"
         ],
         "summary": "Ask another person for a chat",
-        "description": "409 ALREADY_PENDING: there is an open request between us, and box says who sent it. 403 NOT_ALLOWED: we already have a chat, or I sent this person a request less than 30 days ago. 404 NOT_FOUND: nobody visible has this ID. 404 PROFILE_REQUIRED: I have no profile.",
+        "description": "409 ALREADY_PENDING: there is an open request between us, and box says who sent it. 403 NOT_ALLOWED: we already have a chat, or I sent this person a request less than 30 days ago. 404 NOT_FOUND: nobody visible has this ID. 404 PROFILE_REQUIRED: I have no profile. 429 RATE_LIMITED: I have sent too many requests in the last 24 hours or tried too often in the last minute, and nextAttemptAt says when I can try again.",
         "operationId": "SendRequest",
         "requestBody": {
           "content": {
@@ -394,6 +432,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RequestView"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until nextAttemptAt, rounded up.",
+                "required": true,
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -816,6 +873,7 @@
           "NOT_ALLOWED",
           "ALREADY_PENDING",
           "NO_LONGER_ACTIVE",
+          "RATE_LIMITED",
           "INTERNAL_ERROR"
         ],
         "type": "string",
@@ -874,6 +932,14 @@
                 "$ref": "#/components/schemas/RequestBox"
               }
             ]
+          },
+          "nextAttemptAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the same call works again, in UTC. Only for RATE_LIMITED. The header Retry-After has the same as seconds from now.",
+            "format": "date-time"
           },
           "traceId": {
             "type": [

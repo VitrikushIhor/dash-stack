@@ -6,6 +6,7 @@ using DashStack.SocialChat.Api.Authentication;
 using DashStack.SocialChat.Api.Errors;
 using DashStack.SocialChat.Api.Health;
 using DashStack.SocialChat.Api.Hubs;
+using DashStack.SocialChat.Api.Limits;
 using DashStack.SocialChat.Api.Observability;
 using DashStack.SocialChat.Api.OpenApi;
 using DashStack.SocialChat.Api.Partners;
@@ -36,6 +37,7 @@ builder.Services.AddErrorResponses();
 builder.Services.AddProfiles();
 builder.Services.AddPartners();
 builder.Services.AddRequests();
+builder.Services.AddLimits();
 builder.Services.AddOpenApiContract();
 
 // The build also starts this host, without settings and core-api, to write the OpenAPI document.
@@ -43,6 +45,7 @@ if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
 {
     builder.Services.AddOptions<ServiceTokenOptions>().ValidateOnStart();
     builder.Services.AddOptions<HubAccessOptions>().ValidateOnStart();
+    builder.Services.AddOptions<LimitOptions>().ValidateOnStart();
     builder.Services.AddHostedService<ServiceTokenKeyRefresher>();
     builder.Services.AddSharedEncryptionKeys();
 }
@@ -61,6 +64,8 @@ app.UseStatusCodePages();
 app.UseMiddleware<HubOriginCheck>();
 app.UseAuthentication();
 app.UseAuthorization();
+// After sign-in, because every limit is for one person, and before the body and the database.
+app.UseRateLimiter();
 app.UseUtf8Bodies();
 app.MapHealthEndpoints(readyTag: InfrastructureServices.ReadyTag);
 app.MapHubs();
