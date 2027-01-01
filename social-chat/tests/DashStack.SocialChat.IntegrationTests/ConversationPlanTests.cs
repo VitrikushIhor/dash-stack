@@ -8,36 +8,45 @@ public sealed class ConversationPlanTests(PostgresServer server, CoreApi coreApi
 {
     private const string LongChat = "0198b0a0-0000-7000-8000-000000000000";
 
-    // 100,000 chats with one message. The viewer has 100 of them and one more with 50,000 messages. With few rows PostgreSQL reads
-    // a whole table on purpose, because that is faster.
-    private const string Seed =
+    // 50,000 chats. The viewer has 50 of them with one message and one more with 20,000. With few rows PostgreSQL reads a
+    // whole table on purpose, because that is faster. Each statement has its own time limit.
+    private static readonly string[] Seed =
+    [
+        """
+        INSERT INTO conversations (id, kind, user_low_id, user_high_id, last_seq, last_message_at, created_at)
+        SELECT gen_random_uuid(), 'DIRECT', CASE WHEN n <= 50 THEN 'a-viewer' ELSE 'b-' || n % 5000 END, 'c-' || n, 1, now() - n * interval '1 minute', now() - interval '60 days'
+        FROM generate_series(1, 50000) AS n
+        """,
         $"""
         INSERT INTO conversations (id, kind, user_low_id, user_high_id, last_seq, last_message_at, created_at)
-        SELECT gen_random_uuid(), 'DIRECT', CASE WHEN n <= 100 THEN 'a-viewer' ELSE 'b-' || n % 5000 END, 'c-' || n, 1, now() - n * interval '1 minute', now() - interval '60 days'
-        FROM generate_series(1, 100000) AS n;
-        INSERT INTO conversations (id, kind, user_low_id, user_high_id, last_seq, last_message_at, created_at)
-        VALUES ('{LongChat}', 'DIRECT', 'a-viewer', 'd', 50000, now(), now() - interval '60 days');
-
+        VALUES ('{LongChat}', 'DIRECT', 'a-viewer', 'd', 20000, now(), now() - interval '60 days')
+        """,
+        """
         INSERT INTO conversation_members (conversation_id, user_id, kind, role, joined_seq, last_read_seq)
-        SELECT id, unnest(ARRAY[user_low_id, user_high_id]), 'DIRECT', 'MEMBER', 0, 0 FROM conversations;
-
+        SELECT id, unnest(ARRAY[user_low_id, user_high_id]), 'DIRECT', 'MEMBER', 0, 0 FROM conversations
+        """,
+        """
         INSERT INTO messages (id, conversation_id, seq, kind, sender_id, client_message_id, body, created_at)
         SELECT gen_random_uuid(), id, seq, 'TEXT', user_low_id, gen_random_uuid(), 'Is it more natural to say "I would like"?', now()
-        FROM conversations, generate_series(1, last_seq) AS seq;
-
-        ANALYZE;
-        """;
+        FROM conversations, generate_series(1, last_seq) AS seq
+        WHERE user_low_id = 'a-viewer'
+        """,
+        "ANALYZE",
+    ];
 
     [Fact]
     public async Task Chat_queries_use_indexes_and_never_read_a_whole_table()
     {
-        await ExecuteAsync(Seed);
+        foreach (var statement in Seed)
+        {
+            await ExecuteAsync(statement);
+        }
 
         var list = await ExplainAsync("", "FROM conversation_members");
         var next = await ExplainAsync($"?cursor={(await CallAsync("a-viewer", HttpMethod.Get, "/v1/conversations")).Text("nextCursor")}", "FROM conversation_members");
         var newest = await ExplainAsync($"/{LongChat}/messages", "FROM messages");
-        var older = await ExplainAsync($"/{LongChat}/messages?beforeSeq=25000", "FROM messages");
-        var missed = await ExplainAsync($"/{LongChat}/messages?afterSeq=25000", "FROM messages");
+        var older = await ExplainAsync($"/{LongChat}/messages?beforeSeq=10000", "FROM messages");
+        var missed = await ExplainAsync($"/{LongChat}/messages?afterSeq=10000", "FROM messages");
         var member = await ExplainAsync($"/{LongChat}/messages", "FROM conversation_members");
 
         Assert.All([list, next, newest, older, missed, member], plan => Assert.DoesNotContain("Seq Scan", plan, StringComparison.Ordinal));
