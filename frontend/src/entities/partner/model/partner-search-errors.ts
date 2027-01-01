@@ -1,7 +1,6 @@
 import { ApiError } from '@/shared/api'
-import { FieldErrorReason } from '@/shared/api/social-api'
+import { ErrorCode, FieldErrorReason } from '@/shared/api/social-api'
 
-const RATE_LIMITED_CODE = 'RATE_LIMITED'
 const CURSOR_FIELD = 'cursor'
 
 const MIN_WAIT_SECONDS = 1
@@ -12,7 +11,7 @@ const MAX_WAIT_SECONDS = 60 * 60
 const MAX_BACKOFF_SECONDS = 60
 
 export function isSearchLimited(error: unknown): error is ApiError {
-  return error instanceof ApiError && error.code === RATE_LIMITED_CODE
+  return error instanceof ApiError && error.code === ErrorCode.RATE_LIMITED
 }
 
 /**
