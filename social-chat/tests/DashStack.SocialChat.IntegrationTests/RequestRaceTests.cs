@@ -100,15 +100,19 @@ public sealed class RequestRaceTests(PostgresServer server, CoreApi coreApi)
     {
         var accepted = 0;
         var expired = 0;
+        var round = 0;
         await RepeatAsync(async (first, second) =>
         {
             var id = await RequestAsync(first, second);
             await ExecuteAsync($"UPDATE chat_requests SET created_at = now() - interval '336 hours' + interval '60 ms', expires_at = now() + interval '60 ms' WHERE id = '{id}'");
 
-            // The recipient also asks back, which replaces the old row as soon as it is over.
-            var accepts = Enumerable.Range(0, 8).Select(number => LaterAsync(number * 15, () => AcceptAsync(second, id)));
-            var sends = Enumerable.Range(0, 4).Select(number => LaterAsync(number * 30, () => SendAsync(second, first)));
-            var all = await Task.WhenAll([.. accepts, .. sends]);
+            // All at once, in the first rounds just before the end and in the last ones just after it. The recipient also asks
+            // back, which replaces the old row as soon as it is over.
+            await Task.Delay(20 + (5 * round++), TestContext.Current.CancellationToken);
+            var all = await Task.WhenAll([
+                .. Enumerable.Range(0, 8).Select(_ => AcceptAsync(second, id)),
+                .. Enumerable.Range(0, 4).Select(_ => SendAsync(second, first)),
+            ]);
 
             foreach (var answer in all[..8])
             {
@@ -125,7 +129,14 @@ public sealed class RequestRaceTests(PostgresServer server, CoreApi coreApi)
 
             var isOpened = all[..8].Any(answer => answer.Status == HttpStatusCode.OK);
             await AssertChatsAsync(first, second, isOpened ? 1 : 0);
-            Assert.Equal(isOpened ? 0 : 1, all[8..].Count(answer => answer.Status == HttpStatusCode.Created));
+            var created = all[8..].Count(answer => answer.Status == HttpStatusCode.Created);
+            Assert.InRange(created, 0, isOpened ? 0 : 1);
+            if (!isOpened && created == 0)
+            {
+                // Every send came just before the end and every accept just after it. The recipient can still ask.
+                await RequestAsync(second, first);
+            }
+
             Assert.DoesNotContain(all, answer => (int)answer.Status >= 500);
         });
 
@@ -180,10 +191,4 @@ public sealed class RequestRaceTests(PostgresServer server, CoreApi coreApi)
 
     private async Task AssertChatsAsync(string first, string second, int expected) =>
         Assert.Equal(expected, await CountAsync($"conversations WHERE user_low_id = '{first}' AND user_high_id = '{second}'"));
-
-    private static async Task<Answer> LaterAsync(int milliseconds, Func<Task<Answer>> action)
-    {
-        await Task.Delay(milliseconds, TestContext.Current.CancellationToken);
-        return await action();
-    }
 }
