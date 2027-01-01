@@ -7,6 +7,10 @@ import {
 
 export const AUTH_SESSION_EVENT_KEY = 'dash-stack:auth-session-event'
 
+type AuthSessionListener = (kind: AuthSessionEventKind) => void
+
+const listenersInThisTab = new Set<AuthSessionListener>()
+
 export function parseAuthSessionEvent(
   value: string | null
 ): AuthSessionEvent | null {
@@ -38,5 +42,24 @@ export function publishAuthSessionEvent(kind: AuthSessionEventKind): void {
     logger.warn('Auth session notification unavailable', {
       operation: 'publish',
     })
+  }
+  listenersInThisTab.forEach((listener) => listener(kind))
+}
+
+/** Calls the listener for a sign-in or sign-out in this tab and in every other tab. */
+export function subscribeToAuthSessionEvents(
+  listener: AuthSessionListener
+): () => void {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key !== AUTH_SESSION_EVENT_KEY) return
+    const sessionEvent = parseAuthSessionEvent(event.newValue)
+    if (sessionEvent) listener(sessionEvent.kind)
+  }
+
+  listenersInThisTab.add(listener)
+  window.addEventListener('storage', handleStorage)
+  return () => {
+    listenersInThisTab.delete(listener)
+    window.removeEventListener('storage', handleStorage)
   }
 }

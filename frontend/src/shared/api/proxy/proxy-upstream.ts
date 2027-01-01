@@ -29,8 +29,12 @@ export async function fetchUpstream(
   return response
 }
 
+export function encodePath(path: readonly string[]): string {
+  return path.map(encodeURIComponent).join('/')
+}
+
 export function buildUpstreamUrl(path: string[], search: string): string {
-  return `${BASE_URL}/api/${path.map(encodeURIComponent).join('/')}${search}`
+  return `${BASE_URL}/api/${encodePath(path)}${search}`
 }
 
 export function sendUpstreamRequest(

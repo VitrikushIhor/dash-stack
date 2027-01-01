@@ -7,4 +7,5 @@ export {
   parseAuthSessionEvent,
   readAuthSessionEvent,
   publishAuthSessionEvent,
+  subscribeToAuthSessionEvents,
 } from './session-events'

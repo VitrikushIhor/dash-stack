@@ -7,4 +7,11 @@ export function parseFrontendEnv(input: Record<string, unknown>): FrontendEnv {
   return parsed.data
 }
 
-export const env = parseFrontendEnv(process.env)
+// Next.js puts a public variable into the browser bundle only where its full name is
+// written. The browser has no `process.env` object, so without these lines the values
+// would be missing there.
+export const env = parseFrontendEnv({
+  ...process.env,
+  NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: process.env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED,
+  NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: process.env.NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL,
+})

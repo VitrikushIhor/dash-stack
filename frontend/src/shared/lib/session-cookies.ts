@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { COOKIE_CONFIG } from './cookie-config'
+import { forgetServiceToken } from './service-token-cache'
 
 export { COOKIE_CONFIG }
 
@@ -42,6 +43,7 @@ export async function setAuthCookies(tokens: {
 export async function clearAuthCookies(): Promise<void> {
   const cookieStore = await cookies()
 
+  forgetServiceToken(cookieStore.get(COOKIE_CONFIG.ACCESS_TOKEN.name)?.value)
   cookieStore.delete(COOKIE_CONFIG.ACCESS_TOKEN.name)
   cookieStore.delete(COOKIE_CONFIG.REFRESH_TOKEN.name)
 }

@@ -2,7 +2,56 @@ import { z } from 'zod'
 import {
   isValidOAuthConfiguration,
   isValidProductionOrigin,
+  isValidProductionUrl,
 } from './env-validation'
+
+// Docker passes an unset build argument as an empty string.
+function blankAsUnset<T extends z.ZodType>(schema: T) {
+  return z.preprocess((value) => (value === '' ? undefined : value), schema)
+}
+
+type SocialChatEnv = {
+  NODE_ENV: string
+  NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: boolean
+  NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL?: string
+  SOCIAL_CHAT_URL?: string
+}
+
+const optionalHttpUrl = z.url({ protocol: /^https?$/ }).optional()
+
+// A wrong address must not break the app while chat is off, so the fields accept any text
+// and are checked here.
+function checkSocialChatUrls(
+  value: SocialChatEnv,
+  context: z.RefinementCtx
+): void {
+  if (!value.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED) return
+
+  const { SOCIAL_CHAT_URL: url, NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: hubUrl } =
+    value
+  const isProduction = value.NODE_ENV === 'production'
+  const isUrlValid = isProduction
+    ? isValidProductionOrigin(url ?? '')
+    : optionalHttpUrl.safeParse(url).success
+  const isHubUrlValid = isProduction
+    ? isValidProductionUrl(hubUrl ?? '')
+    : optionalHttpUrl.safeParse(hubUrl).success
+
+  if (!isUrlValid) {
+    context.addIssue({
+      code: 'custom',
+      path: ['SOCIAL_CHAT_URL'],
+      message: 'Valid origin required when chat is on (HTTPS in production)',
+    })
+  }
+  if (!isHubUrlValid) {
+    context.addIssue({
+      code: 'custom',
+      path: ['NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL'],
+      message: 'Valid address required when chat is on (HTTPS in production)',
+    })
+  }
+}
 
 export const envSchema = z
   .object({
@@ -17,7 +66,13 @@ export const envSchema = z
     FRONTEND_URL: z.string().optional(),
     API_URL: z.url().optional(),
     COOKIE_SECURE: z.string().optional(),
+    NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: blankAsUnset(
+      z.stringbool({ truthy: ['true'], falsy: ['false'] }).default(false)
+    ),
+    NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: blankAsUnset(z.string().optional()),
+    SOCIAL_CHAT_URL: blankAsUnset(z.string().optional()),
   })
+  .superRefine(checkSocialChatUrls)
   .superRefine((value, context) => {
     if (value.NODE_ENV !== 'production') return
 

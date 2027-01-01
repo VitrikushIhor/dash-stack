@@ -1,4 +1,5 @@
 export { forwardProxyRequestFacade } from './forward-proxy-request'
+export { SOCIAL_CHAT_TARGET } from './social-chat/social-chat-target'
 export type { ProxyRouteContext } from './proxy.types'
 export type { ProxyRequestContext } from './proxy.types'
 export { isTrustedMutation, readBoundedBody } from './request/proxy-request'

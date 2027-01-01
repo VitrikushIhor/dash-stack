@@ -141,4 +141,79 @@ describe('Frontend environment validation', () => {
       parseFrontendEnv({ NODE_ENV: 'development' }).API_URL
     ).toBeUndefined()
   })
+
+  describe('chat', () => {
+    const production = {
+      NODE_ENV: 'production',
+      API_URL: 'https://api.example.com',
+      NEXT_PUBLIC_APP_URL: 'https://app.example.com',
+    }
+    const chat = {
+      NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: 'true',
+      SOCIAL_CHAT_URL: 'https://social.example.com',
+      NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'https://social.example.com/hubs/chat',
+    }
+
+    it.each([undefined, '', 'false'])('should be off for %j', (value) => {
+      expect(
+        parseFrontendEnv({
+          ...production,
+          NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: value,
+        }).NEXT_PUBLIC_SOCIAL_CHAT_ENABLED
+      ).toBe(false)
+    })
+
+    it('should be on only with complete addresses in production', () => {
+      expect(
+        parseFrontendEnv({ ...production, ...chat })
+          .NEXT_PUBLIC_SOCIAL_CHAT_ENABLED
+      ).toBe(true)
+    })
+
+    it.each(['development', 'production'])(
+      'should ignore malformed addresses in %s while chat is off',
+      (nodeEnv) => {
+        expect(
+          parseFrontendEnv({
+            ...production,
+            NODE_ENV: nodeEnv,
+            SOCIAL_CHAT_URL: 'social-chat',
+            NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'social-chat/hubs/chat',
+          }).NEXT_PUBLIC_SOCIAL_CHAT_ENABLED
+        ).toBe(false)
+      }
+    )
+
+    it.each([
+      { SOCIAL_CHAT_URL: 'social-chat' },
+      { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'ftp://localhost/hubs/chat' },
+    ])('should reject %j in development when chat is on', (change) => {
+      expect(() =>
+        parseFrontendEnv({ NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: 'true', ...change })
+      ).toThrow('Invalid environment variables')
+    })
+
+    it('should not need the addresses in development', () => {
+      expect(
+        parseFrontendEnv({ NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: 'true' })
+          .NEXT_PUBLIC_SOCIAL_CHAT_ENABLED
+      ).toBe(true)
+    })
+
+    it.each([
+      { NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: 'yes' },
+      { SOCIAL_CHAT_URL: undefined },
+      { SOCIAL_CHAT_URL: 'http://social.example.com' },
+      { SOCIAL_CHAT_URL: 'https://social.example.com/api' },
+      { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: '' },
+      { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'not a url' },
+      { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'http://social.example.com/hubs' },
+      { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'https://a:b@social.example.com' },
+      { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'https://social.example.com/?a=1' },
+    ])('should reject %j in production', (change) => {
+      expect(() =>
+        parseFrontendEnv({ ...production, ...chat, ...change })
+      ).toThrow('Invalid environment variables')
+    })
+  })
 })
