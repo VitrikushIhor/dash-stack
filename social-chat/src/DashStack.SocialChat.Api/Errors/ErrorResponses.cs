@@ -27,9 +27,7 @@ internal static class ErrorResponses
         var extensions = new Dictionary<string, object?> { [CodeKey] = failure.Code };
         if (failure.Code == ErrorCode.ValidationFailed)
         {
-            extensions[ErrorsKey] = failure.Fields
-                .Select(field => new FieldErrorResponse(JsonNamingPolicy.CamelCase.ConvertName(field.Field), field.Reason))
-                .ToArray();
+            extensions[ErrorsKey] = failure.DescribeFields();
         }
 
         if (failure.Status is { } status)
@@ -42,10 +40,8 @@ internal static class ErrorResponses
             extensions[BoxKey] = box;
         }
 
-        if (failure.NextAttemptAt is { } next)
+        if (failure.RoundNextAttempt() is { } nextAttemptAt)
         {
-            // A browser has no smaller unit than a millisecond. Without rounding up it would try too early.
-            var nextAttemptAt = RoundUp(next, TimeSpan.FromMilliseconds(1));
             var wait = nextAttemptAt - context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
             extensions[NextAttemptAtKey] = nextAttemptAt;
             context.Response.Headers.RetryAfter = Math.Max(0, (long)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
@@ -53,6 +49,14 @@ internal static class ErrorResponses
 
         return TypedResults.Problem(statusCode: StatusOf(failure.Code), type: TypeOf(failure.Code), extensions: extensions);
     }
+
+    /// <summary>Every wrong field with its name as in the request.</summary>
+    public static FieldErrorResponse[] DescribeFields(this Failure failure) =>
+        [.. failure.Fields.Select(field => new FieldErrorResponse(JsonNamingPolicy.CamelCase.ConvertName(field.Field), field.Reason))];
+
+    /// <summary>A browser has no smaller unit than a millisecond. Without rounding up it would try too early.</summary>
+    public static DateTimeOffset? RoundNextAttempt(this Failure failure) =>
+        failure.NextAttemptAt is { } next ? RoundUp(next, TimeSpan.FromMilliseconds(1)) : null;
 
     /// <summary>Describes the errors of an endpoint or a group in the OpenAPI document.</summary>
     public static TBuilder ProducesErrors<TBuilder>(this TBuilder builder, params ErrorCode[] codes)

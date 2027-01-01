@@ -47,15 +47,7 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
 
         var messages = await (search.Side == RangeSide.Oldest ? range.OrderBy(message => message.Seq) : range.OrderByDescending(message => message.Seq))
             .Take(search.Limit)
-            .Select(message => new MessageView(
-                message.Id,
-                message.ConversationId,
-                message.Seq,
-                message.Kind,
-                message.SenderId,
-                message.ClientMessageId,
-                message.Body,
-                message.CreatedAt))
+            .Select(MessageRepository.ToView)
             .ToListAsync(cancellationToken);
         if (search.Side == RangeSide.Newest)
         {

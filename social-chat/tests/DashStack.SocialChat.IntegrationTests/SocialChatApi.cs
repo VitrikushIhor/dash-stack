@@ -18,18 +18,21 @@ internal sealed class SocialChatApi : WebApplicationFactory<Program>
     private readonly PostgresServer? _database;
     private readonly IReadOnlyDictionary<string, string> _settings;
     private readonly TimeProvider _time;
+    private readonly Action<IServiceCollection>? _configure;
 
     /// <summary>The service on a real port, because the hub needs a real WebSocket.</summary>
     public SocialChatApi(
         CoreApi coreApi,
         PostgresServer? database = null,
         IReadOnlyDictionary<string, string>? settings = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Action<IServiceCollection>? configure = null)
     {
         _keySetUrl = coreApi.KeySetUrl;
         _database = database;
         _settings = settings ?? new Dictionary<string, string>();
         _time = time ?? TimeProvider.System;
+        _configure = configure;
         UseKestrel();
         StartServer();
     }
@@ -77,7 +80,11 @@ internal sealed class SocialChatApi : WebApplicationFactory<Program>
             builder.UseSetting(name, value);
         }
 
-        builder.ConfigureTestServices(services => services.AddSingleton(_time));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(_time);
+            _configure?.Invoke(services);
+        });
         builder.ConfigureLogging(logging => logging.AddFakeLogging());
     }
 }

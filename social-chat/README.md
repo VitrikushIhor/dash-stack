@@ -47,8 +47,9 @@ What one person can do. Every value has a default and must be greater than 0, ot
 | `Limits__RequestAttemptsPerMinute` | 15 | Calls to send a request, also those that fail |
 | `Limits__SearchesPerMinute` | 60 | Partner searches; every page is one |
 | `Limits__ProfileSavesPerMinute` | 10 | Saves of the profile |
+| `Limits__MessagesPerTenSeconds` | 20 | Calls to send a message |
 
-The limits per minute are in memory: each instance counts for itself, and a restart starts from zero.
+The limits per minute and per 10 seconds are in memory: each instance counts for itself, and a restart starts from zero.
 
 ## Database
 

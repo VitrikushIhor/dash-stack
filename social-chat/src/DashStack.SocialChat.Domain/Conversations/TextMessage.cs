@@ -9,4 +9,7 @@ namespace DashStack.SocialChat.Domain.Conversations;
 public sealed record TextMessage(Guid Id, long Seq, string SenderId, string Body, DateTimeOffset CreatedAt)
 {
     public const int MaxLength = 2000;
+
+    /// <summary>The ID from the app of the sender. Null for the introduction of a request.</summary>
+    public Guid? ClientMessageId { get; init; }
 }

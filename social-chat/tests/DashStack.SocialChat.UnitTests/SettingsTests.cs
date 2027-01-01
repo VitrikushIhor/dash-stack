@@ -34,12 +34,13 @@ public sealed class SettingsTests
     }
 
     [Theory]
-    [InlineData(true, 1, 1, 1, 1)]
-    [InlineData(false, 0, 1, 1, 1)]
-    [InlineData(false, 1, 0, 1, 1)]
-    [InlineData(false, 1, 1, 0, 1)]
-    [InlineData(false, 1, 1, 1, -1)]
-    public void Every_limit_is_greater_than_zero(bool isValid, int requests, int attempts, int searches, int saves)
+    [InlineData(true, 1, 1, 1, 1, 1)]
+    [InlineData(false, 0, 1, 1, 1, 1)]
+    [InlineData(false, 1, 0, 1, 1, 1)]
+    [InlineData(false, 1, 1, 0, 1, 1)]
+    [InlineData(false, 1, 1, 1, -1, 1)]
+    [InlineData(false, 1, 1, 1, 1, 0)]
+    public void Every_limit_is_greater_than_zero(bool isValid, int requests, int attempts, int searches, int saves, int messages)
     {
         var options = new LimitOptions
         {
@@ -47,6 +48,7 @@ public sealed class SettingsTests
             RequestAttemptsPerMinute = attempts,
             SearchesPerMinute = searches,
             ProfileSavesPerMinute = saves,
+            MessagesPerTenSeconds = messages,
         };
 
         Assert.Equal(isValid, options.IsValid());

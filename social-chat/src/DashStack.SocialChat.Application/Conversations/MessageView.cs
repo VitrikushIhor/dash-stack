@@ -19,7 +19,18 @@ public sealed record MessageView(
     string? SenderId,
     Guid? ClientMessageId,
     string? Body,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    internal static MessageView Create(Guid conversationId, TextMessage message) => new(
+        message.Id,
+        conversationId,
+        message.Seq,
+        MessageKind.Text,
+        message.SenderId,
+        message.ClientMessageId,
+        message.Body,
+        message.CreatedAt);
+}
 
 /// <summary>A part of the history.</summary>
 /// <param name="Items">The oldest first, whatever the direction of reading is.</param>
