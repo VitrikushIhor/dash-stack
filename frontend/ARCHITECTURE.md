@@ -176,6 +176,16 @@ Both use `forwardProxyRequestFacade` from `shared/api/proxy`: the same `Origin` 
 * SignalR is loaded with `import()` on the first connection, so pages without chat do not download it.
 * The app has no Content Security Policy today. When one is added, `connect-src` needs the origin of `NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL` with `ws:` or `wss:`.
 
+### 5. REST client and types of social-chat
+`shared/api/social-api` holds everything to call the REST API of social-chat.
+
+* `socialApi` is the client for the browser, through `/api/social`. `socialServerApi` from `@/shared/api/server` is the client for Server Components; it calls the service directly with the service token of the person. Both use the same paths, such as `/v1/me/profile`.
+* The types and lists of codes come from `social-chat/openapi/social-chat.json`. After that file changes, run `pnpm --filter frontend social-chat:generate` and commit the result. `social-chat:check` fails in CI when it is out of date.
+* `ApiError.code` is the code of the error, such as `PROFILE_REQUIRED`; `ApiError.fieldErrors` are the wrong fields of `VALIDATION_FAILED`.
+* Language names come from `getLanguageOptions()` in `@/entities/language-profile/server`. Node.js and browsers can have different names, so only the server makes them and passes them to client components.
+
+The language profile form is `/partners/profile`. After saving it always opens `/partners` and takes no return address, so it cannot redirect to another site.
+
 Partner search and chat are behind `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED`, off by default. Read it as `env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` from `@/shared/config`.
 
 ---

@@ -123,22 +123,24 @@ Open [http://localhost:3000](http://localhost:3000) to view the application.
 
 ## 📜 Developer Scripts
 
-| Command                 | Description                                     | Purpose                        |
-| :---------------------- | :---------------------------------------------- | :----------------------------- |
-| `npm run dev`           | Start development server with Turbopack         | Local rapid development        |
-| `npm run build`         | Build standalone production bundle              | Production artifact creation   |
-| `npm run start`         | Run production Next.js standalone server        | Production runtime             |
-| `npm run validate`      | **Run full CI validation suite**                | **Pre-push verification**      |
-| `npm run lint`          | Execute ESLint CLI check                        | Code style & rule verification |
-| `npm run lint:fix`      | Automatically fix ESLint violations             | Auto-remediation               |
-| `npm run lint:fsd`      | Run Steiger architectural linter                | FSD layer boundary check       |
-| `npm run type-check`    | Run strict TypeScript compiler (`tsc --noEmit`) | Type safety check              |
-| `npm run format`        | Format codebase via Prettier                    | Code formatting                |
-| `npm run format:check`  | Check code formatting compliance                | CI formatting gate             |
-| `npm run test`          | Run Vitest unit & integration test suite        | Quality assurance              |
-| `npm run test:watch`    | Run Vitest in interactive watch mode            | Test-driven development        |
-| `npm run test:coverage` | Generate code coverage report                   | Coverage analysis              |
-| `npm run knip`          | Scan for unused files, exports & dependencies   | Dead code elimination          |
+| Command                     | Description                                             | Purpose                        |
+| :-------------------------- | :------------------------------------------------------ | :----------------------------- |
+| `npm run dev`               | Start development server with Turbopack                 | Local rapid development        |
+| `npm run build`             | Build standalone production bundle                      | Production artifact creation   |
+| `npm run start`             | Run production Next.js standalone server                | Production runtime             |
+| `npm run validate`          | **Run full CI validation suite**                        | **Pre-push verification**      |
+| `npm run lint`              | Execute ESLint CLI check                                | Code style & rule verification |
+| `npm run lint:fix`          | Automatically fix ESLint violations                     | Auto-remediation               |
+| `npm run lint:fsd`          | Run Steiger architectural linter                        | FSD layer boundary check       |
+| `npm run type-check`        | Run strict TypeScript compiler (`tsc --noEmit`)         | Type safety check              |
+| `npm run format`            | Format codebase via Prettier                            | Code formatting                |
+| `npm run format:check`      | Check code formatting compliance                        | CI formatting gate             |
+| `npm run test`              | Run Vitest unit & integration test suite                | Quality assurance              |
+| `npm run test:watch`        | Run Vitest in interactive watch mode                    | Test-driven development        |
+| `npm run test:coverage`     | Generate code coverage report                           | Coverage analysis              |
+| `npm run knip`              | Scan for unused files, exports & dependencies           | Dead code elimination          |
+| `pnpm social-chat:generate` | Generate types from the OpenAPI document of social-chat | After its API changes          |
+| `pnpm social-chat:check`    | Check that these types are current                      | CI contract gate               |
 
 ---
 

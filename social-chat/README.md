@@ -71,4 +71,4 @@ dotnet format --verify-no-changes
 dotnet test
 ```
 
-Integration tests need a running Docker. The build also writes `openapi/social-chat.json`; commit it when it changes, because CI compares it with the code.
+Integration tests need a running Docker. The build also writes `openapi/social-chat.json`; commit it when it changes, because CI compares it with the code. The frontend has types made from it: run `pnpm --filter frontend social-chat:generate` and commit them too.
