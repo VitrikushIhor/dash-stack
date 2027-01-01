@@ -18,6 +18,8 @@ The product owner confirmed all rules on 2026-12-31; they are in [the backlog, Â
 | `c05`, `c20` | 8 interests | 20 interests, up to 8 chosen |
 | `c05` | Plain selects for languages | Lists with a search, because there are 183 languages |
 | `c05` | "Up to 300 characters" under a filled field | The hint while the field is empty, then a counter as in `c20` |
+| `c05`, `c20` | Text of chosen interests in `text-primary` | `text-foreground` on the same tint: the contrast of `text-primary` there is below 4.5 |
+| `c05` | "People you blocked" link | Comes with its page in CH-F7 |
 | `c01`, `c13` | "Their level" enabled for Native speakers | Disabled for Native speakers, enabled for All |
 | `c22` | "The rules for groups are proposals" | The rules are confirmed |
 | `c24` | No way to end a restriction early | "End restriction" in the case, see CH-F9 |

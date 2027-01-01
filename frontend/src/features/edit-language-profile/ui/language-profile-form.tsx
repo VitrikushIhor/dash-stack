@@ -53,6 +53,12 @@ export function LanguageProfileForm({
     useLanguageProfileForm({ account, profile })
   const saveButtonRef = useRef<HTMLButtonElement>(null)
 
+  const retry = () => {
+    // The alert closes while saving, so focus moves to a button that stays.
+    saveButtonRef.current?.focus()
+    saveButtonRef.current?.form?.requestSubmit()
+  }
+
   return (
     <Form {...form}>
       <form
@@ -74,7 +80,7 @@ export function LanguageProfileForm({
               <FormItem className='min-w-0 flex-1'>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input autoComplete='name' {...field} />
+                  <Input autoComplete='name' readOnly={isSaving} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -82,7 +88,11 @@ export function LanguageProfileForm({
           />
         </div>
 
-        <LanguageFields control={form.control} languages={languages} />
+        <LanguageFields
+          control={form.control}
+          languages={languages}
+          isReadOnly={isSaving}
+        />
 
         <FormField
           control={form.control}
@@ -97,6 +107,7 @@ export function LanguageProfileForm({
                     {...field}
                     label={`Interests, up to ${MAX_INTERESTS}`}
                     isFull={isFull}
+                    isReadOnly={isSaving}
                   />
                 </FormControl>
                 <FormDescription aria-live='polite' className='empty:sr-only'>
@@ -119,7 +130,11 @@ export function LanguageProfileForm({
               <FormItem>
                 <FormLabel>About me</FormLabel>
                 <FormControl>
-                  <Textarea className='min-h-26' {...field} />
+                  <Textarea
+                    className='min-h-26'
+                    readOnly={isSaving}
+                    {...field}
+                  />
                 </FormControl>
                 <FormDescription
                   className={cn(length > MAX_ABOUT && 'text-destructive')}
@@ -139,18 +154,17 @@ export function LanguageProfileForm({
           name='isDiscoverable'
           label='Show me in partner search'
           description='Your current chats keep working when this is off.'
+          isReadOnly={isSaving}
         />
         <SettingField
           control={form.control}
           name='showsPresence'
           label='Show when I am online'
           description='Only people you chat with can see it.'
+          isReadOnly={isSaving}
         />
 
-        {hasFailed && (
-          // The alert closes while saving, so focus moves to a button that stays.
-          <SaveFailedAlert onRetry={() => saveButtonRef.current?.focus()} />
-        )}
+        {hasFailed && <SaveFailedAlert onRetry={retry} />}
 
         <div className='flex flex-wrap justify-end gap-2'>
           <Button asChild variant='outline'>

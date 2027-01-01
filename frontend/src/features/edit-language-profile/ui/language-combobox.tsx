@@ -22,6 +22,7 @@ type LanguageComboboxProps = Omit<
   languages: readonly LanguageOption[]
   value: readonly Language[]
   maxCount?: number
+  isReadOnly: boolean
   onChange: (value: Language[]) => void
 }
 
@@ -34,6 +35,7 @@ export function LanguageCombobox({
   languages,
   value,
   maxCount = 1,
+  isReadOnly,
   onChange,
   ...triggerProps
 }: LanguageComboboxProps) {
@@ -41,6 +43,8 @@ export function LanguageCombobox({
   const chosenNames = value.map(
     (code) => languages.find((language) => language.code === code)?.name ?? code
   )
+
+  const changeOpen = (open: boolean) => setIsOpen(open && !isReadOnly)
 
   const handleToggle = (code: Language) => {
     if (maxCount === 1) {
@@ -58,18 +62,19 @@ export function LanguageCombobox({
   }
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={isOpen && !isReadOnly} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <Button
           type='button'
           variant='outline'
           role='combobox'
+          aria-readonly={isReadOnly}
           className='h-auto min-h-9 w-full justify-between bg-transparent py-1.5 text-start font-normal whitespace-normal'
           onKeyDown={(event) => {
             if (!OPEN_KEYS.has(event.key)) return
 
             event.preventDefault()
-            setIsOpen(true)
+            changeOpen(true)
           }}
           {...triggerProps}
         >

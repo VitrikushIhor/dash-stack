@@ -10,7 +10,8 @@ export function SaveFailedAlert({ onRetry }: { onRetry: () => void }) {
       <AlertDescription className='text-foreground!'>
         Your changes are still here.
         <Button
-          type='submit'
+          // As a submit button it would take Enter from the text fields.
+          type='button'
           variant='outline'
           className='mt-2'
           onClick={onRetry}

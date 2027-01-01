@@ -20,6 +20,7 @@ type SettingFieldProps = {
   name: 'isDiscoverable' | 'showsPresence'
   label: string
   description: string
+  isReadOnly: boolean
 }
 
 export function SettingField({
@@ -27,6 +28,7 @@ export function SettingField({
   name,
   label,
   description,
+  isReadOnly,
 }: SettingFieldProps) {
   return (
     <FormField
@@ -38,7 +40,10 @@ export function SettingField({
             <Checkbox
               {...field}
               checked={value}
-              onCheckedChange={(checked) => onChange(checked === true)}
+              aria-readonly={isReadOnly}
+              onCheckedChange={(checked) => {
+                if (!isReadOnly) onChange(checked === true)
+              }}
               className='mt-0.5 size-5'
             />
           </FormControl>

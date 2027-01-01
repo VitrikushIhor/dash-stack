@@ -1,3 +1,4 @@
+import { use, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -81,6 +82,7 @@ describe('LanguageProfileForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     Element.prototype.scrollIntoView = vi.fn()
+    Element.prototype.hasPointerCapture = vi.fn()
     vi.mocked(useRouter).mockReturnValue({
       push,
       refresh,
@@ -108,6 +110,39 @@ describe('LanguageProfileForm', () => {
         timeZone: TIME_ZONE,
       })
     })
+
+    it('should keep a hidden person hidden when they change another field', async () => {
+      renderForm({ profile: { ...PROFILE, isDiscoverable: false } })
+
+      await userEvent.type(screen.getByLabelText('About me'), ' And films.')
+      await save()
+
+      expect(saveMine).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          about: 'I like books. And films.',
+          isDiscoverable: false,
+        })
+      )
+    })
+
+    it.each([
+      ['images/new.webp', 'images/new.webp'],
+      [null, null],
+    ])(
+      'should replace the saved avatar with %s from the account',
+      async (avatar, avatarKey) => {
+        renderForm({
+          account: { ...ACCOUNT, avatar },
+          profile: { ...PROFILE, avatarKey: 'images/old.webp' },
+        })
+
+        await save()
+
+        expect(saveMine).toHaveBeenCalledWith(
+          expect.objectContaining({ avatarKey })
+        )
+      }
+    )
 
     it('should send no avatar when it is an external address', async () => {
       renderForm({
@@ -235,6 +270,95 @@ describe('LanguageProfileForm', () => {
     })
   })
 
+  describe('while saving', () => {
+    const startSaving = async (submit: () => Promise<void> = save) => {
+      let fail: (error: Error) => void = () => undefined
+      saveMine.mockReturnValueOnce(
+        new Promise((_, reject) => {
+          fail = reject
+        })
+      )
+      renderForm()
+      await submit()
+
+      return () => fail(new TypeError('Failed to fetch'))
+    }
+
+    it('should keep every field as it was sent', async () => {
+      await startSaving()
+
+      await userEvent.type(screen.getByLabelText('Name'), 'x')
+      await userEvent.type(screen.getByLabelText('About me'), 'x')
+      await userEvent.click(screen.getByLabelText('Show me in partner search'))
+      await userEvent.click(screen.getByLabelText('Show when I am online'))
+      await userEvent.click(screen.getByRole('button', { name: 'Travel' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Books' }))
+      await userEvent.click(screen.getByRole('combobox', { name: 'My level' }))
+      await userEvent.keyboard('{ArrowDown}C')
+      for (const name of [/Native languages/, 'I am learning']) {
+        await userEvent.click(screen.getByRole('combobox', { name }))
+        await userEvent.keyboard('{ArrowDown}')
+      }
+
+      expect(screen.queryByRole('option')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Name')).toHaveValue('Olena K')
+      expect(screen.getByLabelText('About me')).toHaveValue('I like books.')
+      expect(screen.getByLabelText('Show me in partner search')).toBeChecked()
+      expect(screen.getByLabelText('Show when I am online')).not.toBeChecked()
+      expect(screen.getByRole('button', { name: 'Travel' })).not.toBePressed()
+      expect(screen.getByRole('button', { name: 'Books' })).toBePressed()
+      expect(
+        screen.getByRole('combobox', { name: 'My level' })
+      ).toHaveTextContent('B1, intermediate')
+    })
+
+    it('should keep the focus and allow changes again after a failure', async () => {
+      const name = () => screen.getByLabelText('Name')
+      const fail = await startSaving(() => userEvent.type(name(), '{Enter}'))
+
+      expect(name()).toHaveFocus()
+      expect(name()).toHaveAttribute('readonly')
+
+      fail()
+      await screen.findByRole('alert')
+      await userEvent.type(name(), 'oval')
+
+      expect(name()).toHaveFocus()
+      expect(name()).toHaveValue('Olena Koval')
+    })
+
+    it('should not save again while the next page opens', async () => {
+      const never = new Promise<never>(() => undefined)
+      function NextPage() {
+        return use(never)
+      }
+      function App() {
+        const [isNextPage, setIsNextPage] = useState(false)
+        vi.mocked(useRouter).mockReturnValue({
+          push: () => setIsNextPage(true),
+          refresh,
+        } as unknown as ReturnType<typeof useRouter>)
+
+        return isNextPage ? (
+          <NextPage />
+        ) : (
+          <LanguageProfileForm
+            account={ACCOUNT}
+            profile={PROFILE}
+            languages={LANGUAGES}
+          />
+        )
+      }
+      render(<App />)
+
+      await save()
+      expect(toast.success).toHaveBeenCalledOnce()
+      await userEvent.click(screen.getByRole('button', { name: 'Saving…' }))
+
+      expect(saveMine).toHaveBeenCalledOnce()
+    })
+  })
+
   describe('failure', () => {
     it('should show the errors of the service at their fields and focus the first one', async () => {
       saveMine.mockRejectedValue(
@@ -285,6 +409,45 @@ describe('LanguageProfileForm', () => {
         expect.objectContaining({ displayName: 'Olena Koval' })
       )
       expect(push).toHaveBeenCalledWith('/partners')
+    })
+
+    it('should also show the failure when one of the errors has no field', async () => {
+      saveMine.mockRejectedValue(
+        rejection(400, 'VALIDATION_FAILED', [
+          { field: 'displayName', reason: 'NOT_SUPPORTED' },
+          { field: 'avatarKey', reason: 'NOT_SUPPORTED' },
+        ])
+      )
+      renderForm()
+
+      await save()
+
+      expect(screen.getByLabelText('Name')).toBeInvalid()
+      expect(screen.getByRole('alert')).toHaveTextContent(FAILURE_TITLE)
+    })
+
+    it('should hide the failure and focus the save button on a retry', async () => {
+      saveMine.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      renderForm()
+      await save()
+      saveMine.mockReturnValueOnce(new Promise(() => undefined))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Saving…' })).toHaveFocus()
+    })
+
+    it('should save with Enter in a field after a failure and keep its focus', async () => {
+      saveMine.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      renderForm()
+      await save()
+      saveMine.mockReturnValueOnce(new Promise(() => undefined))
+
+      await userEvent.type(screen.getByLabelText('Name'), '{Enter}')
+
+      expect(saveMine).toHaveBeenCalledTimes(2)
+      expect(screen.getByLabelText('Name')).toHaveFocus()
     })
 
     it('should show no failure when the person is signed out', async () => {

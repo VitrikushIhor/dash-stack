@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { type Control } from 'react-hook-form'
 import {
   FormControl,
@@ -36,9 +37,16 @@ const LABELS = {
 type LanguageFieldsProps = {
   control: Control<LanguageProfileFormInput, unknown, LanguageProfileFormValues>
   languages: readonly LanguageOption[]
+  isReadOnly: boolean
 }
 
-export function LanguageFields({ control, languages }: LanguageFieldsProps) {
+export function LanguageFields({
+  control,
+  languages,
+  isReadOnly,
+}: LanguageFieldsProps) {
+  const [isLevelOpen, setIsLevelOpen] = useState(false)
+
   return (
     <div className='grid items-start gap-4 sm:grid-cols-2'>
       <FormField
@@ -55,6 +63,7 @@ export function LanguageFields({ control, languages }: LanguageFieldsProps) {
                 label={LABELS.native}
                 placeholder='Choose languages'
                 languages={languages}
+                isReadOnly={isReadOnly}
                 maxCount={LANGUAGE_PROFILE_LIMITS.nativeLanguages}
               />
             </FormControl>
@@ -74,6 +83,7 @@ export function LanguageFields({ control, languages }: LanguageFieldsProps) {
                 label={LABELS.learning}
                 placeholder='Choose a language'
                 languages={languages}
+                isReadOnly={isReadOnly}
                 value={value ? [value] : []}
                 onChange={([language]) => onChange(language)}
               />
@@ -88,9 +98,21 @@ export function LanguageFields({ control, languages }: LanguageFieldsProps) {
         render={({ field: { ref, value, onChange } }) => (
           <FormItem className='sm:col-span-2'>
             <FormLabel>{LABELS.level}</FormLabel>
-            <Select value={value ?? ''} onValueChange={onChange}>
+            <Select
+              open={isLevelOpen && !isReadOnly}
+              onOpenChange={(open) => setIsLevelOpen(open && !isReadOnly)}
+              value={value ?? ''}
+              // A closed list also changes when the person types a letter.
+              onValueChange={(level) => {
+                if (!isReadOnly) onChange(level)
+              }}
+            >
               <FormControl>
-                <SelectTrigger ref={ref} className='w-full'>
+                <SelectTrigger
+                  ref={ref}
+                  aria-readonly={isReadOnly}
+                  className='w-full'
+                >
                   <SelectValue placeholder='Choose your level' />
                 </SelectTrigger>
               </FormControl>
