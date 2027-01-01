@@ -8,11 +8,15 @@ import {
 
 const CURSOR_FIELD = 'cursor'
 
-/** What some codes add to an error. An unknown value counts as missing. */
+/** An unknown value counts as missing. */
+const optional = <Schema extends z.ZodType>(schema: Schema) =>
+  schema.nullish().catch(null)
+
+/** What some codes add to an error. */
 const problemSchema = z.object({
-  box: z.enum(RequestBox).nullish().catch(null),
-  state: z.enum(RequestStatus).nullish().catch(null),
-  nextAttemptAt: z.iso.datetime({ offset: true }).nullish().catch(null),
+  box: optional(z.enum(RequestBox)),
+  state: optional(z.enum(RequestStatus)),
+  nextAttemptAt: optional(z.iso.datetime({ offset: true })),
 })
 
 type Problem = z.infer<typeof problemSchema>

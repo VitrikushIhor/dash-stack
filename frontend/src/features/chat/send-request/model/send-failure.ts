@@ -35,13 +35,13 @@ export type SendFailure = FormFailure | FinalFailure
 const LIMIT_OF_TRIES_SECONDS = 60
 
 /** These answers mean that the page shows an old state of this person. */
-const OLD_STATE_CODES: readonly (string | null)[] = [
+const OLD_STATE_CODES: ReadonlySet<string | null> = new Set([
   ErrorCode.ALREADY_PENDING,
   ErrorCode.NOT_ALLOWED,
-]
+])
 
 export function isContactOutdated(error: unknown): boolean {
-  return error instanceof ApiError && OLD_STATE_CODES.includes(error.code)
+  return error instanceof ApiError && OLD_STATE_CODES.has(error.code)
 }
 
 export function isFormFailure(failure: SendFailure): failure is FormFailure {

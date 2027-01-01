@@ -15,10 +15,10 @@ export type ClosedRequest = {
   reason: RequestStatus | typeof REQUEST_IS_GONE
 }
 
-const GONE_CODES: readonly (string | null)[] = [
+const GONE_CODES: ReadonlySet<string | null> = new Set([
   ErrorCode.NOT_FOUND,
   ErrorCode.NOT_ALLOWED,
-]
+])
 
 /** Null when the request can still be open, so the same answer can be tried again. */
 export function toClosedRequest(
@@ -30,7 +30,7 @@ export function toClosedRequest(
     return { request, reason: readProblem(error).state ?? REQUEST_IS_GONE }
   }
 
-  return GONE_CODES.includes(error.code)
+  return GONE_CODES.has(error.code)
     ? { request, reason: REQUEST_IS_GONE }
     : null
 }
