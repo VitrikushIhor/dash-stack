@@ -36,6 +36,7 @@ social-chat/
 - A request DTO accepts null and any text, and the domain checks it. So `VALIDATION_FAILED` names every wrong field at once ([§0.6](../scrum/backlog/chat.md#06-api-contract)), and the rules are in one place. Check text that other people see with `UserText`: `CheckLine` for names and titles, `CheckText` for the rest.
 - A property that holds a code as text, such as a language, has `[CodeOf(...)]`. Then the OpenAPI document lists the allowed values.
 - A resource of another person is `404`, not `403`.
+- A cursor that holds a hidden value is encrypted and bound to the person and the filters (`IPartnerCursors`).
 - The contract is the OpenAPI document of the service. It is committed, and CI fails when it differs from the code. The frontend generates its types from it.
 
 ## 4. Data
@@ -76,7 +77,7 @@ core-api issues a service token (CH-B2). social-chat only checks it.
 
 - Never log message text, introductions, report details, tokens or the query string of the hub.
 - The same goes for profile text. An error names a field and a reason, never the value.
-- Other people get `PublicProfile`, never `MyProfile`. It has no time zone, settings or exact time of the last visit.
+- Other people get `PublicProfile`, never `MyProfile`. It has no time zone, settings or exact time of the last visit. `Partner` adds activity as a range.
 - Log IDs, codes, counts and durations. Every line has a request ID.
 
 ## 7. Tests

@@ -11,6 +11,7 @@ public sealed class SafeLoggingTests
     [InlineData("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Information)]
     [InlineData("Microsoft.AspNetCore.Server.Kestrel.BadRequests", LogLevel.Debug)]
     [InlineData("Microsoft.AspNetCore.SignalR.Internal.DefaultHubDispatcher", LogLevel.Debug)]
+    [InlineData("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.EntityFrameworkCoreXmlRepository", LogLevel.Debug)]
     public void Configuration_cannot_turn_on_a_logger_that_writes_secrets(string category, LogLevel leakingLevel)
     {
         using var services = CreateServices(category);
