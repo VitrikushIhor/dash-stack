@@ -14,7 +14,7 @@ internal sealed class PartnerRepository(SocialChatDbContext database) : IPartner
 
     public async Task<IReadOnlyList<RankedPartner>> SearchAsync(PartnerSearch search, CancellationToken cancellationToken)
     {
-        var candidates = Rank(Filter(Discoverable(search.MyId), search.Filter), search.Mine);
+        var candidates = Rank(Filter(NewPeople(search.MyId), search.Filter), search.Mine);
 
         if (search.After is { } after)
         {
@@ -35,17 +35,27 @@ internal sealed class PartnerRepository(SocialChatDbContext database) : IPartner
         return await Read(page).ToListAsync(cancellationToken);
     }
 
-    public async Task<StoredPartner?> FindAsync(string myId, string partnerId, CancellationToken cancellationToken)
+    public async Task<StoredPartner?> FindAsync(string userId, CancellationToken cancellationToken) =>
+        (await FindManyAsync([userId], cancellationToken)).SingleOrDefault();
+
+    public async Task<IReadOnlyList<StoredPartner>> FindManyAsync(IReadOnlyCollection<string> userIds, CancellationToken cancellationToken)
     {
-        var partner = Discoverable(myId)
-            .Where(profile => profile.UserId == partnerId)
+        var people = database.Profiles
+            .AsNoTracking()
+            .Where(profile => userIds.Contains(profile.UserId))
             .Select(profile => new Candidate { Profile = profile, Rank = 0 });
 
-        return (await Read(partner).SingleOrDefaultAsync(cancellationToken))?.Partner;
+        return [.. (await Read(people).ToListAsync(cancellationToken)).Select(ranked => ranked.Partner)];
     }
 
-    private IQueryable<ProfileRow> Discoverable(string myId) =>
-        database.Profiles.AsNoTracking().Where(profile => profile.IsDiscoverable && profile.UserId != myId);
+    // Two conditions without OR, and not NOT IN: only so PostgreSQL knows that few people are left out. With a wrong guess it
+    // sorts all profiles before it looks at the language, which takes twice the time.
+    private IQueryable<ProfileRow> NewPeople(string myId) =>
+        database.Profiles.AsNoTracking().Where(profile =>
+            profile.IsDiscoverable
+            && profile.UserId != myId
+            && !database.Conversations.Any(chat => chat.UserLowId == myId && chat.UserHighId == profile.UserId)
+            && !database.Conversations.Any(chat => chat.UserHighId == myId && chat.UserLowId == profile.UserId));
 
     private static IQueryable<ProfileRow> Filter(IQueryable<ProfileRow> profiles, PartnerFilter filter)
     {
@@ -114,7 +124,8 @@ internal sealed class PartnerRepository(SocialChatDbContext database) : IPartner
                         .OrderBy(interest => interest.Position)
                         .Select(interest => interest.Interest)
                         .ToList()),
-                candidate.Profile.LastActiveAt),
+                candidate.Profile.LastActiveAt,
+                candidate.Profile.IsDiscoverable),
             candidate.Rank));
 
     private sealed class Candidate

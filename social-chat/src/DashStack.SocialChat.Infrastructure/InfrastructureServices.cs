@@ -1,8 +1,12 @@
+using DashStack.SocialChat.Application.Conversations;
 using DashStack.SocialChat.Application.Partners;
 using DashStack.SocialChat.Application.Profiles;
+using DashStack.SocialChat.Application.Requests;
 using DashStack.SocialChat.Infrastructure.Persistence;
+using DashStack.SocialChat.Infrastructure.Persistence.Conversations;
 using DashStack.SocialChat.Infrastructure.Persistence.Partners;
 using DashStack.SocialChat.Infrastructure.Persistence.Profiles;
+using DashStack.SocialChat.Infrastructure.Persistence.Requests;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -27,6 +31,9 @@ public static class InfrastructureServices
         services.AddScoped<IProfileRepository, ProfileRepository>();
         services.AddScoped<IPartnerRepository, PartnerRepository>();
         services.AddSingleton<IPartnerCursors, PartnerCursors>();
+        services.AddScoped<IRequestRepository, RequestRepository>();
+        services.AddSingleton<IRequestCursors, RequestCursors>();
+        services.AddScoped<IConversationRepository, ConversationRepository>();
 
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
 
@@ -34,7 +41,7 @@ public static class InfrastructureServices
     }
 
     /// <summary>
-    /// Keeps the keys that encrypt search cursors in the database. The default is a folder of the container: a restart
+    /// Keeps the keys that encrypt cursors in the database. The default is a folder of the container: a restart
     /// would break every cursor, and another instance could not read it. They are read on first use.
     /// </summary>
     public static IServiceCollection AddSharedEncryptionKeys(this IServiceCollection services)

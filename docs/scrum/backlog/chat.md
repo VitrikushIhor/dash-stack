@@ -81,9 +81,9 @@ Checked on `dev` at `48ac6deb`. There is no chat, friends, .NET, Redis or Kafka 
 | `profiles` | `user_id`, `display_name`, `avatar_key`, `about`, `time_zone`, `is_discoverable`, `shows_presence`, `last_active_at` | PK `user_id`; name up to 80 characters, `about` up to 300, `avatar_key` is a storage key |
 | `profile_languages` | `user_id`, `language`, `kind` (NATIVE, LEARNING), `position`, `level` (A1–C2) | PK `user_id, language`; `level` only for LEARNING; unique `user_id, kind, position` with positions 1 to 3 for NATIVE and only 1 for LEARNING |
 | `profile_interests` | `user_id`, `interest`, `position` | PK `user_id, interest`; unique `user_id, position` with positions 1 to 8; from a fixed list |
-| `chat_requests` | `id`, `sender_id`, `recipient_id`, `intro`, `status`, `expires_at` | One PENDING per pair of people, in either direction |
-| `conversations` | `id`, `kind` (DIRECT, GROUP), `title`, `user_low_id`, `user_high_id`, `last_seq`, `last_message_at` | DIRECT: unique pair, no `title`. GROUP: the opposite |
-| `conversation_members` | `conversation_id`, `user_id`, `role` (OWNER, MEMBER), `joined_seq`, `last_read_seq` | PK `conversation_id, user_id`; exactly one OWNER in a group, only MEMBER in DIRECT |
+| `chat_requests` | `id`, `sender_id`, `recipient_id`, `user_low_id`, `user_high_id`, `intro`, `status` (PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED), `created_at`, `expires_at`, `conversation_id` | One PENDING per pair of people, in either direction; `intro` 10 to 300 characters; `expires_at` is 14 days after `created_at`; `conversation_id` is unique and only for ACCEPTED; deleted with the profile of either person |
+| `conversations` | `id`, `kind` (DIRECT, GROUP), `title`, `user_low_id`, `user_high_id`, `last_seq`, `last_message_at`, `created_at` | DIRECT: unique pair with the smaller ID first, no `title`. GROUP: the opposite |
+| `conversation_members` | `conversation_id`, `user_id`, `kind`, `role` (OWNER, MEMBER), `joined_seq`, `last_read_seq` | PK `conversation_id, user_id`; at most one OWNER per conversation, only MEMBER in DIRECT. `kind` is a copy from the conversation for this check. The code makes sure that a group has an owner and that DIRECT has exactly its two people |
 | `group_invites` | `id`, `conversation_id`, `inviter_id`, `invitee_id`, `status`, `expires_at` | One PENDING per person and group |
 | `messages` | `id`, `conversation_id`, `seq`, `kind` (TEXT, SYSTEM), `sender_id`, `client_message_id`, `body`, `created_at` | Unique `conversation_id, seq` and `conversation_id, sender_id, client_message_id` |
 | `blocks` | `blocker_id`, `blocked_id`, `created_at` | PK `blocker_id, blocked_id` |
@@ -100,6 +100,9 @@ Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES,
 - A name cannot have hidden characters, line breaks or characters that turn the direction of the text. `about` can have line breaks. Text that looks empty counts as empty.
 - `last_active_at` moves when a person saves their profile, or when they read it or search for partners more than an hour after the last activity. It is never in a response: other people see a range.
 - The range counts calendar days in UTC: `TODAY`, `THIS_WEEK` (the 6 days before today) or `EARLIER`. With "the last 24 hours" the moment of the change would give away the exact time.
+- A request is over at `expires_at`, without a background job: a PENDING row after that moment counts as EXPIRED everywhere. The row itself becomes EXPIRED when the next request of the pair is sent.
+- Everything that changes the requests or the chat of two people takes one PostgreSQL advisory lock for the pair, so parallel calls follow one another.
+- `last_message_at` is null and `last_seq` is 0 until CH-B7. CH-B7 makes `intro` of the ACCEPTED request with this `conversation_id` the first message, with `created_at` of the conversation as its time, also for chats that exist by then.
 
 ### 0.6 API contract
 
@@ -149,18 +152,34 @@ Hub `/hubs/chat`:
 
 Error codes: `UNAUTHENTICATED` (`401`, no valid token), `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_PENDING`, `NO_LONGER_ACTIVE`, `RATE_LIMITED`, `GROUP_FULL`, `CHAT_DISABLED`, `SELF_MODERATION`, `CASE_CLOSED`, `INTERNAL_ERROR`. The design README maps them to copy, except `UNAUTHENTICATED`: there the client gets a new token.
 
-- `VALIDATION_FAILED` (`400`) names every wrong field once: `"errors": [{ "field": "learningLanguage", "reason": "SAME_AS_NATIVE" }]`. `field` is the property name in the request. `reason` is `REQUIRED`, `TOO_LONG`, `TOO_MANY`, `DUPLICATE`, `NOT_SUPPORTED` or `SAME_AS_NATIVE`; a card adds a reason when it needs one. `errors` is empty when the request cannot be read: not JSON, a value of the wrong JSON type, more than 64 KB (`413`), or another content type or charset than UTF-8 (`415`). That is an error in the client, not in the form.
+- `VALIDATION_FAILED` (`400`) names every wrong field once: `"errors": [{ "field": "learningLanguage", "reason": "SAME_AS_NATIVE" }]`. `field` is the property name in the request. `reason` is `REQUIRED`, `TOO_SHORT`, `TOO_LONG`, `TOO_MANY`, `DUPLICATE`, `NOT_SUPPORTED` or `SAME_AS_NATIVE`; a card adds a reason when it needs one. `errors` is empty when the request cannot be read: not JSON, a value of the wrong JSON type, more than 64 KB (`413`), or another content type or charset than UTF-8 (`415`). That is an error in the client, not in the form.
 - `PROFILE_REQUIRED` (`404`) means that I have no language profile yet. `GET /v1/me/profile` also returns it, so the client can tell it from a wrong path or method (`NOT_FOUND`, `404` or `405`).
 - `INTERNAL_ERROR` (`500`) is every unexpected error.
+- `NOT_ALLOWED` is `403`; `ALREADY_PENDING` and `NO_LONGER_ACTIVE` are `409`.
+
+Requests:
+
+- A request in a list, in the answer to sending (`201`) and in hub events is `{ id, box, partner, intro, sentAt, expiresAt }`. `partner` is the public profile of the other person, `box` is `INCOMING` or `OUTGOING` from my side. `RequestAccepted` also has `conversationId`.
+- Lists have only open requests, the newest first, in pages of 20: `{ items, nextCursor, totalCount }`. `totalCount` is for the tabs. Without a profile the lists are empty and the counters are 0.
+- `POST /v1/requests` has `recipientId` and `intro`. My own ID is `NOT_SUPPORTED`, a short text is `TOO_SHORT`. Errors in this order: `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_FOUND`, `NOT_ALLOWED` for a chat that exists, `ALREADY_PENDING`, `NOT_ALLOWED` during the wait.
+- `ALREADY_PENDING` has `box`: `INCOMING` when the other person asked first (the copy in `c20`), `OUTGOING` when I already asked. The service never accepts by itself.
+- `NOT_ALLOWED` on sending means that we already have a chat, or that I sent this person a request less than 30 days ago. The client reads the partner again: with a `conversationId` it opens the chat.
+- `NO_LONGER_ACTIVE` has `state`: `ACCEPTED`, `DECLINED`, `CANCELLED` or `EXPIRED`. Only the person who declined can get `DECLINED`.
+- Accepting returns `{ conversationId }`, declining and cancelling return `204`. The same answer twice is fine. The wrong side of a request (the sender accepts or declines, the recipient cancels) gets `NOT_ALLOWED`, anyone else `NOT_FOUND`.
+- The sender never learns about a decline. For them the request stays open, can be cancelled and expires after 14 days, and the wait of 30 days counts from sending, whatever the answer was. Only one thing can hint at it: the person who declined may send their own request while mine still looks open. Then I see both.
+- A request makes the two people visible to each other for 30 days after it was sent, in any state, also with a hidden profile. So hiding cannot show a decline, and the recipient of an expired request can open the profile of the sender. A chat does it for good.
+- `GET /v1/me/counters` is `{ openRequests }` for now: received requests that wait for my answer.
+- `RequestReceived` goes to the recipient, `RequestAccepted` to the sender, to every open tab, after the change is saved. An event can get lost; the lists are the truth.
 
 Partner search:
 
-- A partner is `{ profile, activity, isMutualMatch }`, a page is `{ items, nextCursor }`. `nextCursor` is null on the last page.
+- A partner is `{ profile, activity, isMutualMatch, request, conversationId }`, a page is `{ items, nextCursor }`. `nextCursor` is null on the last page.
+- `request` is the open request between us, `{ id, box, sentAt, expiresAt }`, or null. When both of us have one, it is the one that I can answer. `conversationId` is our chat or null; in a search it is always null, because people I have a chat with are left out.
 - `speakers` is `native` (the default) or `all`. `language` is required. An empty parameter counts as missing, and each one can appear only once (`TOO_MANY`). `level` with native speakers is `NOT_SUPPORTED`.
 - Order: mutual matches, then the number of shared interests, then `last_active_at`, then the user ID. So the order tells which of two people was active later.
 - The cursor is encrypted, because it has the exact time of a visit. It works only for the same person and the same filters; any other cursor is `NOT_SUPPORTED`.
 - Both paths need a profile of my own (`PROFILE_REQUIRED`), because a mutual match is about two profiles. Wrong parameters are reported first.
-- `GET /v1/partners/{userId}` answers the same `NOT_FOUND` for a hidden profile, a person without one, an unknown ID and my own ID. Opening a partner does not count as activity.
+- `GET /v1/partners/{userId}` answers the same `NOT_FOUND` for a hidden profile, a person without one, an unknown ID and my own ID. A hidden profile is shown when a request or a chat makes it visible. Opening a partner does not count as activity.
 
 ### 0.7 Global rules (apply to every card)
 
@@ -342,10 +361,10 @@ As a **learner**, I want to **get a request first and decide**, so that **strang
 ### 📋 Acceptance Criteria
 - [ ] A request has an introduction of 10 to 300 characters. States: PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED after 14 days.
 - [ ] Accepting changes the state and creates one conversation in one transaction. After CH-B7 the introduction becomes its first message.
-- [ ] When two people send requests to each other at the same time, one conversation appears, not two requests.
+- [ ] When two people send requests to each other at the same time, one request appears. The second person gets `ALREADY_PENDING`, also when the first request came earlier, and accepting it creates one conversation.
 - [ ] Accepting again returns the same conversation. Only the recipient accepts, only the sender cancels.
 - [ ] Answering a cancelled or expired request returns `NO_LONGER_ACTIVE` with the state.
-- [ ] The sender does not see a decline: the request stays unanswered. A new request to the same person is possible after 30 days, also after cancelling.
+- [ ] The sender does not see a decline: the request stays unanswered. A new request to the same person is possible 30 days after sending the last one, also after cancelling. The person who declined can send their own request at once.
 - [ ] `GET /v1/me/counters` returns the number of open received requests.
 - [ ] Partner search leaves out people I already have a one to one chat with.
 - [ ] Each search result and `GET /v1/partners/{userId}` have the state of a request between us, so the card can show it.

@@ -1,7 +1,9 @@
 using DashStack.SocialChat.Application.Identity;
 using DashStack.SocialChat.Application.Profiles;
+using DashStack.SocialChat.Application.Requests;
 using DashStack.SocialChat.Domain.Errors;
 using DashStack.SocialChat.Domain.Partners;
+using DashStack.SocialChat.Domain.Requests;
 
 namespace DashStack.SocialChat.Application.Partners;
 
@@ -12,6 +14,7 @@ public sealed record SearchPartnersQuery(PartnerFilterDraft Filter, IReadOnlyLis
 public sealed class SearchPartnersHandler(
     IProfileRepository profiles,
     IPartnerRepository partners,
+    IRequestRepository requests,
     IPartnerCursors cursors,
     TimeProvider time)
 {
@@ -39,9 +42,19 @@ public sealed class SearchPartnersHandler(
             new PartnerSearch(user.Id, stored.Profile, filter.Value, after, PageSize + 1),
             cancellationToken);
         var page = found.Take(PageSize).ToList();
+        var between = (await requests.FindBetweenAsync(
+                user.Id,
+                [.. page.Select(ranked => ranked.Partner.Profile.UserId)],
+                now - ChatRequest.Wait,
+                cancellationToken))
+            .ToLookup(request => request.SenderId == user.Id ? request.RecipientId : request.SenderId);
 
         return new PartnerPage(
-            [.. page.Select(ranked => Partner.Create(ranked.Partner, stored.Profile, now))],
+            [.. page.Select(ranked => Partner.Create(
+                ranked.Partner,
+                stored.Profile,
+                new Contact(user.Id, [.. between[ranked.Partner.Profile.UserId]], ConversationId: null),
+                now))],
             found.Count > PageSize ? cursors.Write(user.Id, new PartnerCursor(filter.Value, page[^1].Position)) : null);
     }
 

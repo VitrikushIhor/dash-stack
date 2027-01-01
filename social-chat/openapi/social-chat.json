@@ -5,6 +5,47 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/v1/me/counters": {
+      "get": {
+        "tags": [
+          "Counters"
+        ],
+        "summary": "Numbers that show what waits for me",
+        "operationId": "GetMyCounters",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Counters"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/profile": {
       "get": {
         "tags": [
@@ -143,7 +184,7 @@
           "Partners"
         ],
         "summary": "Find conversation partners",
-        "description": "Pages of 20: mutual matches first, then more shared interests, then later activity. Without a profile of my own the answer is 404 with the code PROFILE_REQUIRED.",
+        "description": "Pages of 20: mutual matches first, then more shared interests, then later activity. People I already have a one to one chat with are left out. Without a profile of my own the answer is 404 with the code PROFILE_REQUIRED.",
         "operationId": "SearchPartners",
         "parameters": [
           {
@@ -252,7 +293,7 @@
           "Partners"
         ],
         "summary": "Public profile of another person",
-        "description": "404 with the code NOT_FOUND for a hidden profile, a person without one, an unknown ID and my own ID; 404 with the code PROFILE_REQUIRED without a profile of my own.",
+        "description": "404 with the code NOT_FOUND for a hidden profile, a person without one, an unknown ID and my own ID. A hidden profile is shown when we have a chat or one of us sent the other a request in the last 30 days; 404 with the code PROFILE_REQUIRED without a profile of my own.",
         "operationId": "GetPartner",
         "parameters": [
           {
@@ -307,6 +348,426 @@
           }
         }
       }
+    },
+    "/v1/requests": {
+      "post": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Ask another person for a chat",
+        "description": "409 ALREADY_PENDING: there is an open request between us, and box says who sent it. 403 NOT_ALLOWED: we already have a chat, or I sent this person a request less than 30 days ago. 404 NOT_FOUND: nobody visible has this ID. 404 PROFILE_REQUIRED: I have no profile.",
+        "operationId": "SendRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "My open requests",
+        "description": "Pages of 20, the newest first. Accepted, cancelled and expired requests are not in the list.",
+        "operationId": "GetRequests",
+        "parameters": [
+          {
+            "name": "box",
+            "in": "query",
+            "description": "incoming: requests that I received. outgoing: requests that I sent.",
+            "required": true,
+            "schema": {
+              "enum": [
+                "incoming",
+                "outgoing"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "nextCursor of the page before. It works only for the same person and the same box.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/requests/{id}/accept": {
+      "post": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Accept a received request and open the chat",
+        "description": "Accepting again returns the same chat. 409 NO_LONGER_ACTIVE has the state of the request.",
+        "operationId": "AcceptRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedChat"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/requests/{id}/decline": {
+      "post": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Decline a received request",
+        "description": "The sender is not told. Declining again changes nothing. 409 NO_LONGER_ACTIVE has the state of the request.",
+        "operationId": "DeclineRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Cancel a request that I sent",
+        "description": "Cancelling again changes nothing. 409 NO_LONGER_ACTIVE has the state of the request.",
+        "operationId": "CancelRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -332,6 +793,20 @@
         "type": "string",
         "description": "How well a person knows the language they learn."
       },
+      "Counters": {
+        "required": [
+          "openRequests"
+        ],
+        "type": "object",
+        "properties": {
+          "openRequests": {
+            "type": "integer",
+            "description": "Received requests that wait for my answer.",
+            "format": "int32"
+          }
+        },
+        "description": "Numbers that show what waits for me."
+      },
       "ErrorCode": {
         "enum": [
           "UNAUTHENTICATED",
@@ -339,6 +814,8 @@
           "PROFILE_REQUIRED",
           "NOT_FOUND",
           "NOT_ALLOWED",
+          "ALREADY_PENDING",
+          "NO_LONGER_ACTIVE",
           "INTERNAL_ERROR"
         ],
         "type": "string",
@@ -376,6 +853,28 @@
             },
             "description": "Every wrong field, once each. Only for VALIDATION_FAILED. Empty when the request cannot be read, for example when the body is not JSON or a value has the wrong JSON type."
           },
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the request is over: ACCEPTED, DECLINED, CANCELLED or EXPIRED. Only for NO_LONGER_ACTIVE.",
+                "$ref": "#/components/schemas/RequestStatus"
+              }
+            ]
+          },
+          "box": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "INCOMING when the other person already asked me, OUTGOING when I asked them. Only for ALREADY_PENDING.",
+                "$ref": "#/components/schemas/RequestBox"
+              }
+            ]
+          },
           "traceId": {
             "type": [
               "null",
@@ -388,6 +887,7 @@
       "FieldErrorReason": {
         "enum": [
           "REQUIRED",
+          "TOO_SHORT",
           "TOO_LONG",
           "TOO_MANY",
           "DUPLICATE",
@@ -395,7 +895,7 @@
           "SAME_AS_NATIVE"
         ],
         "type": "string",
-        "description": "Why a field is wrong. REQUIRED: missing or empty. TOO_LONG: too much text. TOO_MANY: too many items. DUPLICATE: the same\nitem twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.\nSAME_AS_NATIVE: the learned language is also a native one."
+        "description": "Why a field is wrong. REQUIRED: missing or empty. TOO_SHORT: too little text. TOO_LONG: too much text. TOO_MANY: too\nmany items. DUPLICATE: the same item twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.\nSAME_AS_NATIVE: the learned language is also a native one."
       },
       "FieldErrorResponse": {
         "required": [
@@ -691,11 +1191,26 @@
         },
         "description": "My language profile, with the private settings."
       },
+      "OpenedChat": {
+        "required": [
+          "conversationId"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The chat of an accepted request."
+      },
       "Partner": {
         "required": [
           "profile",
           "activity",
-          "isMutualMatch"
+          "isMutualMatch",
+          "request",
+          "conversationId"
         ],
         "type": "object",
         "properties": {
@@ -710,6 +1225,25 @@
           "isMutualMatch": {
             "type": "boolean",
             "description": "This person speaks the language I learn, and learns a language I speak."
+          },
+          "request": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The open request between us. Null also means that it expired or was cancelled.",
+                "$ref": "#/components/schemas/PartnerRequest"
+              }
+            ]
+          },
+          "conversationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Our one to one chat. Always null in a search, which leaves these people out.",
+            "format": "uuid"
           }
         },
         "description": "A person I can practise with."
@@ -737,6 +1271,37 @@
           }
         },
         "description": "A part of the search result."
+      },
+      "PartnerRequest": {
+        "required": [
+          "id",
+          "box",
+          "sentAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the request, to answer or cancel it.",
+            "format": "uuid"
+          },
+          "box": {
+            "description": "INCOMING when this person asked me, OUTGOING when I asked.",
+            "$ref": "#/components/schemas/RequestBox"
+          },
+          "sentAt": {
+            "type": "string",
+            "description": "When it was sent.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "It can be accepted until this moment.",
+            "format": "date-time"
+          }
+        },
+        "description": "An open request between me and a partner."
       },
       "ProfileRequest": {
         "required": [
@@ -866,15 +1431,129 @@
           }
         },
         "description": "A profile as other people see it."
+      },
+      "RequestBox": {
+        "enum": [
+          "INCOMING",
+          "OUTGOING"
+        ],
+        "type": "string"
+      },
+      "RequestPage": {
+        "required": [
+          "items",
+          "nextCursor",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestView"
+            },
+            "description": "The newest first."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `cursor` with the same box to get the next page. Null on the last page."
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Number of open requests on all pages.",
+            "format": "int32"
+          }
+        },
+        "description": "A part of a list of open requests."
+      },
+      "RequestStatus": {
+        "enum": [
+          "PENDING",
+          "ACCEPTED",
+          "DECLINED",
+          "CANCELLED",
+          "EXPIRED"
+        ],
+        "type": "string"
+      },
+      "RequestView": {
+        "required": [
+          "id",
+          "box",
+          "partner",
+          "intro",
+          "sentAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the request.",
+            "format": "uuid"
+          },
+          "box": {
+            "description": "INCOMING when I received it, OUTGOING when I sent it.",
+            "$ref": "#/components/schemas/RequestBox"
+          },
+          "partner": {
+            "description": "The other person.",
+            "$ref": "#/components/schemas/PublicProfile"
+          },
+          "intro": {
+            "type": "string",
+            "description": "What the sender wrote."
+          },
+          "sentAt": {
+            "type": "string",
+            "description": "When it was sent.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "It can be accepted until this moment.",
+            "format": "date-time"
+          }
+        },
+        "description": "An open request as one of the two people sees it."
+      },
+      "SendChatRequest": {
+        "required": [
+          "recipientId",
+          "intro"
+        ],
+        "type": "object",
+        "properties": {
+          "recipientId": {
+            "type": "string",
+            "description": "Who gets the request."
+          },
+          "intro": {
+            "maxLength": 300,
+            "minLength": 10,
+            "type": "string",
+            "description": "Spaces around it are removed. The length is in Unicode characters."
+          }
+        },
+        "description": "A new request to another person."
       }
     }
   },
   "tags": [
     {
+      "name": "Counters"
+    },
+    {
       "name": "Profiles"
     },
     {
       "name": "Partners"
+    },
+    {
+      "name": "Requests"
     }
   ]
 }

@@ -76,6 +76,36 @@ public sealed class PartnerSearchSpeedTests(PostgresServer server, CoreApi coreA
         SELECT 'viewer', interest, place
         FROM unnest(ARRAY['TRAVEL','FILMS','MUSIC','BOOKS','COOKING','SPORT','GAMES','TECHNOLOGY']) WITH ORDINALITY AS interests (interest, place);
 
+        -- The viewer is an active person: 300 chats and 40 requests. Everyone else has 2 chats and 3 requests on average.
+        CREATE TEMP TABLE pairs AS
+        SELECT DISTINCT ON (low, high) low, high, sender, kind FROM (
+            SELECT least(a.user_id COLLATE "C", b.user_id COLLATE "C") AS low, greatest(a.user_id COLLATE "C", b.user_id COLLATE "C") AS high, a.user_id AS sender, a.kind
+            FROM (
+                SELECT 'user-' || md5((1 + floor(50000 * random()))::int::text) AS user_id, (1 + floor(50000 * random()))::int AS other,
+                    CASE WHEN n <= 50000 THEN 'CHAT' ELSE 'REQUEST' END AS kind
+                FROM generate_series(1, 125000) AS n
+                UNION ALL
+                SELECT 'viewer', n * 100, CASE WHEN n <= 300 THEN 'CHAT' ELSE 'REQUEST' END FROM generate_series(1, 340) AS n
+            ) AS a
+            JOIN people AS b ON b.n = a.other
+            WHERE a.user_id <> b.user_id
+        ) AS picks;
+
+        INSERT INTO conversations (id, kind, user_low_id, user_high_id, last_seq, created_at)
+        SELECT gen_random_uuid(), 'DIRECT', low, high, 0, now() FROM pairs WHERE kind = 'CHAT';
+
+        INSERT INTO conversation_members (conversation_id, user_id, kind, role, joined_seq, last_read_seq)
+        SELECT id, unnest(ARRAY[user_low_id, user_high_id]), 'DIRECT', 'MEMBER', 0, 0 FROM conversations;
+
+        INSERT INTO chat_requests (id, sender_id, recipient_id, intro, status, created_at, expires_at, conversation_id)
+        SELECT gen_random_uuid(), sender, CASE WHEN sender = low THEN high ELSE low END, repeat('Shall we practise together? ', 5) || 'Yes!',
+            CASE WHEN chat IS NOT NULL THEN 'ACCEPTED' WHEN pick < 0.6 THEN 'PENDING' WHEN pick < 0.9 THEN 'DECLINED' ELSE 'CANCELLED' END,
+            sent, sent + interval '336 hours', chat
+        FROM (
+            SELECT pairs.*, conversations.id AS chat, random() AS pick, now() - interval '480 hours' * random() AS sent
+            FROM pairs LEFT JOIN conversations ON (user_low_id, user_high_id) = (low, high)
+        ) AS requests;
+
         ANALYZE;
         """;
 
@@ -139,6 +169,8 @@ public sealed class PartnerSearchSpeedTests(PostgresServer server, CoreApi coreA
             output.WriteLine($"{name}: {await PostgresServer.ExecuteAsync(server.ServiceConnectionString, $"SELECT count(*) FROM profile_languages WHERE {condition}")}");
         }
 
+        output.WriteLine($"chats: {await PostgresServer.ExecuteAsync(server.ServiceConnectionString, "SELECT count(*) || ', of the viewer ' || count(*) FILTER (WHERE 'viewer' IN (user_low_id, user_high_id)) FROM conversations")}");
+        output.WriteLine($"requests: {await PostgresServer.ExecuteAsync(server.ServiceConnectionString, "SELECT count(*) || ', of the viewer without a chat ' || count(*) FILTER (WHERE 'viewer' IN (user_low_id, user_high_id) AND conversation_id IS NULL) FROM chat_requests")}");
         output.WriteLine($"profiles: {await PostgresServer.ExecuteAsync(server.ServiceConnectionString, "SELECT count(*) FROM profiles")}, without a native language: {await PostgresServer.ExecuteAsync(server.ServiceConnectionString, "SELECT count(*) FROM profiles p WHERE NOT EXISTS (SELECT FROM profile_languages l WHERE l.user_id = p.user_id AND kind = 'NATIVE')")}");
     }
 

@@ -10,6 +10,8 @@ internal static class ErrorResponses
     private const string ContentType = "application/problem+json";
     private const string CodeKey = "code";
     private const string ErrorsKey = "errors";
+    private const string StateKey = "state";
+    private const string BoxKey = "box";
 
     public static void AddErrorResponses(this IServiceCollection services)
     {
@@ -26,6 +28,16 @@ internal static class ErrorResponses
             extensions[ErrorsKey] = failure.Fields
                 .Select(field => new FieldErrorResponse(JsonNamingPolicy.CamelCase.ConvertName(field.Field), field.Reason))
                 .ToArray();
+        }
+
+        if (failure.Status is { } status)
+        {
+            extensions[StateKey] = status;
+        }
+
+        if (failure.Box is { } box)
+        {
+            extensions[BoxKey] = box;
         }
 
         return TypedResults.Problem(statusCode: StatusOf(failure.Code), extensions: extensions);
@@ -60,6 +72,7 @@ internal static class ErrorResponses
         ErrorCode.ValidationFailed => StatusCodes.Status400BadRequest,
         ErrorCode.ProfileRequired or ErrorCode.NotFound => StatusCodes.Status404NotFound,
         ErrorCode.NotAllowed => StatusCodes.Status403Forbidden,
+        ErrorCode.AlreadyPending or ErrorCode.NoLongerActive => StatusCodes.Status409Conflict,
         ErrorCode.InternalError => StatusCodes.Status500InternalServerError,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "The code has no status."),
     };

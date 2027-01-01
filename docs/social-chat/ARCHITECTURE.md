@@ -27,6 +27,7 @@ social-chat/
 - `Domain` has no package references: no EF Core, no ASP.NET Core.
 - Inside a layer, group files by feature: `Profiles`, `Partners`, `Requests`, `Conversations`, `Groups`, `Safety`, `Moderation`.
 - One handler per scenario. Reads return read models, not entities.
+- A hub event is sent after the commit through a port such as `IRequestEvents`. It never fails the request: REST is the source of truth.
 - Hub methods and endpoints only read input, call a handler and map the result.
 
 ## 3. API
@@ -36,7 +37,7 @@ social-chat/
 - A request DTO accepts null and any text, and the domain checks it. So `VALIDATION_FAILED` names every wrong field at once ([§0.6](../scrum/backlog/chat.md#06-api-contract)), and the rules are in one place. Check text that other people see with `UserText`: `CheckLine` for names and titles, `CheckText` for the rest.
 - A property that holds a code as text, such as a language, has `[CodeOf(...)]`. Then the OpenAPI document lists the allowed values.
 - A resource of another person is `404`, not `403`.
-- A cursor that holds a hidden value is encrypted and bound to the person and the filters (`IPartnerCursors`).
+- A cursor is encrypted and bound to the person and the filters (`EncryptedCursor`), because some hold a hidden value.
 - The contract is the OpenAPI document of the service. It is committed, and CI fails when it differs from the code. The frontend generates its types from it.
 
 ## 4. Data
@@ -46,6 +47,7 @@ social-chat/
 - Take the lists and lengths in a constraint from the domain code, so they cannot differ. Enums are stored as text with the same `UPPER_SNAKE_CASE` codes as in the API (`EnumCode`).
 - The service opens at most 20 connections: the PostgreSQL server is shared with core-api and allows 100 by default. A request holds one only while it uses the database.
 - Migrations are a separate step before the service starts, never a side effect of starting in production.
+- Code that changes the requests or the chat of two people runs inside of `IRequestRepository.LockPairAsync` and reads the state again after it.
 - Use `TimeProvider`, never `DateTime.UtcNow`.
 - Reads use `AsNoTracking` and projections. List endpoints run a constant number of queries.
 
@@ -78,6 +80,7 @@ core-api issues a service token (CH-B2). social-chat only checks it.
 - Never log message text, introductions, report details, tokens or the query string of the hub.
 - The same goes for profile text. An error names a field and a reason, never the value.
 - Other people get `PublicProfile`, never `MyProfile`. It has no time zone, settings or exact time of the last visit. `Partner` adds activity as a range.
+- The sender of a request never learns that it was declined. `ChatRequest.StatusFor` is the only way to tell a person its state.
 - Log IDs, codes, counts and durations. Every line has a request ID.
 
 ## 7. Tests

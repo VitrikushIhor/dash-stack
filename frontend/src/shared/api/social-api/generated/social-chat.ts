@@ -36,6 +36,16 @@ export const CefrLevel = {
 export type CefrLevel = (typeof CefrLevel)[keyof typeof CefrLevel]
 
 /**
+ * Numbers that show what waits for me.
+ */
+export type Counters = {
+  /**
+   * Received requests that wait for my answer.
+   */
+  openRequests: number
+}
+
+/**
  * What the client reacts to.
  */
 export const ErrorCode = {
@@ -44,6 +54,8 @@ export const ErrorCode = {
   PROFILE_REQUIRED: 'PROFILE_REQUIRED',
   NOT_FOUND: 'NOT_FOUND',
   NOT_ALLOWED: 'NOT_ALLOWED',
+  ALREADY_PENDING: 'ALREADY_PENDING',
+  NO_LONGER_ACTIVE: 'NO_LONGER_ACTIVE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const
 
@@ -64,16 +76,19 @@ export type ErrorResponse = {
    * Every wrong field, once each. Only for VALIDATION_FAILED. Empty when the request cannot be read, for example when the body is not JSON or a value has the wrong JSON type.
    */
   errors?: null | Array<FieldErrorResponse>
+  state?: null | RequestStatus
+  box?: null | RequestBox
   traceId?: null | string
 }
 
 /**
- * Why a field is wrong. REQUIRED: missing or empty. TOO_LONG: too much text. TOO_MANY: too many items. DUPLICATE: the same
- * item twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.
+ * Why a field is wrong. REQUIRED: missing or empty. TOO_SHORT: too little text. TOO_LONG: too much text. TOO_MANY: too
+ * many items. DUPLICATE: the same item twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.
  * SAME_AS_NATIVE: the learned language is also a native one.
  */
 export const FieldErrorReason = {
   REQUIRED: 'REQUIRED',
+  TOO_SHORT: 'TOO_SHORT',
   TOO_LONG: 'TOO_LONG',
   TOO_MANY: 'TOO_MANY',
   DUPLICATE: 'DUPLICATE',
@@ -82,8 +97,8 @@ export const FieldErrorReason = {
 } as const
 
 /**
- * Why a field is wrong. REQUIRED: missing or empty. TOO_LONG: too much text. TOO_MANY: too many items. DUPLICATE: the same
- * item twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.
+ * Why a field is wrong. REQUIRED: missing or empty. TOO_SHORT: too little text. TOO_LONG: too much text. TOO_MANY: too
+ * many items. DUPLICATE: the same item twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.
  * SAME_AS_NATIVE: the learned language is also a native one.
  */
 export type FieldErrorReason =
@@ -339,6 +354,13 @@ export type MyProfile = {
 }
 
 /**
+ * The chat of an accepted request.
+ */
+export type OpenedChat = {
+  conversationId: string
+}
+
+/**
  * A person I can practise with.
  */
 export type Partner = {
@@ -354,6 +376,11 @@ export type Partner = {
    * This person speaks the language I learn, and learns a language I speak.
    */
   isMutualMatch: boolean
+  request: null | PartnerRequest
+  /**
+   * Our one to one chat. Always null in a search, which leaves these people out.
+   */
+  conversationId: null | string
 }
 
 /**
@@ -368,6 +395,28 @@ export type PartnerPage = {
    * Send it as `cursor` with the same filters to get the next page. Null on the last page.
    */
   nextCursor: null | string
+}
+
+/**
+ * An open request between me and a partner.
+ */
+export type PartnerRequest = {
+  /**
+   * ID of the request, to answer or cancel it.
+   */
+  id: string
+  /**
+   * INCOMING when this person asked me, OUTGOING when I asked.
+   */
+  box: RequestBox
+  /**
+   * When it was sent.
+   */
+  sentAt: string
+  /**
+   * It can be accepted until this moment.
+   */
+  expiresAt: string
 }
 
 /**
@@ -423,6 +472,115 @@ export type PublicProfile = {
   learningLevel: CefrLevel
   interests: Array<Interest>
 }
+
+export const RequestBox = {
+  INCOMING: 'INCOMING',
+  OUTGOING: 'OUTGOING',
+} as const
+
+export type RequestBox = (typeof RequestBox)[keyof typeof RequestBox]
+
+/**
+ * A part of a list of open requests.
+ */
+export type RequestPage = {
+  /**
+   * The newest first.
+   */
+  items: Array<RequestView>
+  /**
+   * Send it as `cursor` with the same box to get the next page. Null on the last page.
+   */
+  nextCursor: null | string
+  /**
+   * Number of open requests on all pages.
+   */
+  totalCount: number
+}
+
+export const RequestStatus = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  DECLINED: 'DECLINED',
+  CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED',
+} as const
+
+export type RequestStatus = (typeof RequestStatus)[keyof typeof RequestStatus]
+
+/**
+ * An open request as one of the two people sees it.
+ */
+export type RequestView = {
+  /**
+   * ID of the request.
+   */
+  id: string
+  /**
+   * INCOMING when I received it, OUTGOING when I sent it.
+   */
+  box: RequestBox
+  /**
+   * The other person.
+   */
+  partner: PublicProfile
+  /**
+   * What the sender wrote.
+   */
+  intro: string
+  /**
+   * When it was sent.
+   */
+  sentAt: string
+  /**
+   * It can be accepted until this moment.
+   */
+  expiresAt: string
+}
+
+/**
+ * A new request to another person.
+ */
+export type SendChatRequest = {
+  /**
+   * Who gets the request.
+   */
+  recipientId: string
+  /**
+   * Spaces around it are removed. The length is in Unicode characters.
+   */
+  intro: string
+}
+
+export type GetMyCountersData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/v1/me/counters'
+}
+
+export type GetMyCountersErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type GetMyCountersError = GetMyCountersErrors[keyof GetMyCountersErrors]
+
+export type GetMyCountersResponses = {
+  /**
+   * OK
+   */
+  200: Counters
+}
+
+export type GetMyCountersResponse =
+  GetMyCountersResponses[keyof GetMyCountersResponses]
 
 export type GetMyProfileData = {
   body?: never
@@ -594,3 +752,233 @@ export type GetPartnerResponses = {
 }
 
 export type GetPartnerResponse = GetPartnerResponses[keyof GetPartnerResponses]
+
+export type GetRequestsData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * incoming: requests that I received. outgoing: requests that I sent.
+     */
+    box: 'incoming' | 'outgoing'
+    /**
+     * nextCursor of the page before. It works only for the same person and the same box.
+     */
+    cursor?: string
+  }
+  url: '/v1/requests'
+}
+
+export type GetRequestsErrors = {
+  /**
+   * Bad Request
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type GetRequestsError = GetRequestsErrors[keyof GetRequestsErrors]
+
+export type GetRequestsResponses = {
+  /**
+   * OK
+   */
+  200: RequestPage
+}
+
+export type GetRequestsResponse =
+  GetRequestsResponses[keyof GetRequestsResponses]
+
+export type SendRequestData = {
+  body: SendChatRequest
+  path?: never
+  query?: never
+  url: '/v1/requests'
+}
+
+export type SendRequestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Conflict
+   */
+  409: ErrorResponse
+  /**
+   * Payload Too Large
+   */
+  413: ErrorResponse
+  /**
+   * Unsupported Media Type
+   */
+  415: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type SendRequestError = SendRequestErrors[keyof SendRequestErrors]
+
+export type SendRequestResponses = {
+  /**
+   * Created
+   */
+  201: RequestView
+}
+
+export type SendRequestResponse =
+  SendRequestResponses[keyof SendRequestResponses]
+
+export type AcceptRequestData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/requests/{id}/accept'
+}
+
+export type AcceptRequestErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Conflict
+   */
+  409: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type AcceptRequestError = AcceptRequestErrors[keyof AcceptRequestErrors]
+
+export type AcceptRequestResponses = {
+  /**
+   * OK
+   */
+  200: OpenedChat
+}
+
+export type AcceptRequestResponse =
+  AcceptRequestResponses[keyof AcceptRequestResponses]
+
+export type DeclineRequestData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/requests/{id}/decline'
+}
+
+export type DeclineRequestErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Conflict
+   */
+  409: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type DeclineRequestError =
+  DeclineRequestErrors[keyof DeclineRequestErrors]
+
+export type DeclineRequestResponses = {
+  /**
+   * No Content
+   */
+  204: void
+}
+
+export type DeclineRequestResponse =
+  DeclineRequestResponses[keyof DeclineRequestResponses]
+
+export type CancelRequestData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/requests/{id}/cancel'
+}
+
+export type CancelRequestErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Conflict
+   */
+  409: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type CancelRequestError = CancelRequestErrors[keyof CancelRequestErrors]
+
+export type CancelRequestResponses = {
+  /**
+   * No Content
+   */
+  204: void
+}
+
+export type CancelRequestResponse =
+  CancelRequestResponses[keyof CancelRequestResponses]

@@ -1,3 +1,5 @@
+using DashStack.SocialChat.Domain.Requests;
+
 namespace DashStack.SocialChat.Domain.Errors;
 
 /// <summary>An expected failure.</summary>
@@ -9,4 +11,10 @@ public sealed record Failure(ErrorCode Code, IReadOnlyList<FieldError> Fields)
         : this(code, [])
     {
     }
+
+    /// <summary>The final state of the request; only for <see cref="ErrorCode.NoLongerActive"/>.</summary>
+    public RequestStatus? Status { get; init; }
+
+    /// <summary>Who sent the open request; only for <see cref="ErrorCode.AlreadyPending"/>.</summary>
+    public RequestBox? Box { get; init; }
 }

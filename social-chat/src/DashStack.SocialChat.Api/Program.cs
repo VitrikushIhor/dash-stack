@@ -10,6 +10,7 @@ using DashStack.SocialChat.Api.Observability;
 using DashStack.SocialChat.Api.OpenApi;
 using DashStack.SocialChat.Api.Partners;
 using DashStack.SocialChat.Api.Profiles;
+using DashStack.SocialChat.Api.Requests;
 using DashStack.SocialChat.Infrastructure;
 
 if (!CommandLine.TryParse(args, out var isMigration))
@@ -34,6 +35,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddErrorResponses();
 builder.Services.AddProfiles();
 builder.Services.AddPartners();
+builder.Services.AddRequests();
 builder.Services.AddOpenApiContract();
 
 // The build also starts this host, without settings and core-api, to write the OpenAPI document.
@@ -64,6 +66,7 @@ app.MapHealthEndpoints(readyTag: InfrastructureServices.ReadyTag);
 app.MapHubs();
 app.MapProfileEndpoints();
 app.MapPartnerEndpoints();
+app.MapRequestEndpoints();
 
 await app.RunAsync();
 return 0;

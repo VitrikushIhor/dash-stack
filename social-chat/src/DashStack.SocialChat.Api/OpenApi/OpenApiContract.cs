@@ -29,6 +29,8 @@ internal static class OpenApiContract
         if (schema.Enum is { Count: > 0 })
         {
             schema.Type = JsonSchemaType.String;
+            // A nullable property adds null to the list that every property of the enum shares. It also says null by itself.
+            schema.Enum = [.. schema.Enum.OfType<JsonNode>()];
         }
 
         var property = context.JsonPropertyInfo?.AttributeProvider as MemberInfo;

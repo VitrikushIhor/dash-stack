@@ -17,6 +17,7 @@ public sealed class PartnerHandlerTests
     private readonly FakeProfiles _profiles = new() { Stored = new StoredProfile(Mine, Now) };
     private readonly FakePartners _partners = new();
     private readonly FakeCursors _cursors = new();
+    private readonly FakeRequests _requests = new();
 
     [Theory]
     [InlineData(0, 0, false)]
@@ -118,33 +119,17 @@ public sealed class PartnerHandlerTests
     }
 
     private static RankedPartner Person(string userId, string speaks = "en", string learns = "uk") => new(
-        new StoredPartner(new PublicProfile(userId, "Emma", null, null, ["fr", speaks], learns, CefrLevel.A2, []), Now.AddDays(-1)),
+        new StoredPartner(new PublicProfile(userId, "Emma", null, null, ["fr", speaks], learns, CefrLevel.A2, []), Now.AddDays(-1), IsDiscoverable: true),
         Rank: 0);
 
     private Task<Result<PartnerPage>> SearchAsync(string language = "en", params string[] cursor) =>
-        new SearchPartnersHandler(_profiles, _partners, _cursors, new FixedTime(Now)).HandleAsync(
+        new SearchPartnersHandler(_profiles, _partners, _requests, _cursors, new FixedTime(Now)).HandleAsync(
             User,
             new SearchPartnersQuery(new PartnerFilterDraft { Language = [language] }, cursor),
             TestContext.Current.CancellationToken);
 
     private Task<Result<Partner>> GetAsync(string userId) =>
-        new GetPartnerHandler(_profiles, _partners, new FixedTime(Now)).HandleAsync(User, userId, TestContext.Current.CancellationToken);
-
-    private sealed class FakePartners : IPartnerRepository
-    {
-        public IReadOnlyList<RankedPartner> Found { get; set; } = [];
-
-        public PartnerSearch? Search { get; private set; }
-
-        public Task<IReadOnlyList<RankedPartner>> SearchAsync(PartnerSearch search, CancellationToken cancellationToken)
-        {
-            Search = search;
-            return Task.FromResult<IReadOnlyList<RankedPartner>>([.. Found.Take(search.Limit)]);
-        }
-
-        public Task<StoredPartner?> FindAsync(string myId, string partnerId, CancellationToken cancellationToken) =>
-            Task.FromResult(Found.SingleOrDefault(ranked => ranked.Partner.Profile.UserId == partnerId)?.Partner);
-    }
+        new GetPartnerHandler(_profiles, _partners, _requests, _requests, new FixedTime(Now)).HandleAsync(User, userId, TestContext.Current.CancellationToken);
 
     private sealed class FakeCursors : IPartnerCursors
     {
