@@ -111,7 +111,7 @@ public sealed class LimitTests(PostgresServer server, CoreApi coreApi)
     [InlineData(true)]
     public async Task Fifty_parallel_requests_to_different_people_create_ten(bool reachesTheDatabase)
     {
-        // Two instances, so nothing in the memory of one can keep the limit. Others also ask Anna meanwhile.
+        // Two instances, so nothing in the memory of one can keep the limit.
         var settings = new Dictionary<string, string>();
         if (reachesTheDatabase)
         {
@@ -123,20 +123,21 @@ public sealed class LimitTests(PostgresServer server, CoreApi coreApi)
         await WaitForKeysAsync(first);
         await WaitForKeysAsync(second);
         string[] people = [.. Enumerable.Range(1, 50).Select(number => $"person-{number}")];
-        await SavePeopleAsync(["anna", .. people]);
+        string[] strangers = [.. Enumerable.Range(1, 20).Select(number => $"stranger-{number}")];
+        await SavePeopleAsync(["anna", .. people, .. strangers]);
 
+        // Ten people ask Anna while she asks them. So few that she can still reach her limit with any of the others.
         var fromAnna = people.Select((person, index) => SendRawAsync(index % 2 == 0 ? first : second, "anna", person)).ToList();
-        var toAnna = people.Select((person, index) => SendRawAsync(index % 2 == 0 ? second : first, person, "anna")).ToList();
+        var fromPeople = people[..10].Select((person, index) => SendRawAsync(index % 2 == 0 ? second : first, person, "anna")).ToList();
+        var fromStrangers = strangers.Select((person, index) => SendRawAsync(index % 2 == 0 ? first : second, person, "anna")).ToList();
         var sent = await Task.WhenAll(fromAnna);
-        var received = await Task.WhenAll(toAnna);
+        var received = await Task.WhenAll(fromPeople);
 
         Assert.Equal(PerDay, sent.Count(code => code == "CREATED"));
         Assert.Equal(PerDay, await CountAsync("chat_requests WHERE sender_id = 'anna'"));
         Assert.All(sent, code => Assert.True(code is "CREATED" or "RATE_LIMITED" or "ALREADY_PENDING", code));
-        Assert.Contains("RATE_LIMITED", sent);
-        // Each of them sent one request, so only a request of Anna can stop it.
         Assert.All(received, code => Assert.True(code is "CREATED" or "ALREADY_PENDING", code));
-        Assert.Equal(people.Length, sent.Count(code => code == "CREATED") + received.Count(code => code == "CREATED"));
+        Assert.All(await Task.WhenAll(fromStrangers), code => Assert.Equal("CREATED", code));
     }
 
     [Fact]
@@ -189,6 +190,11 @@ public sealed class LimitTests(PostgresServer server, CoreApi coreApi)
             Assert.Equal(expected, await StatusAsync("anna"));
         }
 
+        if (expected == HttpStatusCode.OK)
+        {
+            Assert.Contains(api.Logs.GetSnapshot(), record => record.Message.StartsWith("Opening connection", StringComparison.Ordinal));
+        }
+
         api.Logs.Clear();
         using (var limited = await CallAsync("anna"))
         {
@@ -196,7 +202,8 @@ public sealed class LimitTests(PostgresServer server, CoreApi coreApi)
             Assert.Equal("40", limited.Headers.GetValues("Retry-After").Single());
         }
 
-        Assert.DoesNotContain(api.Logs.GetSnapshot(), record => record.Category?.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) == true);
+        // Not every line of the database: the call before can still close its connection.
+        Assert.DoesNotContain(api.Logs.GetSnapshot(), record => record.Message.StartsWith("Opening connection", StringComparison.Ordinal) || record.Message.StartsWith("Executing DbCommand", StringComparison.Ordinal));
         Assert.DoesNotContain(api.Logs.GetSnapshot(), record => record.Category?.Contains("RateLimiting", StringComparison.Ordinal) == true && Describe(record).Contains("anna", StringComparison.Ordinal));
         Assert.Equal(expected, await StatusAsync("ben"));
         using (var other = await CallRawAsync(api, "anna", HttpMethod.Get, "/v1/me/profile"))
