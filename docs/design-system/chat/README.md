@@ -16,6 +16,10 @@ The product owner confirmed all rules on 2026-12-31; they are in [the backlog, �
 | --- | --- | --- |
 | `c05`, `c20` | One native language | One to three native languages |
 | `c05`, `c20` | 8 interests | 20 interests, up to 8 chosen |
+| `c05` | Plain selects for languages | Lists with a search, because there are 183 languages |
+| `c05` | "Up to 300 characters" under a filled field | The hint while the field is empty, then a counter as in `c20` |
+| `c05`, `c20` | Text of chosen interests in `text-primary` | `text-foreground` on the same tint: the contrast of `text-primary` there is below 4.5 |
+| `c05` | "People you blocked" link | Comes with its page in CH-F7 |
 | `c01`, `c13` | "Their level" enabled for Native speakers | Disabled for Native speakers, enabled for All |
 | `c22` | "The rules for groups are proposals" | The rules are confirmed |
 | `c24` | No way to end a restriction early | "End restriction" in the case, see CH-F9 |
@@ -113,6 +117,17 @@ Copy is English, as in the rest of the app. Names, numbers and times come from t
 | `SELF_MODERATION` | Console | Another staff member must handle this · You sent this report, or it is about you. |
 | `403` | Console | Access denied · Your account doesn’t have a moderation role. Ask a platform administrator. |
 | Network failure | Console | Couldn’t reach the server · Retrying is safe: nothing is applied twice. + Retry |
+
+Language profile, copy that the artboards do not have:
+
+| Where | Copy |
+| --- | --- |
+| Labels and placeholders | Native languages, up to 3 · Choose languages · Choose a language · Choose your level · Search languages · No languages found. |
+| Three native languages chosen | You have chosen 3 languages. Remove one to add another. |
+| Missing value | Choose your native language. · Choose the language you are learning. · Choose your level. |
+| Too long, too many | Use up to 80 characters. · Use up to 300 characters. · Choose up to 3 languages. · Choose up to 8 interests. |
+| Characters that cannot be saved | This text has characters we can’t save. Type it again. |
+| Load failed | Couldn’t load your profile · Check your connection and try again. + Try again |
 
 All other copy is in the `source/` files.
 

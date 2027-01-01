@@ -1,6 +1,5 @@
-import { toast } from 'sonner'
-import { ROUTES } from '@/shared/config'
 import { createHttpClient } from './http-core'
+import { redirectToSignIn } from './redirect-to-sign-in'
 
 /**
  * Browser client. Calls same-origin `/api/proxy/*`, so cookies are sent
@@ -9,13 +8,5 @@ import { createHttpClient } from './http-core'
 export const api = createHttpClient({
   baseURL: '/api/proxy',
   getHeaders: () => ({}), // auth cookie travels automatically, same-origin
-  onUnauthorized: () => {
-    if (
-      typeof window !== 'undefined' &&
-      !window.location.pathname.startsWith(ROUTES.signIn)
-    ) {
-      toast.error('Session expired!')
-      window.location.href = ROUTES.signIn
-    }
-  },
+  onUnauthorized: redirectToSignIn,
 })

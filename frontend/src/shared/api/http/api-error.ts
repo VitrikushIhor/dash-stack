@@ -1,10 +1,25 @@
-import type { ApiErrorResponse } from '../types'
+import type { ApiErrorResponse, ApiFieldError } from '../types'
+
+function isFieldError(value: unknown): value is ApiFieldError {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'field' in value &&
+    typeof value.field === 'string' &&
+    'reason' in value &&
+    typeof value.reason === 'string'
+  )
+}
 
 export class ApiError extends Error {
   readonly statusCode: number
   readonly errorCode: string
   readonly details: ApiErrorResponse | null
   readonly validationMessages: string[]
+  /** Machine-readable code of social-chat and the proxies, such as `PROFILE_REQUIRED` */
+  readonly code: string | null
+  /** Wrong fields that social-chat names; empty for every other error */
+  readonly fieldErrors: ApiFieldError[]
 
   constructor(
     statusCode: number,
@@ -17,6 +32,10 @@ export class ApiError extends Error {
     this.errorCode = raw?.error ?? 'UnknownError'
     this.details = raw
     this.validationMessages = Array.isArray(raw?.message) ? raw!.message : []
+    this.code = typeof raw?.code === 'string' ? raw.code : null
+    this.fieldErrors = Array.isArray(raw?.errors)
+      ? raw.errors.filter(isFieldError)
+      : []
   }
 
   get isValidationError(): boolean {

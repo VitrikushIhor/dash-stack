@@ -70,6 +70,7 @@ export const ROUTES = {
 
   // Partner search and chat
   partners: '/partners',
+  partnersProfile: '/partners/profile',
   chat: '/chat',
 
   // Legal

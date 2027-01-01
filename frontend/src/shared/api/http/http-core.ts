@@ -9,7 +9,11 @@ export interface HttpClientConfig {
   /** Hook fired on 401 — e.g. redirect on client, throw/redirect on server */
   onUnauthorized?: () => void
   onResponse?: (response: Response) => Promise<void> | void
+  /** Replaces the global fetch, for a server that needs its own credentials */
+  fetch?: (url: string, init: RequestInit) => Promise<Response>
 }
+
+const JSON_CONTENT_TYPES = ['application/json', 'application/problem+json']
 
 function buildQueryString(params?: RequestOptions['params']): string {
   if (!params) return ''
@@ -27,7 +31,7 @@ async function parseBody(response: Response): Promise<unknown> {
   if (response.status === 204) return null
   const contentType = response.headers.get('content-type') ?? ''
 
-  return contentType.includes('application/json')
+  return JSON_CONTENT_TYPES.some((type) => contentType.includes(type))
     ? response.json()
     : response.text()
 }
@@ -73,7 +77,8 @@ export function createHttpClient(config: HttpClientConfig) {
       requestBody = isFormData ? (body as FormData) : JSON.stringify(body)
     }
 
-    const response = await fetch(
+    const send = config.fetch ?? fetch
+    const response = await send(
       `${config.baseURL}${normalizedEndpoint}${buildQueryString(params)}`,
       {
         method,
