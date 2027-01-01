@@ -5,6 +5,20 @@ export type ClientOptions = {
 }
 
 /**
+ * When a person was last active, as other people see it.
+ */
+export const ActivityRange = {
+  TODAY: 'TODAY',
+  THIS_WEEK: 'THIS_WEEK',
+  EARLIER: 'EARLIER',
+} as const
+
+/**
+ * When a person was last active, as other people see it.
+ */
+export type ActivityRange = (typeof ActivityRange)[keyof typeof ActivityRange]
+
+/**
  * How well a person knows the language they learn.
  */
 export const CefrLevel = {
@@ -55,7 +69,8 @@ export type ErrorResponse = {
 
 /**
  * Why a field is wrong. REQUIRED: missing or empty. TOO_LONG: too much text. TOO_MANY: too many items. DUPLICATE: the same
- * item twice. NOT_SUPPORTED: not in the fixed list, or a wrong format. SAME_AS_NATIVE: the learned language is also a native one.
+ * item twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.
+ * SAME_AS_NATIVE: the learned language is also a native one.
  */
 export const FieldErrorReason = {
   REQUIRED: 'REQUIRED',
@@ -68,7 +83,8 @@ export const FieldErrorReason = {
 
 /**
  * Why a field is wrong. REQUIRED: missing or empty. TOO_LONG: too much text. TOO_MANY: too many items. DUPLICATE: the same
- * item twice. NOT_SUPPORTED: not in the fixed list, or a wrong format. SAME_AS_NATIVE: the learned language is also a native one.
+ * item twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.
+ * SAME_AS_NATIVE: the learned language is also a native one.
  */
 export type FieldErrorReason =
   (typeof FieldErrorReason)[keyof typeof FieldErrorReason]
@@ -323,6 +339,38 @@ export type MyProfile = {
 }
 
 /**
+ * A person I can practise with.
+ */
+export type Partner = {
+  /**
+   * What everyone sees.
+   */
+  profile: PublicProfile
+  /**
+   * The last visit by calendar days in UTC: today, in the 6 days before, or earlier.
+   */
+  activity: ActivityRange
+  /**
+   * This person speaks the language I learn, and learns a language I speak.
+   */
+  isMutualMatch: boolean
+}
+
+/**
+ * A part of the search result.
+ */
+export type PartnerPage = {
+  /**
+   * The best partners first.
+   */
+  items: Array<Partner>
+  /**
+   * Send it as `cursor` with the same filters to get the next page. Null on the last page.
+   */
+  nextCursor: null | string
+}
+
+/**
  * The whole language profile.
  */
 export type ProfileRequest = {
@@ -360,6 +408,20 @@ export type ProfileRequest = {
    * Show when I am online to people I chat with.
    */
   showsPresence: boolean
+}
+
+/**
+ * A profile as other people see it.
+ */
+export type PublicProfile = {
+  userId: string
+  displayName: string
+  avatarKey: null | string
+  about: null | string
+  nativeLanguages: Array<Language>
+  learningLanguage: Language
+  learningLevel: CefrLevel
+  interests: Array<Interest>
 }
 
 export type GetMyProfileData = {
@@ -437,3 +499,98 @@ export type SaveMyProfileResponses = {
 
 export type SaveMyProfileResponse =
   SaveMyProfileResponses[keyof SaveMyProfileResponses]
+
+export type SearchPartnersData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * native, the default: people whose native language it is. all: also people who learn it.
+     */
+    speakers?: 'native' | 'all'
+    /**
+     * The language that the people speak or learn.
+     */
+    language: Language
+    /**
+     * Only people who learn the language at this level. Not with native speakers.
+     */
+    level?: CefrLevel
+    /**
+     * Only people with this interest.
+     */
+    interest?: Interest
+    /**
+     * nextCursor of the page before. It works only for the same person and the same filters.
+     */
+    cursor?: string
+  }
+  url: '/v1/partners'
+}
+
+export type SearchPartnersErrors = {
+  /**
+   * Bad Request
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type SearchPartnersError =
+  SearchPartnersErrors[keyof SearchPartnersErrors]
+
+export type SearchPartnersResponses = {
+  /**
+   * OK
+   */
+  200: PartnerPage
+}
+
+export type SearchPartnersResponse =
+  SearchPartnersResponses[keyof SearchPartnersResponses]
+
+export type GetPartnerData = {
+  body?: never
+  path: {
+    userId: string
+  }
+  query?: never
+  url: '/v1/partners/{userId}'
+}
+
+export type GetPartnerErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type GetPartnerError = GetPartnerErrors[keyof GetPartnerErrors]
+
+export type GetPartnerResponses = {
+  /**
+   * OK
+   */
+  200: Partner
+}
+
+export type GetPartnerResponse = GetPartnerResponses[keyof GetPartnerResponses]

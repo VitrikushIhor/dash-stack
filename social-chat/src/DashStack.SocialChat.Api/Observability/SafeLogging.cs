@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.HttpLogging;
 namespace DashStack.SocialChat.Api.Observability;
 
 /// <summary>
-/// Structured logs without tokens and message text. Framework loggers that write the query string,
-/// raw request lines or hub arguments have a minimum level that configuration cannot lower.
+/// Structured logs without tokens, keys and message text. Framework loggers that write the query string,
+/// raw request lines, hub arguments or encryption keys have a minimum level that configuration cannot lower.
 /// </summary>
 internal static class SafeLogging
 {
@@ -16,6 +16,8 @@ internal static class SafeLogging
         ["Microsoft.AspNetCore.Server.Kestrel.BadRequests"] = LogLevel.Information,
         // Debug: hub method arguments, which are message text.
         ["Microsoft.AspNetCore.SignalR.Internal.DefaultHubDispatcher"] = LogLevel.Information,
+        // Debug: the encryption keys as they are in the database.
+        ["Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.EntityFrameworkCoreXmlRepository"] = LogLevel.Information,
     };
 
     public static void AddSafeLogging(this WebApplicationBuilder builder)

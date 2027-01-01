@@ -136,10 +136,190 @@
           }
         }
       }
+    },
+    "/v1/partners": {
+      "get": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Find conversation partners",
+        "description": "Pages of 20: mutual matches first, then more shared interests, then later activity. Without a profile of my own the answer is 404 with the code PROFILE_REQUIRED.",
+        "operationId": "SearchPartners",
+        "parameters": [
+          {
+            "name": "speakers",
+            "in": "query",
+            "description": "native, the default: people whose native language it is. all: also people who learn it.",
+            "schema": {
+              "enum": [
+                "native",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language that the people speak or learn.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Language"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "description": "Only people who learn the language at this level. Not with native speakers.",
+            "schema": {
+              "$ref": "#/components/schemas/CefrLevel"
+            }
+          },
+          {
+            "name": "interest",
+            "in": "query",
+            "description": "Only people with this interest.",
+            "schema": {
+              "$ref": "#/components/schemas/Interest"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "nextCursor of the page before. It works only for the same person and the same filters.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/partners/{userId}": {
+      "get": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Public profile of another person",
+        "description": "404 with the code NOT_FOUND for a hidden profile, a person without one, an unknown ID and my own ID; 404 with the code PROFILE_REQUIRED without a profile of my own.",
+        "operationId": "GetPartner",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Partner"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActivityRange": {
+        "enum": [
+          "TODAY",
+          "THIS_WEEK",
+          "EARLIER"
+        ],
+        "type": "string",
+        "description": "When a person was last active, as other people see it."
+      },
       "CefrLevel": {
         "enum": [
           "A1",
@@ -215,7 +395,7 @@
           "SAME_AS_NATIVE"
         ],
         "type": "string",
-        "description": "Why a field is wrong. REQUIRED: missing or empty. TOO_LONG: too much text. TOO_MANY: too many items. DUPLICATE: the same\nitem twice. NOT_SUPPORTED: not in the fixed list, or a wrong format. SAME_AS_NATIVE: the learned language is also a native one."
+        "description": "Why a field is wrong. REQUIRED: missing or empty. TOO_LONG: too much text. TOO_MANY: too many items. DUPLICATE: the same\nitem twice. NOT_SUPPORTED: not in the fixed list, a wrong format, or not possible together with the other fields.\nSAME_AS_NATIVE: the learned language is also a native one."
       },
       "FieldErrorResponse": {
         "required": [
@@ -511,6 +691,53 @@
         },
         "description": "My language profile, with the private settings."
       },
+      "Partner": {
+        "required": [
+          "profile",
+          "activity",
+          "isMutualMatch"
+        ],
+        "type": "object",
+        "properties": {
+          "profile": {
+            "description": "What everyone sees.",
+            "$ref": "#/components/schemas/PublicProfile"
+          },
+          "activity": {
+            "description": "The last visit by calendar days in UTC: today, in the 6 days before, or earlier.",
+            "$ref": "#/components/schemas/ActivityRange"
+          },
+          "isMutualMatch": {
+            "type": "boolean",
+            "description": "This person speaks the language I learn, and learns a language I speak."
+          }
+        },
+        "description": "A person I can practise with."
+      },
+      "PartnerPage": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Partner"
+            },
+            "description": "The best partners first."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `cursor` with the same filters to get the next page. Null on the last page."
+          }
+        },
+        "description": "A part of the search result."
+      },
       "ProfileRequest": {
         "required": [
           "displayName",
@@ -587,12 +814,67 @@
           }
         },
         "description": "The whole language profile."
+      },
+      "PublicProfile": {
+        "required": [
+          "userId",
+          "displayName",
+          "avatarKey",
+          "about",
+          "nativeLanguages",
+          "learningLanguage",
+          "learningLevel",
+          "interests"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "avatarKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "about": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nativeLanguages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            }
+          },
+          "learningLanguage": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "learningLevel": {
+            "$ref": "#/components/schemas/CefrLevel"
+          },
+          "interests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Interest"
+            }
+          }
+        },
+        "description": "A profile as other people see it."
       }
     }
   },
   "tags": [
     {
       "name": "Profiles"
+    },
+    {
+      "name": "Partners"
     }
   ]
 }

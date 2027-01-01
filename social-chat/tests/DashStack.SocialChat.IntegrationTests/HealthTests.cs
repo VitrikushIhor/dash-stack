@@ -53,6 +53,25 @@ public sealed class HealthTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Service_starts_when_the_database_accepts_connections_but_does_not_answer()
+    {
+        await _database.PauseAsync();
+        try
+        {
+            // Waiting for the database would take the 120 seconds of its timeout.
+            await using var api = await Task.Run(() => new SocialChatApi(_coreApi, _database), TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            using var client = api.CreateClient();
+
+            Assert.True(await IsHealthyAsync(client, "/health/live"));
+        }
+        finally
+        {
+            await _database.UnpauseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Ready_waits_for_the_first_keys_and_survives_a_later_core_api_outage()
     {
         _coreApi.Failure = CoreApiFailure.DroppedConnection;

@@ -71,4 +71,10 @@ dotnet format --verify-no-changes
 dotnet test
 ```
 
-Integration tests need a running Docker. The build also writes `openapi/social-chat.json`; commit it when it changes, because CI compares it with the code. The frontend has types made from it: run `pnpm --filter frontend social-chat:generate` and commit them too.
+Integration tests need a running Docker. Partner search with 50,000 profiles is measured only on request, because the time depends on the machine. The command prints the times and the query plans:
+
+```bash
+dotnet run --project tests/DashStack.SocialChat.IntegrationTests -- -explicit only -class '*PartnerSearchSpeedTests' -showLiveOutput
+```
+
+The build also writes `openapi/social-chat.json`; commit it when it changes, because CI compares it with the code. The frontend has types made from it: run `pnpm --filter frontend social-chat:generate` and commit them too.
