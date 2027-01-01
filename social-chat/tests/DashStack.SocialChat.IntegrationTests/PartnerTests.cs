@@ -337,7 +337,7 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
         var page = await SearchAsync("language=en");
 
         Assert.Equal(["items", "nextCursor"], Names(page));
-        Assert.Equal(["activity", "conversationId", "isMutualMatch", "profile", "request"], Names(page["items"]![0]!));
+        Assert.Equal(["activity", "conversationId", "isMutualMatch", "nextRequestAt", "profile", "request"], Names(page["items"]![0]!));
         Assert.Equal(
             ["about", "avatarKey", "displayName", "interests", "learningLanguage", "learningLevel", "nativeLanguages", "userId"],
             Names(page["items"]![0]!["profile"]!));
@@ -427,6 +427,7 @@ public sealed class PartnerTests(PostgresServer server, CoreApi coreApi)
             ["isMutualMatch"] = true,
             ["request"] = null,
             ["conversationId"] = null,
+            ["nextRequestAt"] = null,
         };
         Assert.Equal(HttpStatusCode.OK, status);
         AssertJson(expected, body);

@@ -1,5 +1,6 @@
 using DashStack.SocialChat.Application.Partners;
 using DashStack.SocialChat.Application.Profiles;
+using DashStack.SocialChat.Domain;
 using DashStack.SocialChat.Domain.Partners;
 using DashStack.SocialChat.Domain.Profiles;
 using DashStack.SocialChat.Infrastructure.Persistence.Profiles;
@@ -35,17 +36,32 @@ internal sealed class PartnerRepository(SocialChatDbContext database) : IPartner
         return await Read(page).ToListAsync(cancellationToken);
     }
 
-    public async Task<StoredPartner?> FindAsync(string userId, CancellationToken cancellationToken) =>
-        (await FindManyAsync([userId], cancellationToken)).SingleOrDefault();
-
-    public async Task<IReadOnlyList<StoredPartner>> FindManyAsync(IReadOnlyCollection<string> userIds, CancellationToken cancellationToken)
+    public async Task<StoredPartner?> FindVisibleAsync(
+        string myId,
+        string partnerId,
+        DateTimeOffset requestsAfter,
+        CancellationToken cancellationToken)
     {
-        var people = database.Profiles
-            .AsNoTracking()
-            .Where(profile => userIds.Contains(profile.UserId))
-            .Select(profile => new Candidate { Profile = profile, Rank = 0 });
+        var pair = UserPair.Of(myId, partnerId);
+        var people = database.Profiles.Where(profile =>
+            profile.UserId == partnerId
+            && (profile.IsDiscoverable
+                || database.Conversations.Any(chat => chat.UserLowId == pair.LowId && chat.UserHighId == pair.HighId)
+                || database.ChatRequests.Any(request =>
+                    request.SenderId == myId && request.RecipientId == partnerId && request.CreatedAt > requestsAfter)
+                || database.ChatRequests.Any(request =>
+                    request.SenderId == partnerId && request.RecipientId == myId && request.CreatedAt > requestsAfter)));
 
-        return [.. (await Read(people).ToListAsync(cancellationToken)).Select(ranked => ranked.Partner)];
+        return (await ReadAsync(people, cancellationToken)).SingleOrDefault();
+    }
+
+    public Task<IReadOnlyList<StoredPartner>> FindManyAsync(IReadOnlyCollection<string> userIds, CancellationToken cancellationToken) =>
+        ReadAsync(database.Profiles.Where(profile => userIds.Contains(profile.UserId)), cancellationToken);
+
+    private static async Task<IReadOnlyList<StoredPartner>> ReadAsync(IQueryable<ProfileRow> people, CancellationToken cancellationToken)
+    {
+        var candidates = people.AsNoTracking().Select(profile => new Candidate { Profile = profile, Rank = 0 });
+        return [.. (await Read(candidates).ToListAsync(cancellationToken)).Select(ranked => ranked.Partner)];
     }
 
     // Two conditions without OR, and not NOT IN: only so PostgreSQL knows that few people are left out. With a wrong guess it
@@ -124,8 +140,7 @@ internal sealed class PartnerRepository(SocialChatDbContext database) : IPartner
                         .OrderBy(interest => interest.Position)
                         .Select(interest => interest.Interest)
                         .ToList()),
-                candidate.Profile.LastActiveAt,
-                candidate.Profile.IsDiscoverable),
+                candidate.Profile.LastActiveAt),
             candidate.Rank));
 
     private sealed class Candidate

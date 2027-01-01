@@ -49,8 +49,12 @@ internal sealed class FakePartners : IPartnerRepository
         return Task.FromResult<IReadOnlyList<RankedPartner>>([.. Found.Take(search.Limit)]);
     }
 
-    public async Task<StoredPartner?> FindAsync(string userId, CancellationToken cancellationToken) =>
-        (await FindManyAsync([userId], cancellationToken)).SingleOrDefault();
+    public async Task<StoredPartner?> FindVisibleAsync(
+        string myId,
+        string partnerId,
+        DateTimeOffset requestsAfter,
+        CancellationToken cancellationToken) =>
+        (await FindManyAsync([partnerId], cancellationToken)).SingleOrDefault();
 
     public Task<IReadOnlyList<StoredPartner>> FindManyAsync(IReadOnlyCollection<string> userIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<StoredPartner>>([.. Found.Select(ranked => ranked.Partner).Where(partner => userIds.Contains(partner.Profile.UserId))]);
@@ -62,6 +66,7 @@ internal sealed class FakeRequests : IRequestRepository, IConversationRepository
     private List<ChatRequest>? _uncommittedRequests;
     private List<DirectConversation>? _uncommittedChats;
 
+    /// <summary>Changes only with a commit.</summary>
     public List<ChatRequest> Stored { get; private set; } = [];
 
     public List<DirectConversation> Chats { get; private set; } = [];

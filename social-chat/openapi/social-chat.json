@@ -1210,7 +1210,8 @@
           "activity",
           "isMutualMatch",
           "request",
-          "conversationId"
+          "conversationId",
+          "nextRequestAt"
         ],
         "type": "object",
         "properties": {
@@ -1244,6 +1245,14 @@
             ],
             "description": "Our one to one chat. Always null in a search, which leaves these people out.",
             "format": "uuid"
+          },
+          "nextRequestAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When I can send this person a request again: 30 days after my last one, whatever the answer was. Null when I do not have to\nwait, while my request is open, and when we have a chat.",
+            "format": "date-time"
           }
         },
         "description": "A person I can practise with."

@@ -148,7 +148,7 @@ public sealed class RequestTests(PostgresServer server, CoreApi coreApi)
         await SavePeopleAsync("anna", "ben", "carl");
         var id = await RequestAsync("anna", "ben");
 
-        foreach (var answer in new[] { await AcceptAsync("carl", id), await DeclineAsync("carl", id), await CancelAsync("carl", id), await DeclineAsync("nobody", id), await AcceptAsync("ben", Guid.NewGuid().ToString()), await CancelAsync("anna", "not-an-id") })
+        foreach (var answer in new[] { await AcceptAsync("carl", id), await DeclineAsync("carl", id), await CancelAsync("carl", id), await AcceptAsync("nobody", id), await DeclineAsync("nobody", id), await CancelAsync("nobody", id), await AcceptAsync("ben", Guid.NewGuid().ToString()), await CancelAsync("anna", "not-an-id") })
         {
             AssertFails(answer, HttpStatusCode.NotFound, "NOT_FOUND");
         }
@@ -170,6 +170,23 @@ public sealed class RequestTests(PostgresServer server, CoreApi coreApi)
         AssertFails(hidden, HttpStatusCode.NotFound, "NOT_FOUND");
         Assert.Equal(hidden.ToString(), (await SendAsync("anna", "nobody")).ToString());
         Assert.Equal(hidden.ToString(), (await SendAsync("anna", "😀")).ToString());
+    }
+
+    [Theory]
+    [InlineData("hidden")]
+    [InlineData("nobody")]
+    public async Task Hidden_and_unknown_people_take_the_same_two_queries(string person)
+    {
+        await SavePeopleAsync("anna");
+        await SaveAsync("hidden", isDiscoverable: false);
+
+        Api.Logs.Clear();
+        AssertFails(await PartnerAsync("anna", person), HttpStatusCode.NotFound, "NOT_FOUND");
+        Assert.Equal(2, CountQueries());
+
+        Api.Logs.Clear();
+        AssertFails(await SendAsync("anna", person), HttpStatusCode.NotFound, "NOT_FOUND");
+        Assert.Equal(2, CountQueries());
     }
 
     [Fact]
@@ -278,7 +295,7 @@ public sealed class RequestTests(PostgresServer server, CoreApi coreApi)
         {
             Api.Logs.Clear();
             var page = await CallAsync("anna", HttpMethod.Get, $"{Path}?box={box}&cursor={cursor}");
-            Assert.Equal(3, Api.Logs.GetSnapshot().Count(record => record.Message.StartsWith("Executed DbCommand", StringComparison.Ordinal)));
+            Assert.Equal(3, CountQueries());
             Assert.Equal(45, (int)page.Body!["totalCount"]!);
             pages.Add(page.Ids);
             cursor = page.Text("nextCursor");
@@ -371,6 +388,9 @@ public sealed class RequestTests(PostgresServer server, CoreApi coreApi)
         Assert.Contains(logs, log => log.Contains("INSERT INTO chat_requests", StringComparison.Ordinal));
         Assert.DoesNotContain(logs, log => log.Contains(secret, StringComparison.Ordinal) || log.Contains("Name of", StringComparison.Ordinal));
     }
+
+    private int CountQueries() =>
+        Api.Logs.GetSnapshot().Count(record => record.Message.StartsWith("Executed DbCommand", StringComparison.Ordinal));
 
     private async Task<int> OpenRequestsAsync(string userId)
     {

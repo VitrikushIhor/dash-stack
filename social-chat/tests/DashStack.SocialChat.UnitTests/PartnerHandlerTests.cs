@@ -119,7 +119,7 @@ public sealed class PartnerHandlerTests
     }
 
     private static RankedPartner Person(string userId, string speaks = "en", string learns = "uk") => new(
-        new StoredPartner(new PublicProfile(userId, "Emma", null, null, ["fr", speaks], learns, CefrLevel.A2, []), Now.AddDays(-1), IsDiscoverable: true),
+        new StoredPartner(new PublicProfile(userId, "Emma", null, null, ["fr", speaks], learns, CefrLevel.A2, []), Now.AddDays(-1)),
         Rank: 0);
 
     private Task<Result<PartnerPage>> SearchAsync(string language = "en", params string[] cursor) =>

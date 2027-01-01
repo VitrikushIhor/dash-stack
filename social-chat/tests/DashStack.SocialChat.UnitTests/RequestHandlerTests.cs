@@ -20,7 +20,9 @@ public sealed class RequestHandlerTests
     private readonly FakeProfiles _profiles = new() { Stored = new StoredProfile(Mine, Now) };
     private readonly FakePartners _partners = new() { Found = [Person("anna"), Person("ben")] };
     private readonly FakeRequests _requests = new();
-    private readonly FakeEvents _events = new();
+    private readonly FakeEvents _events;
+
+    public RequestHandlerTests() => _events = new FakeEvents(_requests);
 
     [Fact]
     public async Task Sent_request_is_saved_and_the_recipient_is_told()
@@ -44,12 +46,10 @@ public sealed class RequestHandlerTests
     }
 
     [Fact]
-    public async Task Unknown_and_hidden_people_give_the_same_answer()
+    public async Task Person_whom_I_may_not_see_is_not_found_and_no_lock_is_taken()
     {
-        _partners.Found = [Person("ben", isDiscoverable: false)];
-
         Assert.Equal(ErrorCode.NotFound, (await SendAsync("nobody")).Failure?.Code);
-        Assert.Equal(ErrorCode.NotFound, (await SendAsync("ben")).Failure?.Code);
+        Assert.Equal(0, _requests.Locks);
         Assert.Empty(_requests.Stored);
         Assert.Empty(_events.Received);
     }
@@ -102,6 +102,8 @@ public sealed class RequestHandlerTests
 
         Assert.Equal(ErrorCode.NotFound, (await AcceptAsync(stranger, id)).Failure?.Code);
         Assert.Equal(ErrorCode.NotFound, (await AcceptAsync(Ben, Guid.NewGuid())).Failure?.Code);
+        _profiles.Stored = null;
+        Assert.Equal(ErrorCode.NotFound, (await AcceptAsync(stranger, id)).Failure?.Code);
         Assert.Equal(locks, _requests.Locks);
     }
 
@@ -119,8 +121,8 @@ public sealed class RequestHandlerTests
         Assert.Empty(_events.Accepted);
     }
 
-    private static RankedPartner Person(string userId, bool isDiscoverable = true) => new(
-        new StoredPartner(new PublicProfile(userId, userId, null, null, ["en"], "uk", CefrLevel.A2, []), Now, isDiscoverable),
+    private static RankedPartner Person(string userId) => new(
+        new StoredPartner(new PublicProfile(userId, userId, null, null, ["en"], "uk", CefrLevel.A2, []), Now),
         Rank: 0);
 
     private Task<Result<RequestView>> SendAsync(string recipientId = "ben", string intro = Intro) =>
@@ -133,7 +135,8 @@ public sealed class RequestHandlerTests
         new AcceptRequestHandler(_profiles, _requests, _requests, _events, new FixedTime(Now))
             .HandleAsync(user, id, TestContext.Current.CancellationToken);
 
-    private sealed class FakeEvents : IRequestEvents
+    /// <summary>Fails when an event comes before the commit: then people could hear about something that is not saved.</summary>
+    private sealed class FakeEvents(FakeRequests requests) : IRequestEvents
     {
         public List<(string UserId, RequestView Request)> Received { get; } = [];
 
@@ -141,12 +144,14 @@ public sealed class RequestHandlerTests
 
         public Task RequestReceivedAsync(string recipientId, RequestView request)
         {
+            Assert.Contains(requests.Stored, stored => stored.Id == request.Id);
             Received.Add((recipientId, request));
             return Task.CompletedTask;
         }
 
         public Task RequestAcceptedAsync(string senderId, AcceptedRequest request)
         {
+            Assert.Contains(requests.Chats, chat => chat.Id == request.ConversationId);
             Accepted.Add((senderId, request));
             return Task.CompletedTask;
         }

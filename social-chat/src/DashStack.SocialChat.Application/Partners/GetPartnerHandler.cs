@@ -26,19 +26,19 @@ public sealed class GetPartnerHandler(
             return new Failure(ErrorCode.ProfileRequired);
         }
 
-        if (partnerId == user.Id || await partners.FindAsync(partnerId, cancellationToken) is not { } partner)
+        var now = time.GetUtcNow();
+        var requestsAfter = now - ChatRequest.Wait;
+        if (partnerId == user.Id
+            || await partners.FindVisibleAsync(user.Id, partnerId, requestsAfter, cancellationToken) is not { } partner)
         {
             return new Failure(ErrorCode.NotFound);
         }
 
-        var now = time.GetUtcNow();
         var contact = new Contact(
             user.Id,
-            await requests.FindBetweenAsync(user.Id, [partnerId], now - ChatRequest.Wait, cancellationToken),
+            await requests.FindBetweenAsync(user.Id, [partnerId], requestsAfter, cancellationToken),
             await conversations.FindDirectAsync(UserPair.Of(user.Id, partnerId), cancellationToken));
 
-        return partner.IsDiscoverable || contact.MakesVisible
-            ? Partner.Create(partner, mine.Profile, contact, now)
-            : new Failure(ErrorCode.NotFound);
+        return Partner.Create(partner, mine.Profile, contact, now);
     }
 }

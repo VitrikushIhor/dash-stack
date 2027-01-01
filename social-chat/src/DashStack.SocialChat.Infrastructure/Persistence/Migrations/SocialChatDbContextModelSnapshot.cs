@@ -58,9 +58,6 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_conversation_members_owner")
                         .HasFilter("role = 'OWNER'");
 
-                    b.HasIndex("ConversationId", "Kind")
-                        .HasDatabaseName("ix_conversation_members_conversation_id_kind");
-
                     b.ToTable("conversation_members", null, t =>
                         {
                             t.HasCheckConstraint("ck_conversation_members_role", "role = 'MEMBER' OR (role = 'OWNER' AND kind = 'GROUP')");

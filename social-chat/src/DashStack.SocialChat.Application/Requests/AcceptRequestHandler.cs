@@ -16,10 +16,11 @@ public sealed class AcceptRequestHandler(
 {
     public async Task<Result<OpenedChat>> HandleAsync(CurrentUser user, Guid requestId, CancellationToken cancellationToken)
     {
-        // Before the transaction: after the commit nothing may fail any more.
+        // Before the transaction: after the commit nothing may fail any more. Requests are deleted with the profile, so
+        // without one this person is a stranger, like in the other answers.
         if (await profiles.FindMineAsync(user.Id, cancellationToken) is not { } mine)
         {
-            return new Failure(ErrorCode.ProfileRequired);
+            return new Failure(ErrorCode.NotFound);
         }
 
         var now = time.GetUtcNow();

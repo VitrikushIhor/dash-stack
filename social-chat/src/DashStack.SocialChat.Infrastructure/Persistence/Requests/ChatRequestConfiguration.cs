@@ -42,6 +42,7 @@ internal sealed class ChatRequestConfiguration : IEntityTypeConfiguration<ChatRe
             .HasDatabaseName("ix_chat_requests_open_pair");
         builder.HasIndex(request => new { request.RecipientId, request.CreatedAt, request.Id });
         builder.HasIndex(request => new { request.SenderId, request.CreatedAt, request.Id });
+        builder.HasIndex(request => request.ConversationId).IsUnique();
 
         builder.HasOne<ProfileRow>().WithMany().HasForeignKey(request => request.SenderId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ProfileRow>().WithMany().HasForeignKey(request => request.RecipientId).OnDelete(DeleteBehavior.Cascade);

@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(SocialChatDbContext))]
-    [Migration("20270101080747_AddChatRequests")]
+    [Migration("20270101091625_AddChatRequests")]
     partial class AddChatRequests
     {
         /// <inheritdoc />
@@ -60,9 +60,6 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_conversation_members_owner")
                         .HasFilter("role = 'OWNER'");
-
-                    b.HasIndex("ConversationId", "Kind")
-                        .HasDatabaseName("ix_conversation_members_conversation_id_kind");
 
                     b.ToTable("conversation_members", null, t =>
                         {

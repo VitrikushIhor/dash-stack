@@ -125,11 +125,6 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                 columns: new[] { "sender_id", "created_at", "id" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_conversation_members_conversation_id_kind",
-                table: "conversation_members",
-                columns: new[] { "conversation_id", "kind" });
-
-            migrationBuilder.CreateIndex(
                 name: "ix_conversation_members_owner",
                 table: "conversation_members",
                 column: "conversation_id",

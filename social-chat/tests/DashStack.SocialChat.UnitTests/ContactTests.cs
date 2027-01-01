@@ -23,13 +23,14 @@ public sealed class ContactTests
         foreach (var day in days)
         {
             var now = Sent.AddDays(day);
-            Assert.True(contact.MakesVisible);
             Assert.Equal(day < 14, contact.FindOpen(now) is not null);
             Assert.Equal(day < 14 ? ErrorCode.AlreadyPending : ErrorCode.NotAllowed, contact.CheckNewRequest(now)?.Code);
             Assert.Equal(day < 14 ? RequestBox.Outgoing : null, contact.CheckNewRequest(now)?.Box);
+            Assert.Equal(day < 14 ? null : Sent.AddDays(30), contact.FindNextRequestTime(now));
         }
 
         Assert.Null(contact.CheckNewRequest(Sent.AddDays(30)));
+        Assert.Null(contact.FindNextRequestTime(Sent.AddDays(30)));
     }
 
     [Theory]
@@ -41,6 +42,7 @@ public sealed class ContactTests
         var contact = new Contact(Me, [Request(Me, Other, RequestStatus.Cancelled)], null);
 
         Assert.Equal(expected, contact.CheckNewRequest(Sent.AddDays(day))?.Code);
+        Assert.Equal(expected is null ? null : Sent.AddDays(30), contact.FindNextRequestTime(Sent.AddDays(day)));
     }
 
     [Fact]
@@ -57,7 +59,10 @@ public sealed class ContactTests
     [InlineData(RequestStatus.Expired)]
     public void Recipient_can_ask_at_once_when_the_request_is_over(RequestStatus stored)
     {
-        Assert.Null(new Contact(Me, [Request(Other, Me, stored)], null).CheckNewRequest(Sent));
+        var contact = new Contact(Me, [Request(Other, Me, stored)], null);
+
+        Assert.Null(contact.CheckNewRequest(Sent));
+        Assert.Null(contact.FindNextRequestTime(Sent));
     }
 
     [Fact]
@@ -69,6 +74,17 @@ public sealed class ContactTests
         Assert.Equal(theirs, new Contact(Me, [mine, theirs], null).FindOpen(Sent));
     }
 
+    [Theory]
+    [InlineData(RequestStatus.Pending, false)]
+    [InlineData(RequestStatus.Declined, false)]
+    [InlineData(RequestStatus.Cancelled, true)]
+    public void Request_from_the_other_person_does_not_change_when_I_can_ask(RequestStatus mine, bool hasTime)
+    {
+        var contact = new Contact(Me, [Request(Me, Other, mine), Request(Other, Me, RequestStatus.Pending)], null);
+
+        Assert.Equal(hasTime ? Sent.AddDays(30) : null, contact.FindNextRequestTime(Sent));
+    }
+
     [Fact]
     public void People_with_a_chat_need_no_request()
     {
@@ -76,16 +92,16 @@ public sealed class ContactTests
 
         Assert.Null(contact.FindOpen(Sent));
         Assert.Equal(ErrorCode.NotAllowed, contact.CheckNewRequest(Sent)?.Code);
-        Assert.True(contact.MakesVisible);
+        Assert.Null(contact.FindNextRequestTime(Sent.AddDays(20)));
     }
 
     [Fact]
-    public void Strangers_can_ask_but_do_not_see_a_hidden_profile()
+    public void Strangers_can_ask_at_once()
     {
         var contact = new Contact(Me, [], null);
 
         Assert.Null(contact.CheckNewRequest(Sent));
-        Assert.False(contact.MakesVisible);
+        Assert.Null(contact.FindNextRequestTime(Sent));
     }
 
     [Theory]

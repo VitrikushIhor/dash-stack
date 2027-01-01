@@ -31,9 +31,17 @@ public sealed class SilentDeclineTests(PostgresServer server, CoreApi coreApi)
             Assert.Equal(silent, declined);
             Assert.Equal(open, (int)(await ListAsync("anna", "outgoing")).Body!["totalCount"]!);
             Assert.Contains(silent, answer => answer.Contains(sendingAgain, StringComparison.Ordinal));
+            await AssertNextRequestAsync(Silent, hasTime: open == 0);
+            await AssertNextRequestAsync(Declines, hasTime: open == 0);
         }
 
         await PassAsync(TimeSpan.FromDays(1));
+        if (isDiscoverable)
+        {
+            await AssertNextRequestAsync(Silent, hasTime: false);
+            await AssertNextRequestAsync(Declines, hasTime: false);
+        }
+
         var expected = isDiscoverable ? HttpStatusCode.Created : HttpStatusCode.NotFound;
         Assert.Equal((expected, expected), ((await SendAsync("anna", Silent)).Status, (await SendAsync("anna", Declines)).Status));
     }
@@ -58,6 +66,8 @@ public sealed class SilentDeclineTests(PostgresServer server, CoreApi coreApi)
             await ReadEverythingAsync(Silent, requests[Silent]),
             await ReadEverythingAsync(Declines, requests[Declines]));
         AssertFails(await SendAsync("anna", Declines), HttpStatusCode.Forbidden, "NOT_ALLOWED");
+        await AssertNextRequestAsync(Silent, hasTime: true);
+        await AssertNextRequestAsync(Declines, hasTime: true);
     }
 
     [Fact]
@@ -128,6 +138,23 @@ public sealed class SilentDeclineTests(PostgresServer server, CoreApi coreApi)
         await SaveAsync(Silent, isDiscoverable);
         await SaveAsync(Declines, isDiscoverable);
         return requests;
+    }
+
+    /// <summary>The time is in the profile and in the search, and it is 30 days after Anna sent her request.</summary>
+    private async Task AssertNextRequestAsync(string person, bool hasTime)
+    {
+        var expected = hasTime
+            ? (DateTime?)await ExecuteAsync($"SELECT created_at + interval '720 hours' FROM chat_requests WHERE sender_id = 'anna' AND recipient_id = '{person}'")
+            : null;
+        var profile = (await PartnerAsync("anna", person)).Body!;
+        var found = (await CallAsync("anna", HttpMethod.Get, "/v1/partners?language=en")).Body!["items"]!.AsArray()
+            .SingleOrDefault(item => (string?)item!["profile"]!["userId"] == person);
+
+        Assert.Equal(expected, ((DateTimeOffset?)profile["nextRequestAt"])?.UtcDateTime);
+        if (found is not null)
+        {
+            Assert.Equal(expected, ((DateTimeOffset?)found["nextRequestAt"])?.UtcDateTime);
+        }
     }
 
     /// <summary>Every answer that Anna can get about a person, without the ID of the person and of the request.</summary>

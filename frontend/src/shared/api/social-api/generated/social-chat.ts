@@ -381,6 +381,11 @@ export type Partner = {
    * Our one to one chat. Always null in a search, which leaves these people out.
    */
   conversationId: null | string
+  /**
+   * When I can send this person a request again: 30 days after my last one, whatever the answer was. Null when I do not have to
+   * wait, while my request is open, and when we have a chat.
+   */
+  nextRequestAt: null | string
 }
 
 /**

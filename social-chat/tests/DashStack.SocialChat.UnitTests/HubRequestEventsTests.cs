@@ -42,14 +42,15 @@ public sealed class HubRequestEventsTests
         Assert.Single(_logs.Lines);
     }
 
-    [Fact]
+    [Fact(Timeout = 20_000)]
     public async Task Tab_that_does_not_read_holds_the_request_only_for_a_moment()
     {
         var start = Stopwatch.GetTimestamp();
 
-        await EventsWith(() => new TaskCompletionSource().Task).RequestReceivedAsync("ben", Request);
+        await EventsWith(() => new TaskCompletionSource().Task).RequestReceivedAsync("ben", Request)
+            .WaitAsync(TestContext.Current.CancellationToken);
 
-        Assert.InRange(Stopwatch.GetElapsedTime(start), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(20));
+        Assert.True(Stopwatch.GetElapsedTime(start) > TimeSpan.FromSeconds(1));
         Assert.Single(_logs.Lines);
     }
 

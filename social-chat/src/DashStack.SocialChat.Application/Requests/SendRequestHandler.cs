@@ -31,7 +31,8 @@ public sealed class SendRequestHandler(
         }
 
         var request = created.Value;
-        if (await partners.FindAsync(request.RecipientId, cancellationToken) is not { } recipient)
+        var requestsAfter = now - ChatRequest.Wait;
+        if (await partners.FindVisibleAsync(user.Id, request.RecipientId, requestsAfter, cancellationToken) is not { } recipient)
         {
             return new Failure(ErrorCode.NotFound);
         }
@@ -40,13 +41,8 @@ public sealed class SendRequestHandler(
         {
             var contact = new Contact(
                 user.Id,
-                await requests.FindBetweenAsync(user.Id, [request.RecipientId], now - ChatRequest.Wait, cancellationToken),
+                await requests.FindBetweenAsync(user.Id, [request.RecipientId], requestsAfter, cancellationToken),
                 await conversations.FindDirectAsync(request.Pair, cancellationToken));
-            if (!recipient.IsDiscoverable && !contact.MakesVisible)
-            {
-                return new Failure(ErrorCode.NotFound);
-            }
-
             if (contact.CheckNewRequest(now) is { } failure)
             {
                 return failure;

@@ -9,12 +9,6 @@ namespace DashStack.SocialChat.Domain.Requests;
 public sealed record Contact(string MyId, IReadOnlyList<ChatRequest> Recent, Guid? ConversationId)
 {
     /// <summary>
-    /// Shows a hidden profile. Every request counts until the wait is over, whatever its state is: otherwise a hidden
-    /// person who declines would disappear for the sender.
-    /// </summary>
-    public bool MakesVisible => ConversationId is not null || Recent is not [];
-
-    /// <summary>
     /// The request that waits for an answer, as I see it. There can be two, because a person who declined can send their own
     /// request while mine still looks open. Then the one that I can answer comes first. A chat needs no request.
     /// </summary>
@@ -35,8 +29,18 @@ public sealed record Contact(string MyId, IReadOnlyList<ChatRequest> Recent, Gui
             return new Failure(ErrorCode.AlreadyPending) { Box = open.BoxOf(MyId) };
         }
 
-        return Recent.Any(request => request.SenderId == MyId && now < request.SentAt + ChatRequest.Wait)
-            ? new Failure(ErrorCode.NotAllowed)
-            : null;
+        return FindWaitEnd(now) is null ? null : new Failure(ErrorCode.NotAllowed);
     }
+
+    /// <summary>
+    /// When the wait after my own last request ends. Null when it is over, while my request is open as I see it, and with a
+    /// chat. A decline changes nothing here, and a request of the other person does not count.
+    /// </summary>
+    public DateTimeOffset? FindNextRequestTime(DateTimeOffset now) =>
+        ConversationId is not null || Mine.Any(request => request.IsOpenFor(MyId, now)) ? null : FindWaitEnd(now);
+
+    private IEnumerable<ChatRequest> Mine => Recent.Where(request => request.SenderId == MyId);
+
+    private DateTimeOffset? FindWaitEnd(DateTimeOffset now) =>
+        Mine.Max(request => (DateTimeOffset?)request.SentAt) + ChatRequest.Wait is { } end && now < end ? end : null;
 }
