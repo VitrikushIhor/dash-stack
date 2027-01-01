@@ -2,6 +2,11 @@ import type { ProxyError } from '../proxy.types'
 import { PROXY_ERROR_CODES } from './proxy-error-codes'
 
 export const PROXY_ERROR_CONFIG = {
+  UNAUTHENTICATED: {
+    status: 401,
+    code: PROXY_ERROR_CODES.UNAUTHENTICATED,
+    message: 'Your session is no longer valid',
+  },
   CSRF_FORBIDDEN: {
     status: 403,
     code: PROXY_ERROR_CODES.CSRF_FORBIDDEN,

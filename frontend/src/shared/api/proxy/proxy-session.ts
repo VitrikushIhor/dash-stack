@@ -8,13 +8,14 @@ import type {
   PendingCookie,
   ProxyRequestContext,
   ProxySessionResult,
+  SendProxyRequest,
 } from './proxy.types'
 
 export async function handleUnauthorizedResponse(
   req: NextRequest,
   context: ProxyRequestContext,
   response: Response,
-  sendRequest: typeof sendUpstreamRequest = sendUpstreamRequest
+  sendRequest: SendProxyRequest = sendUpstreamRequest
 ): Promise<ProxySessionResult> {
   const cookiesToSet: PendingCookie[] = []
   const cookiesToDelete: string[] = []

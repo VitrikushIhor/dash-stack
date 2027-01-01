@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { env } from '@/shared/config'
 import { SidebarProvider } from '@/shared/ui/core/sidebar'
 import { NavGroup } from '../nav-group'
 import { getSidebarData } from './sidebar-data'
@@ -30,6 +31,10 @@ function renderGroup(title: string, slug?: string, defaultOpen = true) {
 }
 
 describe('getSidebarData', () => {
+  afterEach(() => {
+    env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED = false
+  })
+
   it('should_list_study_workspace_and_account_groups_in_order', () => {
     expect(getSidebarData().navGroups.map((group) => group.title)).toEqual([
       'Study',
@@ -45,6 +50,21 @@ describe('getSidebarData', () => {
       'Vocabulary',
       'Learning',
     ])
+  })
+
+  it('should_add_partners_and_chat_to_study_when_chat_is_on', () => {
+    env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED = true
+
+    renderGroup('Study')
+
+    expect(screen.getByRole('link', { name: 'Partners' })).toHaveAttribute(
+      'href',
+      '/partners'
+    )
+    expect(screen.getByRole('link', { name: 'Chat' })).toHaveAttribute(
+      'href',
+      '/chat'
+    )
   })
 
   it('should_hide_tasks_and_calendar_without_an_organization_slug', () => {

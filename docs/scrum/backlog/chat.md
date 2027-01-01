@@ -161,6 +161,7 @@ Error codes: `UNAUTHENTICATED` (`401`, no valid token), `VALIDATION_FAILED`, `PR
 6. **Copy** is English and comes from the design.
 7. **One card = one PR into `dev`** with a Conventional Commits title. Attach screenshots next to the artboards for UI cards.
 8. **Contract changes go first.** If a card needs another field, path or code, change §0.5 or §0.6 in the same PR and say so in its description.
+9. **Chat stays hidden until CH5 is done.** In the main app, every page, navigation item, request and connection of partner search and chat is behind `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` (`frontend/.env.example`), off by default. When it is off, there are no navigation items, `/partners`, `/chat` and `/api/social` answer `404`, and no connection opens.
 
 ### 0.8 Working on a card in a parallel session
 

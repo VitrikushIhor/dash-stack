@@ -21,6 +21,7 @@ Code: `widgets/layout/ui/app-sidebar.tsx`, `nav-group.tsx`, `nav-user.tsx`, `dat
   - **Study**
     - Vocabulary (collapsible, `BookOpen`-style icon): My decks (`GlobalDueCount` badge), Catalog, Create deck (`/vocab/decks?create-deck=true`)
     - Learning (collapsible, `GraduationCap`): Tests, My tests, Topics, My topics (`ROUTES.learningTests`, `learningTestsMine`, `learningTopics`, `learningTopicsMine`)
+    - Partners (link, `UserSearch`) and Chat (link, `MessagesSquare`): `ROUTES.partners`, `ROUTES.chat`. Only with `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED`
   - **Workspace**: Organizations, Tasks, Calendar (Tasks and Calendar only with an org `slug`, as today)
   - **Account**: Settings
 - `SidebarFooter`: `NavUser` (avatar, name, email, `ChevronsUpDown`, account menu). Today the footer is empty.
