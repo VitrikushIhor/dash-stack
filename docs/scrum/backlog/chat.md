@@ -404,7 +404,7 @@ As a **learner**, I want to **look through people and filters**, so that **I cho
 - [ ] "Native speakers / All" switch and filters for language, level and interest. At first: the language I learn, native speakers. For native speakers the level filter is disabled; switching to them clears it.
 - [ ] Filters are in the URL. The first page renders on the server through TanStack Query hydration.
 - [ ] A card shows languages, level, interests, activity, "You can help each other" and the state of a request.
-- [ ] The card opens the partner profile. Its main action follows the state: send a request, answer a request, or open the chat. With `nextRequestAt`, sending is not available and the text says from which date it is.
+- [ ] The card opens the partner profile. Its main action follows the state: send a request, answer a request, or open the chat. With `nextRequestAt`, sending is not available and the text says from which date it is. The button that sends a request comes with its dialog in CH-F4.
 - [ ] Grid and card repeat the Learning catalog: filters in one card, columns from 280px, action in the footer. Level colours match `LearningLevelPill`; the shared part moves to `shared/ui`, so chat does not import the Learning domain.
 - [ ] An empty result has "Show all": it turns on All and clears level and interest, the language stays.
 

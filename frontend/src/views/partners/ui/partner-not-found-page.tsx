@@ -5,7 +5,7 @@ import { PartnerProfileLayout } from './partner-profile-layout'
 /** The same for a hidden profile and an unknown ID, because the service does not tell them apart. */
 export function PartnerNotFoundPage() {
   return (
-    <PartnerProfileLayout>
+    <PartnerProfileLayout title='Partner profile'>
       <EmptyState
         icon={UserXIcon}
         title='This profile is not available'

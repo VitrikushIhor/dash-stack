@@ -5,6 +5,12 @@ import {
   getLanguageName,
 } from '@/entities/language-profile'
 
+/** On their tint, `text-primary` of these levels has a contrast below 4.5. */
+const READABLE_TEXT: Partial<Record<PublicProfile['learningLevel'], string>> = {
+  B1: 'text-foreground',
+  B2: 'text-foreground',
+}
+
 type PartnerLanguagesProps = {
   profile: PublicProfile
   languages: readonly LanguageOption[]
@@ -26,7 +32,10 @@ export function PartnerLanguages({
       <dt className='text-muted-foreground'>Learns</dt>
       <dd className='flex flex-wrap items-center gap-x-2 font-medium'>
         {getLanguageName(languages, learningLanguage)}{' '}
-        <LevelPill level={learningLevel} />
+        <LevelPill
+          level={learningLevel}
+          className={READABLE_TEXT[learningLevel]}
+        />
       </dd>
     </>
   )

@@ -16,6 +16,7 @@ import {
 } from '@/entities/partner/server'
 import { requireAuthenticatedUser } from '@/entities/user/server'
 import { LanguageProfilePage } from './language-profile-page'
+import { PartnerNotFoundPage } from './partner-not-found-page'
 import { PartnerPage } from './partner-page'
 import { PartnersPage } from './partners-page'
 
@@ -259,6 +260,20 @@ describe('PartnerPage', () => {
 
     expect(
       screen.getByRole('link', { name: 'Fill in my profile' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Partner profile' })
+    ).toBeInTheDocument()
+  })
+
+  it('should have one main heading when the profile is not available', () => {
+    renderPage(<PartnerNotFoundPage />)
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Partner profile' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'This profile is not available' })
     ).toBeInTheDocument()
   })
 

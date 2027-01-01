@@ -11,7 +11,7 @@ export async function PartnerPage({ userId }: { userId: string }) {
 
   if (!result.ok) {
     return (
-      <PartnerProfileLayout>
+      <PartnerProfileLayout title='Partner profile'>
         <LoadFailedState
           error={result.error}
           title='Couldn’t load this profile'
@@ -24,7 +24,7 @@ export async function PartnerPage({ userId }: { userId: string }) {
   if (missing === MISSING_PARTNER.NOT_FOUND) notFound()
 
   return (
-    <PartnerProfileLayout>
+    <PartnerProfileLayout title={partner ? undefined : 'Partner profile'}>
       {partner ? (
         <PartnerProfile partner={partner} languages={getLanguageOptions()} />
       ) : (

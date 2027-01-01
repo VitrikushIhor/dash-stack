@@ -1,3 +1,4 @@
+import { cn } from '@/shared/lib/utils'
 import { Pill } from './pill'
 
 const LEVEL_CLASS_NAMES = {
@@ -11,8 +12,12 @@ const LEVEL_CLASS_NAMES = {
 
 export function LevelPill({
   level,
+  className,
 }: {
   level: keyof typeof LEVEL_CLASS_NAMES
+  className?: string
 }) {
-  return <Pill className={LEVEL_CLASS_NAMES[level]}>{level}</Pill>
+  return (
+    <Pill className={cn(LEVEL_CLASS_NAMES[level], className)}>{level}</Pill>
+  )
 }
