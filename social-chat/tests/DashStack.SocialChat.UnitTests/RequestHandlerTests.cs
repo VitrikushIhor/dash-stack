@@ -65,6 +65,55 @@ public sealed class RequestHandlerTests
     }
 
     [Fact]
+    public async Task Daily_limit_ends_exactly_24_hours_after_the_oldest_counted_request()
+    {
+        var day = TimeSpan.FromHours(24);
+        var tick = TimeSpan.FromTicks(1);
+        Store("old", Now - day - tick, RequestStatus.Pending);
+        Store("first", Now - day + tick, RequestStatus.Cancelled);
+        Store("second", Now - tick, RequestStatus.Declined);
+        Store("third", Now, RequestStatus.Expired);
+
+        var limited = await SendAsync();
+
+        Assert.Equal((ErrorCode.RateLimited, Now + tick), (limited.Failure?.Code, limited.Failure?.NextAttemptAt));
+        Assert.Equal(4, _requests.Stored.Count);
+        Assert.Empty(_events.Received);
+
+        _requests.Stored[1] = _requests.Stored[1] with { SentAt = Now - day };
+        Assert.True((await SendAsync()).IsSuccess);
+        Assert.Equal(["anna", "anna"], _requests.LockedSenders);
+    }
+
+    [Fact]
+    public async Task After_the_limit_was_lowered_the_next_time_is_when_few_enough_requests_count()
+    {
+        foreach (var hours in new[] { 5, 4, 3, 2, 1 })
+        {
+            Store($"person-{hours}", Now.AddHours(-hours), RequestStatus.Pending);
+        }
+
+        Assert.Equal(Now.AddHours(21), (await SendAsync()).Failure?.NextAttemptAt);
+    }
+
+    [Fact]
+    public async Task Every_other_failure_comes_before_the_daily_limit()
+    {
+        foreach (var person in new[] { "x", "y", "ben" })
+        {
+            Store(person, Now, RequestStatus.Pending);
+        }
+
+        Assert.Equal(ErrorCode.ValidationFailed, (await SendAsync(intro: "short")).Failure?.Code);
+        Assert.Equal(ErrorCode.NotFound, (await SendAsync("nobody")).Failure?.Code);
+        Assert.Equal(ErrorCode.AlreadyPending, (await SendAsync()).Failure?.Code);
+        _requests.Stored[2] = _requests.Stored[2] with { Status = RequestStatus.Cancelled };
+        Assert.Equal(ErrorCode.NotAllowed, (await SendAsync()).Failure?.Code);
+        _profiles.Stored = null;
+        Assert.Equal(ErrorCode.ProfileRequired, (await SendAsync()).Failure?.Code);
+    }
+
+    [Fact]
     public async Task Accepting_opens_one_chat_and_tells_the_sender_once()
     {
         var id = (await SendAsync()).Value!.Id;
@@ -121,12 +170,15 @@ public sealed class RequestHandlerTests
         Assert.Empty(_events.Accepted);
     }
 
+    private void Store(string recipientId, DateTimeOffset sentAt, RequestStatus status) => _requests.Stored.Add(
+        ChatRequest.Create("anna", new ChatRequestDraft { RecipientId = recipientId, Intro = Intro }, Now).Value! with { SentAt = sentAt, Status = status });
+
     private static RankedPartner Person(string userId) => new(
         new StoredPartner(new PublicProfile(userId, userId, null, null, ["en"], "uk", CefrLevel.A2, []), Now),
         Rank: 0);
 
     private Task<Result<RequestView>> SendAsync(string recipientId = "ben", string intro = Intro) =>
-        new SendRequestHandler(_profiles, _partners, _requests, _requests, _events, new FixedTime(Now)).HandleAsync(
+        new SendRequestHandler(_profiles, _partners, _requests, _requests, _events, new DailyRequestLimit(3), new FixedTime(Now)).HandleAsync(
             Anna,
             new ChatRequestDraft { RecipientId = recipientId, Intro = intro },
             TestContext.Current.CancellationToken);

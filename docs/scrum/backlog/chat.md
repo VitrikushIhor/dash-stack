@@ -101,7 +101,8 @@ Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES,
 - `last_active_at` moves when a person saves their profile, or when they read it or search for partners more than an hour after the last activity. It is never in a response: other people see a range.
 - The range counts calendar days in UTC: `TODAY`, `THIS_WEEK` (the 6 days before today) or `EARLIER`. With "the last 24 hours" the moment of the change would give away the exact time.
 - A request is over at `expires_at`, without a background job: a PENDING row after that moment counts as EXPIRED everywhere. The row itself becomes EXPIRED when the next request of the pair is sent.
-- Everything that changes the requests or the chat of two people takes one PostgreSQL advisory lock for the pair, so parallel calls follow one another.
+- Everything that changes the requests or the chat of two people takes one PostgreSQL advisory lock for the pair, so parallel calls follow one another. Sending a request first takes a lock for the sender, because the daily limit is about requests to different people. The two kinds of locks have separate number spaces in PostgreSQL, and the order is always the same, so there is no deadlock.
+- The daily limit counts the rows of `chat_requests` by `sender_id` and `created_at`, in any state. A request that disappears with a deleted profile does not count any more.
 - `last_message_at` is null and `last_seq` is 0 until CH-B7. CH-B7 makes `intro` of the ACCEPTED request with this `conversation_id` the first message, with `created_at` of the conversation as its time, also for chats that exist by then.
 
 ### 0.6 API contract
@@ -156,12 +157,26 @@ Error codes: `UNAUTHENTICATED` (`401`, no valid token), `VALIDATION_FAILED`, `PR
 - `PROFILE_REQUIRED` (`404`) means that I have no language profile yet. `GET /v1/me/profile` also returns it, so the client can tell it from a wrong path or method (`NOT_FOUND`, `404` or `405`).
 - `INTERNAL_ERROR` (`500`) is every unexpected error.
 - `NOT_ALLOWED` is `403`; `ALREADY_PENDING` and `NO_LONGER_ACTIVE` are `409`.
+- `RATE_LIMITED` (`429`) has `nextAttemptAt`: the time in UTC when the same call works again, rounded up to a millisecond. The header `Retry-After` has the same in seconds, rounded up, so a retry after it is never too early.
+
+Limits, each for one person. The values are the defaults of the settings in [`social-chat/README.md`](../../../social-chat/README.md#limits):
+
+| What | Limit | Counted |
+|---|---|---|
+| New requests | 10 in any 24 hours | In the database, so a restart or another instance changes nothing. Cancelled, declined and expired requests count, failed attempts do not |
+| Calls of `POST /v1/requests` | 15 in any minute | In memory |
+| Calls of `GET /v1/partners` | 60 in any minute; every page is one search | In memory |
+| Calls of `PUT /v1/me/profile` | 10 in any minute | In memory |
+
+- A limit of a minute counts every call, also one that fails, except calls that got `RATE_LIMITED`. It is checked right after sign-in, before every other error, so such a call does not use the database.
+- No person reaches the limits of a minute for sending and saving by hand. They stop a script from taking the whole connection pool: parallel calls of one person wait for the same lock, each with its own connection, and each limit is below the 20 connections.
+- "In memory" means per instance. One instance is planned until CH5; with more, a person gets the limit on each of them. A restart starts from zero.
 
 Requests:
 
 - A request in a list, in the answer to sending (`201`) and in hub events is `{ id, box, partner, intro, sentAt, expiresAt }`. `partner` is the public profile of the other person, `box` is `INCOMING` or `OUTGOING` from my side. `RequestAccepted` also has `conversationId`.
 - Lists have only open requests, the newest first, in pages of 20: `{ items, nextCursor, totalCount }`. `totalCount` is for the tabs. Without a profile the lists are empty and the counters are 0.
-- `POST /v1/requests` has `recipientId` and `intro`. My own ID is `NOT_SUPPORTED`, a short text is `TOO_SHORT`. Errors in this order: `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_FOUND`, `NOT_ALLOWED` for a chat that exists, `ALREADY_PENDING`, `NOT_ALLOWED` during the wait.
+- `POST /v1/requests` has `recipientId` and `intro`. My own ID is `NOT_SUPPORTED`, a short text is `TOO_SHORT`. Errors in this order: `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_FOUND`, `NOT_ALLOWED` for a chat that exists, `ALREADY_PENDING`, `NOT_ALLOWED` during the wait, `RATE_LIMITED` for the daily limit. The daily limit is last, so at the limit every other answer stays the same, and only a request that would be created gets `RATE_LIMITED`.
 - `ALREADY_PENDING` has `box`: `INCOMING` when the other person asked first (the copy in `c20`), `OUTGOING` when I already asked. The service never accepts by itself.
 - `NOT_ALLOWED` on sending means that we already have a chat, or that I sent this person a request less than 30 days ago. The client reads the partner again: with a `conversationId` it opens the chat, otherwise `nextRequestAt` says when I can ask again.
 - `NO_LONGER_ACTIVE` has `state`: `ACCEPTED`, `DECLINED`, `CANCELLED` or `EXPIRED`. Only the person who declined can get `DECLINED`.
@@ -373,16 +388,16 @@ As a **learner**, I want to **get a request first and decide**, so that **strang
 
 ---
 
-## `[TECH] CH-B6 Limit Requests, Messages and Searches (2SP)`
+## `[TECH] CH-B6 Limit Requests and Searches (2SP)`
 **Labels:** `⚙️ Tech Task`, `🛠️ Backend`
 
 ### 📌 Prerequisites
 - [ ] CH-B5
 
 ### 📋 Acceptance Criteria
-- [ ] 10 new requests a day, 20 messages in 10 seconds, 60 searches a minute. Values are in configuration.
+- [ ] 10 new requests a day, 60 searches a minute. Values are in configuration. The limit for messages is in CH-B8, the limits for groups are in CH-B14.
+- [ ] Saving the profile and trying to send a request also have a limit per minute that no person reaches by hand (§0.6).
 - [ ] The daily limit is counted in the database, so a restart does not reset it.
-- [ ] Group limits: 5 new groups and 30 invites a day, switched on with CH-B14.
 - [ ] Over the limit returns `RATE_LIMITED` and the time of the next attempt.
 - [ ] Requests sent to different people at the same time cannot go over the daily limit. This needs a lock for the sender, because the lock of CH-B5 is for a pair. It is always taken before the pair lock, so two requests cannot block each other for good.
 
@@ -470,6 +485,7 @@ As a **chat member**, I want **messages to appear at once and never get lost**, 
 - [ ] Every tab of every member gets the event, including the sender's other tabs.
 - [ ] Text has 1 to 2000 characters after trimming and is stored as plain text.
 - [ ] If the broadcast fails after saving, the message is in the history through `afterSeq`.
+- [ ] 20 messages in 10 seconds per person, with the value in configuration. Over the limit `SendMessage` returns `RATE_LIMITED` and the time of the next attempt.
 
 ---
 
@@ -553,6 +569,7 @@ As a **learner**, I want to **bring my partners into one group**, so that **we p
 - [ ] The owner renames the group and removes people. When the owner leaves, the longest-standing member becomes the owner; an empty group is deleted.
 - [ ] A removed person loses access at once: REST returns `404`, and an open connection gets no more group events.
 - [ ] `GET /v1/me/counters` also returns the number of open group invites.
+- [ ] 5 new groups and 30 invites a day, counted in the database like the requests of CH-B6. Over the limit returns `RATE_LIMITED` and the time of the next attempt.
 
 ---
 

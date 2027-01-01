@@ -1,5 +1,6 @@
 using DashStack.SocialChat.Api.Authentication;
 using DashStack.SocialChat.Api.Hubs;
+using DashStack.SocialChat.Api.Limits;
 
 namespace DashStack.SocialChat.UnitTests;
 
@@ -30,6 +31,26 @@ public sealed class SettingsTests
         var options = new ServiceTokenOptions { KeySetUrl = address is null ? null : new Uri(address, UriKind.RelativeOrAbsolute) };
 
         Assert.Equal(isValid, options.IsValid());
+    }
+
+    [Theory]
+    [InlineData(true, 1, 1, 1, 1)]
+    [InlineData(false, 0, 1, 1, 1)]
+    [InlineData(false, 1, 0, 1, 1)]
+    [InlineData(false, 1, 1, 0, 1)]
+    [InlineData(false, 1, 1, 1, -1)]
+    public void Every_limit_is_greater_than_zero(bool isValid, int requests, int attempts, int searches, int saves)
+    {
+        var options = new LimitOptions
+        {
+            RequestsPerDay = requests,
+            RequestAttemptsPerMinute = attempts,
+            SearchesPerMinute = searches,
+            ProfileSavesPerMinute = saves,
+        };
+
+        Assert.Equal(isValid, options.IsValid());
+        Assert.True(new LimitOptions().IsValid());
     }
 
     [Theory]

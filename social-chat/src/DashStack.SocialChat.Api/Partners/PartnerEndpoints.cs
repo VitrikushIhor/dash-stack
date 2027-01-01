@@ -1,5 +1,6 @@
 using DashStack.SocialChat.Api.Authentication;
 using DashStack.SocialChat.Api.Errors;
+using DashStack.SocialChat.Api.Limits;
 using DashStack.SocialChat.Application.Partners;
 using DashStack.SocialChat.Domain.Errors;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -26,6 +27,7 @@ internal static class PartnerEndpoints
             .WithDescription(
                 $"Pages of {SearchPartnersHandler.PageSize}: mutual matches first, then more shared interests, then later activity. People I already have a one to one chat with are left out. "
                 + "Without a profile of my own the answer is 404 with the code PROFILE_REQUIRED.")
+            .LimitCalls(CallLimits.Searches)
             .ProducesErrors(ErrorCode.ValidationFailed, ErrorCode.ProfileRequired);
 
         partners.MapGet("/{userId}", GetAsync)
@@ -45,7 +47,7 @@ internal static class PartnerEndpoints
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(context.User.GetCurrentUser(), request.ToQuery(), cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem(context);
     }
 
     private static async Task<Results<Ok<Partner>, ProblemHttpResult>> GetAsync(
@@ -55,6 +57,6 @@ internal static class PartnerEndpoints
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(context.User.GetCurrentUser(), userId, cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Failure.ToProblem(context);
     }
 }

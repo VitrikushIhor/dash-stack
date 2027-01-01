@@ -21,6 +21,7 @@ internal static class OpenApiContract
     {
         options.AddSchemaTransformer(DescribeProperty);
         options.AddOperationTransformer(DescribeQueryAsync);
+        options.AddOperationTransformer(DescribeRetryAfter);
         options.AddDocumentTransformer(UseSharedSchemasAsync);
     });
 
@@ -70,6 +71,24 @@ internal static class OpenApiContract
                     Enum = attributes.GetCustomAttribute<AllowedValuesAttribute>()?.Values.Select(value => (JsonNode)(string)value!).ToList(),
                 };
         }
+    }
+
+    private static Task DescribeRetryAfter(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        if (operation.Responses?.GetValueOrDefault("429") is OpenApiResponse response)
+        {
+            response.Headers = new Dictionary<string, IOpenApiHeader>
+            {
+                ["Retry-After"] = new OpenApiHeader
+                {
+                    Required = true,
+                    Description = "Seconds until nextAttemptAt, rounded up.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.Integer },
+                },
+            };
+        }
+
+        return Task.CompletedTask;
     }
 
     // The framework replaces a reference that a schema transformer sets with a copy of the schema, so this is a second step.
