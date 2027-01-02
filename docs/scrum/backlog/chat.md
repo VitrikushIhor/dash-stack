@@ -206,7 +206,8 @@ Conversations:
 Sending messages:
 
 - `SendMessage` returns `{ message, error }`, and one of them is null. `message` is the saved message as above. `error` is `{ code, errors, nextAttemptAt }` with the codes of REST: `errors` is the list of `VALIDATION_FAILED` (otherwise empty), `nextAttemptAt` is only for `RATE_LIMITED` (otherwise null). It is an answer and not an exception, because SignalR hides the text of exceptions.
-- When the call itself fails (`invoke` rejects), the client does not know whether the message was saved: the connection was lost, the service had an unexpected error, or the argument could not be read. It sends the message again with the same `clientMessageId`.
+- When the call itself fails (`invoke` rejects), the client does not know whether the message was saved: the connection was lost, the service had an unexpected error, or the argument could not be read. It sends the message again with the same `clientMessageId`, only a few times by itself and then when the person asks.
+- A text with half of a surrogate pair, such as a cut emoji (`\ud800`), is an argument that cannot be read, so sending it again never works. The client checks `isWellFormed()` or uses `toWellFormed()` before it sends.
 - `clientMessageId` is a new UUID for every message, written with hyphens. A repeat in the same chat returns the first message and sends no event, also when the text is different: the first text stays. To send another text, take a new ID. The same ID in another chat or from another person is another message.
 - `body` has 1 to 2000 characters after trimming, with the rules for `about`. It is plain text: the service changes nothing else and the client never shows it as HTML.
 - A call can have 32 KB. The longest text fits; a larger call closes the connection, so the client checks the length first.
@@ -214,6 +215,7 @@ Sending messages:
 - The limit counts every call with a correct text, also a repeat and a `NOT_FOUND`. Above it, a repeat of a saved message still returns the message, at most 20 times in 10 seconds. So a client that lost an answer gets it, and a repeat is no way around the limit.
 - `MessageCreated` goes to every open tab of every member after the message is saved, also to the tab that sent it, there before or after the answer. The client puts messages together by `id` and finds its own unsent one by `clientMessageId`.
 - Events can come in another order than `seq`, and an event can get lost. The client sorts by `seq` and reads a gap with `afterSeq`. Until CH-B11 an event reaches only the tabs on the instance that saved the message.
+- A lost event of the last message leaves no gap to notice, and the repeat of its sender sends no event. So the client reads `afterSeq` of the last `seq` that it has after every connect, also the one after the token expires, and when the tab becomes visible again. It connects first and reads second: then a message that arrives in between comes as an event.
 - A message is saved also when the tab closes before the answer.
 
 Partner search:
@@ -598,6 +600,7 @@ As a **learner**, I want to **bring my partners into one group**, so that **we p
 - [ ] Parallel joins do not pass the limit: the extra person gets `GROUP_FULL`, and their invite stays open. Accepting again creates no second member.
 - [ ] The owner renames the group and removes people. When the owner leaves, the longest-standing member becomes the owner; an empty group is deleted.
 - [ ] A removed person loses access at once: REST returns `404`, and an open connection gets no more group events.
+- [ ] A person who left and joined again does not get a message with `seq` up to their `joined_seq` from a repeat of `SendMessage`. Since CH-B8 the repeat returns their own old message.
 - [ ] `GET /v1/me/counters` also returns the number of open group invites.
 - [ ] 5 new groups and 30 invites a day, counted in the database like the requests of CH-B6. Over the limit returns `RATE_LIMITED` and the time of the next attempt.
 

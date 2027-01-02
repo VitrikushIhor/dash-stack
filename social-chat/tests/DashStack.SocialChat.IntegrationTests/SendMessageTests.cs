@@ -245,6 +245,27 @@ public sealed class SendMessageTests(PostgresServer server, CoreApi coreApi)
     }
 
     [Fact]
+    public async Task Removed_person_gets_no_saved_message_above_the_limit()
+    {
+        await using var api = await StartAsync(
+            new() { ["Limits:MessagesPerTenSeconds"] = "2" },
+            new StoppedTime(DateTimeOffset.UtcNow));
+        await SavePeopleAsync("anna", "ben");
+        var chat = await OpenChatAsync("anna", "ben");
+        await using var anna = await OpenTabAsync("anna", api);
+        var id = ChatTab.NewId();
+        var first = await anna.WriteAsync(chat, "First", id);
+        await anna.WriteAsync(chat, "Second");
+        AssertSame(first, await anna.WriteAsync(chat, "First", id));
+
+        await ExecuteAsync("DELETE FROM conversation_members WHERE user_id = 'anna'");
+        var reply = await anna.SendAsync(chat, "First", id);
+
+        Assert.Null(reply["message"]);
+        Assert.Equal("RATE_LIMITED", (string?)reply["error"]!["code"]);
+    }
+
+    [Fact]
     public async Task Clock_of_another_instance_that_is_behind_does_not_move_the_chat_back()
     {
         var now = DateTimeOffset.UtcNow;

@@ -1,3 +1,5 @@
+using System.Net.WebSockets;
+using System.Text;
 using DashStack.SocialChat.Infrastructure.Persistence;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -60,6 +62,33 @@ public sealed class LogPrivacyTests(PostgresServer server, CoreApi coreApi)
     }
 
     [Fact]
+    public async Task Hub_frame_that_is_not_json_closes_the_connection_and_is_not_in_the_logs()
+    {
+        await using var api = new SocialChatApi(coreApi);
+        using var socket = new ClientWebSocket();
+        socket.Options.SetRequestHeader("Origin", SocialChatApi.AllowedOrigin);
+        var address = new UriBuilder(new Uri(api.ClientOptions.BaseAddress, "/hubs/chat"))
+        {
+            Scheme = "ws",
+            Query = $"access_token={coreApi.Key.Sign(new())}",
+        };
+        await socket.ConnectAsync(address.Uri, TestContext.Current.CancellationToken);
+
+        await SendFrameAsync(socket, """{"protocol":"json","version":1}""");
+        await SendFrameAsync(socket, $$"""{"type":1,"invocationId":"1","target":"SendMessage","arguments":[{"body":t{{Secret}}}]}""");
+        var received = WebSocketMessageType.Text;
+        while (received != WebSocketMessageType.Close)
+        {
+            received = (await socket.ReceiveAsync(new byte[1024], TestContext.Current.CancellationToken)).MessageType;
+        }
+
+        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, TestContext.Current.CancellationToken);
+        await Eventually.IsTrueAsync(() => Task.FromResult(
+            api.Logs.GetSnapshot().Any(record => IsFrom(record, "Microsoft.AspNetCore.HttpLogging"))));
+        Assert.DoesNotContain(api.Logs.GetSnapshot(), record => Describe(record).Contains(Secret, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Database_logs_have_no_values_at_the_most_detailed_level()
     {
         await using var api = new SocialChatApi(coreApi, server);
@@ -72,6 +101,10 @@ public sealed class LogPrivacyTests(PostgresServer server, CoreApi coreApi)
         Assert.Contains(records, record => record.Message.Contains("Executed DbCommand", StringComparison.Ordinal));
         Assert.DoesNotContain(records, record => Describe(record).Contains(Secret, StringComparison.Ordinal));
     }
+
+    // SignalR ends every frame with this character.
+    private static Task SendFrameAsync(ClientWebSocket socket, string json) =>
+        socket.SendAsync(Encoding.UTF8.GetBytes($"{json}\u001e"), WebSocketMessageType.Text, true, TestContext.Current.CancellationToken);
 
     private static async Task AssertFailsAsync(HubConnection connection, string method, params object[] arguments) =>
         await Assert.ThrowsAsync<HubException>(() => connection.InvokeCoreAsync<object>(method, arguments, TestContext.Current.CancellationToken));

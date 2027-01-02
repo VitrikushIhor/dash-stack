@@ -16,6 +16,8 @@ internal static class SafeLogging
         ["Microsoft.AspNetCore.Server.Kestrel.BadRequests"] = LogLevel.Information,
         // Debug: hub method arguments, which are message text.
         ["Microsoft.AspNetCore.SignalR.Internal.DefaultHubDispatcher"] = LogLevel.Information,
+        // Debug: the error of a frame that is not JSON, with a part of the frame.
+        ["Microsoft.AspNetCore.SignalR.HubConnectionHandler"] = LogLevel.Information,
         // Debug: the encryption keys as they are in the database.
         ["Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.EntityFrameworkCoreXmlRepository"] = LogLevel.Information,
     };
