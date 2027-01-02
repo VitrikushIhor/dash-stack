@@ -5,22 +5,21 @@ using Npgsql;
 namespace DashStack.SocialChat.IntegrationTests;
 
 public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
-    : RequestTestBase(server, coreApi), IClassFixture<PostgresServer>, IClassFixture<CoreApi>
+    : ChatTestBase(server, coreApi), IClassFixture<PostgresServer>, IClassFixture<CoreApi>
 {
     private const string Chats = "/v1/conversations";
-    private const string UnknownId = "0198b0a0-0000-7000-8000-000000000000";
 
     [Fact]
     public async Task Both_people_see_an_accepted_chat_with_the_introduction_as_its_only_message()
     {
         await SavePeopleAsync("anna", "ben");
-        var chat = await OpenAsync("anna", "ben");
+        var chat = await OpenChatAsync("anna", "ben");
 
         var mine = Assert.Single((await ChatsAsync("anna")).Body!["items"]!.AsArray())!;
         var theirs = Assert.Single((await ChatsAsync("ben")).Body!["items"]!.AsArray())!;
         var history = await MessagesAsync("ben", chat);
 
-        Assert.Equal(["id", "kind", "lastMessage", "partner", "title", "updatedAt"], Names(mine));
+        Assert.Equal(["id", "kind", "lastMessage", "lastReadSeq", "partner", "partnerLastReadSeq", "title", "unreadCount", "updatedAt"], Names(mine));
         Assert.Equal((chat, "DIRECT", null), ((string?)mine["id"], (string?)mine["kind"], (string?)mine["title"]));
         Assert.Equal(("ben", "Name of ben"), ((string?)mine["partner"]!["userId"], (string?)mine["partner"]!["displayName"]));
         Assert.Equal("anna", (string?)theirs["partner"]!["userId"]);
@@ -38,7 +37,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task One_chat_is_the_same_as_in_the_list()
     {
         await SavePeopleAsync("anna", "ben");
-        var chat = await OpenAsync("anna", "ben");
+        var chat = await OpenChatAsync("anna", "ben");
 
         var one = await CallAsync("anna", HttpMethod.Get, $"{Chats}/{chat}");
 
@@ -50,9 +49,9 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task Chat_with_a_new_message_moves_to_the_top()
     {
         await SavePeopleAsync("anna", "ben", "carl", "dora");
-        var first = await OpenAsync("anna", "ben");
-        var second = await OpenAsync("anna", "carl");
-        var third = await OpenAsync("dora", "anna");
+        var first = await OpenChatAsync("anna", "ben");
+        var second = await OpenChatAsync("anna", "carl");
+        var third = await OpenChatAsync("dora", "anna");
         Assert.Equal([third, second, first], (await ChatsAsync("anna")).Ids);
 
         await AddMessagesAsync(first, "ben", 1);
@@ -130,7 +129,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task Kind_filters_the_list_and_a_group_has_a_title_and_no_partner()
     {
         await SavePeopleAsync("anna", "ben");
-        var direct = await OpenAsync("anna", "ben");
+        var direct = await OpenChatAsync("anna", "ben");
         var group = await StoreGroupAsync("Film club", ("anna", 0), ("ben", 0));
 
         Assert.Equal([group, direct], (await ChatsAsync("anna")).Ids);
@@ -189,7 +188,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task Chat_stays_when_the_partner_hides_or_loses_the_profile()
     {
         await SavePeopleAsync("anna", "ben");
-        var chat = await OpenAsync("ben", "anna");
+        var chat = await OpenChatAsync("ben", "anna");
         await SaveAsync("ben", isDiscoverable: false);
         Assert.Equal("Name of ben", (string?)(await ChatsAsync("anna")).Body!["items"]![0]!["partner"]!["displayName"]);
 
@@ -250,7 +249,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task History_page_has_50_messages_next_to_the_given_one_the_oldest_first(string query, int first, int last, bool hasMore)
     {
         await SavePeopleAsync("anna", "ben");
-        var chat = await OpenAsync("anna", "ben");
+        var chat = await OpenChatAsync("anna", "ben");
         await AddMessagesAsync(chat, "ben", 130);
 
         var page = await MessagesAsync("anna", chat, query);
@@ -265,7 +264,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task Pages_in_both_directions_have_every_message_once(string direction)
     {
         await SavePeopleAsync("anna", "ben");
-        var chat = await OpenAsync("anna", "ben");
+        var chat = await OpenChatAsync("anna", "ben");
         await AddMessagesAsync(chat, "ben", 149);
         var seqs = new List<long>();
         var pages = 0;
@@ -288,7 +287,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task Reading_missed_messages_while_others_arrive_has_no_gap_and_no_duplicate()
     {
         await SavePeopleAsync("anna", "ben");
-        var chat = await OpenAsync("anna", "ben");
+        var chat = await OpenChatAsync("anna", "ben");
         var writing = Task.WhenAll(Enumerable.Range(0, 4).Select(async _ =>
         {
             for (var number = 0; number < 50; number++)
@@ -320,7 +319,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task Every_wrong_history_parameter_is_named_to_members_and_strangers(string query, params string[] expected)
     {
         await SavePeopleAsync("anna", "ben");
-        var chat = await OpenAsync("anna", "ben");
+        var chat = await OpenChatAsync("anna", "ben");
 
         var answer = await MessagesAsync("anna", chat, query);
 
@@ -337,7 +336,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task Stranger_cannot_tell_a_chat_from_an_unknown_one(string address)
     {
         await SavePeopleAsync("anna", "ben", "carl");
-        var chat = await OpenAsync("anna", "ben");
+        var chat = await OpenChatAsync("anna", "ben");
 
         Api.Logs.Clear();
         var foreign = await CallAsync("carl", HttpMethod.Get, $"{Chats}/{chat}{address}");
@@ -420,7 +419,7 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
     public async Task Database_rejects_what_the_rules_forbid(string sql, string constraint)
     {
         await SavePeopleAsync("anna", "ben");
-        await AddMessagesAsync(await OpenAsync("anna", "ben"), "anna", 1);
+        await AddMessagesAsync(await OpenChatAsync("anna", "ben"), "anna", 1);
 
         var error = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(sql));
 
@@ -453,20 +452,6 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
 
     private static IEnumerable<string> Names(JsonNode node) => node.AsObject().Select(property => property.Key).Order(StringComparer.Ordinal);
 
-    private async Task<string> OpenAsync(string from, string to) =>
-        (await AcceptAsync(to, await RequestAsync(from, to))).Text("conversationId")!;
-
-    /// <summary>Adds messages like a sender must do it: the row of the chat is locked until the commit.</summary>
-    private Task<object?> AddMessagesAsync(string chat, string senderId, int count) => ExecuteAsync(
-        $"""
-        WITH chat AS (
-            UPDATE conversations SET last_seq = last_seq + {count}, last_message_at = clock_timestamp() WHERE id = '{chat}' RETURNING id, last_seq - {count} AS old_seq
-        )
-        INSERT INTO messages (id, conversation_id, seq, kind, sender_id, client_message_id, body, created_at)
-        SELECT gen_random_uuid(), id, old_seq + n, 'TEXT', '{senderId}', gen_random_uuid(), 'Message ' || old_seq + n, clock_timestamp()
-        FROM chat, generate_series(1, {count}) AS n
-        """);
-
     /// <summary>Chats with person-1, person-2 and so on, each with one message a minute after the one before.</summary>
     private async Task<List<string>> StoreChatsAsync(string userId, int count)
     {
@@ -489,16 +474,4 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
             """))!;
         return [.. ids.Split(',')];
     }
-
-    private async Task<string> StoreGroupAsync(string title, params (string UserId, int JoinedSeq)[] members) => (string)(await ExecuteAsync(
-        $"""
-        WITH chat AS (
-            INSERT INTO conversations (id, kind, title, last_seq, created_at) VALUES (gen_random_uuid(), 'GROUP', '{title}', 0, now()) RETURNING id
-        ), people AS (
-            INSERT INTO conversation_members (conversation_id, user_id, kind, role, joined_seq, last_read_seq)
-            SELECT id, user_id, 'GROUP', 'MEMBER', joined_seq, 0
-            FROM chat, (VALUES {string.Join(", ", members.Select(member => $"('{member.UserId}', {member.JoinedSeq})"))}) AS people (user_id, joined_seq)
-        )
-        SELECT id::text FROM chat
-        """))!;
 }

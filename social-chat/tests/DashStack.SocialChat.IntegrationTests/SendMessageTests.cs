@@ -1,22 +1,15 @@
-using System.Net;
 using System.Text.Json.Nodes;
 using DashStack.SocialChat.Api.Hubs;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 namespace DashStack.SocialChat.IntegrationTests;
 
 public sealed class SendMessageTests(PostgresServer server, CoreApi coreApi)
-    : RequestTestBase(server, coreApi), IClassFixture<PostgresServer>, IClassFixture<CoreApi>
+    : ChatTestBase(server, coreApi), IClassFixture<PostgresServer>, IClassFixture<CoreApi>
 {
     private const string Secret = "do-not-log-this-message";
-    private const string UnknownId = "0198b0a0-0000-7000-8000-000000000000";
-
-    private static readonly Dictionary<string, string> NoLimit = new() { ["Limits:MessagesPerTenSeconds"] = "100000" };
-
-    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task Every_tab_of_both_people_gets_the_saved_message_and_a_stranger_gets_nothing()
@@ -198,6 +191,7 @@ public sealed class SendMessageTests(PostgresServer server, CoreApi coreApi)
         await WaitForLockAsync();
         await anna.DisposeAsync();
         await Assert.ThrowsAnyAsync<Exception>(() => sending);
+        await WaitForClosedTabAsync();
         await hold.CommitAsync();
 
         await WaitAsync(() => ben.Received.Count == 1);
@@ -444,68 +438,8 @@ public sealed class SendMessageTests(PostgresServer server, CoreApi coreApi)
 
     private static (int Seq, string? Body) SeqAndBody(JsonNode message) => ((int)message["seq"]!, (string?)message["body"]);
 
-    private static Task WaitAsync(Func<bool> condition) => Eventually.IsTrueAsync(() => Task.FromResult(condition()));
-
-    private static async Task DisposeAsync(IEnumerable<ChatTab> tabs)
-    {
-        foreach (var tab in tabs)
-        {
-            await tab.DisposeAsync();
-        }
-    }
-
     private async Task<IReadOnlyList<JsonNode>> HistoryAsync(string userId, string chat, string query = "") =>
         [.. (await CallAsync(userId, HttpMethod.Get, $"/v1/conversations/{chat}/messages?{query}")).Body!["items"]!.AsArray().Select(item => item!)];
-
-    private async Task<string> OpenChatAsync(string from, string to) =>
-        (await AcceptAsync(to, await RequestAsync(from, to))).Text("conversationId")!;
-
-    private Task<ChatTab> OpenTabAsync(string userId, SocialChatApi? api = null, TimeSpan? life = null, string sessionId = "first-session") =>
-        ChatTab.OpenAsync(api ?? Api, CoreApi.Key.Sign(new() { UserId = userId, SessionId = sessionId, Life = life ?? TimeSpan.FromMinutes(5) }));
-
-    private async Task<SocialChatApi> StartAsync(
-        Dictionary<string, string>? settings = null,
-        TimeProvider? time = null,
-        Action<IServiceCollection>? configure = null)
-    {
-        var api = new SocialChatApi(CoreApi, Server, settings, time, configure);
-        await Eventually.IsTrueAsync(async () =>
-        {
-            using var client = api.CreateClient();
-            using var response = await client.GetAsync("/health/ready", Cancellation);
-            return response.StatusCode == HttpStatusCode.OK;
-        });
-        return api;
-    }
-
-    private async Task<HeldLock> LockAsync(string chat)
-    {
-        var connection = new NpgsqlConnection(Server.ServiceConnectionString);
-        await connection.OpenAsync(Cancellation);
-        var hold = new HeldLock(connection, await connection.BeginTransactionAsync(Cancellation));
-        await hold.ExecuteAsync($"SELECT FROM conversations WHERE id = '{chat}' FOR UPDATE");
-        return hold;
-    }
-
-    private Task WaitForLockAsync() => Eventually.IsTrueAsync(async () =>
-        await CountAsync("pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%'") == 1);
-
-    private sealed class HeldLock(NpgsqlConnection connection, NpgsqlTransaction transaction) : IAsyncDisposable
-    {
-        public async Task ExecuteAsync(string sql)
-        {
-            await using var command = new NpgsqlCommand(sql, connection, transaction);
-            await command.ExecuteNonQueryAsync(Cancellation);
-        }
-
-        public Task CommitAsync() => transaction.CommitAsync(Cancellation);
-
-        public async ValueTask DisposeAsync()
-        {
-            await transaction.DisposeAsync();
-            await connection.DisposeAsync();
-        }
-    }
 
     private sealed class BrokenBroadcast(ILogger<DefaultHubLifetimeManager<ChatHub>> logger) : DefaultHubLifetimeManager<ChatHub>(logger)
     {

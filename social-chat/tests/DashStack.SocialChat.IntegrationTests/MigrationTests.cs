@@ -115,6 +115,57 @@ public sealed class MigrationTests(PostgresServer server, CoreApi coreApi)
     }
 
     [Fact]
+    public async Task Introductions_become_read_and_no_other_message_does()
+    {
+        await using var api = new SocialChatApi(coreApi, server);
+        await using var scope = api.Services.CreateAsyncScope();
+        var migrator = scope.ServiceProvider.GetRequiredService<SocialChatDbContext>().GetService<IMigrator>();
+        await migrator.MigrateAsync("AddMessages", TestContext.Current.CancellationToken);
+        await migrator.MigrateAsync("MarkIntroductionsAsRead", TestContext.Current.CancellationToken);
+        await migrator.MigrateAsync("AddMessages", TestContext.Current.CancellationToken);
+        // 1 has only its introduction, 2 has more messages, 3 is empty, 4 lost its introduction and starts with a usual
+        // message, 5 is a group that starts with a system message.
+        await ExecuteAsync(
+            """
+            INSERT INTO conversations (id, kind, title, user_low_id, user_high_id, last_seq, last_message_at, created_at)
+            SELECT ('00000000-0000-7000-8000-00000000000' || n)::uuid, kind, title, low, high, last_seq, CASE WHEN last_seq > 0 THEN now() END, now()
+            FROM (VALUES
+                (1, 'DIRECT', NULL, 'anna', 'ben', 1),
+                (2, 'DIRECT', NULL, 'anna', 'carl', 3),
+                (3, 'DIRECT', NULL, 'anna', 'dora', 0),
+                (4, 'DIRECT', NULL, 'anna', 'emma', 2),
+                (5, 'GROUP', 'Film club', NULL, NULL, 2)) AS chats (n, kind, title, low, high, last_seq);
+
+            INSERT INTO conversation_members (conversation_id, user_id, kind, role, joined_seq, last_read_seq)
+            SELECT id, unnest(ARRAY[coalesce(user_low_id, 'anna'), coalesce(user_high_id, 'ben')]), kind, 'MEMBER', 0, 0 FROM conversations;
+
+            INSERT INTO messages (id, conversation_id, seq, kind, sender_id, client_message_id, body, created_at)
+            SELECT
+                gen_random_uuid(), id, seq,
+                CASE WHEN kind = 'GROUP' AND seq = 1 THEN 'SYSTEM' ELSE 'TEXT' END,
+                coalesce(user_high_id, 'ben'),
+                CASE WHEN seq > 1 OR user_high_id = 'emma' THEN gen_random_uuid() END,
+                'Hello', now()
+            FROM conversations, generate_series(1, last_seq) AS seq;
+            """);
+        const string marks =
+            """
+            SELECT string_agg(concat_ws('|', right(conversation_id::text, 1), user_id, last_read_seq), ' ' ORDER BY conversation_id, user_id)
+            FROM conversation_members
+            """;
+
+        await migrator.MigrateAsync("MarkIntroductionsAsRead", TestContext.Current.CancellationToken);
+        Assert.Equal("1|anna|1 1|ben|1 2|anna|1 2|carl|1 3|anna|0 3|dora|0 4|anna|0 4|emma|0 5|anna|0 5|ben|0", await ExecuteAsync(marks));
+
+        await ExecuteAsync("UPDATE conversation_members SET last_read_seq = 3 WHERE user_id = 'carl'");
+        await migrator.MigrateAsync("AddMessages", TestContext.Current.CancellationToken);
+        await migrator.MigrateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("1|anna|1 1|ben|1 2|anna|1 2|carl|3 3|anna|0 3|dora|0 4|anna|0 4|emma|0 5|anna|0 5|ben|0", await ExecuteAsync(marks));
+        // For the other tests of this class, in any order.
+        await migrator.MigrateAsync("0", TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task Model_has_no_changes_without_a_migration()
     {
         await using var api = new SocialChatApi(coreApi, server);

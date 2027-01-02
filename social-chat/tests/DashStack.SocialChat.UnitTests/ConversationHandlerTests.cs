@@ -94,6 +94,8 @@ public sealed class ConversationHandlerTests
         public Task<IReadOnlyList<StoredConversation>> ListAsync(ConversationSearch search, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<int> CountUnreadAsync(string userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<StoredConversation?> FindAsync(string userId, Guid conversationId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }

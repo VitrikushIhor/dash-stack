@@ -136,7 +136,7 @@ beforeEach(() => {
   })
   vi.mocked(getMyCounters).mockResolvedValue({
     ok: true,
-    data: { openRequests: 4 },
+    data: { openRequests: 4, unreadMessages: 0 },
   })
 })
 
@@ -213,8 +213,11 @@ describe('PartnersPage', () => {
   })
 
   it.each([
-    [{ ok: true, data: { openRequests: 4 } }, 'Requests (4)'],
-    [{ ok: true, data: { openRequests: 0 } }, 'Requests'],
+    [
+      { ok: true, data: { openRequests: 4, unreadMessages: 0 } },
+      'Requests (4)',
+    ],
+    [{ ok: true, data: { openRequests: 0, unreadMessages: 0 } }, 'Requests'],
     [{ ok: false, error: { code: 'UNKNOWN', message: 'Failed' } }, 'Requests'],
   ] as const)('should link to my requests with %o', async (counters, name) => {
     withProfile()

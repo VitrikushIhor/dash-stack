@@ -1115,7 +1115,10 @@
           "title",
           "partner",
           "lastMessage",
-          "updatedAt"
+          "updatedAt",
+          "unreadCount",
+          "lastReadSeq",
+          "partnerLastReadSeq"
         ],
         "type": "object",
         "properties": {
@@ -1161,19 +1164,43 @@
             "type": "string",
             "description": "When the last message was saved, or when the chat was created if there is none. The list is sorted by it.",
             "format": "date-time"
+          },
+          "unreadCount": {
+            "type": "integer",
+            "description": "Messages of other people after `lastReadSeq`, without SYSTEM messages. It stops at 100, which means 100 or more.",
+            "format": "int32"
+          },
+          "lastReadSeq": {
+            "type": "integer",
+            "description": "I have read the messages up to this `seq`.",
+            "format": "int64"
+          },
+          "partnerLastReadSeq": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The partner has read the messages up to this `seq`. Null for GROUP, and when the partner is not a member.",
+            "format": "int64"
           }
         },
         "description": "A chat in my list."
       },
       "Counters": {
         "required": [
-          "openRequests"
+          "openRequests",
+          "unreadMessages"
         ],
         "type": "object",
         "properties": {
           "openRequests": {
             "type": "integer",
             "description": "Received requests that wait for my answer.",
+            "format": "int32"
+          },
+          "unreadMessages": {
+            "type": "integer",
+            "description": "The sum of `unreadCount` of all my chats.",
             "format": "int32"
           }
         },

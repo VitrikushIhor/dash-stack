@@ -50,6 +50,8 @@ social-chat/
 - Migrations are a separate step before the service starts, never a side effect of starting in production.
 - Code that changes the requests or the chat of two people runs inside of `IRequestRepository.LockPairAsync` and reads the state again after it. Sending uses `LockSenderAndPairAsync`: the sender first, the pair second. Never wait for a sender while you hold a pair.
 - Code that adds a message or changes the members of a chat locks the row of the conversation first (`IMessageRepository.LockChatAsync`) and reads the members after it. Send no event and wait for nothing else while you hold it.
+- `last_read_seq` moves in one statement that compares again after a wait (`ReadMarkRepository`), without the lock of the chat. So reading never slows sending, and a parallel call never moves the mark back.
+- A count that a person sees has a maximum, and the query stops when it has found that many. Rows that do not count on the way are still read: for unread messages, my own ones after my mark. With a plain limit PostgreSQL can read everything, when it expects fewer rows than the limit; `ConversationReader` shows how to avoid that.
 - Write every index by hand, also for a foreign key: the automatic ones are off. `ConversationPlanTests` shows how to check the plan of a query that the service sends.
 - A migration that changes rows is tested from the migration before it, with and without rows, and in both directions.
 - Use `TimeProvider`, never `DateTime.UtcNow`.

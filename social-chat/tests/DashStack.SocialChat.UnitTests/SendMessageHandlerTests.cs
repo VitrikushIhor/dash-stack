@@ -109,6 +109,8 @@ public sealed class SendMessageHandlerTests
 
         public void MessageCreated(IReadOnlyList<string> memberIds, MessageView message) => Steps.Add($"event {string.Join(',', memberIds)}");
 
+        public void ReadUpdated(IReadOnlyList<string> userIds, ReadUpdate update) => throw new NotSupportedException();
+
         private sealed class Transaction(List<string> steps) : IChatTransaction
         {
             public long LastSeq => 4;
