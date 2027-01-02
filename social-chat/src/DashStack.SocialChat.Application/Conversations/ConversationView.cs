@@ -28,7 +28,7 @@ public sealed record ConversationView(
     int UnreadCount,
     long LastReadSeq,
     long? PartnerLastReadSeq,
-    GroupSummary? Group = null)
+    GroupSummary? Group)
 {
     internal static ConversationView Create(StoredConversation conversation, PublicProfile? partner) => new(
         conversation.Id,

@@ -94,7 +94,7 @@ export type ConversationView = {
    * The partner has read the messages up to this `seq`. Null for GROUP, and when the partner is not a member.
    */
   partnerLastReadSeq: null | number
-  group?: null | GroupSummary
+  group: null | GroupSummary
 }
 
 /**

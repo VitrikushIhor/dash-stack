@@ -259,6 +259,7 @@ Groups:
 - When the owner leaves, the longest-standing member becomes the owner. Open invites stay with their place and their `inviter`, and the new owner sees them. When the last member leaves, the group is deleted with its messages and invites. Nobody is told about that: the invite is not in the list any more, and accepting it is `NOT_FOUND`.
 - `GroupUpdated` is `{ conversationId, title }` and goes to the members. The same name again changes nothing and sends nothing.
 - `GroupMembershipChanged` is `{ conversationId, userId, kind, ownerId, memberCount }`, with `kind` `JOINED`, `LEFT` or `REMOVED`, and the owner and the number after the change. It goes to all members, also the new one. A person who left or was removed gets it too, as their last event about the group: then the client closes the group. A message that was sent before the removal can still arrive a moment later.
+- Events about groups have no version and can come in another order than the changes, also `JOINED` after the `REMOVED` of the same person. So they are only a signal: the client reads the chat (`GET /v1/conversations/{id}`) and the members again, and does not calculate from `title`, `ownerId` and `memberCount` of the event. It does the same after every connect, because an event can get lost.
 - Creating a group and sending invites send nothing to the other tabs of the owner. Neither does a decline to anyone.
 - Messages have only `senderId`, and the members are who is in the group now. CH-B15 decides how the client gets the name of a person who left.
 

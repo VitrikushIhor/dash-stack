@@ -207,12 +207,14 @@ public sealed class GroupLimitTests(PostgresServer server, CoreApi coreApi)
         Assert.Equal(GroupsPerDay, created.Count(answer => answer.Status == HttpStatusCode.Created));
         Assert.Equal(20 - GroupsPerDay, created.Count(answer => answer.Text("code") == "RATE_LIMITED"));
 
-        var group = await CreateAsync("ben", People[0]);
-        var invited = await Task.WhenAll(People[1..].Select((person, index) =>
-            CallAsync(apis[index % 2], "ben", HttpMethod.Post, $"{Groups}/{group}/invites", new JsonObject { ["inviteeIds"] = new JsonArray(person) })));
-        Assert.Equal(InvitesPerDay - 1, invited.Count(answer => answer.Status == HttpStatusCode.OK));
-        Assert.Equal(40 - InvitesPerDay, invited.Count(answer => answer.Text("code") == "RATE_LIMITED"));
-        Assert.Equal(InvitesPerDay, await CountAsync($"group_invites WHERE conversation_id = '{group}'"));
+        // Each in its own group, because calls about one group already follow one another.
+        var groups = await Task.WhenAll(People.Select(_ => StoreGroupAsync(Title, ("ben", 0))));
+        await ExecuteAsync($"UPDATE conversation_members SET role = 'OWNER' WHERE conversation_id = ANY ({ArrayOf(groups)}::uuid[])");
+        var invited = await Task.WhenAll(People.Select((person, index) =>
+            CallAsync(apis[index % 2], "ben", HttpMethod.Post, $"{Groups}/{groups[index]}/invites", new JsonObject { ["inviteeIds"] = new JsonArray(person) })));
+        Assert.Equal(InvitesPerDay, invited.Count(answer => answer.Status == HttpStatusCode.OK));
+        Assert.Equal(People.Length - InvitesPerDay, invited.Count(answer => answer.Text("code") == "RATE_LIMITED"));
+        Assert.Equal(InvitesPerDay, await CountAsync("group_invites WHERE inviter_id = 'ben'"));
     }
 
     private Task<object?> StoreActionsAsync(string action, int count, TimeSpan age, string now) => ExecuteAsync(FormattableString.Invariant(

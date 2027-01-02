@@ -25,6 +25,13 @@ internal static class GroupInviteQueries
             && row.ExpiresAt > now
             && (row.Status == RequestStatus.Pending || row.Status == RequestStatus.Declined));
 
-    public static IQueryable<GroupInviteRow> OpenForInvitee(this IQueryable<GroupInviteRow> invites, string userId, DateTimeOffset now) =>
-        invites.Where(row => row.InviteeId == userId && row.ExpiresAt > now && row.Status == RequestStatus.Pending);
+    /// <summary>
+    /// By the time of sending and not by the end, which is the same (<c>ck_group_invites_expires_at</c>): so the index leaves
+    /// out everything that is older, and nobody reads all invites that a person ever got.
+    /// </summary>
+    public static IQueryable<GroupInviteRow> OpenForInvitee(this IQueryable<GroupInviteRow> invites, string userId, DateTimeOffset now)
+    {
+        var start = now - GroupInvite.Life;
+        return invites.Where(row => row.InviteeId == userId && row.CreatedAt > start && row.Status == RequestStatus.Pending);
+    }
 }

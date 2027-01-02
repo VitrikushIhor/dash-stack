@@ -1934,7 +1934,8 @@
           "updatedAt",
           "unreadCount",
           "lastReadSeq",
-          "partnerLastReadSeq"
+          "partnerLastReadSeq",
+          "group"
         ],
         "type": "object",
         "properties": {
