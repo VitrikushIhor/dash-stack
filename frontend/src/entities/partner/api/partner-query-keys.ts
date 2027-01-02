@@ -3,6 +3,7 @@ import type { PartnerFilters } from '../model/types'
 
 export const partnerKeys = {
   all: [QUERY_KEYS.PARTNERS] as const,
+  searches: () => [...partnerKeys.all, 'search'] as const,
   search: (filters: PartnerFilters) =>
-    [...partnerKeys.all, 'search', filters] as const,
+    [...partnerKeys.searches(), filters] as const,
 }

@@ -3,7 +3,7 @@ import {
   getMyLanguageProfile,
 } from '@/entities/language-profile/server'
 import { requireAuthenticatedUser } from '@/entities/user/server'
-import { LanguageProfileForm } from '@/features/edit-language-profile'
+import { LanguageProfileForm } from '@/features/chat/edit-language-profile'
 import { LanguageProfileLayout } from './language-profile-layout'
 import { LoadFailedState } from './load-failed-state'
 

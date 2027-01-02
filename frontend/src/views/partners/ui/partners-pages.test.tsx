@@ -11,19 +11,25 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QUERY_ERROR_CODES, type QueryErrorCode } from '@/shared/api'
 import { socialApi } from '@/shared/api/social-api'
+import {
+  type ChatRequest,
+  type RequestList,
+  chatRequestKeys,
+} from '@/entities/chat-request'
+import {
+  getMyCounters,
+  prefetchRequestLists,
+} from '@/entities/chat-request/server'
 import type { LanguageProfile } from '@/entities/language-profile'
 import { getMyLanguageProfile } from '@/entities/language-profile/server'
 import { type Partner, partnerKeys } from '@/entities/partner'
-import {
-  getMyCounters,
-  getPartner,
-  prefetchPartnerSearch,
-} from '@/entities/partner/server'
+import { getPartner, prefetchPartnerSearch } from '@/entities/partner/server'
 import { requireAuthenticatedUser } from '@/entities/user/server'
 import { LanguageProfilePage } from './language-profile-page'
 import { PartnerNotFoundPage } from './partner-not-found-page'
 import { PartnerPage } from './partner-page'
 import { PartnersPage } from './partners-page'
+import { RequestsPage } from './requests-page'
 
 vi.mock('next/navigation', () => ({
   useRouter: vi.fn(),
@@ -39,9 +45,12 @@ vi.mock('@/entities/partner/server', () => ({
     NOT_FOUND: 'NOT_FOUND',
     PROFILE_REQUIRED: 'PROFILE_REQUIRED',
   },
-  getMyCounters: vi.fn(),
   getPartner: vi.fn(),
   prefetchPartnerSearch: vi.fn(),
+}))
+vi.mock('@/entities/chat-request/server', () => ({
+  getMyCounters: vi.fn(),
+  prefetchRequestLists: vi.fn(),
 }))
 vi.mock('@/entities/user/server', () => ({ requireAuthenticatedUser: vi.fn() }))
 vi.mock('@/entities/language-profile/server', () => ({
@@ -262,6 +271,9 @@ describe('PartnerPage', () => {
     renderPage(await open())
 
     expect(getPartner).toHaveBeenCalledWith('user-2')
+    expect(
+      screen.getByRole('button', { name: 'Send a request to Emma' })
+    ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Emma' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'All partners' })).toHaveAttribute(
       'href',
@@ -319,6 +331,51 @@ describe('PartnerPage', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refresh).toHaveBeenCalledOnce()
+  })
+})
+
+describe('RequestsPage', () => {
+  it('should show both lists that the server has loaded, without a request', async () => {
+    const get = vi.spyOn(socialApi, 'get')
+    const serverClient = new QueryClient()
+    const requests: [RequestList, ChatRequest['box'], string, number][] = [
+      ['incoming', 'INCOMING', 'Hello from Emma', 1],
+      ['outgoing', 'OUTGOING', 'Hello to Emma', 3],
+    ]
+    requests.forEach(([list, box, intro, totalCount]) =>
+      serverClient.setQueryData(chatRequestKeys.list(list), {
+        pages: [
+          {
+            items: [
+              {
+                id: list,
+                box,
+                partner: PARTNER.profile,
+                intro,
+                sentAt: '2027-01-01T12:00:00Z',
+                expiresAt: '2027-01-15T12:00:00Z',
+              },
+            ],
+            nextCursor: null,
+            totalCount,
+          },
+        ],
+        pageParams: [null],
+      })
+    )
+    vi.mocked(prefetchRequestLists).mockResolvedValue(dehydrate(serverClient))
+
+    renderPage(await RequestsPage())
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Requests' })
+    ).toBeInTheDocument()
+    expect(screen.getByText('Hello from Emma')).toBeInTheDocument()
+    expect(
+      screen.getByRole('tab', { name: 'Received (1)' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Sent (3)' })).toBeInTheDocument()
+    expect(get).not.toHaveBeenCalled()
   })
 })
 

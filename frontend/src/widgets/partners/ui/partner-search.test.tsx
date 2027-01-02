@@ -1,3 +1,4 @@
+import { useRouter } from 'next/navigation'
 import {
   HydrationBoundary,
   QueryClient,
@@ -18,6 +19,8 @@ import type { LanguageOption } from '@/entities/language-profile'
 import { type Partner, partnerKeys } from '@/entities/partner'
 import { PartnerSearch } from './partner-search'
 
+vi.mock('next/navigation', () => ({ useRouter: vi.fn() }))
+
 const LANGUAGES: LanguageOption[] = [
   { code: 'en', name: 'English' },
   { code: 'de', name: 'German' },
@@ -25,6 +28,8 @@ const LANGUAGES: LanguageOption[] = [
 ]
 
 const get = vi.spyOn(socialApi, 'get')
+const post = vi.spyOn(socialApi, 'post')
+const refresh = vi.fn()
 const onUrlUpdate = vi.fn<OnUrlUpdateFunction>()
 
 function person(name: string): Partner {
@@ -117,6 +122,9 @@ async function choose(field: string, option: string) {
 describe('PartnerSearch', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(useRouter).mockReturnValue({ refresh } as unknown as ReturnType<
+      typeof useRouter
+    >)
     Element.prototype.scrollIntoView = vi.fn()
     Element.prototype.hasPointerCapture = vi.fn()
     get.mockReset()
@@ -334,6 +342,110 @@ describe('PartnerSearch', () => {
       expect(
         await screen.findByRole('link', { name: 'Fill in my profile' })
       ).toHaveAttribute('href', '/partners/profile')
+    })
+  })
+
+  describe('sending a request', () => {
+    const SENT = {
+      id: 'request-1',
+      box: 'OUTGOING',
+      sentAt: '2027-01-01T12:00:00Z',
+      expiresAt: '2027-01-15T12:00:00Z',
+    }
+
+    async function sendTo(name: string) {
+      post.mockResolvedValueOnce({ ...SENT, intro: '', partner: null })
+      await userEvent.click(
+        screen.getByRole('button', { name: `Send a request to ${name}` })
+      )
+      await userEvent.type(
+        screen.getByLabelText('Introduce yourself'),
+        'Hi! Let us talk about films.'
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Send request' })
+      )
+    }
+
+    it('should show the new state, keep the loaded pages and search nothing', async () => {
+      get.mockResolvedValueOnce(page(['James']))
+      renderSearch('', page(['Emma'], 'cursor-1'))
+      await userEvent.click(await loadMore())
+      await screen.findByRole('link', { name: 'James' })
+
+      await sendTo('James')
+
+      const sent = await screen.findByText('Request sent')
+      await waitFor(() => expect(sent).toHaveFocus())
+      expect(
+        screen.queryByRole('button', { name: 'Send a request to James' })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Send a request to Emma' })
+      ).toBeInTheDocument()
+      expect(get).toHaveBeenCalledOnce()
+      expect(refresh).not.toHaveBeenCalled()
+    })
+
+    it('should keep the new state when the next page was already on its way', async () => {
+      const nextPage = Promise.withResolvers<ReturnType<typeof page>>()
+      get.mockReturnValueOnce(nextPage.promise)
+      renderSearch('', page(['Emma'], 'cursor-1'))
+      await userEvent.click(await loadMore())
+      await sendTo('Emma')
+      await screen.findByText('Request sent')
+
+      await act(async () => nextPage.resolve(page(['James'])))
+
+      expect(
+        await screen.findByRole('link', { name: 'James' })
+      ).toBeInTheDocument()
+      expect(screen.getByText('Request sent')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Send a request to Emma' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('should keep the new state when a limited search goes on', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      get.mockRejectedValueOnce(
+        failure(429, 'RATE_LIMITED', { retryAfter: 30 })
+      )
+      get.mockResolvedValueOnce(page(['James']))
+      renderSearch('', page(['Emma'], 'cursor-1'))
+      await userEvent.click(await loadMore())
+      await sendTo('Emma')
+      await screen.findByText('Request sent')
+
+      await act(() => vi.advanceTimersByTimeAsync(31_000))
+
+      expect(
+        await screen.findByRole('link', { name: 'James' })
+      ).toBeInTheDocument()
+      expect(screen.getByText('Request sent')).toBeInTheDocument()
+    })
+
+    it('should show the new state after going back to an old page', async () => {
+      const queryClient = new QueryClient()
+      const oldPage = page(['Emma'])
+      const { unmount } = renderSearch('', oldPage, queryClient)
+      await sendTo('Emma')
+      await screen.findByText('Request sent')
+
+      unmount()
+      expect(refresh).toHaveBeenCalledOnce()
+      renderSearch('', undefined, queryClient)
+
+      expect(screen.getByText('Request sent')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Send a request to Emma' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('should not refresh the pages in the history without a change', () => {
+      renderSearch('', page(['Emma'])).unmount()
+
+      expect(refresh).not.toHaveBeenCalled()
     })
   })
 

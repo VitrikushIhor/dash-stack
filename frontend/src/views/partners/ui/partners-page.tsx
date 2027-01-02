@@ -3,12 +3,13 @@ import { HydrationBoundary } from '@tanstack/react-query'
 import { type SearchParams } from 'nuqs/server'
 import { ROUTES } from '@/shared/config'
 import { Button } from '@/shared/ui/core/button'
+import { getMyCounters } from '@/entities/chat-request/server'
 import { ProfileRequiredState } from '@/entities/language-profile'
 import {
   getLanguageOptions,
   getMyLanguageProfile,
 } from '@/entities/language-profile/server'
-import { getMyCounters, prefetchPartnerSearch } from '@/entities/partner/server'
+import { prefetchPartnerSearch } from '@/entities/partner/server'
 import { PartnerSearch, toPartnerFilters } from '@/widgets/partners'
 import { partnerSearchParamsCache } from '@/widgets/partners/server'
 import { LoadFailedState } from './load-failed-state'

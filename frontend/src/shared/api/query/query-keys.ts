@@ -7,4 +7,5 @@ export const QUERY_KEYS = {
   UNSPLASH: 'unsplash',
   VOCAB: 'vocab',
   PARTNERS: 'partners',
+  CHAT_REQUESTS: 'chat-requests',
 } as const

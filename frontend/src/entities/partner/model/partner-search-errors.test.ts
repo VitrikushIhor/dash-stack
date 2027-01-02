@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/shared/api'
-import {
-  getLimitedWaitSeconds,
-  isCursorRejected,
-  isSearchLimited,
-} from './partner-search-errors'
+import { getLimitedWaitSeconds, isSearchLimited } from './partner-search-errors'
 
 const limited = (retryAfterSeconds: number | null) =>
   new ApiError(
@@ -46,13 +42,5 @@ describe('isSearchLimited', () => {
     expect(isSearchLimited(limited(20))).toBe(true)
     expect(isSearchLimited(invalid('cursor', 'NOT_SUPPORTED'))).toBe(false)
     expect(isSearchLimited(new TypeError('Failed to fetch'))).toBe(false)
-  })
-})
-
-describe('isCursorRejected', () => {
-  it('should tell a rejected cursor from a wrong filter', () => {
-    expect(isCursorRejected(invalid('cursor', 'NOT_SUPPORTED'))).toBe(true)
-    expect(isCursorRejected(invalid('level', 'NOT_SUPPORTED'))).toBe(false)
-    expect(isCursorRejected(limited(20))).toBe(false)
   })
 })

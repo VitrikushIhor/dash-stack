@@ -21,7 +21,11 @@ The product owner confirmed all rules on 2026-12-31; they are in [the backlog, �
 | `c05`, `c20` | Text of chosen interests in `text-primary` | `text-foreground` on the same tint: the contrast of `text-primary` there is below 4.5 |
 | `c05` | "People you blocked" link | Comes with its page in CH-F7 |
 | `c01`, `c13` | "Their level" enabled for Native speakers | Disabled for Native speakers, enabled for All |
-| `c01`, `c04`, `c13` | "Send a request" on a card and in a profile | Comes with its dialog in CH-F4. Until then this state has no button |
+| `c02` | "Send request" disabled until the text is long enough | The button always works. The error is shown under the field, so it is clear what is missing |
+| `c03`, `c28` | "2 h ago", plain level | Date and time as in the rest of the app, and the level pill of partner search |
+| `c03`, `c28` | Report, group invites | Report comes in CH-F7, group invites in CH-F10. Until then the description of the page speaks only about requests |
+| `c20` | Titles of error and warning notices in the colour of the tone | `text-foreground`, only the icon has the colour: the contrast of the title on the tint is below 4.5 |
+| `c20` | The notice stands in place of the closed request | The notice stands above the list. The list is read again by itself, and "Refresh the list" stays |
 | `c04` | Report and Block | Come with their dialogs in CH-F7 |
 | `c01`, `c13`, `c27`, `c34` | "Same level as you" on a card | Not shown: only "You can help each other" comes from the service |
 | `c01`, `c13` | A plain select for the language | A list with a search, as in the profile |
@@ -149,6 +153,31 @@ Partner search and profile, copy that the artboards do not have:
 | Hidden, unknown or own profile | This profile is not available · The person may have hidden it, or the link is wrong. |
 | Load failed, profile | Couldn’t load this profile + Try again |
 | Only for screen readers | Loading partners · 20 people shown. · Partner profile (heading of a page without a profile) |
+
+Copy of chat requests (CH-F4) that is not drawn:
+
+| Where | Copy |
+| --- | --- |
+| Errors under the introduction | Write a short introduction. · Write at least 10 characters. · Use up to 300 characters. · This text has characters we can’t save. Type it again. · Check this field. |
+| Request sent | Request sent · The chat opens when Emma accepts. |
+| `RATE_LIMITED` with a wait of up to a minute | You can’t send a request yet · Wait 34 seconds, then try again. Your text is still here. |
+| Sending failed | Couldn’t send your request · Check your connection and try again. Your text is still here. |
+| `ALREADY_PENDING`, my own request | You have already sent Emma a request · You do not need to send another one. It stays open for 14 days. + Open requests |
+| `NOT_ALLOWED`, the chat is already open | You already have a chat with Emma · You do not need a request to write there. + Open chat |
+| `NOT_ALLOWED` with `nextRequestAt` | … + You can send a new request from 31 January, 12:04. |
+| `NOT_FOUND` in the dialog | This profile is not available · The person may have hidden it. |
+| The text cannot be sent to this person | Your text is not saved · Copy it if you want to use it for someone else. |
+| `PROFILE_REQUIRED` in the dialog | Tell us which languages you speak · You need a language profile to send a request. + Fill in my profile |
+| Before cancelling | James will no longer see it. You can write to James again from 31 January, 12:04. |
+| Answer or cancelling failed | Couldn’t send your answer. Check your connection and try again. · Couldn’t cancel the request. Check your connection and try again. |
+| `NO_LONGER_ACTIVE`, accepted | You have already accepted this request / James accepted this request · Your chat with James is open. + Open James’s profile |
+| `NO_LONGER_ACTIVE`, other states | You have already declined this request · You have already cancelled this request |
+| `NOT_FOUND` of a request | This request is not available any more · It is no longer in your list. + Refresh the list |
+| Accepted by the other person, live | James accepted your request + Open chat |
+| Lists | Couldn’t load your requests · Check your connection and try again. + Try again · Load more requests · Couldn’t load more requests. Check your connection and try again. |
+| Only for screen readers | Send a request to Emma · Accept and chat with Sam · Decline the request from Sam · Cancel request to James · New request from Sam. · Loading requests |
+
+After a decline the request stays in the sender’s list, because the service still returns it as open. The page never tells the sender about it.
 
 All other copy is in the `source/` files.
 

@@ -4,6 +4,8 @@ import { RequestsPage } from '@/views/partners'
 
 export const metadata: Metadata = { title: 'Requests' }
 
+export const dynamic = 'force-dynamic'
+
 export default function RequestsRoute() {
   ensureSocialChatEnabled()
 
