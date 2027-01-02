@@ -1,15 +1,9 @@
 import type { PublicProfile } from '@/shared/api/social-api'
-import { LevelPill } from '@/shared/ui/level-pill'
 import {
   type LanguageOption,
   getLanguageName,
 } from '@/entities/language-profile'
-
-/** On their tint, `text-primary` of these levels has a contrast below 4.5. */
-const READABLE_TEXT: Partial<Record<PublicProfile['learningLevel'], string>> = {
-  B1: 'text-foreground',
-  B2: 'text-foreground',
-}
+import { PartnerLevelPill } from '@/entities/partner'
 
 type PartnerLanguagesProps = {
   profile: PublicProfile
@@ -32,10 +26,7 @@ export function PartnerLanguages({
       <dt className='text-muted-foreground'>Learns</dt>
       <dd className='flex flex-wrap items-center gap-x-2 font-medium'>
         {getLanguageName(languages, learningLanguage)}{' '}
-        <LevelPill
-          level={learningLevel}
-          className={READABLE_TEXT[learningLevel]}
-        />
+        <PartnerLevelPill level={learningLevel} />
       </dd>
     </>
   )

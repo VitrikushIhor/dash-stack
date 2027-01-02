@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import { ProfileRequiredState } from '@/entities/language-profile'
 import { getLanguageOptions } from '@/entities/language-profile/server'
 import { MISSING_PARTNER, getPartner } from '@/entities/partner/server'
-import { PartnerProfile } from '@/widgets/partners'
+import { PartnerProfile, PartnerSendRequest } from '@/widgets/partners'
 import { LoadFailedState } from './load-failed-state'
 import { PartnerProfileLayout } from './partner-profile-layout'
 
@@ -26,7 +26,11 @@ export async function PartnerPage({ userId }: { userId: string }) {
   return (
     <PartnerProfileLayout title={partner ? undefined : 'Partner profile'}>
       {partner ? (
-        <PartnerProfile partner={partner} languages={getLanguageOptions()} />
+        <PartnerProfile
+          partner={partner}
+          languages={getLanguageOptions()}
+          sendAction={<PartnerSendRequest partner={partner} />}
+        />
       ) : (
         <ProfileRequiredState />
       )}

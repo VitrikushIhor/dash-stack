@@ -7,6 +7,8 @@ export interface EmptyStateProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string
   description?: string
   action?: React.ReactNode
+  /** The level that follows the heading above it */
+  titleAs?: 'h2' | 'h3'
 }
 
 export function EmptyState({
@@ -14,6 +16,7 @@ export function EmptyState({
   title,
   description,
   action,
+  titleAs: Title = 'h3',
   className,
   ...props
 }: EmptyStateProps) {
@@ -30,7 +33,7 @@ export function EmptyState({
           <Icon className='h-7 w-7' />
         </div>
       )}
-      <h3 className='mt-4 text-lg font-bold'>{title}</h3>
+      <Title className='mt-4 text-lg font-bold'>{title}</Title>
       {description && (
         <p className='text-muted-foreground mt-1 max-w-sm text-xs'>
           {description}

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Loader2Icon } from 'lucide-react'
 import { getFileUrl } from '@/shared/api'
 import { ROUTES } from '@/shared/config'
-import { cn, getUserInitials } from '@/shared/lib/utils'
+import { cn, countCharacters, getUserInitials } from '@/shared/lib'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/core/avatar'
 import { Button } from '@/shared/ui/core/button'
 import {
@@ -23,10 +23,7 @@ import {
   type LanguageOption,
   type LanguageProfile,
 } from '@/entities/language-profile'
-import {
-  LANGUAGE_PROFILE_LIMITS,
-  countCharacters,
-} from '../model/language-profile-limits'
+import { LANGUAGE_PROFILE_LIMITS } from '../model/language-profile-limits'
 import {
   type LanguageProfileAccount,
   useLanguageProfileForm,

@@ -1,7 +1,5 @@
 import { ApiError } from '@/shared/api'
-import { ErrorCode, FieldErrorReason } from '@/shared/api/social-api'
-
-const CURSOR_FIELD = 'cursor'
+import { ErrorCode } from '@/shared/api/social-api'
 
 const MIN_WAIT_SECONDS = 1
 /** The limit counts one minute, so this is enough when the service does not name a time. */
@@ -29,15 +27,4 @@ export function getLimitedWaitSeconds(
   const asked = error.retryAfterSeconds ?? DEFAULT_WAIT_SECONDS
 
   return Math.min(Math.max(asked, backoff), MAX_WAIT_SECONDS)
-}
-
-/** The service does not accept this cursor any more, so the search starts from the first page. */
-export function isCursorRejected(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    error.fieldErrors.some(
-      ({ field, reason }) =>
-        field === CURSOR_FIELD && reason === FieldErrorReason.NOT_SUPPORTED
-    )
-  )
 }

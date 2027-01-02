@@ -23,6 +23,12 @@ describe('LocalDateTime', () => {
     )
   })
 
+  it('should round up when it says from when something is possible', () => {
+    render(<LocalDateTime value='2027-01-31T23:30:00.001Z' roundUp />)
+
+    expect(screen.getByText('1 February, 08:31')).toBeInTheDocument()
+  })
+
   it('should use UTC on the server, where that time zone is unknown', () => {
     expect(
       renderToString(<LocalDateTime value={LATE_EVENING_UTC} />).replaceAll(

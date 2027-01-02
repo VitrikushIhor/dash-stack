@@ -1,14 +1,20 @@
 'use client'
 
 import { useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/shared/api'
 import { ErrorCode } from '@/shared/api/social-api'
+import { useRefreshOnLeave } from '@/shared/lib'
 import {
   type LanguageOption,
   type LanguageProfile,
   ProfileRequiredState,
 } from '@/entities/language-profile'
-import { usePartnerSearch } from '@/entities/partner'
+import {
+  type PartnerContact,
+  updatePartnerContact,
+  usePartnerSearch,
+} from '@/entities/partner'
 import { getSearchStatus } from '../model/search-status'
 import { usePartnerFilters } from '../model/use-partner-filters'
 import { NoPartnersState } from './no-partners-state'
@@ -30,10 +36,17 @@ export function PartnerSearch({
   const { filters, change, showAll, isShowingAll } =
     usePartnerFilters(learningLanguage)
   const partnerSearch = usePartnerSearch(filters)
+  const queryClient = useQueryClient()
+  const markChanged = useRefreshOnLeave()
   const resultsRef = useRef<HTMLElement>(null)
 
   // The pressed button leaves the page, so focus moves to a place that stays.
   const focusResults = () => resultsRef.current?.focus({ preventScroll: true })
+
+  const handleContactChange = (userId: string, contact: PartnerContact) => {
+    updatePartnerContact(queryClient, userId, contact)
+    markChanged()
+  }
 
   const renderResults = () => {
     const { people, error, limitedSeconds, search } = partnerSearch
@@ -44,6 +57,7 @@ export function PartnerSearch({
           people={people}
           languages={languages}
           search={partnerSearch}
+          onContactChange={handleContactChange}
           onFocusLost={focusResults}
         />
       )

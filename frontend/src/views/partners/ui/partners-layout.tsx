@@ -1,10 +1,12 @@
 import { type ReactNode } from 'react'
+import { cn } from '@/shared/lib'
 
 type PartnersLayoutProps = {
   title?: string
   description?: string
   actions?: ReactNode
   children?: ReactNode
+  className?: string
 }
 
 export function PartnersLayout({
@@ -12,9 +14,12 @@ export function PartnersLayout({
   description = 'Send a short request. The chat opens when the other person accepts.',
   actions,
   children,
+  className,
 }: PartnersLayoutProps) {
   return (
-    <main className='mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8'>
+    <main
+      className={cn('mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8', className)}
+    >
       <header className='flex flex-col gap-4 md:flex-row md:items-end md:justify-between'>
         <div className='space-y-1.5'>
           <p className='text-muted-foreground text-sm font-semibold'>

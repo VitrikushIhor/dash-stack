@@ -5,12 +5,9 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { isCursorRejected } from '@/shared/api/social-api'
 import { partnerApi } from '../api/partner-api'
-import {
-  getLimitedWaitSeconds,
-  isCursorRejected,
-  isSearchLimited,
-} from './partner-search-errors'
+import { getLimitedWaitSeconds, isSearchLimited } from './partner-search-errors'
 import { partnerSearchOptions } from './partner-search-options'
 import type { PartnerFilters, PartnerPage } from './types'
 import { toUniquePartners } from './unique-partners'

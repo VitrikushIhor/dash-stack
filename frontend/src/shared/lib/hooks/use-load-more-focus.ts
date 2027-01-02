@@ -9,7 +9,7 @@ type UseLoadMoreFocusOptions = {
 }
 
 /**
- * After "Load more people" the focus moves to the first new person. It stays where it is when the
+ * After "Load more" the focus moves to the link of the first new item. It stays where it is when the
  * person has gone to another element in the meantime, and on the button after a failure.
  */
 export function useLoadMoreFocus({
