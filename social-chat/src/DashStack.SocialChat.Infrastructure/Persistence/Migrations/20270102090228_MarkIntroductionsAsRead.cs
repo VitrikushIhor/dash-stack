@@ -22,7 +22,6 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                     AND conversation_members.last_read_seq = 0
                     AND messages.conversation_id = conversation_members.conversation_id
                     AND messages.seq = 1
-                    AND messages.kind = 'TEXT'
                     AND messages.client_message_id IS NULL
                 """);
         }

@@ -10,14 +10,14 @@ public sealed class ConversationPlanTests(PostgresServer server, CoreApi coreApi
 {
     private const string LongChat = "0198b0a0-0000-7000-8000-000000000000";
 
-    // 50,000 chats. 1,000 of them have 120 messages, also the 50 of the viewer, and one more has 20,000 of the partner, so
-    // PostgreSQL expects fewer unread messages than it finds. With few rows it reads a whole table on purpose, because that
+    // 50,000 chats. The viewer has 50 of them with one message and one more with 20,000 of the partner. Messages of
+    // other chats lie between them, like in real life. With few rows PostgreSQL reads a whole table on purpose, because that
     // is faster. Each statement has its own time limit.
     private static readonly string[] Seed =
     [
         """
         INSERT INTO conversations (id, kind, user_low_id, user_high_id, last_seq, last_message_at, created_at)
-        SELECT gen_random_uuid(), 'DIRECT', CASE WHEN n <= 50 THEN 'a-viewer' ELSE 'b-' || n % 5000 END, 'c-' || n, CASE WHEN n <= 1000 THEN 120 ELSE 1 END, now() - n * interval '1 minute', now() - interval '60 days'
+        SELECT gen_random_uuid(), 'DIRECT', CASE WHEN n <= 50 THEN 'a-viewer' ELSE 'b-' || n % 5000 END, 'c-' || n, CASE WHEN n BETWEEN 51 AND 60 THEN 2000 ELSE 1 END, now() - n * interval '1 minute', now() - interval '60 days'
         FROM generate_series(1, 50000) AS n
         """,
         $"""
@@ -30,10 +30,13 @@ public sealed class ConversationPlanTests(PostgresServer server, CoreApi coreApi
         """,
         """
         INSERT INTO messages (id, conversation_id, seq, kind, sender_id, client_message_id, body, created_at)
-        SELECT gen_random_uuid(), id, seq, 'TEXT', CASE WHEN last_seq = 120 THEN user_low_id ELSE user_high_id END, gen_random_uuid(), 'Is it more natural to say "I would like"?', now()
+        SELECT gen_random_uuid(), id, seq, 'TEXT', CASE WHEN last_seq = 1 THEN user_low_id ELSE user_high_id END, gen_random_uuid(), 'Is it more natural to say "I would like"?', now()
         FROM conversations, generate_series(1, last_seq) AS seq
-        WHERE last_seq > 1
+        WHERE user_low_id = 'a-viewer' OR last_seq > 1
+        ORDER BY random()
         """,
+        // As if an average chat had about 140 messages. Then PostgreSQL expects fewer unread ones than the limit of the count.
+        "ALTER TABLE messages ALTER COLUMN conversation_id SET (n_distinct = 280)",
         "ANALYZE",
     ];
 

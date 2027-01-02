@@ -57,10 +57,12 @@ public sealed class ReadStateTests(PostgresServer server, CoreApi coreApi)
         var chat = await OpenChatAsync("anna", "ben");
         await using var anna = await OpenTabAsync("anna");
 
-        Assert.Equal(1, await anna.ReadAsync(chat, 1000));
+        await AddMessagesAsync(chat, "ben", 1);
+
+        Assert.Equal(2, await anna.ReadAsync(chat, 1000));
         await AddMessagesAsync(chat, "ben", 3);
 
-        Assert.Equal((3, 1, 1), await StateAsync("anna", chat));
+        Assert.Equal((3, 2, 1), await StateAsync("anna", chat));
     }
 
     [Fact]
@@ -203,9 +205,9 @@ public sealed class ReadStateTests(PostgresServer server, CoreApi coreApi)
     }
 
     [Theory]
-    [InlineData(5, 5)]
-    [InlineData(8, 8)]
-    public async Task Mark_that_waited_for_another_one_compares_again(int seq, int expected)
+    [InlineData(3, 5)]
+    [InlineData(6, 6, 6)]
+    public async Task Mark_that_waited_for_another_one_compares_again(int seq, int expected, params int[] told)
     {
         await SavePeopleAsync("anna", "ben");
         var chat = await OpenChatAsync("anna", "ben");
@@ -215,15 +217,15 @@ public sealed class ReadStateTests(PostgresServer server, CoreApi coreApi)
         await using var hold = await LockAsync(chat);
         await hold.ExecuteAsync("UPDATE conversation_members SET last_read_seq = 5 WHERE user_id = 'anna'");
 
-        var early = anna.MarkAsync(chat, seq - 2);
+        var marking = anna.ReadAsync(chat, seq);
         await WaitForLockAsync("UPDATE conversation_members");
         await hold.CommitAsync();
 
-        Assert.Equal(Math.Max(5, seq - 2), (int)(await early)["lastReadSeq"]!);
-        Assert.Equal(expected, await anna.ReadAsync(chat, seq));
-        await ben.ReadAsync(chat, 2);
-        await WaitAsync(() => ben.Reads.Any(read => (string?)read["userId"] == "ben"));
-        Assert.Equal(expected == 5 ? [] : [6, 8], ben.Reads.Where(read => (string?)read["userId"] == "anna").Select(read => (int)read["seq"]!));
+        Assert.Equal(expected, await marking);
+        Assert.Equal((10 - expected, expected, 1), await StateAsync("anna", chat));
+        await anna.ReadAsync(chat, 10);
+        await WaitAsync(() => ben.Reads.Any(read => (int)read["seq"]! == 10));
+        Assert.Equal([.. told, 10], ben.Reads.Select(read => (int)read["seq"]!));
     }
 
     [Fact]
@@ -410,6 +412,7 @@ public sealed class ReadStateTests(PostgresServer server, CoreApi coreApi)
         await WaitForLockAsync("UPDATE conversation_members");
         await anna.DisposeAsync();
         await Assert.ThrowsAnyAsync<Exception>(() => marking);
+        await WaitAsync(() => Api.Logs.GetSnapshot().Any(record => record.Message.StartsWith("Removing connection", StringComparison.Ordinal)));
         await hold.CommitAsync();
 
         await Eventually.IsTrueAsync(async () => await StateAsync("anna", chat) == (0, 3, 1));
