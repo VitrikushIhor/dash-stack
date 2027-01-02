@@ -6,6 +6,7 @@ export {
 export {
   applyMessage,
   applyReadMark,
+  applyLeftChat,
   applySeenMessages,
   reloadConversation,
 } from './model/conversation-cache'

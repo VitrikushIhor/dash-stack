@@ -1138,6 +1138,21 @@ describe('ChatScreen read state', () => {
     expect(markReadCalls()).toHaveLength(0)
   })
 
+  it('should show no number while I watch messages come one after another', async () => {
+    addChat('Emma', 3)
+    renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 3')
+    await pause(SEEN_AFTER_MS + 100)
+
+    await receive(save('Emma'))
+    await pause(SEEN_AFTER_MS - 150)
+    await receive(save('Emma'))
+    await waitFor(() => expect(markReadCalls()).not.toHaveLength(0))
+
+    expect(markReadCalls()).toEqual([{ conversationId: 'Emma', seq: 4 }])
+    expect(getChatLink('Emma')).not.toHaveTextContent('unread')
+  })
+
   it('should count a message that came just before I left', async () => {
     addChat('Emma', 3)
     const { openChat } = renderScreen('Emma')

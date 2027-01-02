@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   type Conversation,
+  applyLeftChat,
   applyReadMark,
   applySeenMessages,
 } from '@/entities/conversation'
@@ -71,8 +72,7 @@ export function useMarkRead({
   useEffect(
     () => () => {
       void send()
-      // A message that came just before the person left was not counted, and it was not read.
-      applySeenMessages(queryClient, {
+      applyLeftChat(queryClient, {
         conversationId: id,
         userId: myUserId,
         seq: Math.max(seenSeq.current, savedSeq.current),

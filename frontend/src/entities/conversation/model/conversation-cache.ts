@@ -176,17 +176,39 @@ function countUnreadAfter(
   )
 }
 
+/** Reading never raises the number: a newer message can be on the screen, but not long enough yet. */
+function countLeftUnread(
+  queryClient: QueryClient,
+  chat: Conversation,
+  mark: ReadMark
+): number {
+  const left = countUnreadAfter(queryClient, chat, mark) ?? chat.unreadCount
+
+  return Math.min(left, chat.unreadCount)
+}
+
+function setUnreadCount(chat: Conversation, unreadCount: number) {
+  return unreadCount === chat.unreadCount ? chat : { ...chat, unreadCount }
+}
+
 /** Shows at once that I have seen the messages, before the service has saved the mark. */
 export function applySeenMessages(
   queryClient: QueryClient,
   mark: ReadMark
 ): void {
-  updateConversation(queryClient, mark.conversationId, (chat) => {
-    const unreadCount =
-      countUnreadAfter(queryClient, chat, mark) ?? chat.unreadCount
+  updateConversation(queryClient, mark.conversationId, (chat) =>
+    setUnreadCount(chat, countLeftUnread(queryClient, chat, mark))
+  )
+}
 
-    return unreadCount === chat.unreadCount ? chat : { ...chat, unreadCount }
-  })
+/** Counts again when I leave a chat: a message that came just before was watched, but not read. */
+export function applyLeftChat(queryClient: QueryClient, mark: ReadMark): void {
+  updateConversation(queryClient, mark.conversationId, (chat) =>
+    setUnreadCount(
+      chat,
+      countUnreadAfter(queryClient, chat, mark) ?? chat.unreadCount
+    )
+  )
 }
 
 /** Moves my mark or the mark of the partner. Marks can come in any order and never go back. */
@@ -209,8 +231,7 @@ export function applyReadMark(
     return {
       ...chat,
       lastReadSeq: seq,
-      unreadCount:
-        countUnreadAfter(queryClient, chat, mark) ?? chat.unreadCount,
+      unreadCount: countLeftUnread(queryClient, chat, mark),
     }
   })
 
