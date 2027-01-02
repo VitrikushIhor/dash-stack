@@ -16,6 +16,8 @@ internal sealed partial class HubMessageEvents(IHubContext<ChatHub> hub, ILogger
     public void ReadCountsUpdated(string authorId, ReadCountsUpdate update) =>
         _ = SendAsync([authorId], "ReadCountsUpdated", update, error => LogCountsNotSent(update.ConversationId, error));
 
+    public void ReadCountsFailed(Guid conversationId, string errorType) => LogCountsNotSent(conversationId, errorType);
+
     private async Task SendAsync(IReadOnlyList<string> userIds, string name, object data, Action<string> logError)
     {
         try

@@ -38,14 +38,32 @@ public sealed class MarkReadHandler(IReadMarkRepository marks, IMessageEvents ev
             new ReadUpdate(conversationId, user.Id, mark.Seq));
         if (move.IsGroup)
         {
-            // After the mark is saved, so the last one of parallel readers counts all of them.
-            var counts = await marks.CountReadersAfterMoveAsync(conversationId, user.Id, move.PreviousSeq, mark.Seq, cancellationToken);
-            foreach (var author in counts)
-            {
-                events.ReadCountsUpdated(author.Key, new ReadCountsUpdate(conversationId, [.. author]));
-            }
+            await TellAuthorsAsync(user.Id, conversationId, move, mark.Seq, cancellationToken);
         }
 
         return mark;
+    }
+
+    /// <summary>
+    /// After the mark is saved, so the last one of parallel readers counts all of them. An error does not fail the call: the mark
+    /// stays saved, a repeat would not move it again, and the authors get the numbers with the history.
+    /// </summary>
+    private async Task TellAuthorsAsync(string readerId, Guid conversationId, ReadMove move, long seq, CancellationToken cancellationToken)
+    {
+        ILookup<string, ReadCount> counts;
+        try
+        {
+            counts = await marks.CountReadersAfterMoveAsync(conversationId, readerId, move.PreviousSeq, seq, cancellationToken);
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            events.ReadCountsFailed(conversationId, error.GetType().Name);
+            return;
+        }
+
+        foreach (var author in counts)
+        {
+            events.ReadCountsUpdated(author.Key, new ReadCountsUpdate(conversationId, [.. author]));
+        }
     }
 }

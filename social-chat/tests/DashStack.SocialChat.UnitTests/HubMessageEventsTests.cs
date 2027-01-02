@@ -53,6 +53,18 @@ public sealed class HubMessageEventsTests
     }
 
     [Fact]
+    public void Number_of_readers_that_is_not_known_is_a_warning_and_no_event()
+    {
+        var hub = new FakeHub(() => Task.CompletedTask);
+
+        new HubMessageEvents(hub, _logs).ReadCountsFailed(Message.ConversationId, "TimeoutException");
+
+        var log = Assert.Single(_logs.Lines);
+        Assert.Contains($"chat {Message.ConversationId} was not sent: TimeoutException", log, StringComparison.Ordinal);
+        Assert.Empty(hub.SentTo);
+    }
+
+    [Fact]
     public void Failed_read_mark_is_a_warning_with_the_chat()
     {
         var update = new ReadUpdate(Guid.NewGuid(), "anna", 7);

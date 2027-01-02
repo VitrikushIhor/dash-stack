@@ -133,6 +133,8 @@ public sealed class SendMessageHandlerTests
 
         public void ReadCountsUpdated(string authorId, ReadCountsUpdate update) => throw new NotSupportedException();
 
+        public void ReadCountsFailed(Guid conversationId, string errorType) => throw new NotSupportedException();
+
         private sealed class Transaction(List<string> steps) : IChatTransaction
         {
             public long LastSeq => 4;
