@@ -3,7 +3,7 @@ const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set([
   '127.0.0.1',
   '[::1]',
 ])
-// A name without dots, such as a Compose service. Only a private network can resolve it.
+// A name without dots, such as a Compose service. Normally only a private network resolves it.
 const SERVICE_NAME_PATTERN = /^[a-z][a-z0-9-]*$/
 const AUTH0_DOMAIN_PATTERN =
   /^(?!.*(?:change.?me|placeholder|your-))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i

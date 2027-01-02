@@ -48,6 +48,8 @@ describe('Frontend environment validation', () => {
     'http://backend.example:8000',
     'http://backend.:8000',
     'http://10.0.0.5:8000',
+    'http://2130706434:8000',
+    'http://0x0a000005:8000',
     'http://[fd00::1]:8000',
     'ftp://backend:8000',
   ])('should_reject_unsafe_service_address_%s', (url) => {
