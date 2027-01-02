@@ -28,6 +28,40 @@ describe('Frontend environment validation', () => {
     ).toThrow('Invalid environment variables')
   })
 
+  it('should_accept_http_service_names_of_a_private_network_in_production', () => {
+    const parsed = parseFrontendEnv({
+      NODE_ENV: 'production',
+      API_URL: 'http://backend:8000',
+      NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
+      NEXT_PUBLIC_SOCIAL_CHAT_ENABLED: 'true',
+      SOCIAL_CHAT_URL: 'http://social-chat:8080',
+      NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'http://localhost:8100/hubs/chat',
+    })
+
+    expect(parsed.API_URL).toBe('http://backend:8000')
+    expect(parsed.SOCIAL_CHAT_URL).toBe('http://social-chat:8080')
+  })
+
+  it.each([
+    'http://backend:8000/path',
+    'http://user:pass@backend:8000',
+    'http://backend.example:8000',
+    'http://backend.:8000',
+    'http://10.0.0.5:8000',
+    'http://2130706434:8000',
+    'http://0x0a000005:8000',
+    'http://[fd00::1]:8000',
+    'ftp://backend:8000',
+  ])('should_reject_unsafe_service_address_%s', (url) => {
+    expect(() =>
+      parseFrontendEnv({
+        NODE_ENV: 'production',
+        API_URL: url,
+        NEXT_PUBLIC_APP_URL: 'https://app.example.com',
+      })
+    ).toThrow('Invalid environment variables')
+  })
+
   it('should_reject_production_without_app_origin_even_when_oauth_is_disabled', () => {
     expect(() =>
       parseFrontendEnv({
@@ -39,6 +73,7 @@ describe('Frontend environment validation', () => {
 
   it.each([
     'http://app.example.com',
+    'http://frontend:3000',
     'https://app.example.com/path',
     'invalid',
   ])('should_reject_unsafe_app_origin_without_oauth_%s', (appOrigin) => {
@@ -208,6 +243,7 @@ describe('Frontend environment validation', () => {
       { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: '' },
       { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'not a url' },
       { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'http://social.example.com/hubs' },
+      { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'http://social-chat:8080/hubs/chat' },
       { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'https://a:b@social.example.com' },
       { NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL: 'https://social.example.com/?a=1' },
     ])('should reject %j in production', (change) => {

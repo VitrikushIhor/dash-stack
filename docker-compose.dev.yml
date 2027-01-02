@@ -77,6 +77,9 @@ services:
       - ./frontend/.env
     environment:
       PORT: 3000
+      # The Next.js server calls these from its container, where localhost is the container itself.
+      API_URL: http://backend:8000
+      SOCIAL_CHAT_URL: http://social-chat:8080
 
   # ============================================
   # SOCIAL-CHAT (ASP.NET Core) - the same as in docker-compose.yml, no hot-reload
