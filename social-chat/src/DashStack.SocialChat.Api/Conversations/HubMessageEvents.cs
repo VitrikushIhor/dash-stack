@@ -13,6 +13,9 @@ internal sealed partial class HubMessageEvents(IHubContext<ChatHub> hub, ILogger
     public void ReadUpdated(IReadOnlyList<string> userIds, ReadUpdate update) =>
         _ = SendAsync(userIds, "ReadUpdated", update, error => LogReadNotSent(update.Seq, update.ConversationId, error));
 
+    public void ReadCountsUpdated(string authorId, ReadCountsUpdate update) =>
+        _ = SendAsync([authorId], "ReadCountsUpdated", update, error => LogCountsNotSent(update.ConversationId, error));
+
     private async Task SendAsync(IReadOnlyList<string> userIds, string name, object data, Action<string> logError)
     {
         try
@@ -33,4 +36,7 @@ internal sealed partial class HubMessageEvents(IHubContext<ChatHub> hub, ILogger
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "ReadUpdated up to message {Seq} in chat {ConversationId} was not sent: {Error}")]
     private partial void LogReadNotSent(long seq, Guid conversationId, string error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ReadCountsUpdated in chat {ConversationId} was not sent: {Error}")]
+    private partial void LogCountsNotSent(Guid conversationId, string error);
 }

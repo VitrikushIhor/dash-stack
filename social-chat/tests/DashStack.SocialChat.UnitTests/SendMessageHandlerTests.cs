@@ -83,7 +83,7 @@ public sealed class SendMessageHandlerTests
     }
 
     private static SentMessage Saved(bool isVisible = true) =>
-        new(new MessageView(Guid.NewGuid(), Chat, 4, MessageKind.Text, "anna", Guid.NewGuid(), "First", Now), isVisible);
+        new(new MessageView(Guid.NewGuid(), Chat, 4, MessageKind.Text, "anna", Guid.NewGuid(), "First", Now, Event: null, SubjectId: null), isVisible);
 
     private Task<Result<MessageView>> SendAsync(string body = "Hi") => new SendMessageHandler(_chat, _chat, _chat, new FixedTime(Now)).HandleAsync(
         Anna,
@@ -130,6 +130,8 @@ public sealed class SendMessageHandlerTests
         public void MessageCreated(IReadOnlyList<string> memberIds, MessageView message) => Steps.Add($"event {string.Join(',', memberIds)}");
 
         public void ReadUpdated(IReadOnlyList<string> userIds, ReadUpdate update) => throw new NotSupportedException();
+
+        public void ReadCountsUpdated(string authorId, ReadCountsUpdate update) => throw new NotSupportedException();
 
         private sealed class Transaction(List<string> steps) : IChatTransaction
         {

@@ -17,6 +17,7 @@ public sealed class CreateGroupHandler(
     IGroupRepository groups,
     IGroupReader reader,
     IGroupEvents events,
+    IMessageEvents messageEvents,
     GroupLimits limits,
     TimeProvider time)
 {
@@ -72,6 +73,7 @@ public sealed class CreateGroupHandler(
 
         var members = new[] { new StoredMember(user.Id, MemberRole.Owner) }.Describe(people);
         invites.ForEach(invite => events.InviteReceived(invite.InviteeId, GroupInviteView.Create(invite, title, members, people)));
+        messageEvents.GroupChanged(group);
         return new OpenedChat(group.Id);
     }
 }

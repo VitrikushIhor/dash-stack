@@ -299,6 +299,10 @@ export type GroupSummary = {
    * My own role.
    */
   role: MemberRole
+  /**
+   * Everyone whom `lastMessage` names, also people who left the group. Empty without a message.
+   */
+  lastMessagePeople: Array<MessagePerson>
 }
 
 /**
@@ -568,6 +572,25 @@ export type MessagePage = {
    * There are more messages in the direction of reading: newer ones with `afterSeq`, older ones otherwise.
    */
   hasMore: boolean
+  /**
+   * Everyone whom the messages of a GROUP name, each one once. Empty for DIRECT, where the chat has the partner.
+   */
+  people: Array<MessagePerson>
+  /**
+   * For each of my own texts in this part of a GROUP. Empty for DIRECT, where the chat has the mark of the partner.
+   */
+  readCounts: Array<ReadCount>
+}
+
+/**
+ * A person that a message of a group names, also one who left the group.
+ */
+export type MessagePerson = {
+  /**
+   * The same as in `senderId` or `subjectId`.
+   */
+  userId: string
+  person: null | GroupPerson
 }
 
 /**
@@ -591,7 +614,7 @@ export type MessageView = {
    */
   kind: MessageKind
   /**
-   * Who wrote it. Always there for TEXT, also when the account was deleted.
+   * Who wrote it, or who did what a SYSTEM message says; for OWNER_CHANGED the old owner, who left. It stays when the account is deleted.
    */
   senderId: null | string
   /**
@@ -599,13 +622,19 @@ export type MessageView = {
    */
   clientMessageId: null | string
   /**
-   * Plain text. Null for TEXT means that it was erased with the account of the sender.
+   * Plain text. Null for TEXT means that it was erased with the account of the sender. For RENAMED the new name of the group, which
+   * can be erased in the same way. Null for every other SYSTEM message.
    */
   body: null | string
   /**
    * When it was saved.
    */
   createdAt: string
+  event: null | SystemEvent
+  /**
+   * The other person of the event: who was REMOVED, or the new owner for OWNER_CHANGED. Otherwise null.
+   */
+  subjectId: null | string
 }
 
 /**
@@ -750,6 +779,20 @@ export type PublicProfile = {
 }
 
 /**
+ * How many people have read one of my messages in a group.
+ */
+export type ReadCount = {
+  /**
+   * The message.
+   */
+  seq: number
+  /**
+   * Members who are in the group now, joined before the message and have read it, without me.
+   */
+  count: number
+}
+
+/**
  * A new name.
  */
 export type RenameGroupRequest = {
@@ -869,6 +912,17 @@ export type SentInviteView = {
    */
   expiresAt: string
 }
+
+export const SystemEvent = {
+  CREATED: 'CREATED',
+  JOINED: 'JOINED',
+  LEFT: 'LEFT',
+  REMOVED: 'REMOVED',
+  RENAMED: 'RENAMED',
+  OWNER_CHANGED: 'OWNER_CHANGED',
+} as const
+
+export type SystemEvent = (typeof SystemEvent)[keyof typeof SystemEvent]
 
 export type GetMyCountersData = {
   body?: never

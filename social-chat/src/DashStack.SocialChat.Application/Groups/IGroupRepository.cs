@@ -36,7 +36,7 @@ public interface IGroupRepository
     /// <summary>People whose invite looks open to the owner, so also those who declined.</summary>
     Task<IReadOnlyList<string>> ListInvitedAsync(Guid groupId, DateTimeOffset now, CancellationToken cancellationToken);
 
-    /// <summary>Saves a new group and counts it.</summary>
+    /// <summary>Saves a new group with its first message and counts it.</summary>
     Task AddGroupAsync(Group group, CancellationToken cancellationToken);
 
     /// <summary>Saves and counts new invites of one group and one owner.</summary>
@@ -45,10 +45,11 @@ public interface IGroupRepository
     /// <summary>Saves the state. Nothing else of an invite changes.</summary>
     Task UpdateInviteAsync(GroupInvite invite, CancellationToken cancellationToken);
 
-    Task RenameAsync(Guid groupId, string title, CancellationToken cancellationToken);
-
-    /// <summary>Makes the members and the owner those of <paramref name="after"/>. A group without members is deleted with everything in it.</summary>
-    Task SaveMembersAsync(Group before, Group after, CancellationToken cancellationToken);
+    /// <summary>
+    /// Makes the name, the members and the owner those of <paramref name="after"/> and adds its <see cref="Group.NewMessages"/>.
+    /// A group without members is deleted with everything in it.
+    /// </summary>
+    Task SaveAsync(Group before, Group after, CancellationToken cancellationToken);
 }
 
 /// <summary>Disposing without a commit undoes the changes.</summary>

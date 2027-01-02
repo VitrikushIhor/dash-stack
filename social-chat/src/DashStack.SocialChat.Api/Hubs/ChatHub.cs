@@ -26,7 +26,7 @@ internal sealed class ChatHub : Hub
         return result.IsSuccess ? new SendMessageReply(result.Value, null) : new SendMessageReply(null, HubError.Create(result.Failure));
     }
 
-    /// <summary>Marks a chat as read up to a message. When the mark moves, sends ReadUpdated to my tabs, also to this one, and to the partner.</summary>
+    /// <summary>Marks a chat as read up to a message. When the mark moves, sends ReadUpdated to my tabs, also to this one, and to the partner. In a group the authors get ReadCountsUpdated.</summary>
     public async Task<MarkReadReply> MarkRead(MarkReadRequest? request, MarkReadHandler handler)
     {
         // Not Context.ConnectionAborted: what I have read stays read when I close the tab right after it.

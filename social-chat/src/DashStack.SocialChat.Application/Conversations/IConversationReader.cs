@@ -17,12 +17,15 @@ public interface IConversationReader
     /// <summary>The sum of <see cref="StoredConversation.UnreadCount"/> of all my chats.</summary>
     Task<int> CountUnreadAsync(string userId, CancellationToken cancellationToken);
 
-    /// <summary>I see only messages after this <c>seq</c>. Null when I am not a member or the chat does not exist.</summary>
-    Task<long?> FindJoinedSeqAsync(string userId, Guid conversationId, CancellationToken cancellationToken);
+    /// <summary>Null when I am not a member or the chat does not exist.</summary>
+    Task<Membership?> FindMembershipAsync(string userId, Guid conversationId, CancellationToken cancellationToken);
 
     /// <summary>The part of the range that is next to its start or its end, always the oldest message first.</summary>
     Task<IReadOnlyList<MessageView>> ListMessagesAsync(MessageSearch search, CancellationToken cancellationToken);
 }
+
+/// <summary>I see only messages after JoinedSeq.</summary>
+public sealed record Membership(ConversationKind Kind, long JoinedSeq);
 
 /// <summary>Kind is null for every chat. After is the last chat of the page before, or null for the first page.</summary>
 public sealed record ConversationSearch(string UserId, ConversationKind? Kind, ConversationPosition? After, int Limit);

@@ -69,7 +69,7 @@ public sealed class GroupTests
 
         var members = group.Join("ben", Now.AddHours(1)).Join("carl", Now).Join("dora", Now.AddHours(1)).Members;
 
-        Assert.Equal([0L, 7L, 7L, 7L], members.Select(member => member.JoinedSeq));
+        Assert.Equal([0L, 7L, 8L, 9L], members.Select(member => member.JoinedSeq));
         Assert.Equal(members.Select(member => member.JoinedAt).Distinct().Order(), members.Select(member => member.JoinedAt));
         Assert.Equal(["anna", "ben", "carl", "dora"], members.Select(member => member.UserId));
     }
@@ -79,10 +79,59 @@ public sealed class GroupTests
     {
         var group = Group.Create("anna", "Film club", Now).Join("ben", Now).Join("carl", Now);
 
-        Assert.Equal("anna", group.Remove("ben").Owner?.UserId);
-        Assert.Equal("ben", group.Remove("anna").Owner?.UserId);
-        Assert.Equal(MemberRole.Member, group.Remove("anna").Members[1].Role);
-        Assert.Empty(group.Remove("anna").Remove("ben").Remove("carl").Members);
+        Assert.Equal("anna", group.Remove("anna", "ben", Now).Owner?.UserId);
+        Assert.Equal("ben", group.Remove("anna", "anna", Now).Owner?.UserId);
+        Assert.Equal(MemberRole.Member, group.Remove("anna", "anna", Now).Members[1].Role);
+        Assert.Empty(group.Remove("anna", "anna", Now).Remove("ben", "ben", Now).Remove("carl", "carl", Now).Members);
+    }
+
+    [Fact]
+    public void Every_change_says_what_happened_with_its_own_place_and_in_this_order()
+    {
+        var group = Group.Create("anna", "Film club", Now)
+            .Join("ben", Now)
+            .Join("carl", Now)
+            .Rename("anna", "Book club", Now)
+            .Remove("anna", "carl", Now)
+            .Join("dora", Now)
+            .Remove("dora", "dora", Now)
+            .Join("emma", Now)
+            .Remove("anna", "anna", Now);
+
+        Assert.Equal(
+            [
+                "1 Created anna  ",
+                "2 Joined ben  ",
+                "3 Joined carl  ",
+                "4 Renamed anna  Book club",
+                "5 Removed anna carl ",
+                "6 Joined dora  ",
+                "7 Left dora  ",
+                "8 Joined emma  ",
+                "9 Left anna  ",
+                "10 OwnerChanged anna ben ",
+            ],
+            group.NewMessages.Select(message => $"{message.Seq} {message.Event} {message.ActorId} {message.SubjectId} {message.Title}"));
+        Assert.Equal(("Book club", 10L), (group.Title, group.LastSeq));
+    }
+
+    [Fact]
+    public void Last_person_who_leaves_says_nothing()
+    {
+        var group = Stored(Group.Create("anna", "Film club", Now));
+
+        var after = group.Remove("anna", "anna", Now);
+
+        Assert.Equal((0, 0, 1L), (after.Members.Count, after.NewMessages.Count, after.LastSeq));
+    }
+
+    [Fact]
+    public void Time_of_a_system_message_is_never_before_the_last_message()
+    {
+        var group = Stored(Group.Create("anna", "Film club", Now));
+
+        Assert.Equal(Now, group.Join("ben", Now.AddSeconds(-5)).LastMessageAt);
+        Assert.Equal(Now.AddSeconds(5), group.Join("ben", Now.AddSeconds(5).AddTicks(9)).NewMessages[0].CreatedAt);
     }
 
     [Theory]
@@ -123,6 +172,9 @@ public sealed class GroupTests
         Assert.Equal(new Failure(ErrorCode.NoLongerActive) { Status = RequestStatus.Expired }, invite.Accept(group, 50, end).Failure);
         Assert.Equal(new Failure(ErrorCode.NoLongerActive) { Status = RequestStatus.Expired }, invite.Decline(end).Failure);
     }
+
+    /// <summary>As it is read from the database.</summary>
+    private static Group Stored(Group group) => new(group.Id, group.Title, group.LastSeq, group.LastMessageAt, group.Members);
 
     private static GroupInvite Invite(Group group) => GroupInvite.Create(group.Id, "anna", "carl", Now);
 }

@@ -1,3 +1,4 @@
+using DashStack.SocialChat.Application.Conversations;
 using DashStack.SocialChat.Application.Identity;
 using DashStack.SocialChat.Application.Requests;
 using DashStack.SocialChat.Domain.Errors;
@@ -6,7 +7,12 @@ using DashStack.SocialChat.Domain.Groups;
 namespace DashStack.SocialChat.Application.Groups;
 
 /// <summary>Joins a group. Accepting again returns the same group as long as the person is a member.</summary>
-public sealed class AcceptInviteHandler(IGroupRepository groups, IGroupEvents events, GroupLimits limits, TimeProvider time)
+public sealed class AcceptInviteHandler(
+    IGroupRepository groups,
+    IGroupEvents events,
+    IMessageEvents messageEvents,
+    GroupLimits limits,
+    TimeProvider time)
 {
     public async Task<Result<OpenedChat>> HandleAsync(CurrentUser user, Guid inviteId, CancellationToken cancellationToken)
     {
@@ -31,15 +37,14 @@ public sealed class AcceptInviteHandler(IGroupRepository groups, IGroupEvents ev
                 return new OpenedChat(group.Id);
             }
 
-            // CH-B15: a system message about joining that is added after this line has a later seq than joined_seq, so the
-            // new member sees it too.
             after = group.Join(user.Id, now);
             await groups.UpdateInviteAsync(accepted.Value, cancellationToken);
-            await groups.SaveMembersAsync(group, after, cancellationToken);
+            await groups.SaveAsync(group, after, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
         events.MembershipChanged([.. after.MemberIds], MembershipChange.Create(after, user.Id, MembershipChangeKind.Joined));
+        messageEvents.GroupChanged(after);
         return new OpenedChat(after.Id);
     }
 }

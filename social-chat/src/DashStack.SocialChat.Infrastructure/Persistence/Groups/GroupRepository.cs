@@ -45,6 +45,7 @@ internal sealed class GroupRepository(SocialChatDbContext database) : IGroupRepo
             groupId,
             chat.Title!,
             chat.LastSeq,
+            chat.LastMessageAt,
             [.. members.OrderBy(member => member.JoinedAt).ThenBy(member => member.UserId, StringComparer.Ordinal)]);
     }
 
@@ -81,8 +82,11 @@ internal sealed class GroupRepository(SocialChatDbContext database) : IGroupRepo
             Id = group.Id,
             Kind = ConversationKind.Group,
             Title = group.Title,
+            LastSeq = group.LastSeq,
+            LastMessageAt = group.LastMessageAt,
             CreatedAt = owner.JoinedAt,
             Members = [ToRow(group.Id, owner)],
+            Messages = [.. group.NewMessages.Select(message => ToRow(group.Id, message))],
         });
         await CountAsync(owner.UserId, GroupAction.Create, 1, owner.JoinedAt, cancellationToken);
     }
@@ -121,12 +125,7 @@ internal sealed class GroupRepository(SocialChatDbContext database) : IGroupRepo
             .Where(row => row.Id == invite.Id)
             .ExecuteUpdateAsync(update => update.SetProperty(row => row.Status, invite.Status), cancellationToken);
 
-    public Task RenameAsync(Guid groupId, string title, CancellationToken cancellationToken) =>
-        database.Conversations
-            .Where(row => row.Id == groupId)
-            .ExecuteUpdateAsync(update => update.SetProperty(row => row.Title, title), cancellationToken);
-
-    public async Task SaveMembersAsync(Group before, Group after, CancellationToken cancellationToken)
+    public async Task SaveAsync(Group before, Group after, CancellationToken cancellationToken)
     {
         if (after.Members is [])
         {
@@ -136,9 +135,12 @@ internal sealed class GroupRepository(SocialChatDbContext database) : IGroupRepo
         }
 
         List<string> goneIds = [.. before.MemberIds.Except(after.MemberIds)];
-        await database.ConversationMembers
-            .Where(row => row.ConversationId == after.Id && goneIds.Contains(row.UserId))
-            .ExecuteDeleteAsync(cancellationToken);
+        if (goneIds is not [])
+        {
+            await database.ConversationMembers
+                .Where(row => row.ConversationId == after.Id && goneIds.Contains(row.UserId))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
 
         // After the old owner is gone, because the index allows only one.
         if (after.Owner is { } owner && owner.UserId != before.Owner?.UserId)
@@ -149,7 +151,16 @@ internal sealed class GroupRepository(SocialChatDbContext database) : IGroupRepo
         }
 
         database.ConversationMembers.AddRange(after.Members.Where(member => !before.Has(member.UserId)).Select(member => ToRow(after.Id, member)));
+        database.Messages.AddRange(after.NewMessages.Select(message => ToRow(after.Id, message)));
         await database.SaveChangesAsync(cancellationToken);
+        await database.Conversations
+            .Where(row => row.Id == after.Id)
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(row => row.Title, after.Title)
+                    .SetProperty(row => row.LastSeq, after.LastSeq)
+                    .SetProperty(row => row.LastMessageAt, after.LastMessageAt),
+                cancellationToken);
     }
 
     private static ConversationMemberRow ToRow(Guid groupId, GroupMember member) => new()
@@ -160,6 +171,19 @@ internal sealed class GroupRepository(SocialChatDbContext database) : IGroupRepo
         Role = member.Role,
         JoinedSeq = member.JoinedSeq,
         JoinedAt = member.JoinedAt,
+    };
+
+    private static MessageRow ToRow(Guid groupId, SystemMessage message) => new()
+    {
+        Id = message.Id,
+        ConversationId = groupId,
+        Seq = message.Seq,
+        Kind = MessageKind.System,
+        SenderId = message.ActorId,
+        Body = message.Title,
+        Event = message.Event,
+        SubjectId = message.SubjectId,
+        CreatedAt = message.CreatedAt,
     };
 
     /// <summary>Also saves what was added before. Rows that no limit needs any more are deleted, so they never pile up.</summary>

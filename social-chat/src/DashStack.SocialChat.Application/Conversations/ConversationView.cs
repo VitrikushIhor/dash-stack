@@ -1,3 +1,4 @@
+using DashStack.SocialChat.Application.Groups;
 using DashStack.SocialChat.Application.Profiles;
 using DashStack.SocialChat.Domain.Conversations;
 
@@ -30,7 +31,10 @@ public sealed record ConversationView(
     long? PartnerLastReadSeq,
     GroupSummary? Group)
 {
-    internal static ConversationView Create(StoredConversation conversation, PublicProfile? partner) => new(
+    internal static ConversationView Create(
+        StoredConversation conversation,
+        PublicProfile? partner,
+        IReadOnlyDictionary<string, GroupPerson> people) => new(
         conversation.Id,
         conversation.Kind,
         conversation.Title,
@@ -40,13 +44,19 @@ public sealed record ConversationView(
         conversation.UnreadCount,
         conversation.LastReadSeq,
         conversation.PartnerLastReadSeq,
-        conversation.Kind == ConversationKind.Group ? new GroupSummary(conversation.MemberCount, conversation.Role) : null);
+        conversation.Kind == ConversationKind.Group
+            ? new GroupSummary(
+                conversation.MemberCount,
+                conversation.Role,
+                people.NamedIn(conversation.LastMessage is { } message ? [message] : []))
+            : null);
 }
 
 /// <summary>A group as one of its members sees it in the list.</summary>
 /// <param name="MemberCount">People who joined, me included. Invited people do not count.</param>
 /// <param name="Role">My own role.</param>
-public sealed record GroupSummary(int MemberCount, MemberRole Role);
+/// <param name="LastMessagePeople">Everyone whom <c>lastMessage</c> names, also people who left the group. Empty without a message.</param>
+public sealed record GroupSummary(int MemberCount, MemberRole Role, IReadOnlyList<MessagePerson> LastMessagePeople);
 
 /// <summary>A part of my chats.</summary>
 /// <param name="Items">The chat with the latest message first.</param>

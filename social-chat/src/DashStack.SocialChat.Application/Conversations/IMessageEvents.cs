@@ -9,4 +9,6 @@ public interface IMessageEvents
     void MessageCreated(IReadOnlyList<string> memberIds, MessageView message);
 
     void ReadUpdated(IReadOnlyList<string> userIds, ReadUpdate update);
+
+    void ReadCountsUpdated(string authorId, ReadCountsUpdate update);
 }
