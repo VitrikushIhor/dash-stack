@@ -206,6 +206,40 @@ public sealed class GroupRaceTests(PostgresServer server, CoreApi coreApi)
         Assert.Equal(HttpStatusCode.OK, (await CallAsync("ben", HttpMethod.Get, MyInvites)).Status);
     }
 
+    /// <summary>The same person takes every kind of lock in parallel, which is where a wrong order shows first.</summary>
+    [Fact]
+    public async Task Owner_who_does_everything_in_many_tabs_gets_no_deadlock()
+    {
+        await using var second = await StartAsync(Settings);
+        await SaveFriendsAsync("anna", People[..10]);
+        await SavePeopleAsync(People[10..40]);
+        var group = await CreateWithAsync("anna", People[0]);
+        await using var tab = await OpenTabAsync("anna", second);
+        foreach (var round in Enumerable.Range(0, 10))
+        {
+            var person = People[1 + (round % 9)];
+            var received = await StoreAsync(People[10 + round], "anna");
+            var invited = new JsonObject { ["inviteeIds"] = new JsonArray(person) };
+            var messages = Enumerable.Range(0, 3).Select(number => tab.SendAsync(group, $"Message {number}", ChatTab.NewId())).ToList();
+            messages.Add(tab.MarkAsync(group, 1000));
+
+            var answers = await AtOnceAsync(
+                second,
+                [
+                    .. Enumerable.Range(0, 4).Select(number => ("anna", HttpMethod.Patch, $"{Groups}/{group}", (JsonNode?)new JsonObject { ["title"] = $"Club {round} {number}" })),
+                    .. Enumerable.Repeat(("anna", HttpMethod.Post, $"{Groups}/{group}/invites", (JsonNode?)invited), 4),
+                    ("anna", HttpMethod.Post, Groups, CreateBody(Title, person)),
+                    ("anna", HttpMethod.Post, Path, new JsonObject { ["recipientId"] = People[20 + round], ["intro"] = Intro }),
+                    ("anna", HttpMethod.Post, $"{Path}/{received}/accept", null),
+                    ("anna", HttpMethod.Delete, $"{Groups}/{group}/members/{person}", null),
+                ]);
+
+            Assert.All(answers[..^1], answer => Assert.True((int)answer.Status < 300, answer.ToString()));
+            AssertFails(answers[^1], HttpStatusCode.NotFound, "NOT_FOUND");
+            Assert.All(await Task.WhenAll(messages), reply => Assert.Null(reply["error"]));
+        }
+    }
+
     /// <summary>
     /// Every kind of change at once, and everyone in the group also writes, reads and answers requests. PostgreSQL reports a
     /// deadlock as an error, so an answer of 500 or its own counter would show one.
