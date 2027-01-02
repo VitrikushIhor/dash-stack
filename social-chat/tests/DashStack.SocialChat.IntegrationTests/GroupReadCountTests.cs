@@ -99,6 +99,25 @@ public sealed class GroupReadCountTests(PostgresServer server, CoreApi coreApi)
     }
 
     [Fact]
+    public async Task Person_who_joins_right_after_a_text_and_reads_does_not_count_and_tells_nobody()
+    {
+        await SaveFriendsAsync("anna", "ben", "late");
+        var group = await CreateWithAsync("anna", "ben");
+        await InviteAsync("anna", group, "late");
+        await using var anna = await OpenTabAsync("anna");
+        var seq = (long)(await anna.WriteAsync(group, "Before"))["seq"]!;
+        await JoinAsync("late", group);
+        Assert.Equal(seq, await ExecuteAsync($"SELECT joined_seq FROM conversation_members WHERE conversation_id = '{group}' AND user_id = 'late'"));
+
+        await MarkAsync("late", group, 1000);
+        await MarkAsync("ben", group, 1000);
+        await WaitAsync(() => anna.ReadCounts.Any(update => DescribeCounts(update["readCounts"]) != $"{seq}:0"));
+
+        Assert.Equal($"{seq}:1", DescribeCounts(Assert.Single(anna.ReadCounts)["readCounts"]));
+        Assert.Equal($"{seq}:1", await CountsAsync("anna", group));
+    }
+
+    [Fact]
     public async Task One_event_has_at_most_the_50_newest_texts_and_the_history_has_the_rest()
     {
         await SaveFriendsAsync("anna", "ben");
