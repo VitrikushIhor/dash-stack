@@ -16,7 +16,7 @@ namespace DashStack.SocialChat.Application.Conversations;
 /// Messages of other people after <c>lastReadSeq</c>, without SYSTEM messages. It stops at 100, which means 100 or more.
 /// </param>
 /// <param name="LastReadSeq">I have read the messages up to this <c>seq</c>.</param>
-/// <param name="PartnerLastReadSeq">The partner has read the messages up to this <c>seq</c>. Null for GROUP.</param>
+/// <param name="PartnerLastReadSeq">The partner has read the messages up to this <c>seq</c>. Null for GROUP, and when the partner is not a member.</param>
 public sealed record ConversationView(
     Guid Id,
     ConversationKind Kind,

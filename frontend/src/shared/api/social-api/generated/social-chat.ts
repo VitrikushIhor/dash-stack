@@ -91,7 +91,7 @@ export type ConversationView = {
    */
   lastReadSeq: number
   /**
-   * The partner has read the messages up to this `seq`. Null for GROUP.
+   * The partner has read the messages up to this `seq`. Null for GROUP, and when the partner is not a member.
    */
   partnerLastReadSeq: null | number
 }

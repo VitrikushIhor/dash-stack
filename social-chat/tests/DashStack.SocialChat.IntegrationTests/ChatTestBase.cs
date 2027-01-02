@@ -46,6 +46,10 @@ public abstract class ChatTestBase(PostgresServer server, CoreApi coreApi) : Req
     protected Task WaitForLockAsync(string query = "FOR UPDATE", int count = 1) => Eventually.IsTrueAsync(async () =>
         await CountAsync($"pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%{query}%'") == count);
 
+    /// <summary>Waits until the service knows that a tab is closed. Only for a test that closes no other tab before.</summary>
+    protected Task WaitForClosedTabAsync() => WaitAsync(() =>
+        Api.Logs.GetSnapshot().Any(record => record.Message.StartsWith("Removing connection", StringComparison.Ordinal)));
+
     /// <summary>Adds messages like a sender must do it: the row of the chat is locked until the commit.</summary>
     protected Task<object?> AddMessagesAsync(string chat, string senderId, int count) => ExecuteAsync(
         $"""

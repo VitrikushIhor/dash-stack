@@ -223,12 +223,13 @@ Sending messages:
 Read state:
 
 - `lastReadSeq` is my mark. The "New messages" line stands before the first TEXT message of another person after it. Keep the value from the moment when the chat was opened, because marking moves it.
-- `partnerLastReadSeq` is the mark of the other person in a DIRECT chat: my message is Read when its `seq` is not greater, otherwise Sent. It is null for a GROUP; what members see there is decided in CH-B15.
+- `partnerLastReadSeq` is the mark of the other person in a DIRECT chat: my message is Read when its `seq` is not greater, otherwise Sent. It is null for a GROUP, where CH-B15 decides what members see, and in a DIRECT chat whose partner is not a member.
 - `unreadCount` stops at 100, so nobody reads a whole chat. 100 means 100 or more, and the client shows "99+" from 100.
 - `unreadMessages` in the counters is the sum of `unreadCount` of all my chats, also those on other pages of the list. The header shows it, also as "99+" from 100. The client does not calculate it. It reads the counters when the page loads, after every connect, when the tab becomes visible, and after a `MessageCreated` of another person or its own `ReadUpdated`, at most once a second.
 - `MarkRead` marks everything up to `seq` as read. A `seq` after the last message counts as the last one, and a mark that is already further stays. `lastReadSeq` in the answer is the mark after the call, so it can differ from `seq`.
 - Errors in this order: `VALIDATION_FAILED` for a missing `seq` (`REQUIRED`) or one below 0 (`NOT_SUPPORTED`), then `NOT_FOUND`, the same as for `SendMessage`. A `seq` that is not a whole number is an argument that cannot be read.
-- The client sends the greatest `seq` that was on the screen while the tab was visible, only when it is greater than `lastReadSeq`, and at most once a second for a chat, with the last value at the end. After an error it does nothing: the next call marks more.
+- The client sends the greatest `seq` that was on the screen while the tab was visible, only when it is greater than `lastReadSeq`, and at most once a second for a chat, with the last value at the end.
+- A call can get lost with the connection, and there may be no next one when the last message is already on the screen. So the client never treats its own value as saved. After every connect it reads the chat, and when the greatest `seq` on the screen is greater than the returned `lastReadSeq`, it sends `MarkRead` again.
 - `MarkRead` has no limit. Only a call that moves the mark writes and sends an event, so a person never causes more of them than the chat has messages, and `SendMessage` has a limit. Any other call is two short reads.
 - `ReadUpdated` is `{ conversationId, userId, seq }`. It goes out after the mark is saved and only when it moved: to all my tabs, also the one that called, and in a DIRECT chat to all tabs of the partner. In a GROUP it goes only to my tabs. With my own `userId` the client reads the chat and the counters again; with the other one it moves `partnerLastReadSeq`.
 - Events can come in another order, so the client keeps the greatest `seq`. A lost event corrects itself: after every connect the client reads the list, the open chat and the counters again.
@@ -788,6 +789,7 @@ Partner search needs much processor time, because it counts the shared interests
 - [ ] Shared interests are counted without reading `profile_interests` for every candidate, for example with a bit mask in `profiles`. In a trial the mask cut the median of the query from 56 to 19 ms.
 - [ ] The mask cannot differ from the saved interests, and the migration fills it for existing profiles.
 - [ ] Waiting for the lock of a pair has a limit (`lock_timeout`). Without it, one holder that stops can take all 20 connections, because every other request of the pair waits with its own.
+- [ ] The limits for `MarkRead`, the list of chats and the counters are decided together. None of them has one. In a trial one person with 10 connections made about 11,000 calls of `MarkRead` without a move in 5 seconds, each with two queries, on the pool of 20 connections.
 - [ ] `ix_profile_interests_interest_user_id` is removed if no query needs it any more.
 - [ ] The order and the pages of CH-B4 stay the same.
 

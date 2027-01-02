@@ -412,7 +412,7 @@ public sealed class ReadStateTests(PostgresServer server, CoreApi coreApi)
         await WaitForLockAsync("UPDATE conversation_members");
         await anna.DisposeAsync();
         await Assert.ThrowsAnyAsync<Exception>(() => marking);
-        await WaitAsync(() => Api.Logs.GetSnapshot().Any(record => record.Message.StartsWith("Removing connection", StringComparison.Ordinal)));
+        await WaitForClosedTabAsync();
         await hold.CommitAsync();
 
         await Eventually.IsTrueAsync(async () => await StateAsync("anna", chat) == (0, 3, 1));

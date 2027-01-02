@@ -43,6 +43,7 @@ public sealed class ConversationPlanTests(PostgresServer server, CoreApi coreApi
     [Fact]
     public async Task Chat_queries_use_indexes_and_never_read_a_whole_table()
     {
+        await ResetAsync();
         foreach (var statement in Seed)
         {
             await ExecuteAsync(statement);
@@ -72,6 +73,7 @@ public sealed class ConversationPlanTests(PostgresServer server, CoreApi coreApi
     [Fact]
     public async Task One_chat_reads_one_message_also_when_the_statistics_are_older_than_its_growth()
     {
+        await ResetAsync();
         // The automatic ANALYZE would hide the problem at a random moment.
         await ExecuteAsync("ALTER TABLE messages SET (autovacuum_enabled = false)");
         await ExecuteAsync(
@@ -87,11 +89,21 @@ public sealed class ConversationPlanTests(PostgresServer server, CoreApi coreApi
 
         var plan = await ExplainAsync($"/{LongChat}", "FROM conversation_members");
 
-        Assert.DoesNotContain("Rows Removed by", plan, StringComparison.Ordinal);
+        // Only the lines of the nodes that read messages: other tables have a few rows here, so PostgreSQL filters those.
+        Assert.DoesNotMatch(@" on messages [^\n]*(\n(?! *->)[^\n]*)*Rows Removed by", plan);
         Assert.Matches(@"ix_messages_conversation_id_seq on messages \w+ +\(.*actual time=\S+ rows=1 loops=1\)", plan);
         AssertCountStopsEarly(plan);
         AssertCountStopsEarly(await ExplainAsync("/v1/me/counters", "FROM conversation_members"));
     }
+
+    // Statistics, settings and the size of the tables stay after DELETE, and the plans depend on them.
+    private Task<object?> ResetAsync() => ExecuteAsync(
+        """
+        TRUNCATE conversations CASCADE;
+        ALTER TABLE messages RESET (autovacuum_enabled);
+        ALTER TABLE messages ALTER COLUMN conversation_id RESET (n_distinct);
+        ANALYZE
+        """);
 
     private static void AssertCountStopsEarly(string plan)
     {

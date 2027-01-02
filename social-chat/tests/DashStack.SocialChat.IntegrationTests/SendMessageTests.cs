@@ -191,6 +191,7 @@ public sealed class SendMessageTests(PostgresServer server, CoreApi coreApi)
         await WaitForLockAsync();
         await anna.DisposeAsync();
         await Assert.ThrowsAnyAsync<Exception>(() => sending);
+        await WaitForClosedTabAsync();
         await hold.CommitAsync();
 
         await WaitAsync(() => ben.Received.Count == 1);
