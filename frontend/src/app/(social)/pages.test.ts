@@ -19,7 +19,7 @@ type PageModule = {
   }) => ReactNode | Promise<ReactNode>
 }
 
-const PAGES = globSync('**/page.tsx', { cwd: import.meta.dirname })
+const PAGES = globSync('**/{page,layout}.tsx', { cwd: import.meta.dirname })
 
 async function open(page: string) {
   const { default: Page } = (await import(

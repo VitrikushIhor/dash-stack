@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 import { ensureSocialChatEnabled } from '@/shared/lib/server'
-import { ChatPage } from '@/views/chat'
 
 export const metadata: Metadata = { title: 'Chat' }
 
+/** The layout shows the list of chats. */
 export default function ChatRoute() {
   ensureSocialChatEnabled()
 
-  return <ChatPage />
+  return null
 }
