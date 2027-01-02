@@ -48,8 +48,9 @@ public sealed class ConversationPlanTests(PostgresServer server, CoreApi coreApi
         var older = await ExplainAsync($"/{LongChat}/messages?beforeSeq=10000", "FROM messages");
         var missed = await ExplainAsync($"/{LongChat}/messages?afterSeq=10000", "FROM messages");
         var member = await ExplainAsync($"/{LongChat}/messages", "FROM conversation_members");
+        var one = await ExplainAsync($"/{LongChat}", "FROM conversation_members");
 
-        Assert.All([list, next, newest, older, missed, member], plan => Assert.DoesNotContain("Seq Scan", plan, StringComparison.Ordinal));
+        Assert.All([list, next, newest, older, missed, member, one], plan => Assert.DoesNotContain("Seq Scan", plan, StringComparison.Ordinal));
         Assert.All([list, next], plan => Assert.Contains("ix_conversation_members_user_id_conversation_id", plan, StringComparison.Ordinal));
         Assert.All([newest, older, missed], plan =>
         {
@@ -57,6 +58,28 @@ public sealed class ConversationPlanTests(PostgresServer server, CoreApi coreApi
             // The index gives the order, so 51 rows are read and not the whole chat.
             Assert.DoesNotContain("Sort", plan, StringComparison.Ordinal);
         });
+    }
+
+    [Fact]
+    public async Task One_chat_reads_one_message_also_when_the_statistics_are_older_than_its_growth()
+    {
+        // The automatic ANALYZE would hide the problem at a random moment.
+        await ExecuteAsync("ALTER TABLE messages SET (autovacuum_enabled = false)");
+        await ExecuteAsync(
+            $"""
+            INSERT INTO conversations (id, kind, user_low_id, user_high_id, last_seq, last_message_at, created_at) VALUES ('{LongChat}', 'DIRECT', 'a-viewer', 'd', 1, now(), now());
+            INSERT INTO conversation_members (conversation_id, user_id, kind, role, joined_seq, last_read_seq) VALUES ('{LongChat}', 'a-viewer', 'DIRECT', 'MEMBER', 0, 0);
+            INSERT INTO messages (id, conversation_id, seq, kind, sender_id, body, created_at) VALUES (gen_random_uuid(), '{LongChat}', 1, 'TEXT', 'd', 'Hello', now());
+            ANALYZE;
+            INSERT INTO messages (id, conversation_id, seq, kind, sender_id, body, created_at)
+            SELECT gen_random_uuid(), '{LongChat}', seq, 'TEXT', 'd', 'Hello', now() FROM generate_series(2, 20000) AS seq;
+            UPDATE conversations SET last_seq = 20000
+            """);
+
+        var plan = await ExplainAsync($"/{LongChat}", "FROM conversation_members");
+
+        Assert.DoesNotContain("Rows Removed by", plan, StringComparison.Ordinal);
+        Assert.Matches(@"ix_messages_conversation_id_seq on messages \w+ +\(.*actual time=\S+ rows=1 loops=1\)", plan);
     }
 
     private async Task<string> ExplainAsync(string address, string part)

@@ -60,7 +60,8 @@ public sealed class GetMessagesHandler(IConversationReader conversations)
             return null;
         }
 
-        if (long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var seq))
+        // Only digits: TryParse also takes NUL characters at the end.
+        if (text.All(char.IsAsciiDigit) && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var seq))
         {
             return seq;
         }

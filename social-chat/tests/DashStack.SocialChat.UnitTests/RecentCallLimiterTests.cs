@@ -46,18 +46,31 @@ public sealed class RecentCallLimiterTests
             created.Add(person);
             return new RecentCallLimiter(1, Minute, _time);
         }));
+        Assert.True(limiter.AttemptAcquire("ben").IsAcquired);
+        _time.Advance(TimeSpan.FromMinutes(5));
         Assert.True(limiter.AttemptAcquire("anna").IsAcquired);
-
-        // ASP.NET Core looks for idle people every 100 ms of real time.
         _time.Advance(Minute - Tick);
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+
+        await WaitUntilForgottenAsync("ben");
         Assert.False(limiter.AttemptAcquire("anna").IsAcquired);
-        Assert.Equal(["anna"], created);
+        Assert.Equal(["ben", "anna", "ben"], created);
 
         _time.Advance(TimeSpan.FromMinutes(5));
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        await WaitUntilForgottenAsync("anna");
         Assert.True(limiter.AttemptAcquire("anna").IsAcquired);
-        Assert.Equal(["anna", "anna"], created);
+
+        // .NET looks for idle people every 100 ms of real time. Statistics are not a call, but they create a missing limiter.
+        async Task WaitUntilForgottenAsync(string person)
+        {
+            var before = created.Count(name => name == person);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            while (created.Count(name => name == person) == before)
+            {
+                await Task.Delay(20, timeout.Token);
+                limiter.GetStatistics(person);
+            }
+        }
     }
 
     /// <summary>Null when the call is allowed, otherwise the time to wait.</summary>

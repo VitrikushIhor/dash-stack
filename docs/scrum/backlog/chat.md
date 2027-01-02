@@ -105,6 +105,7 @@ Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES,
 - The daily limit counts the rows of `chat_requests` by `sender_id` and `created_at`, in any state. A request that disappears with a deleted profile does not count any more.
 - The first message of a DIRECT chat is `intro` of the ACCEPTED request: from its sender, `seq` 1, without `client_message_id`, with `created_at` of the conversation as its time. Accepting saves it in the same transaction. A chat that is older than CH-B7 and whose request is already deleted has no messages.
 - `last_seq` and `last_message_at` belong to the newest message. Who adds a message moves both in the same transaction and takes the next `seq` while the row of the conversation is locked. So `seq` has no gaps, and nobody can read a message before the one in front of it is saved.
+- `created_at` of a message is never before the one in front of it: when the clock of an instance is behind, the message gets the time of the last one. So `last_message_at` never goes back.
 - `body` is null when the text was erased with the account of the sender (CH-B12); `sender_id` stays. What a SYSTEM message says is decided in CH-B14 and CH-B15.
 
 ### 0.6 API contract
@@ -143,7 +144,7 @@ Hub `/hubs/chat`:
 | Direction | Name | Data |
 |---|---|---|
 | Client → server | `Ping` | `text`; returns `text`, `userId` and `platformRole` (or null). For checking the connection |
-| Client → server | `SendMessage` | `conversationId`, `clientMessageId`, `body`; returns the saved message or an error code |
+| Client → server | `SendMessage` | One object `{ conversationId, clientMessageId, body }`; returns `{ message, error }`, see "Sending messages" below |
 | Client → server | `MarkRead` | `conversationId`, `seq` |
 | Client → server | `SetTyping` | `conversationId`, `isTyping` |
 | Server → client | `MessageCreated` | Message with `seq` |
@@ -170,9 +171,10 @@ Limits, each for one person. The values are the defaults of the settings in [`so
 | Calls of `POST /v1/requests` | 15 in any minute | In memory |
 | Calls of `GET /v1/partners` | 60 in any minute; every page is one search | In memory |
 | Calls of `PUT /v1/me/profile` | 10 in any minute | In memory |
+| Calls of `SendMessage` | 20 in any 10 seconds | In memory |
 
-- A limit of a minute counts every call, also one that fails or reaches the daily limit, but not the calls that it rejects itself. It is checked right after sign-in, before every other error, so such a call does not use the database.
-- No person reaches the limits of a minute for sending and saving by hand. They stop a script from taking the whole connection pool: parallel calls of one person wait for the same lock, each with its own connection, and each limit is below the 20 connections. 60 searches at once can still fill the pool for a moment; making them cheaper is CH-B16.
+- A limit of a minute counts every call, also one that fails or reaches the daily limit, but not the calls that it rejects itself and not a body with a wrong content type (`415`). It is checked right after sign-in, before every other error, so such a call does not use the database.
+- No person reaches the limits of a minute for sending and saving by hand. They stop a script from taking the whole connection pool: parallel calls of one person wait for the same lock, each with its own connection, and each limit is below the 20 connections. 60 searches at once can still fill the pool for a moment; making them cheaper is CH-B16. So can 20 messages at once to one chat, until each of them is saved.
 - "In memory" means per instance. One instance is planned until CH5; with more, a person gets the limit on each of them. A restart starts from zero.
 
 Requests:
@@ -200,6 +202,21 @@ Conversations:
 - To catch up, send the greatest `seq` that I have as `afterSeq` and repeat with the last one of the page while `hasMore` is true. `afterSeq=0` starts at the first message. An empty page is not an error.
 - Both parameters together are `NOT_SUPPORTED` for both fields, and so is a value that is not a whole number from 0. An empty parameter counts as missing. Wrong parameters are reported before `NOT_FOUND`.
 - A person who is not a member, an unknown ID and a malformed ID get the same `NOT_FOUND`. A member never gets messages up to their `joined_seq`, also not as `lastMessage`.
+
+Sending messages:
+
+- `SendMessage` returns `{ message, error }`, and one of them is null. `message` is the saved message as above. `error` is `{ code, errors, nextAttemptAt }` with the codes of REST: `errors` is the list of `VALIDATION_FAILED` (otherwise empty), `nextAttemptAt` is only for `RATE_LIMITED` (otherwise null). It is an answer and not an exception, because SignalR hides the text of exceptions.
+- When the call itself fails (`invoke` rejects), the client does not know whether the message was saved: the connection was lost, the service had an unexpected error, or the argument could not be read. It sends the message again with the same `clientMessageId`, only a few times by itself and then when the person asks.
+- A text with half of a surrogate pair, such as a cut emoji (`\ud800`), is an argument that cannot be read, so sending it again never works. The client checks `isWellFormed()` or uses `toWellFormed()` before it sends.
+- `clientMessageId` is a new UUID for every message, written with hyphens. A repeat in the same chat returns the first message and sends no event, also when the text is different: the first text stays. To send another text, take a new ID. The same ID in another chat or from another person is another message.
+- `body` has 1 to 2000 characters after trimming, with the rules for `about`. It is plain text: the service changes nothing else and the client never shows it as HTML.
+- A call can have 32 KB. The longest text fits; a larger call closes the connection, so the client checks the length first.
+- Errors in this order: `VALIDATION_FAILED`, `RATE_LIMITED`, `NOT_FOUND`. `NOT_FOUND` is the same for a person who is not a member and for an unknown, malformed or missing `conversationId`.
+- The limit counts every call with a correct text, also a repeat and a `NOT_FOUND`. Above it, a repeat of a saved message still returns the message, at most 20 times in 10 seconds. So a client that lost an answer gets it, and a repeat is no way around the limit.
+- `MessageCreated` goes to every open tab of every member after the message is saved, also to the tab that sent it, there before or after the answer. The client puts messages together by `id` and finds its own unsent one by `clientMessageId`.
+- Events can come in another order than `seq`, and an event can get lost. The client sorts by `seq` and reads a gap with `afterSeq`. Until CH-B11 an event reaches only the tabs on the instance that saved the message.
+- A lost event of the last message leaves no gap to notice, and the repeat of its sender sends no event. So the client reads `afterSeq` of the last `seq` that it has after every connect, also the one after the token expires, and when the tab becomes visible again. It connects first and reads second: then a message that arrives in between comes as an event.
+- A message is saved also when the tab closes before the answer.
 
 Partner search:
 
@@ -583,6 +600,7 @@ As a **learner**, I want to **bring my partners into one group**, so that **we p
 - [ ] Parallel joins do not pass the limit: the extra person gets `GROUP_FULL`, and their invite stays open. Accepting again creates no second member.
 - [ ] The owner renames the group and removes people. When the owner leaves, the longest-standing member becomes the owner; an empty group is deleted.
 - [ ] A removed person loses access at once: REST returns `404`, and an open connection gets no more group events.
+- [ ] A person who left and joined again does not get a message with `seq` up to their `joined_seq` from a repeat of `SendMessage`. Since CH-B8 the repeat returns their own old message.
 - [ ] `GET /v1/me/counters` also returns the number of open group invites.
 - [ ] 5 new groups and 30 invites a day, counted in the database like the requests of CH-B6. Over the limit returns `RATE_LIMITED` and the time of the next attempt.
 

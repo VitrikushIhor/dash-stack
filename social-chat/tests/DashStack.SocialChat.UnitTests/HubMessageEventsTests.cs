@@ -1,0 +1,40 @@
+using DashStack.SocialChat.Api.Conversations;
+using DashStack.SocialChat.Application.Conversations;
+using DashStack.SocialChat.Domain.Conversations;
+
+namespace DashStack.SocialChat.UnitTests;
+
+public sealed class HubMessageEventsTests
+{
+    private const string Secret = "do-not-log-me";
+
+    private static readonly MessageView Message = new(
+        Guid.NewGuid(), Guid.NewGuid(), 2, MessageKind.Text, "anna", Guid.NewGuid(), Secret, DateTimeOffset.UnixEpoch);
+
+    private readonly ListLogger<HubMessageEvents> _logs = new();
+
+    [Fact]
+    public void Tab_that_does_not_read_never_holds_the_sender()
+    {
+        var hub = new FakeHub(() => new TaskCompletionSource().Task);
+
+        new HubMessageEvents(hub, _logs).MessageCreated(["anna", "ben"], Message);
+
+        Assert.Equal(["anna", "ben"], hub.SentTo);
+        Assert.Empty(_logs.Lines);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Failed_broadcast_is_a_warning_without_text(bool throwsAtOnce)
+    {
+        var error = new InvalidOperationException(Secret);
+
+        new HubMessageEvents(new FakeHub(() => throwsAtOnce ? throw error : Task.FromException(error)), _logs).MessageCreated(["ben"], Message);
+
+        var log = Assert.Single(_logs.Lines);
+        Assert.Contains(Message.Id.ToString(), log, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, log, StringComparison.Ordinal);
+    }
+}

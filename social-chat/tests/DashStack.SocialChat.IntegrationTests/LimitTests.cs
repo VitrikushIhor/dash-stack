@@ -196,7 +196,7 @@ public sealed class LimitTests(PostgresServer server, CoreApi coreApi)
         }
 
         api.Logs.Clear();
-        using (var limited = await CallAsync("anna"))
+        using (var limited = await CallAsync("anna", sessionId: "another-session"))
         {
             await AssertLimitedAsync(limited, start.AddMinutes(1).UtcDateTime, TimeSpan.FromSeconds(39.5));
             Assert.Equal("40", limited.Headers.GetValues("Retry-After").Single());
@@ -217,8 +217,8 @@ public sealed class LimitTests(PostgresServer server, CoreApi coreApi)
         Assert.Equal(expected, await StatusAsync("anna"));
         Assert.Equal(HttpStatusCode.TooManyRequests, await StatusAsync("anna"));
 
-        Task<HttpResponseMessage> CallAsync(string person) =>
-            CallRawAsync(api, person, new HttpMethod(method), address, method == "GET" ? null : WrongProfile);
+        Task<HttpResponseMessage> CallAsync(string person, string sessionId = "first-session") =>
+            CallRawAsync(api, person, new HttpMethod(method), address, method == "GET" ? null : WrongProfile, sessionId);
 
         async Task<HttpStatusCode> StatusAsync(string person)
         {
@@ -276,10 +276,16 @@ public sealed class LimitTests(PostgresServer server, CoreApi coreApi)
         return response.StatusCode == HttpStatusCode.Created ? "CREATED" : (string)(await ReadAsync(response))["code"]!;
     }
 
-    private async Task<HttpResponseMessage> CallRawAsync(SocialChatApi api, string userId, HttpMethod method, string address, JsonObject? body = null)
+    private async Task<HttpResponseMessage> CallRawAsync(
+        SocialChatApi api,
+        string userId,
+        HttpMethod method,
+        string address,
+        JsonObject? body = null,
+        string sessionId = "first-session")
     {
         using var client = api.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new("Bearer", CoreApi.Key.Sign(new() { UserId = userId }));
+        client.DefaultRequestHeaders.Authorization = new("Bearer", CoreApi.Key.Sign(new() { UserId = userId, SessionId = sessionId }));
         using var message = new HttpRequestMessage(method, address) { Content = body is null ? null : JsonContent.Create(body) };
         return await client.SendAsync(message, TestContext.Current.CancellationToken);
     }
@@ -311,18 +317,4 @@ public sealed class LimitTests(PostgresServer server, CoreApi coreApi)
         api.Logs.GetSnapshot().Count(record => record.Message.StartsWith("Executed DbCommand", StringComparison.Ordinal));
 
     private static string Describe(FakeLogRecord record) => $"{record.Message} {string.Join(' ', record.StructuredState ?? [])}";
-
-    private sealed class StoppedTime(DateTimeOffset start) : TimeProvider
-    {
-        // Whole milliseconds, like in an answer.
-        private long _ticks = start.UtcTicks - (start.UtcTicks % TimeSpan.TicksPerMillisecond);
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _ticks), TimeSpan.Zero);
-
-        public override long GetTimestamp() => Interlocked.Read(ref _ticks);
-
-        public void Advance(TimeSpan time) => Interlocked.Add(ref _ticks, time.Ticks);
-    }
 }

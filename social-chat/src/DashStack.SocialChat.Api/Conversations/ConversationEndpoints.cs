@@ -13,6 +13,8 @@ internal static class ConversationEndpoints
         services.AddScoped<GetConversationsHandler>();
         services.AddScoped<GetConversationHandler>();
         services.AddScoped<GetMessagesHandler>();
+        services.AddScoped<SendMessageHandler>();
+        services.AddSingleton<IMessageEvents, HubMessageEvents>();
     }
 
     public static void MapConversationEndpoints(this IEndpointRouteBuilder endpoints)

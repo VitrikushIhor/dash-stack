@@ -27,17 +27,17 @@ social-chat/
 - `Domain` has no package references: no EF Core, no ASP.NET Core.
 - Inside a layer, group files by feature: `Profiles`, `Partners`, `Requests`, `Conversations`, `Groups`, `Safety`, `Moderation`.
 - One handler per scenario. Reads return read models, not entities.
-- A hub event is sent after the commit through a port such as `IRequestEvents`. It never fails the request: REST is the source of truth.
+- A hub event is sent after the commit through a port such as `IRequestEvents`. It never fails the request: REST is the source of truth. It goes to people by their ID (`Clients.User`), not to a SignalR group, and only to members that were read in the same transaction.
 - Hub methods and endpoints only read input, call a handler and map the result.
 
 ## 3. API
 
 - Minimal APIs under `/v1`, one endpoint group per feature. JSON is camelCase, enum values are `UPPER_SNAKE_CASE`, times are UTC in ISO 8601.
-- Errors are `application/problem+json` with an extra `code` from the list in the backlog (§0.6). Every error has one, also those of the framework (`ErrorResponses`). Hub methods return the same codes. Expected failures are results (`Result<T>` with a `Failure`), not exceptions.
+- Errors are `application/problem+json` with an extra `code` from the list in the backlog (§0.6). Every error has one, also those of the framework (`ErrorResponses`). Hub methods return the same codes in `HubError`, next to the result: SignalR hides the text of exceptions. Expected failures are results (`Result<T>` with a `Failure`), not exceptions.
 - A request DTO accepts null and any text, and the domain checks it. So `VALIDATION_FAILED` names every wrong field at once ([§0.6](../scrum/backlog/chat.md#06-api-contract)), and the rules are in one place. Check text that other people see with `UserText`: `CheckLine` for names and titles, `CheckText` for the rest.
 - A property that holds a code as text, such as a language, has `[CodeOf(...)]`. Then the OpenAPI document lists the allowed values.
 - A resource of another person is `404`, not `403`.
-- Limits are for one person, never for an address or for everyone. A limit per minute is an ASP.NET Core rate limiting policy (`LimitCalls` with a name from `CallLimits`), in the memory of the instance. It runs after sign-in and before the handler. A limit per day is a rule in the handler and is counted in the database. Both answer `RATE_LIMITED`, and the values are in `LimitOptions`.
+- Limits are for one person, never for an address or for everyone. A limit per minute is an ASP.NET Core rate limiting policy (`LimitCalls` with a name from `CallLimits`), in the memory of the instance. It runs after sign-in and before the handler. A limit per day is a rule in the handler and is counted in the database. Both answer `RATE_LIMITED`, and the values are in `LimitOptions`. The policies do not see hub methods, so a handler asks a port such as `IMessageLimits` there.
 - A cursor is encrypted and bound to the person and the filters (`EncryptedCursor`), because some hold a hidden value.
 - The contract is the OpenAPI document of the service. It is committed, and CI fails when it differs from the code. The frontend generates its types from it.
 
@@ -49,6 +49,7 @@ social-chat/
 - The service opens at most 20 connections: the PostgreSQL server is shared with core-api and allows 100 by default. A request holds one only while it uses the database.
 - Migrations are a separate step before the service starts, never a side effect of starting in production.
 - Code that changes the requests or the chat of two people runs inside of `IRequestRepository.LockPairAsync` and reads the state again after it. Sending uses `LockSenderAndPairAsync`: the sender first, the pair second. Never wait for a sender while you hold a pair.
+- Code that adds a message or changes the members of a chat locks the row of the conversation first (`IMessageRepository.LockChatAsync`) and reads the members after it. Send no event and wait for nothing else while you hold it.
 - Write every index by hand, also for a foreign key: the automatic ones are off. `ConversationPlanTests` shows how to check the plan of a query that the service sends.
 - A migration that changes rows is tested from the migration before it, with and without rows, and in both directions.
 - Use `TimeProvider`, never `DateTime.UtcNow`.

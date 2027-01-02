@@ -16,6 +16,10 @@ internal sealed class LimitOptions
 
     public int ProfileSavesPerMinute { get; set; } = 10;
 
+    /// <summary>Calls to send a message in any 10 seconds, also those that fail after the text was checked.</summary>
+    public int MessagesPerTenSeconds { get; set; } = 20;
+
     public bool IsValid() =>
-        RequestsPerDay > 0 && RequestAttemptsPerMinute > 0 && SearchesPerMinute > 0 && ProfileSavesPerMinute > 0;
+        RequestsPerDay > 0 && RequestAttemptsPerMinute > 0 && SearchesPerMinute > 0 && ProfileSavesPerMinute > 0
+        && MessagesPerTenSeconds > 0;
 }

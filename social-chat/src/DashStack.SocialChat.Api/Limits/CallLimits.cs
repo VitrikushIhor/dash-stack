@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using DashStack.SocialChat.Api.Authentication;
 using DashStack.SocialChat.Api.Errors;
+using DashStack.SocialChat.Application.Conversations;
 using DashStack.SocialChat.Domain.Errors;
 using DashStack.SocialChat.Domain.Requests;
 using Microsoft.AspNetCore.RateLimiting;
@@ -26,6 +27,7 @@ internal static class CallLimits
             .BindConfiguration(LimitOptions.SectionName)
             .Validate(options => options.IsValid(), $"Every value in '{LimitOptions.SectionName}' must be greater than 0.");
         services.AddSingleton(provider => new DailyRequestLimit(provider.GetRequiredService<IOptions<LimitOptions>>().Value.RequestsPerDay));
+        services.AddSingleton<IMessageLimits, MessageLimits>();
 
         services.AddRateLimiter(options => options.OnRejected = RejectAsync);
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<LimitOptions>, TimeProvider>((options, limits, time) =>

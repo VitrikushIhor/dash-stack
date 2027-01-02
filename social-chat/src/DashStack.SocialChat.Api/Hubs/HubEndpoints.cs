@@ -7,6 +7,9 @@ namespace DashStack.SocialChat.Api.Hubs;
 
 internal static class HubEndpoints
 {
+    // The longest message has 24 KB when a client writes every emoji as \uXXXX. A larger call closes the connection.
+    private const long MaxCallBytes = 32 * 1024;
+
     public static void AddHubs(this IServiceCollection services)
     {
         services.AddOptions<HubAccessOptions>()
@@ -14,7 +17,7 @@ internal static class HubEndpoints
             .Validate(options => options.IsValid(), $"'{HubAccessOptions.SectionName}' needs AllowedOrigins such as https://example.com, without a path.");
 
         services.AddSingleton<IUserIdProvider, TokenUserIdProvider>();
-        services.AddSignalR().AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(
+        services.AddSignalR(options => options.MaximumReceiveMessageSize = MaxCallBytes).AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(
             new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper)));
     }
 
