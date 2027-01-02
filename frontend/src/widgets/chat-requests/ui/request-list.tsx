@@ -10,6 +10,7 @@ import {
   type useRequestList,
 } from '@/entities/chat-request'
 import { type LanguageOption } from '@/entities/language-profile'
+import { useRemovedCardFocus } from '../model/use-removed-card-focus'
 import { NoRequestsState } from './no-requests-state'
 import { RequestCard } from './request-card'
 import { RequestListSkeleton } from './request-list-skeleton'
@@ -44,6 +45,8 @@ export function RequestList({
     onFocusLost,
   })
 
+  const focusEvents = useRemovedCardFocus({ requests, onFocusLost })
+
   const handleLoadMore = async () => {
     if (isLoadingMore) return
 
@@ -71,7 +74,7 @@ export function RequestList({
 
   return (
     <div className='space-y-6'>
-      <ul ref={listRef} className='flex flex-col gap-3'>
+      <ul ref={listRef} {...focusEvents} className='flex flex-col gap-3'>
         {requests.map((request) => (
           <li key={request.id}>
             <RequestCard

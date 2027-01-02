@@ -1,6 +1,7 @@
 export { chatRequestApi } from './api/chat-request-api'
 export { chatRequestKeys } from './api/chat-request-query-keys'
 export { getNextRequestAt } from './model/next-request-at'
+export { reloadRequestLists } from './model/reload-request-lists'
 export { removeRequest } from './model/remove-request'
 export { REQUEST_LIMITS } from './model/request-limits'
 export { REQUEST_LIST, type ChatRequest, type RequestList } from './model/types'

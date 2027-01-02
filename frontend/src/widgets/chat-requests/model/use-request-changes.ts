@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { ROUTES } from '@/shared/config'
 import { useRefreshOnLeave } from '@/shared/lib'
 import {
-  chatRequestKeys,
+  reloadRequestLists,
   removeRequest,
   useRequestEvents,
 } from '@/entities/chat-request'
@@ -20,8 +20,7 @@ export function useRequestChanges() {
   const markChanged = useRefreshOnLeave()
   const [news, setNews] = useState('')
 
-  const reload = () =>
-    void queryClient.invalidateQueries({ queryKey: chatRequestKeys.all })
+  const reload = () => reloadRequestLists(queryClient)
 
   const handleChange = () => {
     // The cards in partner search still show the state from before.

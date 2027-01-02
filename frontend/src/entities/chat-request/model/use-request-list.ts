@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { isCursorRejected } from '@/shared/api/social-api'
 import { chatRequestApi } from '../api/chat-request-api'
+import { reloadRequestLists } from './reload-request-lists'
 import { requestListOptions } from './request-list-options'
 import type { RequestList, RequestPage } from './types'
 
@@ -38,8 +39,14 @@ export function useRequestList(list: RequestList) {
 
   /** The answer is true when the list had to start again from the first page. */
   const loadMore = async (): Promise<boolean> => {
+    // The next page takes the place of a reload that is on its way.
+    const wasReloading = query.isFetching
     const { error } = await query.fetchNextPage()
-    if (!isCursorRejected(error)) return false
+    if (!isCursorRejected(error)) {
+      if (wasReloading) reloadRequestLists(queryClient)
+
+      return false
+    }
 
     void queryClient.resetQueries({ queryKey: options.queryKey, exact: true })
 

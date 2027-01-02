@@ -39,7 +39,7 @@ export function RequestLists({
   const { news, reload, handleChange, handleAnswered } = useRequestChanges()
   const [closed, setClosed] = useState<ClosedRequest | null>(null)
   const [cancelling, setCancelling] = useState<ChatRequest | null>(null)
-  const { panelRef, focusPanel } = usePanelFocus()
+  const { tabsRef, focusPanel } = usePanelFocus()
 
   const finishAnswer = ({ id }: ChatRequest) => {
     setClosed(null)
@@ -52,6 +52,13 @@ export function RequestLists({
     setCancelling(null)
     setClosed(next)
     handleAnswered(next.request.id)
+  }
+
+  const keepRequest = () => {
+    const isListed = outgoing.requests?.some(({ id }) => id === cancelling?.id)
+    setCancelling(null)
+    // The other person has accepted in the meantime, and the button of the request is gone.
+    if (!isListed) focusPanel()
   }
 
   const closedNotice = closed && (
@@ -68,6 +75,7 @@ export function RequestLists({
   return (
     <>
       <Tabs
+        ref={tabsRef}
         value={tab}
         onValueChange={(next) => {
           setClosed(null)
@@ -90,11 +98,7 @@ export function RequestLists({
           </TabsTrigger>
         </TabsList>
         <output className='sr-only'>{news}</output>
-        <TabsContent
-          ref={tab === REQUESTS_TAB.RECEIVED ? panelRef : undefined}
-          value={REQUESTS_TAB.RECEIVED}
-          className='space-y-3'
-        >
+        <TabsContent value={REQUESTS_TAB.RECEIVED} className='space-y-3'>
           {closedNotice}
           <RequestList
             list={REQUEST_LIST.INCOMING}
@@ -111,11 +115,7 @@ export function RequestLists({
             )}
           />
         </TabsContent>
-        <TabsContent
-          ref={tab === REQUESTS_TAB.SENT ? panelRef : undefined}
-          value={REQUESTS_TAB.SENT}
-          className='space-y-3'
-        >
+        <TabsContent value={REQUESTS_TAB.SENT} className='space-y-3'>
           {closedNotice}
           <RequestList
             list={REQUEST_LIST.OUTGOING}
@@ -141,7 +141,7 @@ export function RequestLists({
           request={cancelling}
           onCancelled={() => finishAnswer(cancelling)}
           onClosed={showClosed}
-          onKeep={() => setCancelling(null)}
+          onKeep={keepRequest}
         />
       )}
     </>

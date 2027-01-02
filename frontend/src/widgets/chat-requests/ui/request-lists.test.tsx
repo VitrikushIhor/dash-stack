@@ -100,6 +100,11 @@ const failure = (
     ...problem,
   })
 
+const accepted = (name: string) => ({
+  ...requestOf(name, 'OUTGOING'),
+  conversationId: 'chat-1',
+})
+
 const closedAs = (state: ErrorResponse['state']) =>
   failure(409, 'NO_LONGER_ACTIVE', { state })
 
@@ -114,6 +119,19 @@ const answerFromService: typeof socialApi.get = async <T,>(
     items: [...items],
     nextCursor: null,
     totalCount: items.length,
+  } as T
+}
+
+const twoPages: typeof socialApi.get = async <T,>(
+  _path: string,
+  options?: Parameters<typeof socialApi.get>[1]
+) => {
+  const isNext = options?.params?.cursor === 'cursor-1'
+
+  return {
+    items: [requestOf(isNext ? 'Tomas' : 'Sam')],
+    nextCursor: isNext ? null : 'cursor-1',
+    totalCount: 2,
   } as T
 }
 
@@ -228,21 +246,28 @@ describe('RequestLists', () => {
       await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveFocus())
     })
 
-    it('should load the next page and focus its first person', async () => {
-      get.mockImplementation(
-        async <T,>(
-          _path: string,
-          options?: Parameters<typeof socialApi.get>[1]
-        ) => {
-          const isNext = options?.params?.cursor === 'cursor-1'
-
-          return {
-            items: [requestOf(isNext ? 'Tomas' : 'Sam')],
-            nextCursor: isNext ? null : 'cursor-1',
-            totalCount: 2,
-          } as T
-        }
+    it('should start from the first page when the cursor is rejected', async () => {
+      get.mockImplementation(twoPages)
+      renderLists()
+      const loadMore = await screen.findByRole('button', {
+        name: 'Load more requests',
+      })
+      get.mockImplementation(answerFromService)
+      get.mockRejectedValueOnce(
+        failure(400, 'VALIDATION_FAILED', {
+          errors: [{ field: 'cursor', reason: 'NOT_SUPPORTED' }],
+        })
       )
+
+      await userEvent.click(loadMore)
+
+      expect(await heading('Nadia')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveFocus())
+    })
+
+    it('should load the next page and focus its first person', async () => {
+      get.mockImplementation(twoPages)
       renderLists()
 
       await press('Load more requests')
@@ -296,6 +321,30 @@ describe('RequestLists', () => {
     })
   })
 
+  describe('signed out', () => {
+    it.each([
+      ['', 'Accept and chat with Sam', null],
+      ['?tab=sent', 'Cancel request to James', 'Cancel request'],
+    ])(
+      'should not blame the connection %s',
+      async (url, button, confirmation) => {
+        post.mockRejectedValue(failure(401, 'UNAUTHORIZED'))
+        renderLists(url)
+
+        await press(button)
+        if (confirmation) await press(confirmation)
+
+        await waitFor(() => expect(post).toHaveBeenCalledOnce())
+        await waitFor(() =>
+          expect(
+            screen.getByRole('button', { name: confirmation ?? button })
+          ).toHaveAttribute('aria-busy', 'false')
+        )
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      }
+    )
+  })
+
   describe('decline', () => {
     it('should take the request out at once and keep the focus on the list', async () => {
       renderLists()
@@ -315,6 +364,35 @@ describe('RequestLists', () => {
       expect(await tab('Received (1)')).toBeInTheDocument()
       await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveFocus())
     })
+  })
+
+  it('should not bring an answered request back with the next page', async () => {
+    get.mockImplementation(twoPages)
+    renderLists()
+    const nextPage = Promise.withResolvers<unknown>()
+    await screen.findByRole('button', { name: 'Load more requests' })
+    get.mockReturnValueOnce(nextPage.promise as Promise<never>)
+    await press('Load more requests')
+    await press('Decline the request from Sam')
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Sam' })
+      ).not.toBeInTheDocument()
+    )
+    get.mockReturnValue(new Promise(() => undefined))
+
+    await act(async () =>
+      nextPage.resolve({
+        items: [requestOf('Tomas')],
+        nextCursor: null,
+        totalCount: 1,
+      })
+    )
+
+    expect(await heading('Tomas')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Sam' })
+    ).not.toBeInTheDocument()
   })
 
   describe('cancel', () => {
@@ -364,6 +442,32 @@ describe('RequestLists', () => {
       expect(await tab('Sent (0)')).toBeInTheDocument()
       await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveFocus())
     })
+
+    it.each([
+      ['cancelling', 'Cancel request'],
+      ['a failure to load', 'Try again'],
+      ['a closed request', 'Refresh the list'],
+    ])(
+      'should keep the focus on the tab that was opened by a click after %s',
+      async (reason, button) => {
+        if (reason === 'a failure to load') {
+          get.mockRejectedValue(new TypeError('Failed to fetch'))
+        }
+        renderLists()
+        await userEvent.click(await screen.findByRole('tab', { name: /^Sent/ }))
+        get.mockImplementation(answerFromService)
+        if (reason !== 'a failure to load') await openCancel()
+        if (reason === 'a closed request') {
+          post.mockRejectedValue(failure(404, 'NOT_FOUND'))
+          await press('Cancel request')
+        }
+
+        await press(button)
+
+        await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveFocus())
+        expect(screen.getByRole('tabpanel')).toHaveAccessibleName(/^Sent/)
+      }
+    )
 
     it('should stay open after a failure', async () => {
       post.mockRejectedValue(new TypeError('Failed to fetch'))
@@ -507,8 +611,149 @@ describe('RequestLists', () => {
       })
     })
 
+    it('should keep the focus on the page when the focused request is accepted', async () => {
+      renderLists('?tab=sent')
+      const button = await screen.findByRole('button', {
+        name: 'Cancel request to James',
+      })
+      button.focus()
+      service.outgoing = [requestOf('Lena', 'OUTGOING')]
+
+      await receive('RequestAccepted', accepted('James'))
+
+      expect(await heading('Lena')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveFocus())
+    })
+
+    it('should not take the focus when it was not on the list', async () => {
+      renderLists('?tab=sent')
+      const button = await screen.findByRole('button', {
+        name: 'Cancel request to James',
+      })
+      button.focus()
+      button.blur()
+      service.outgoing = []
+
+      await receive('RequestAccepted', accepted('James'))
+
+      await heading('You have no open requests')
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+      expect(document.body).toHaveFocus()
+    })
+
+    it('should leave the focus alone when another request is accepted', async () => {
+      service.outgoing = [
+        requestOf('James', 'OUTGOING'),
+        requestOf('Lena', 'OUTGOING'),
+      ]
+      renderLists('?tab=sent')
+      const button = await screen.findByRole('button', {
+        name: 'Cancel request to Lena',
+      })
+      button.focus()
+      service.outgoing = [requestOf('Lena', 'OUTGOING')]
+
+      await receive('RequestAccepted', accepted('James'))
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('heading', { name: 'James' })
+        ).not.toBeInTheDocument()
+      )
+      expect(button).toHaveFocus()
+    })
+
+    it('should keep the focus on the page after "Keep it" for an accepted request', async () => {
+      renderLists('?tab=sent')
+      await press('Cancel request to James')
+      service.outgoing = []
+      await receive('RequestAccepted', accepted('James'))
+      await waitFor(() =>
+        expect(
+          screen.getByText('You have no open requests')
+        ).toBeInTheDocument()
+      )
+
+      await press('Keep it')
+
+      await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveFocus())
+    })
+
+    it('should load the next page and then show the change that came meanwhile', async () => {
+      get.mockImplementation(twoPages)
+      renderLists()
+      const loadMore = await screen.findByRole('button', {
+        name: 'Load more requests',
+      })
+      const nextPage = Promise.withResolvers<unknown>()
+      get.mockReturnValueOnce(nextPage.promise as Promise<never>)
+      await userEvent.click(loadMore)
+      get.mockClear()
+
+      await receive('RequestReceived', requestOf('Olga'))
+      expect(
+        get.mock.calls.filter(([, o]) => o?.params?.box === 'incoming')
+      ).toHaveLength(0)
+      await act(async () =>
+        nextPage.resolve({
+          items: [requestOf('Tomas')],
+          nextCursor: null,
+          totalCount: 3,
+        })
+      )
+
+      expect(await heading('Tomas')).toBeInTheDocument()
+      await waitFor(() =>
+        expect(
+          get.mock.calls.filter(([, o]) => o?.params?.box === 'incoming')
+        ).toHaveLength(2)
+      )
+    })
+
+    it('should show a change whose reading gave way to the next page', async () => {
+      get.mockImplementation(twoPages)
+      renderLists()
+      const loadMore = await screen.findByRole('button', {
+        name: 'Load more requests',
+      })
+      get.mockReturnValue(new Promise(() => undefined))
+      await receive('RequestReceived', requestOf('Olga'))
+      get.mockImplementation(twoPages)
+      get.mockClear()
+
+      await userEvent.click(loadMore)
+
+      expect(await heading('Tomas')).toBeInTheDocument()
+      await waitFor(() =>
+        expect(
+          get.mock.calls.filter(
+            ([, o]) =>
+              o?.params?.box === 'incoming' && o.params.cursor !== 'cursor-1'
+          )
+        ).toHaveLength(1)
+      )
+    })
+
+    it('should stop listening when the page closes', async () => {
+      const { unmount } = renderLists()
+      await heading('Sam')
+      expect([...hub.handlers.keys()]).toEqual([
+        'RequestReceived',
+        'RequestAccepted',
+      ])
+
+      unmount()
+
+      expect(hub.handlers.size).toBe(0)
+    })
+
     it.each([
       ['RequestReceived', { id: 'request-1' }],
+      ['RequestReceived', requestOf('James', 'OUTGOING')],
+      [
+        'RequestAccepted',
+        { ...requestOf('Sam', 'INCOMING'), conversationId: 'chat-1' },
+      ],
       ['RequestReceived', null],
       ['RequestAccepted', requestOf('James', 'OUTGOING')],
     ])('should ignore a wrong %s event', async (event, payload) => {
@@ -577,6 +822,19 @@ describe('RequestLists', () => {
 
       await waitFor(() => expect(readSearch()).toBeUndefined())
       expect(refresh).not.toHaveBeenCalled()
+      unmount()
+      expect(refresh).toHaveBeenCalledOnce()
+    })
+
+    it('should forget the search also after accepting', async () => {
+      post.mockResolvedValue({ conversationId: 'chat-1' })
+      const { queryClient, readSearch } = seedSearch()
+      const { unmount } = renderLists('', queryClient)
+
+      await press('Accept and chat with Sam')
+      await waitFor(() => expect(push).toHaveBeenCalled())
+
+      expect(readSearch()).toBeUndefined()
       unmount()
       expect(refresh).toHaveBeenCalledOnce()
     })
