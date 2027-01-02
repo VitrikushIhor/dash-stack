@@ -10,6 +10,7 @@ import { isCursorRejected } from '@/shared/api/social-api'
 import { conversationApi } from '../api/conversation-api'
 import { conversationKeys } from '../api/conversation-query-keys'
 import { byLatestChange, mergeConversation } from './conversation'
+import { applyListedConversations } from './conversation-cache'
 import type { Conversation, ConversationPage } from './types'
 
 /** A chat can be in two pages when it got a message while one of them was on its way. */
@@ -32,8 +33,12 @@ export function useConversationList() {
 
   const query = useInfiniteQuery({
     queryKey,
-    queryFn: ({ pageParam, signal }) =>
-      conversationApi.getList({ cursor: pageParam, signal }),
+    queryFn: async ({ client, pageParam, signal }) => {
+      const page = await conversationApi.getList({ cursor: pageParam, signal })
+      applyListedConversations(client, page.items)
+
+      return page
+    },
     initialPageParam: null as string | null,
     getNextPageParam: ({ nextCursor }) => nextCursor,
     select: selectConversations,

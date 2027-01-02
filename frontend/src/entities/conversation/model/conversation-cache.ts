@@ -67,7 +67,7 @@ function addToList(list: ConversationList, chat: Conversation) {
   }
 }
 
-function findConversation(
+export function findConversation(
   queryClient: QueryClient,
   id: string
 ): Conversation | undefined {
@@ -150,12 +150,12 @@ export function applyMessage(
   }
 }
 
-/** Exact when the history reaches the end of the chat; otherwise the service has to count. */
+/** Null when the history does not reach both ends, so only the service can count. */
 function countUnreadAfter(
   queryClient: QueryClient,
   chat: Conversation,
   { userId, seq }: ReadMark
-): number {
+): number | null {
   const lastSeq = getLastSeq(chat)
   if (seq >= lastSeq) return 0
 
@@ -166,7 +166,7 @@ function countUnreadAfter(
     history &&
     getNewestSeq(history) === lastSeq &&
     history.messages[0].seq <= seq + 1
-  if (!isCovered) return chat.unreadCount
+  if (!isCovered) return null
 
   return Math.min(
     history.messages.filter(
@@ -182,7 +182,8 @@ export function applySeenMessages(
   mark: ReadMark
 ): void {
   updateConversation(queryClient, mark.conversationId, (chat) => {
-    const unreadCount = countUnreadAfter(queryClient, chat, mark)
+    const unreadCount =
+      countUnreadAfter(queryClient, chat, mark) ?? chat.unreadCount
 
     return unreadCount === chat.unreadCount ? chat : { ...chat, unreadCount }
   })
@@ -195,6 +196,7 @@ export function applyReadMark(
   myUserId: string
 ): void {
   const { conversationId, userId, seq } = mark
+  const known = findConversation(queryClient, conversationId)
 
   updateConversation(queryClient, conversationId, (chat) => {
     if (userId !== myUserId) {
@@ -207,11 +209,27 @@ export function applyReadMark(
     return {
       ...chat,
       lastReadSeq: seq,
-      unreadCount: countUnreadAfter(queryClient, chat, mark),
+      unreadCount:
+        countUnreadAfter(queryClient, chat, mark) ?? chat.unreadCount,
     }
   })
 
-  const known = findConversation(queryClient, conversationId)
-  const mustCount = userId === myUserId && known && seq < getLastSeq(known)
-  if (mustCount) void reloadConversation(queryClient, conversationId)
+  // The answer to my call and the event tell the same: the second one moves nothing.
+  const isMoved = userId === myUserId && known && seq > known.lastReadSeq
+  if (isMoved && countUnreadAfter(queryClient, known, mark) === null) {
+    void reloadConversation(queryClient, conversationId)
+  }
+}
+
+/** A chat that was open before keeps its own copy. Events that were lost are missing in it. */
+export function applyListedConversations(
+  queryClient: QueryClient,
+  listed: readonly Conversation[]
+): void {
+  for (const incoming of listed) {
+    queryClient.setQueryData<Conversation>(
+      conversationKeys.detail(incoming.id),
+      (known) => known && mergeConversation(known, incoming)
+    )
+  }
 }

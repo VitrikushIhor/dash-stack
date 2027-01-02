@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { conversationApi } from '../api/conversation-api'
 import { conversationKeys } from '../api/conversation-query-keys'
+import { getLastSeq } from './conversation'
+import { findConversation } from './conversation-cache'
 import {
   type History,
   addNewerPage,
@@ -49,6 +51,15 @@ async function readFirstPage({
   }
 }
 
+function getLastKnownSeq({
+  conversationId,
+  queryClient,
+}: ReadHistoryOptions): number {
+  const known = findConversation(queryClient, conversationId)
+
+  return known ? getLastSeq(known) : 0
+}
+
 /**
  * The first call reads a page, every later one only what is missing after the newest message. So a
  * refetch is the way to catch up, and it keeps the older pages. Every page is shown at once.
@@ -70,7 +81,9 @@ export async function readHistory(
     isComplete = first.isComplete
   }
 
-  while (!isComplete) {
+  // A message can come while the first page is on its way. There is no history yet that could keep it,
+  // but the chat knows about it.
+  while (!isComplete || getNewestSeq(history) < getLastKnownSeq(options)) {
     queryClient.setQueryData<History>(queryKey, history)
     const page = await conversationApi.getMessages(conversationId, {
       afterSeq: getNewestSeq(history),
@@ -79,8 +92,8 @@ export async function readHistory(
     signal.throwIfAborted()
     // Events and older pages can have changed it in the meantime.
     history = addNewerPage(getKnown() ?? history, page)
-    isComplete =
-      page.items.length === 0 || (!page.hasMore && history.ahead.length === 0)
+    if (page.items.length === 0) break
+    isComplete = !page.hasMore && history.ahead.length === 0
   }
 
   return history

@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { conversationApi } from '../api/conversation-api'
 import { conversationKeys } from '../api/conversation-query-keys'
@@ -31,14 +32,17 @@ export function useHistory(conversationId: string) {
       getHistory() !== undefined && failureCount < MAX_CATCH_UP_RETRIES,
   })
 
+  // Several scroll events come before the next render, and each of them asks for the page.
+  const isReadingOlder = useRef(false)
   const older = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (waitUntilStill: () => Promise<void>) => {
       const oldest = getHistory()?.messages[0]
       if (!oldest) return
 
       const page = await conversationApi.getMessages(conversationId, {
         beforeSeq: oldest.seq,
       })
+      await waitUntilStill()
       queryClient.setQueryData<History>(
         queryKey,
         (history) => history && addOlderPage(history, page)
@@ -47,6 +51,9 @@ export function useHistory(conversationId: string) {
     networkMode: 'always',
     // The chat shows the failure by itself.
     onError: () => undefined,
+    onSettled: () => {
+      isReadingOlder.current = false
+    },
   })
 
   return {
@@ -57,8 +64,12 @@ export function useHistory(conversationId: string) {
     isLoadingOlder: older.isPending,
     hasOlderFailed: older.isError,
     reload: query.refetch,
-    loadOlder: () => {
-      if (!older.isPending) older.mutate()
+    /** The page waits for the function: see `useStillArea` of the chat screen */
+    loadOlder: (waitUntilStill: () => Promise<void>) => {
+      if (isReadingOlder.current) return
+
+      isReadingOlder.current = true
+      older.mutate(waitUntilStill)
     },
   }
 }
