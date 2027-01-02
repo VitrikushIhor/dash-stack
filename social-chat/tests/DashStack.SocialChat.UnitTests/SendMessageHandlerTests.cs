@@ -27,7 +27,7 @@ public sealed class SendMessageHandlerTests
     {
         _chat.Sent = Saved();
 
-        Assert.Same(_chat.Sent, (await SendAsync()).Value);
+        Assert.Same(_chat.Sent.Message, (await SendAsync()).Value);
         Assert.Equal(["count", "lock", "find", "release"], _chat.Steps);
     }
 
@@ -47,6 +47,25 @@ public sealed class SendMessageHandlerTests
         Assert.Empty(_chat.Steps);
     }
 
+    [Fact]
+    public async Task Repeat_of_a_message_from_before_joining_again_needs_a_new_id()
+    {
+        _chat.Sent = Saved(isVisible: false);
+
+        var failure = (await SendAsync()).Failure;
+
+        Assert.Equal([new FieldError("ClientMessageId", FieldErrorReason.Duplicate)], failure?.Fields);
+        Assert.Equal(["count", "lock", "find", "release"], _chat.Steps);
+    }
+
+    [Fact]
+    public async Task Above_the_limit_a_message_from_before_joining_again_is_not_returned()
+    {
+        (_chat.NextAttemptAt, _chat.CanRepeat, _chat.Sent) = (Now.AddSeconds(3), true, Saved(isVisible: false));
+
+        Assert.Equal(ErrorCode.RateLimited, (await SendAsync()).Failure?.Code);
+    }
+
     [Theory]
     [InlineData(true, true, null)]
     [InlineData(false, true, ErrorCode.RateLimited)]
@@ -63,7 +82,8 @@ public sealed class SendMessageHandlerTests
         Assert.Equal(canRepeat ? ["count", "repeat", "find"] : ["count", "repeat"], _chat.Steps);
     }
 
-    private static MessageView Saved() => new(Guid.NewGuid(), Chat, 4, MessageKind.Text, "anna", Guid.NewGuid(), "First", Now);
+    private static SentMessage Saved(bool isVisible = true) =>
+        new(new MessageView(Guid.NewGuid(), Chat, 4, MessageKind.Text, "anna", Guid.NewGuid(), "First", Now), isVisible);
 
     private Task<Result<MessageView>> SendAsync(string body = "Hi") => new SendMessageHandler(_chat, _chat, _chat, new FixedTime(Now)).HandleAsync(
         Anna,
@@ -77,7 +97,7 @@ public sealed class SendMessageHandlerTests
 
         public bool IsMember { get; set; } = true;
 
-        public MessageView? Sent { get; set; }
+        public SentMessage? Sent { get; set; }
 
         public DateTimeOffset? NextAttemptAt { get; set; }
 
@@ -101,7 +121,7 @@ public sealed class SendMessageHandlerTests
             return Task.FromResult<IChatTransaction?>(IsMember ? new Transaction(Steps) : null);
         }
 
-        public Task<MessageView?> FindSentAsync(Guid conversationId, string senderId, Guid clientMessageId, CancellationToken cancellationToken)
+        public Task<SentMessage?> FindSentAsync(Guid conversationId, string senderId, Guid clientMessageId, CancellationToken cancellationToken)
         {
             Steps.Add("find");
             return Task.FromResult(Sent);

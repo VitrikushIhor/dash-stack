@@ -22,9 +22,12 @@ public abstract class RequestTestBase(PostgresServer server, CoreApi coreApi) : 
 
     private protected PostgresServer Server => server;
 
+    /// <summary>Settings of the service that a class of tests needs instead of the default ones.</summary>
+    private protected virtual Dictionary<string, string>? Settings => null;
+
     public async ValueTask InitializeAsync()
     {
-        Api = new SocialChatApi(coreApi, server);
+        Api = new SocialChatApi(coreApi, server, Settings);
         await Api.Services.MigrateDatabaseAsync(TestContext.Current.CancellationToken);
         using var client = Api.CreateClient();
         await Eventually.IsTrueAsync(async () =>
@@ -32,7 +35,7 @@ public abstract class RequestTestBase(PostgresServer server, CoreApi coreApi) : 
             using var response = await client.GetAsync("/health/ready", TestContext.Current.CancellationToken);
             return response.IsSuccessStatusCode;
         });
-        await ExecuteAsync("DELETE FROM profiles; DELETE FROM conversations");
+        await ExecuteAsync("DELETE FROM profiles; DELETE FROM conversations; DELETE FROM group_actions");
     }
 
     public async ValueTask DisposeAsync()
@@ -95,9 +98,12 @@ public abstract class RequestTestBase(PostgresServer server, CoreApi coreApi) : 
 
     protected Task<Answer> PartnerAsync(string userId, string partnerId) => CallAsync(userId, HttpMethod.Get, $"/v1/partners/{partnerId}");
 
-    protected async Task<Answer> CallAsync(string userId, HttpMethod method, string address, JsonNode? body = null)
+    protected Task<Answer> CallAsync(string userId, HttpMethod method, string address, JsonNode? body = null) =>
+        CallAsync(Api, userId, method, address, body);
+
+    private protected async Task<Answer> CallAsync(SocialChatApi api, string userId, HttpMethod method, string address, JsonNode? body = null)
     {
-        using var client = Api.CreateClient();
+        using var client = api.CreateClient();
         client.DefaultRequestHeaders.Authorization = new("Bearer", coreApi.Key.Sign(new() { UserId = userId }));
         using var message = new HttpRequestMessage(method, address) { Content = body is null ? null : JsonContent.Create(body) };
         using var response = await client.SendAsync(message, TestContext.Current.CancellationToken);

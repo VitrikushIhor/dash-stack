@@ -32,6 +32,12 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("user_id");
 
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<long>("JoinedSeq")
                         .HasColumnType("bigint")
                         .HasColumnName("joined_seq");
@@ -128,6 +134,8 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_conversations_last_seq", "last_seq >= 0");
 
                             t.HasCheckConstraint("ck_conversations_pair", "user_low_id COLLATE \"C\" < user_high_id COLLATE \"C\"");
+
+                            t.HasCheckConstraint("ck_conversations_title", "char_length(title) BETWEEN 3 AND 60 AND title = btrim(title)");
                         });
                 });
 
@@ -184,6 +192,95 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_messages_kind", "(kind = 'TEXT' AND sender_id IS NOT NULL) OR (kind = 'SYSTEM' AND client_message_id IS NULL)");
 
                             t.HasCheckConstraint("ck_messages_seq", "seq >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("DashStack.SocialChat.Infrastructure.Persistence.Groups.GroupActionRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_group_actions");
+
+                    b.HasIndex("UserId", "Action", "CreatedAt")
+                        .HasDatabaseName("ix_group_actions_user_id_action_created_at");
+
+                    b.ToTable("group_actions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_group_actions_action", "action IN ('CREATE', 'INVITE')");
+                        });
+                });
+
+            modelBuilder.Entity("DashStack.SocialChat.Infrastructure.Persistence.Groups.GroupInviteRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("InviteeId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("invitee_id");
+
+                    b.Property<string>("InviterId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("inviter_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_group_invites");
+
+                    b.HasIndex("ConversationId", "InviteeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_group_invites_open_invitee")
+                        .HasFilter("status = 'PENDING'");
+
+                    b.HasIndex("ConversationId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_group_invites_conversation_id_created_at_id");
+
+                    b.HasIndex("InviteeId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_group_invites_invitee_id_created_at_id");
+
+                    b.ToTable("group_invites", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_group_invites_expires_at", "expires_at = created_at + interval '336 hours'");
+
+                            t.HasCheckConstraint("ck_group_invites_people", "inviter_id <> invitee_id");
+
+                            t.HasCheckConstraint("ck_group_invites_status", "status IN ('PENDING', 'ACCEPTED', 'DECLINED', 'CANCELLED', 'EXPIRED')");
                         });
                 });
 
@@ -440,6 +537,23 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_messages_conversations_conversation_id");
+                });
+
+            modelBuilder.Entity("DashStack.SocialChat.Infrastructure.Persistence.Groups.GroupInviteRow", b =>
+                {
+                    b.HasOne("DashStack.SocialChat.Infrastructure.Persistence.Conversations.ConversationRow", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_invites_conversations_conversation_id");
+
+                    b.HasOne("DashStack.SocialChat.Infrastructure.Persistence.Profiles.ProfileRow", null)
+                        .WithMany()
+                        .HasForeignKey("InviteeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_invites_profiles_invitee_id");
                 });
 
             modelBuilder.Entity("DashStack.SocialChat.Infrastructure.Persistence.Profiles.ProfileInterestRow", b =>

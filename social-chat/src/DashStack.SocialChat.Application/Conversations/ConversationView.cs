@@ -17,6 +17,7 @@ namespace DashStack.SocialChat.Application.Conversations;
 /// </param>
 /// <param name="LastReadSeq">I have read the messages up to this <c>seq</c>.</param>
 /// <param name="PartnerLastReadSeq">The partner has read the messages up to this <c>seq</c>. Null for GROUP, and when the partner is not a member.</param>
+/// <param name="Group">What a GROUP has besides its title. Null for DIRECT.</param>
 public sealed record ConversationView(
     Guid Id,
     ConversationKind Kind,
@@ -26,7 +27,8 @@ public sealed record ConversationView(
     DateTimeOffset UpdatedAt,
     int UnreadCount,
     long LastReadSeq,
-    long? PartnerLastReadSeq)
+    long? PartnerLastReadSeq,
+    GroupSummary? Group = null)
 {
     internal static ConversationView Create(StoredConversation conversation, PublicProfile? partner) => new(
         conversation.Id,
@@ -37,8 +39,14 @@ public sealed record ConversationView(
         conversation.UpdatedAt,
         conversation.UnreadCount,
         conversation.LastReadSeq,
-        conversation.PartnerLastReadSeq);
+        conversation.PartnerLastReadSeq,
+        conversation.Kind == ConversationKind.Group ? new GroupSummary(conversation.MemberCount, conversation.Role) : null);
 }
+
+/// <summary>A group as one of its members sees it in the list.</summary>
+/// <param name="MemberCount">People who joined, me included. Invited people do not count.</param>
+/// <param name="Role">My own role.</param>
+public sealed record GroupSummary(int MemberCount, MemberRole Role);
 
 /// <summary>A part of my chats.</summary>
 /// <param name="Items">The chat with the latest message first.</param>

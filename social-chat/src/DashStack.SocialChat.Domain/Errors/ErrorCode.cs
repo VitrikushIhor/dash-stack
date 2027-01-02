@@ -12,5 +12,6 @@ public enum ErrorCode
     AlreadyPending,
     NoLongerActive,
     RateLimited,
+    GroupFull,
     InternalError,
 }

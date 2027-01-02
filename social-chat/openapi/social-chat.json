@@ -1051,6 +1051,822 @@
           }
         }
       }
+    },
+    "/v1/groups": {
+      "post": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Create a group and invite people to it",
+        "description": "All or nothing. 403 NOT_ALLOWED: I have no one to one chat with at least one of them. 404 PROFILE_REQUIRED: I have no profile. 429 RATE_LIMITED: limitedAction says which limit of a day is reached; without it, I have changed groups too often in the last minute.",
+        "operationId": "CreateGroup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedChat"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until nextAttemptAt, rounded up.",
+                "required": true,
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/groups/{id}": {
+      "patch": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Rename my group",
+        "description": "403 NOT_ALLOWED: I am not the owner. 404 NOT_FOUND: there is no such group, or I am not a member.",
+        "operationId": "RenameGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameGroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until nextAttemptAt, rounded up.",
+                "required": true,
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/groups/{id}/members": {
+      "get": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Everyone in a group",
+        "description": "All members at once. 404 NOT_FOUND: there is no such group, or I am not a member.",
+        "operationId": "GetGroupMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupMemberList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/groups/{id}/members/{userId}": {
+      "delete": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Leave a group, or remove a person from my group",
+        "description": "With my own ID I leave. When the owner leaves, the longest-standing member becomes the owner. When the last one leaves, the group is deleted. 403 NOT_ALLOWED: I am not the owner. 404 NOT_FOUND: there is no such group, or I am not a member. Also when the other person is not a member.",
+        "operationId": "RemoveGroupMember",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until nextAttemptAt, rounded up.",
+                "required": true,
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/groups/{id}/invites": {
+      "get": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Open invites of my group",
+        "description": "All at once. 403 NOT_ALLOWED: I am not the owner. 404 NOT_FOUND: there is no such group, or I am not a member.",
+        "operationId": "GetGroupInvites",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentInviteList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Invite people to my group",
+        "description": "All or nothing. Returns all open invites. Members and people with an open invite are left out, so a repeat is fine. 403 NOT_ALLOWED: I am not the owner, or I have no one to one chat with at least one of them. 409 GROUP_FULL: there are not enough places. 404 NOT_FOUND: there is no such group, or I am not a member.",
+        "operationId": "InviteToGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitePeopleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentInviteList"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until nextAttemptAt, rounded up.",
+                "required": true,
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/group-invites": {
+      "get": {
+        "tags": [
+          "Group invites"
+        ],
+        "summary": "Invites to groups that wait for my answer",
+        "description": "Pages of 20, the newest first.",
+        "operationId": "GetMyGroupInvites",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "nextCursor of the page before. It works only for the same person.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupInvitePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/group-invites/{id}/accept": {
+      "post": {
+        "tags": [
+          "Group invites"
+        ],
+        "summary": "Join a group",
+        "description": "Accepting again returns the same group while I am a member. 409 GROUP_FULL: the invite stays open. 409 NO_LONGER_ACTIVE has the state of the invite. 404 NOT_FOUND: there is no such invite for me, or the group is deleted.",
+        "operationId": "AcceptGroupInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedChat"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/group-invites/{id}/decline": {
+      "post": {
+        "tags": [
+          "Group invites"
+        ],
+        "summary": "Decline an invite to a group",
+        "description": "Nobody is told. Declining again changes nothing. 409 NO_LONGER_ACTIVE has the state of the invite.",
+        "operationId": "DeclineGroupInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1182,6 +1998,17 @@
             ],
             "description": "The partner has read the messages up to this `seq`. Null for GROUP, and when the partner is not a member.",
             "format": "int64"
+          },
+          "group": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What a GROUP has besides its title. Null for DIRECT.",
+                "$ref": "#/components/schemas/GroupSummary"
+              }
+            ]
           }
         },
         "description": "A chat in my list."
@@ -1189,7 +2016,8 @@
       "Counters": {
         "required": [
           "openRequests",
-          "unreadMessages"
+          "unreadMessages",
+          "openGroupInvites"
         ],
         "type": "object",
         "properties": {
@@ -1202,9 +2030,38 @@
             "type": "integer",
             "description": "The sum of `unreadCount` of all my chats.",
             "format": "int32"
+          },
+          "openGroupInvites": {
+            "type": "integer",
+            "description": "Invites to groups that wait for my answer.",
+            "format": "int32"
           }
         },
         "description": "Numbers that show what waits for me."
+      },
+      "CreateGroupRequest": {
+        "required": [
+          "title",
+          "inviteeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 60,
+            "minLength": 3,
+            "type": "string",
+            "description": "Name of the group. Spaces around it are removed. The length is in Unicode characters."
+          },
+          "inviteeIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "People I have a one to one chat with. At most as many as I can invite in a day."
+          }
+        },
+        "description": "A new group."
       },
       "ErrorCode": {
         "enum": [
@@ -1216,6 +2073,7 @@
           "ALREADY_PENDING",
           "NO_LONGER_ACTIVE",
           "RATE_LIMITED",
+          "GROUP_FULL",
           "INTERNAL_ERROR"
         ],
         "type": "string",
@@ -1259,7 +2117,7 @@
                 "type": "null"
               },
               {
-                "description": "Why the request is over: ACCEPTED, DECLINED, CANCELLED or EXPIRED. Only for NO_LONGER_ACTIVE.",
+                "description": "Why the request or the invite is over: ACCEPTED, DECLINED, CANCELLED or EXPIRED. Only for NO_LONGER_ACTIVE.",
                 "$ref": "#/components/schemas/RequestStatus"
               }
             ]
@@ -1282,6 +2140,17 @@
             ],
             "description": "When the same call works again, in UTC. Only for RATE_LIMITED. The header Retry-After has the same as seconds from now.",
             "format": "date-time"
+          },
+          "limitedAction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Which limit of a day is reached: CREATE for new groups, INVITE for invites. Only for RATE_LIMITED of groups, and not for the limit of a minute.",
+                "$ref": "#/components/schemas/GroupAction"
+              }
+            ]
           },
           "traceId": {
             "type": [
@@ -1321,6 +2190,189 @@
           }
         }
       },
+      "GroupAction": {
+        "enum": [
+          "CREATE",
+          "INVITE"
+        ],
+        "type": "string"
+      },
+      "GroupInvitePage": {
+        "required": [
+          "items",
+          "nextCursor",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupInviteView"
+            },
+            "description": "The newest first."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `cursor` to get the next page. Null on the last page."
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Number of open invites on all pages.",
+            "format": "int32"
+          }
+        },
+        "description": "A part of my open invites."
+      },
+      "GroupInviteView": {
+        "required": [
+          "id",
+          "title",
+          "inviter",
+          "members",
+          "sentAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the invite.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "Name of the group."
+          },
+          "inviter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who invited me. This person can have left the group since. Null means that the account was deleted.",
+                "$ref": "#/components/schemas/GroupPerson"
+              }
+            ]
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupMemberView"
+            },
+            "description": "Everyone in the group now, the owner included. The one who joined first is first."
+          },
+          "sentAt": {
+            "type": "string",
+            "description": "When it was sent.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "It can be accepted until this moment.",
+            "format": "date-time"
+          }
+        },
+        "description": "An invite to a group that waits for my answer."
+      },
+      "GroupMemberList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupMemberView"
+            },
+            "description": "The one who joined first is first. When the owner leaves, the first of the others becomes the owner."
+          }
+        },
+        "description": "Everyone in a group."
+      },
+      "GroupMemberView": {
+        "required": [
+          "userId",
+          "role",
+          "person"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "Who."
+          },
+          "role": {
+            "description": "OWNER or MEMBER. There is exactly one OWNER.",
+            "$ref": "#/components/schemas/MemberRole"
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Null means that the account was deleted.",
+                "$ref": "#/components/schemas/GroupPerson"
+              }
+            ]
+          }
+        },
+        "description": "A member of a group."
+      },
+      "GroupPerson": {
+        "required": [
+          "userId",
+          "displayName",
+          "avatarKey",
+          "nativeLanguages"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "avatarKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nativeLanguages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            }
+          }
+        },
+        "description": "What people in a group and people invited to it see of each other, also of a hidden profile."
+      },
+      "GroupSummary": {
+        "required": [
+          "memberCount",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "memberCount": {
+            "type": "integer",
+            "description": "People who joined, me included. Invited people do not count.",
+            "format": "int32"
+          },
+          "role": {
+            "description": "My own role.",
+            "$ref": "#/components/schemas/MemberRole"
+          }
+        },
+        "description": "A group as one of its members sees it in the list."
+      },
       "Interest": {
         "enum": [
           "ANIMALS",
@@ -1346,6 +2398,23 @@
         ],
         "type": "string",
         "description": "What a person likes to talk about."
+      },
+      "InvitePeopleRequest": {
+        "required": [
+          "inviteeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "inviteeIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "People I have a one to one chat with. At most as many as I can invite in a day."
+          }
+        },
+        "description": "More people for a group."
       },
       "Language": {
         "enum": [
@@ -1535,6 +2604,14 @@
         ],
         "type": "string",
         "description": "ISO 639-1 code."
+      },
+      "MemberRole": {
+        "enum": [
+          "OWNER",
+          "MEMBER"
+        ],
+        "type": "string",
+        "description": "OWNER renames a group, invites people and removes them. Everyone in a DIRECT chat is a MEMBER."
       },
       "MessageKind": {
         "enum": [
@@ -1940,6 +3017,21 @@
         },
         "description": "A profile as other people see it."
       },
+      "RenameGroupRequest": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 60,
+            "minLength": 3,
+            "type": "string",
+            "description": "Spaces around it are removed. The length is in Unicode characters."
+          }
+        },
+        "description": "A new name."
+      },
       "RequestBox": {
         "enum": [
           "INCOMING",
@@ -2047,6 +3139,53 @@
           }
         },
         "description": "A new request to another person."
+      },
+      "SentInviteList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentInviteView"
+            },
+            "description": "The oldest invite first."
+          }
+        },
+        "description": "Everyone who is invited to a group and has not answered."
+      },
+      "SentInviteView": {
+        "required": [
+          "id",
+          "person",
+          "sentAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the invite.",
+            "format": "uuid"
+          },
+          "person": {
+            "description": "Who is invited.",
+            "$ref": "#/components/schemas/GroupPerson"
+          },
+          "sentAt": {
+            "type": "string",
+            "description": "When it was sent.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "It can be accepted until this moment.",
+            "format": "date-time"
+          }
+        },
+        "description": "An open invite as the owner sees it."
       }
     }
   },
@@ -2065,6 +3204,12 @@
     },
     {
       "name": "Conversations"
+    },
+    {
+      "name": "Groups"
+    },
+    {
+      "name": "Group invites"
     }
   ]
 }
