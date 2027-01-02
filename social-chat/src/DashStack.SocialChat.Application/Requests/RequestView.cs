@@ -44,4 +44,5 @@ public sealed record RequestPage(IReadOnlyList<RequestView> Items, string? NextC
 
 /// <summary>Numbers that show what waits for me.</summary>
 /// <param name="OpenRequests">Received requests that wait for my answer.</param>
-public sealed record Counters(int OpenRequests);
+/// <param name="UnreadMessages">The sum of <c>unreadCount</c> of all my chats.</param>
+public sealed record Counters(int OpenRequests, int UnreadMessages);

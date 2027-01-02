@@ -37,4 +37,16 @@ public sealed class HubMessageEventsTests
         Assert.Contains(Message.Id.ToString(), log, StringComparison.Ordinal);
         Assert.DoesNotContain(Secret, log, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Failed_read_mark_is_a_warning_with_the_chat()
+    {
+        var update = new ReadUpdate(Guid.NewGuid(), "anna", 7);
+
+        new HubMessageEvents(new FakeHub(() => throw new InvalidOperationException(Secret)), _logs).ReadUpdated(["anna", "ben"], update);
+
+        var log = Assert.Single(_logs.Lines);
+        Assert.Contains($"message 7 in chat {update.ConversationId}", log, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, log, StringComparison.Ordinal);
+    }
 }

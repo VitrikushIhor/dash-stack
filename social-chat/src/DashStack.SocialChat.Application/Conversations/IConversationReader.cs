@@ -5,11 +5,17 @@ namespace DashStack.SocialChat.Application.Conversations;
 /// <summary>Chats and messages as one of the members sees them. A member never gets a message from before they joined.</summary>
 public interface IConversationReader
 {
+    /// <summary>From this number on, a chat only says that there are many unread messages. So nobody reads a whole chat.</summary>
+    public const int MaxUnreadCount = 100;
+
     /// <summary>My next chats after a position, in the order of <see cref="ConversationPosition"/>.</summary>
     Task<IReadOnlyList<StoredConversation>> ListAsync(ConversationSearch search, CancellationToken cancellationToken);
 
     /// <summary>Null when it does not exist, and also when I am not a member.</summary>
     Task<StoredConversation?> FindAsync(string userId, Guid conversationId, CancellationToken cancellationToken);
+
+    /// <summary>The sum of <see cref="StoredConversation.UnreadCount"/> of all my chats.</summary>
+    Task<int> CountUnreadAsync(string userId, CancellationToken cancellationToken);
 
     /// <summary>I see only messages after this <c>seq</c>. Null when I am not a member or the chat does not exist.</summary>
     Task<long?> FindJoinedSeqAsync(string userId, Guid conversationId, CancellationToken cancellationToken);
@@ -24,14 +30,20 @@ public sealed record ConversationSearch(string UserId, ConversationKind? Kind, C
 /// <summary>A place in the list: later first, then the greater ID.</summary>
 public sealed record ConversationPosition(DateTimeOffset UpdatedAt, Guid Id);
 
-/// <summary>PartnerId is the other person of a one to one chat, also when they have no profile any more.</summary>
+/// <summary>
+/// PartnerId is the other person of a one to one chat, also when they have no profile any more. UnreadCount is at most
+/// <see cref="IConversationReader.MaxUnreadCount"/>.
+/// </summary>
 public sealed record StoredConversation(
     Guid Id,
     ConversationKind Kind,
     string? Title,
     string? PartnerId,
     MessageView? LastMessage,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    int UnreadCount,
+    long LastReadSeq,
+    long? PartnerLastReadSeq);
 
 /// <summary>Messages between two places, without both of them.</summary>
 /// <param name="ConversationId">The chat.</param>

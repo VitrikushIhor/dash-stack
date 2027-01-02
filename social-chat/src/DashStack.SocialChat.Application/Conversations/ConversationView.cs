@@ -12,13 +12,21 @@ namespace DashStack.SocialChat.Application.Conversations;
 /// </param>
 /// <param name="LastMessage">The newest message. Null when there is none.</param>
 /// <param name="UpdatedAt">When the last message was saved, or when the chat was created if there is none. The list is sorted by it.</param>
+/// <param name="UnreadCount">
+/// Messages of other people after <c>lastReadSeq</c>, without SYSTEM messages. It stops at 100, which means 100 or more.
+/// </param>
+/// <param name="LastReadSeq">I have read the messages up to this <c>seq</c>.</param>
+/// <param name="PartnerLastReadSeq">The partner has read the messages up to this <c>seq</c>. Null for GROUP.</param>
 public sealed record ConversationView(
     Guid Id,
     ConversationKind Kind,
     string? Title,
     PublicProfile? Partner,
     MessageView? LastMessage,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    int UnreadCount,
+    long LastReadSeq,
+    long? PartnerLastReadSeq)
 {
     internal static ConversationView Create(StoredConversation conversation, PublicProfile? partner) => new(
         conversation.Id,
@@ -26,7 +34,10 @@ public sealed record ConversationView(
         conversation.Title,
         partner,
         conversation.LastMessage,
-        conversation.UpdatedAt);
+        conversation.UpdatedAt,
+        conversation.UnreadCount,
+        conversation.LastReadSeq,
+        conversation.PartnerLastReadSeq);
 }
 
 /// <summary>A part of my chats.</summary>

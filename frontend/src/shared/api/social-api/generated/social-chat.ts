@@ -82,6 +82,18 @@ export type ConversationView = {
    * When the last message was saved, or when the chat was created if there is none. The list is sorted by it.
    */
   updatedAt: string
+  /**
+   * Messages of other people after `lastReadSeq`, without SYSTEM messages. It stops at 100, which means 100 or more.
+   */
+  unreadCount: number
+  /**
+   * I have read the messages up to this `seq`.
+   */
+  lastReadSeq: number
+  /**
+   * The partner has read the messages up to this `seq`. Null for GROUP.
+   */
+  partnerLastReadSeq: null | number
 }
 
 /**
@@ -92,6 +104,10 @@ export type Counters = {
    * Received requests that wait for my answer.
    */
   openRequests: number
+  /**
+   * The sum of `unreadCount` of all my chats.
+   */
+  unreadMessages: number
 }
 
 /**

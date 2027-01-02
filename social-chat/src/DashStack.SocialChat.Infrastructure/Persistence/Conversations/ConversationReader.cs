@@ -1,4 +1,5 @@
 using DashStack.SocialChat.Application.Conversations;
+using DashStack.SocialChat.Domain.Conversations;
 using Microsoft.EntityFrameworkCore;
 
 namespace DashStack.SocialChat.Infrastructure.Persistence.Conversations;
@@ -29,6 +30,11 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
 
     public Task<StoredConversation?> FindAsync(string userId, Guid conversationId, CancellationToken cancellationToken) =>
         Read(Mine(userId).Where(chat => chat.Conversation.Id == conversationId), userId).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<int> CountUnreadAsync(string userId, CancellationToken cancellationToken) =>
+        Mine(userId)
+            .Where(chat => chat.Conversation.LastSeq > chat.LastReadSeq)
+            .SumAsync(chat => chat.UnreadCount, cancellationToken);
 
     public Task<long?> FindJoinedSeqAsync(string userId, Guid conversationId, CancellationToken cancellationToken) =>
         database.ConversationMembers
@@ -61,10 +67,22 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
         from member in database.ConversationMembers.AsNoTracking()
         join conversation in database.Conversations on member.ConversationId equals conversation.Id
         where member.UserId == userId
+        let lastReadSeq = Math.Max(member.LastReadSeq, member.JoinedSeq)
         select new MyChat
         {
             Conversation = conversation,
             JoinedSeq = member.JoinedSeq,
+            LastReadSeq = lastReadSeq,
+            // A limit that depends on the chat, and not only the number, keeps PostgreSQL on the index. With a plain number that
+            // is greater than an average chat, it reads and sorts everything after the mark, also in a chat with thousands.
+            UnreadCount = database.Messages
+                .Where(message => message.ConversationId == conversation.Id
+                    && message.Seq > lastReadSeq
+                    && message.Kind == MessageKind.Text
+                    && message.SenderId != userId)
+                .OrderBy(message => message.Seq)
+                .Take((int)Math.Max(0, Math.Min(IConversationReader.MaxUnreadCount, conversation.LastSeq - lastReadSeq)))
+                .Count(),
             UpdatedAt = conversation.LastMessageAt ?? conversation.CreatedAt,
         };
 
@@ -94,13 +112,24 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
                     message.ClientMessageId,
                     message.Body,
                     message.CreatedAt),
-            chat.UpdatedAt);
+            chat.UpdatedAt,
+            chat.UnreadCount,
+            chat.LastReadSeq,
+            database.ConversationMembers
+                .Where(member => member.ConversationId == chat.Conversation.Id
+                    && member.UserId == (chat.Conversation.UserLowId == userId ? chat.Conversation.UserHighId : chat.Conversation.UserLowId))
+                .Select(member => (long?)member.LastReadSeq)
+                .SingleOrDefault());
 
     private sealed class MyChat
     {
         public required ConversationRow Conversation { get; init; }
 
         public required long JoinedSeq { get; init; }
+
+        public required long LastReadSeq { get; init; }
+
+        public required int UnreadCount { get; init; }
 
         public required DateTimeOffset UpdatedAt { get; init; }
     }

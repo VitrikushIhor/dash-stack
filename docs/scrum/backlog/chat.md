@@ -105,6 +105,8 @@ Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES,
 - The daily limit counts the rows of `chat_requests` by `sender_id` and `created_at`, in any state. A request that disappears with a deleted profile does not count any more.
 - The first message of a DIRECT chat is `intro` of the ACCEPTED request: from its sender, `seq` 1, without `client_message_id`, with `created_at` of the conversation as its time. Accepting saves it in the same transaction. A chat that is older than CH-B7 and whose request is already deleted has no messages.
 - `last_seq` and `last_message_at` belong to the newest message. Who adds a message moves both in the same transaction and takes the next `seq` while the row of the conversation is locked. So `seq` has no gaps, and nobody can read a message before the one in front of it is saved.
+- `last_read_seq` is the last message that a member has read. It only grows and never passes `last_seq`. A new DIRECT chat starts with 1 for both: one person wrote the introduction, and the other read it to accept. Sending does not move the mark of the sender, because a message that arrived just before can still be unseen.
+- Unread are the TEXT messages of other people after both `last_read_seq` and `joined_seq`. My own and SYSTEM messages never count, also between unread ones. A message with an erased text counts like any other.
 - `created_at` of a message is never before the one in front of it: when the clock of an instance is behind, the message gets the time of the last one. So `last_message_at` never goes back.
 - `body` is null when the text was erased with the account of the sender (CH-B12); `sender_id` stays. What a SYSTEM message says is decided in CH-B14 and CH-B15.
 
@@ -145,7 +147,7 @@ Hub `/hubs/chat`:
 |---|---|---|
 | Client → server | `Ping` | `text`; returns `text`, `userId` and `platformRole` (or null). For checking the connection |
 | Client → server | `SendMessage` | One object `{ conversationId, clientMessageId, body }`; returns `{ message, error }`, see "Sending messages" below |
-| Client → server | `MarkRead` | `conversationId`, `seq` |
+| Client → server | `MarkRead` | One object `{ conversationId, seq }`; returns `{ lastReadSeq, error }`, see "Read state" below |
 | Client → server | `SetTyping` | `conversationId`, `isTyping` |
 | Server → client | `MessageCreated` | Message with `seq` |
 | Server → client | `ReadUpdated` | `conversationId`, `userId`, `seq` |
@@ -188,12 +190,12 @@ Requests:
 - Accepting returns `{ conversationId }`, declining and cancelling return `204`. The same answer twice is fine. The wrong side of a request (the sender accepts or declines, the recipient cancels) gets `NOT_ALLOWED`. Anyone else gets `NOT_FOUND`, also a person without a profile.
 - The sender never learns about a decline. For them the request stays open, can be cancelled and expires after 14 days, and the wait of 30 days counts from sending, whatever the answer was. Only one thing can hint at it: the person who declined may send their own request while mine still looks open. Then I see both.
 - A request makes the two people visible to each other for 30 days after it was sent, in any state, also with a hidden profile. So hiding cannot show a decline, and the recipient of an expired request can open the profile of the sender. A chat does it for good.
-- `GET /v1/me/counters` is `{ openRequests }` for now: received requests that wait for my answer.
+- `GET /v1/me/counters` is `{ openRequests, unreadMessages }` for now: received requests that wait for my answer, and the total in "Read state" below.
 - `RequestReceived` goes to the recipient, `RequestAccepted` to the sender, to every open tab, after the change is saved. An event can get lost; the lists are the truth.
 
 Conversations:
 
-- A chat is `{ id, kind, title, partner, lastMessage, updatedAt }`. `partner` is the public profile of the other person of a DIRECT chat, also a hidden one; null means "Deleted account". A GROUP has `title` and no `partner`. CH-B9 adds the unread count.
+- A chat is `{ id, kind, title, partner, lastMessage, updatedAt, unreadCount, lastReadSeq, partnerLastReadSeq }`. `partner` is the public profile of the other person of a DIRECT chat, also a hidden one; null means "Deleted account". A GROUP has `title` and no `partner`. The last three fields are in "Read state" below.
 - A message is `{ id, conversationId, seq, kind, senderId, clientMessageId, body, createdAt }`, the same in the list, in the history and in `MessageCreated`. `lastMessage` has the whole text, the client shortens it. It is null in a chat without messages. `clientMessageId` lets the sender find a message that was saved although the answer got lost; it is null for the introduction. `body` is null for a deleted text.
 - The list has pages of 20: `{ items, nextCursor }`. Order: `updatedAt`, the later first, then the greater ID. `updatedAt` is the time of the last message, or of the creation without one. The cursor works only for the same person and the same `kind`.
 - A chat that gets a message while I read the pages moves to the first page. So it is never in two pages, no other chat gets lost, and the client finds it by the event or by reading the first page again.
@@ -217,6 +219,19 @@ Sending messages:
 - Events can come in another order than `seq`, and an event can get lost. The client sorts by `seq` and reads a gap with `afterSeq`. Until CH-B11 an event reaches only the tabs on the instance that saved the message.
 - A lost event of the last message leaves no gap to notice, and the repeat of its sender sends no event. So the client reads `afterSeq` of the last `seq` that it has after every connect, also the one after the token expires, and when the tab becomes visible again. It connects first and reads second: then a message that arrives in between comes as an event.
 - A message is saved also when the tab closes before the answer.
+
+Read state:
+
+- `lastReadSeq` is my mark. The "New messages" line stands before the first TEXT message of another person after it. Keep the value from the moment when the chat was opened, because marking moves it.
+- `partnerLastReadSeq` is the mark of the other person in a DIRECT chat: my message is Read when its `seq` is not greater, otherwise Sent. It is null for a GROUP; what members see there is decided in CH-B15.
+- `unreadCount` stops at 100, so nobody reads a whole chat. 100 means 100 or more, and the client shows "99+" from 100.
+- `unreadMessages` in the counters is the sum of `unreadCount` of all my chats, also those on other pages of the list. The header shows it, also as "99+" from 100. The client does not calculate it. It reads the counters when the page loads, after every connect, when the tab becomes visible, and after a `MessageCreated` of another person or its own `ReadUpdated`, at most once a second.
+- `MarkRead` marks everything up to `seq` as read. A `seq` after the last message counts as the last one, and a mark that is already further stays. `lastReadSeq` in the answer is the mark after the call, so it can differ from `seq`.
+- Errors in this order: `VALIDATION_FAILED` for a missing `seq` (`REQUIRED`) or one below 0 (`NOT_SUPPORTED`), then `NOT_FOUND`, the same as for `SendMessage`. A `seq` that is not a whole number is an argument that cannot be read.
+- The client sends the greatest `seq` that was on the screen while the tab was visible, only when it is greater than `lastReadSeq`, and at most once a second for a chat, with the last value at the end. After an error it does nothing: the next call marks more.
+- `MarkRead` has no limit. Only a call that moves the mark writes and sends an event, so a person never causes more of them than the chat has messages, and `SendMessage` has a limit. Any other call is two short reads.
+- `ReadUpdated` is `{ conversationId, userId, seq }`. It goes out after the mark is saved and only when it moved: to all my tabs, also the one that called, and in a DIRECT chat to all tabs of the partner. In a GROUP it goes only to my tabs. With my own `userId` the client reads the chat and the counters again; with the other one it moves `partnerLastReadSeq`.
+- Events can come in another order, so the client keeps the greatest `seq`. A lost event corrects itself: after every connect the client reads the list, the open chat and the counters again.
 
 Partner search:
 
