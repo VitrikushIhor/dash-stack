@@ -82,9 +82,10 @@ Checked on `dev` at `48ac6deb`. There is no chat, friends, .NET, Redis or Kafka 
 | `profile_languages` | `user_id`, `language`, `kind` (NATIVE, LEARNING), `position`, `level` (A1–C2) | PK `user_id, language`; `level` only for LEARNING; unique `user_id, kind, position` with positions 1 to 3 for NATIVE and only 1 for LEARNING |
 | `profile_interests` | `user_id`, `interest`, `position` | PK `user_id, interest`; unique `user_id, position` with positions 1 to 8; from a fixed list |
 | `chat_requests` | `id`, `sender_id`, `recipient_id`, `user_low_id`, `user_high_id`, `intro`, `status` (PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED), `created_at`, `expires_at`, `conversation_id` | One PENDING per pair of people, in either direction; `intro` 10 to 300 characters; `expires_at` is 14 days after `created_at`; `conversation_id` is unique and only for ACCEPTED; deleted with the profile of either person |
-| `conversations` | `id`, `kind` (DIRECT, GROUP), `title`, `user_low_id`, `user_high_id`, `last_seq`, `last_message_at`, `created_at` | DIRECT: unique pair with the smaller ID first, no `title`. GROUP: the opposite. `last_message_at` is null exactly when `last_seq` is 0 |
-| `conversation_members` | `conversation_id`, `user_id`, `kind`, `role` (OWNER, MEMBER), `joined_seq`, `last_read_seq` | PK `conversation_id, user_id`; at most one OWNER per conversation, only MEMBER in DIRECT. `kind` is a copy from the conversation for this check. The code makes sure that a group has an owner and that DIRECT has exactly its two people |
-| `group_invites` | `id`, `conversation_id`, `inviter_id`, `invitee_id`, `status`, `expires_at` | One PENDING per person and group |
+| `conversations` | `id`, `kind` (DIRECT, GROUP), `title`, `user_low_id`, `user_high_id`, `last_seq`, `last_message_at`, `created_at` | DIRECT: unique pair with the smaller ID first, no `title`. GROUP: the opposite, with a `title` of 3 to 60 characters. `last_message_at` is null exactly when `last_seq` is 0 |
+| `conversation_members` | `conversation_id`, `user_id`, `kind`, `role` (OWNER, MEMBER), `joined_seq`, `joined_at`, `last_read_seq` | PK `conversation_id, user_id`; at most one OWNER per conversation, only MEMBER in DIRECT. `kind` is a copy from the conversation for this check. The code makes sure that a group has an owner and that DIRECT has exactly its two people |
+| `group_invites` | `id`, `conversation_id`, `inviter_id`, `invitee_id`, `status` (as in `chat_requests`), `created_at`, `expires_at` | One PENDING per person and group; `expires_at` is 14 days after `created_at`; deleted with the group and with the profile of the invited person |
+| `group_actions` | `id`, `user_id`, `action` (CREATE, INVITE), `created_at` | What the daily limits of groups count |
 | `messages` | `id`, `conversation_id`, `seq`, `kind` (TEXT, SYSTEM), `sender_id`, `client_message_id`, `body`, `created_at` | Unique `conversation_id, seq` and `conversation_id, sender_id, client_message_id`; `seq` from 1; `body` 1 to 2000 characters; `sender_id` always for TEXT, `client_message_id` (a UUID) never for SYSTEM |
 | `blocks` | `blocker_id`, `blocked_id`, `created_at` | PK `blocker_id, blocked_id` |
 | `report_cases` | `id`, `target_user_id`, `status` (NEW, IN_REVIEW, CLOSED), `decision`, `decision_reason`, `closed_by`, `closed_at`, `decision_key`, `version` | One case that is not CLOSED per `target_user_id` |
@@ -108,7 +109,11 @@ Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES,
 - `last_read_seq` is the last message that a member has read. It only grows and never passes `last_seq`. A new DIRECT chat starts with 1 for both: one person wrote the introduction, and the other read it to accept. Sending does not move the mark of the sender, because a message that arrived just before can still be unseen.
 - Unread are the TEXT messages of other people after both `last_read_seq` and `joined_seq`. My own and SYSTEM messages never count, also between unread ones. A message with an erased text counts like any other.
 - `created_at` of a message is never before the one in front of it: when the clock of an instance is behind, the message gets the time of the last one. So `last_message_at` never goes back.
-- `body` is null when the text was erased with the account of the sender (CH-B12); `sender_id` stays. What a SYSTEM message says is decided in CH-B14 and CH-B15.
+- `body` is null when the text was erased with the account of the sender (CH-B12); `sender_id` stays. What a SYSTEM message says is decided in CH-B15.
+- `joined_seq` is `last_seq` at the moment of joining, and `joined_at` grows with every new member of a group, also when the clock of an instance is behind. Both are set while the row of the conversation is locked. The member with the earliest `joined_at` has been in the group longest, so there are never two. Who leaves and joins again is the last in line.
+- A group invite is over at `expires_at`, like a request: the row becomes EXPIRED when the person is invited again. A DECLINED row keeps its place in the group until then. CANCELLED is not used yet: withdrawing an invite has no path in §0.6.
+- `group_actions` has one row for a new group and one for every invite, also for those sent with a new group. It does not name the group, so deleting a group, a decline or anything else gives no attempt back. Rows older than 24 hours are deleted when the same person creates or invites again.
+- System messages about a group need no change of what is here. CH-B15 can add nullable columns to `messages`, such as `event` (JOINED, LEFT, REMOVED, RENAMED, OWNER_CHANGED) and `subject_id`, with `sender_id` as the person who acted. Save IDs and no names in them, because an account can be deleted (CH-B12).
 
 ### 0.6 API contract
 
@@ -152,8 +157,8 @@ Hub `/hubs/chat`:
 | Server → client | `MessageCreated` | Message with `seq` |
 | Server → client | `ReadUpdated` | `conversationId`, `userId`, `seq` |
 | Server → client | `RequestReceived`, `RequestAccepted` | Request; an accepted one also has `conversationId` |
-| Server → client | `GroupInviteReceived` | Group, who invited, number of members |
-| Server → client | `GroupUpdated`, `GroupMembershipChanged` | `conversationId` and the new name or the change in members |
+| Server → client | `GroupInviteReceived` | Invite, the same as in `GET /v1/group-invites` |
+| Server → client | `GroupUpdated`, `GroupMembershipChanged` | The new name, or who came or went, see "Groups" below |
 | Server → client | `PresenceChanged`, `TypingChanged` | `userId` and the new state |
 | Server → client | `RestrictionChanged` | Warning, turned off chat, or its end |
 
@@ -162,8 +167,8 @@ Error codes: `UNAUTHENTICATED` (`401`, no valid token), `VALIDATION_FAILED`, `PR
 - `VALIDATION_FAILED` (`400`) names every wrong field once: `"errors": [{ "field": "learningLanguage", "reason": "SAME_AS_NATIVE" }]`. `field` is the property name in the request. `reason` is `REQUIRED`, `TOO_SHORT`, `TOO_LONG`, `TOO_MANY`, `DUPLICATE`, `NOT_SUPPORTED` or `SAME_AS_NATIVE`; a card adds a reason when it needs one. `errors` is empty when the request cannot be read: not JSON, a value of the wrong JSON type, more than 64 KB (`413`), or another content type or charset than UTF-8 (`415`). That is an error in the client, not in the form.
 - `PROFILE_REQUIRED` (`404`) means that I have no language profile yet. `GET /v1/me/profile` also returns it, so the client can tell it from a wrong path or method (`NOT_FOUND`, `404` or `405`).
 - `INTERNAL_ERROR` (`500`) is every unexpected error.
-- `NOT_ALLOWED` is `403`; `ALREADY_PENDING` and `NO_LONGER_ACTIVE` are `409`.
-- `RATE_LIMITED` (`429`) has `nextAttemptAt`: the time in UTC when the same call works again, rounded up to a millisecond. The header `Retry-After` has the same in seconds, rounded up, so a retry after it is never too early.
+- `NOT_ALLOWED` is `403`; `ALREADY_PENDING`, `NO_LONGER_ACTIVE` and `GROUP_FULL` are `409`.
+- `RATE_LIMITED` (`429`) has `nextAttemptAt`: the time in UTC when the same call works again, rounded up to a millisecond. The header `Retry-After` has the same in seconds, rounded up, so a retry after it is never too early. For a daily limit of groups it also has `limitedAction`: `CREATE` or `INVITE`.
 
 Limits, each for one person. The values are the defaults of the settings in [`social-chat/README.md`](../../../social-chat/README.md#limits):
 
@@ -174,6 +179,9 @@ Limits, each for one person. The values are the defaults of the settings in [`so
 | Calls of `GET /v1/partners` | 60 in any minute; every page is one search | In memory |
 | Calls of `PUT /v1/me/profile` | 10 in any minute | In memory |
 | Calls of `SendMessage` | 20 in any 10 seconds | In memory |
+| New groups | 5 in any 24 hours | In the database, also groups that are deleted |
+| Invites to groups | 30 in any 24 hours | In the database, whatever happened to them later |
+| Calls that create or rename a group, invite, remove or leave | 15 in any minute together | In memory |
 
 - A limit of a minute counts every call, also one that fails or reaches the daily limit, but not the calls that it rejects itself and not a body with a wrong content type (`415`). It is checked right after sign-in, before every other error, so such a call does not use the database.
 - No person reaches the limits of a minute for sending and saving by hand. They stop a script from taking the whole connection pool: parallel calls of one person wait for the same lock, each with its own connection, and each limit is below the 20 connections. 60 searches at once can still fill the pool for a moment; making them cheaper is CH-B16. So can 20 messages at once to one chat, until each of them is saved.
@@ -190,12 +198,12 @@ Requests:
 - Accepting returns `{ conversationId }`, declining and cancelling return `204`. The same answer twice is fine. The wrong side of a request (the sender accepts or declines, the recipient cancels) gets `NOT_ALLOWED`. Anyone else gets `NOT_FOUND`, also a person without a profile.
 - The sender never learns about a decline. For them the request stays open, can be cancelled and expires after 14 days, and the wait of 30 days counts from sending, whatever the answer was. Only one thing can hint at it: the person who declined may send their own request while mine still looks open. Then I see both.
 - A request makes the two people visible to each other for 30 days after it was sent, in any state, also with a hidden profile. So hiding cannot show a decline, and the recipient of an expired request can open the profile of the sender. A chat does it for good.
-- `GET /v1/me/counters` is `{ openRequests, unreadMessages }` for now: received requests that wait for my answer, and the total in "Read state" below.
+- `GET /v1/me/counters` is `{ openRequests, unreadMessages, openGroupInvites }`: received requests that wait for my answer, the total in "Read state" below, and invites to groups that wait for my answer.
 - `RequestReceived` goes to the recipient, `RequestAccepted` to the sender, to every open tab, after the change is saved. An event can get lost; the lists are the truth.
 
 Conversations:
 
-- A chat is `{ id, kind, title, partner, lastMessage, updatedAt, unreadCount, lastReadSeq, partnerLastReadSeq }`. `partner` is the public profile of the other person of a DIRECT chat, also a hidden one; null means "Deleted account". A GROUP has `title` and no `partner`. The last three fields are in "Read state" below.
+- A chat is `{ id, kind, title, partner, group, lastMessage, updatedAt, unreadCount, lastReadSeq, partnerLastReadSeq }`. `partner` is the public profile of the other person of a DIRECT chat, also a hidden one; null means "Deleted account". A GROUP has `title`, no `partner`, and `group` with `{ memberCount, role }`, where `role` is mine; `group` is null for DIRECT. The last three fields are in "Read state" below.
 - A message is `{ id, conversationId, seq, kind, senderId, clientMessageId, body, createdAt }`, the same in the list, in the history and in `MessageCreated`. `lastMessage` has the whole text, the client shortens it. It is null in a chat without messages. `clientMessageId` lets the sender find a message that was saved although the answer got lost; it is null for the introduction. `body` is null for a deleted text.
 - The list has pages of 20: `{ items, nextCursor }`. Order: `updatedAt`, the later first, then the greater ID. `updatedAt` is the time of the last message, or of the creation without one. The cursor works only for the same person and the same `kind`.
 - A chat that gets a message while I read the pages moves to the first page. So it is never in two pages, no other chat gets lost, and the client finds it by the event or by reading the first page again.
@@ -210,7 +218,7 @@ Sending messages:
 - `SendMessage` returns `{ message, error }`, and one of them is null. `message` is the saved message as above. `error` is `{ code, errors, nextAttemptAt }` with the codes of REST: `errors` is the list of `VALIDATION_FAILED` (otherwise empty), `nextAttemptAt` is only for `RATE_LIMITED` (otherwise null). It is an answer and not an exception, because SignalR hides the text of exceptions.
 - When the call itself fails (`invoke` rejects), the client does not know whether the message was saved: the connection was lost, the service had an unexpected error, or the argument could not be read. It sends the message again with the same `clientMessageId`, only a few times by itself and then when the person asks.
 - A text with half of a surrogate pair, such as a cut emoji (`\ud800`), is an argument that cannot be read, so sending it again never works. The client checks `isWellFormed()` or uses `toWellFormed()` before it sends.
-- `clientMessageId` is a new UUID for every message, written with hyphens. A repeat in the same chat returns the first message and sends no event, also when the text is different: the first text stays. To send another text, take a new ID. The same ID in another chat or from another person is another message.
+- `clientMessageId` is a new UUID for every message, written with hyphens. A repeat in the same chat returns the first message and sends no event, also when the text is different: the first text stays. To send another text, take a new ID. The same ID in another chat or from another person is another message. When the saved message is older than my `joined_seq`, because I left the group and joined again, the answer is `VALIDATION_FAILED` with `clientMessageId` `DUPLICATE`: take a new ID.
 - `body` has 1 to 2000 characters after trimming, with the rules for `about`. It is plain text: the service changes nothing else and the client never shows it as HTML.
 - A call can have 32 KB. The longest text fits; a larger call closes the connection, so the client checks the length first.
 - Errors in this order: `VALIDATION_FAILED`, `RATE_LIMITED`, `NOT_FOUND`. `NOT_FOUND` is the same for a person who is not a member and for an unknown, malformed or missing `conversationId`.
@@ -233,6 +241,26 @@ Read state:
 - `MarkRead` has no limit. Only a call that moves the mark writes and sends an event, so a person never causes more of them than the chat has messages, and `SendMessage` has a limit. Any other call is two short reads.
 - `ReadUpdated` is `{ conversationId, userId, seq }`. It goes out after the mark is saved and only when it moved: to all my tabs, also the one that called, and in a DIRECT chat to all tabs of the partner. In a GROUP it goes only to my tabs. With my own `userId` the client reads the chat and the counters again; with the other one it moves `partnerLastReadSeq`.
 - Events can come in another order, so the client keeps the greatest `seq`. A lost event corrects itself: after every connect the client reads the list, the open chat and the counters again.
+
+Groups:
+
+- `POST /v1/groups` has `title` and `inviteeIds`, returns `201` with `{ conversationId }`, and is all or nothing. When one of the people is not allowed, nothing is saved or counted. Errors in this order: `VALIDATION_FAILED`, `PROFILE_REQUIRED`, `NOT_ALLOWED`, `RATE_LIMITED`.
+- `inviteeIds` has 1 to 30 people, because more than a day allows never works; a greater number is `TOO_MANY`. A group of 50 takes two days. My own ID is `NOT_SUPPORTED`, the same ID twice is `DUPLICATE`.
+- `NOT_ALLOWED` for a person I have no one to one chat with is the same for a stranger, a person I asked, a hidden profile, an unknown ID and a deleted account. It does not say which of the people it is about.
+- `POST /v1/groups/{id}/invites` has `inviteeIds` and returns all open invites, as `GET` does. Members and people with an open invite are left out and do not count, so a repeat after a lost answer is fine. Errors in this order: `VALIDATION_FAILED`, `NOT_FOUND`, `NOT_ALLOWED`, `GROUP_FULL`, `RATE_LIMITED`.
+- The 50 people are members and open invites together. An open invite has a place, so joining gets `GROUP_FULL` only when the setting became smaller since. The invite stays open then.
+- Nobody but the invited person learns about a decline. For the owner the invite stays open until it expires and keeps its place in the group, because a free place would tell. Inviting this person again during that time changes nothing and sends no event, the same as for a person who is silent. After 14 days both can be invited again.
+- An open invite for the owner is `{ id, person, sentAt, expiresAt }`, in `{ items }`, the oldest first. A member who is not the owner gets `NOT_ALLOWED`.
+- My invite is `{ id, title, inviter, members, sentAt, expiresAt }`, in pages of 20 as `{ items, nextCursor, totalCount }`, the newest first. `inviter` can have left the group since.
+- A member is `{ userId, role, person }`, in `{ items }`, the one who joined first is first. So the next owner is the first of the others. `person` is null for a deleted account.
+- `person` and `inviter` are `{ userId, displayName, avatarKey, nativeLanguages }`, also for a hidden profile: people in a group must know who is there, and whoever joins sees this before. Everything else about a person follows the rules of `GET /v1/partners/{userId}`, so a group makes no profile visible.
+- Accepting returns `{ conversationId }`, declining `204`. Accepting again returns the same while I am a member. After I left or was removed, the old invite is `NO_LONGER_ACTIVE` with `ACCEPTED`, and I need a new one. An invite of another person, an unknown one and one of a deleted group are `NOT_FOUND`.
+- Renaming, removing and leaving return `204`. Removing a person who is not a member is `NOT_FOUND`, so the second of two equal calls gets it.
+- When the owner leaves, the longest-standing member becomes the owner. Open invites stay with their place and their `inviter`, and the new owner sees them. When the last member leaves, the group is deleted with its messages and invites. Nobody is told about that: the invite is not in the list any more, and accepting it is `NOT_FOUND`.
+- `GroupUpdated` is `{ conversationId, title }` and goes to the members. The same name again changes nothing and sends nothing.
+- `GroupMembershipChanged` is `{ conversationId, userId, kind, ownerId, memberCount }`, with `kind` `JOINED`, `LEFT` or `REMOVED`, and the owner and the number after the change. It goes to all members, also the new one. A person who left or was removed gets it too, as their last event about the group: then the client closes the group. A message that was sent before the removal can still arrive a moment later.
+- Creating a group and sending invites send nothing to the other tabs of the owner. Neither does a decline to anyone.
+- Messages have only `senderId`, and the members are who is in the group now. CH-B15 decides how the client gets the name of a person who left.
 
 Partner search:
 
