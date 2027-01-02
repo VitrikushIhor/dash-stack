@@ -29,7 +29,7 @@ export async function PartnerPage({ userId }: { userId: string }) {
         <PartnerProfile
           partner={partner}
           languages={getLanguageOptions()}
-          sendAction={<PartnerSendRequest profile={partner.profile} />}
+          sendAction={<PartnerSendRequest partner={partner} />}
         />
       ) : (
         <ProfileRequiredState />

@@ -230,6 +230,18 @@ describe('SendRequestButton', () => {
       expect(post).toHaveBeenCalledTimes(2)
     })
 
+    it('should not blame the connection when I am signed out', async () => {
+      post.mockRejectedValueOnce(failure(401, 'UNAUTHORIZED'))
+      await send()
+
+      expect(
+        await screen.findByRole('button', { name: 'Send request' })
+      ).toHaveAttribute('aria-disabled', 'false')
+      expect(post).toHaveBeenCalledOnce()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(field()).toHaveValue(INTRO)
+    })
+
     it('should show the wrong text at the field', async () => {
       post.mockRejectedValueOnce(
         failure(400, 'VALIDATION_FAILED', {

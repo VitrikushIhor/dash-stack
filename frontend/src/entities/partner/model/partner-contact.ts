@@ -1,4 +1,5 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query'
+import { patchQueries } from '@/shared/api'
 import { partnerKeys } from '../api/partner-query-keys'
 import type { Partner, PartnerPage } from './types'
 
@@ -22,15 +23,22 @@ export function updatePartnerContact(
       ? { ...partner, request, conversationId, nextRequestAt }
       : partner
 
-  queryClient.setQueriesData<InfiniteData<PartnerPage>>(
-    { queryKey: partnerKeys.searches() },
-    (data) =>
-      data && {
+  patchQueries<InfiniteData<PartnerPage>>(
+    queryClient,
+    partnerKeys.searches(),
+    (data) => {
+      const isFound = data.pages.some(({ items }) =>
+        items.some(({ profile }) => profile.userId === userId)
+      )
+      if (!isFound) return data
+
+      return {
         ...data,
         pages: data.pages.map((page) => ({
           ...page,
           items: page.items.map(update),
         })),
       }
+    }
   )
 }

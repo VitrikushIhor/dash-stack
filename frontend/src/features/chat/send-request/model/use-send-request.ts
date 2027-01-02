@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { ApiError } from '@/shared/api'
 import { type SendChatRequest } from '@/shared/api/social-api'
@@ -48,19 +48,15 @@ export function useSendRequest({
 }: UseSendRequestOptions) {
   const [isOpen, setIsOpen] = useState(false)
   const [draft, setDraft] = useState('')
-  const [isSending, setIsSending] = useState(false)
-  const [isLeaving, startLeaving] = useTransition()
+  const [isBusy, setIsBusy] = useState(false)
   const [failure, setFailure] = useState<SendFailure | null>(null)
   // Waits until the dialog closes, because the new state removes the button and the dialog with it.
   const [newContact, setNewContact] = useState<PartnerContact | null>(null)
 
-  const isBusy = isSending || isLeaving
-
-  const leave = (contact: PartnerContact) =>
-    startLeaving(() => {
-      onContactChange(contact)
-      setIsOpen(false)
-    })
+  const leave = (contact: PartnerContact) => {
+    onContactChange(contact)
+    setIsOpen(false)
+  }
 
   const changeOpen = (open: boolean) => {
     if (isBusy) return
@@ -74,7 +70,7 @@ export function useSendRequest({
   /** Returns why the service does not accept the text; every other failure is in `failure`. */
   const send = async (intro: string): Promise<string | undefined> => {
     setFailure(null)
-    setIsSending(true)
+    setIsBusy(true)
     try {
       const request = await chatRequestApi.send({ recipientId: userId, intro })
 
@@ -92,7 +88,7 @@ export function useSendRequest({
       setNewContact(contact)
       setFailure(toSendFailure(error, contact))
     } finally {
-      setIsSending(false)
+      setIsBusy(false)
     }
   }
 

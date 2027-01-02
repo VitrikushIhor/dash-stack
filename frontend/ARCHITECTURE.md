@@ -196,10 +196,10 @@ The language profile form is `/partners/profile`. After saving it always opens `
 
 **Requests** are `/partners/requests`; the tab lives in the URL (`?tab=sent`).
 
-* The server loads the first page of both lists (`entities/chat-request`), because both numbers are in the tabs. The browser reads them again on focus, after every connection of the hub and after every change: other tabs of the same person get no event about an answer.
+* The server loads the first page of both lists (`entities/chat-request`), because both numbers are in the tabs. The browser reads them again on focus, after every connection of the hub and after every change (after a next page that is on its way, so "Load more" is not lost): other tabs of the same person get no event about an answer.
 * A change of a request also changes what partner pages show:
-  * Sending from a card updates that person in the loaded searches (`updatePartnerContact`). A new search would cost one of the 60 a minute and would lose the loaded pages.
-  * Sending from a profile also refreshes the route at once.
+  * Sending from a card updates that person in the loaded searches (`updatePartnerContact`). The change is made again when a next page that was already on its way arrives (`patchQueries`). A new search would cost one of the 60 a minute and would lose the loaded pages while the person still looks at them. After opening another page and going back, the search starts from its first page: that is the price of the refresh on leaving.
+  * After sending from a profile the button shows the new state by itself. It does not wait for a refresh, which can end seconds later. The change stays with that copy of the profile, so going back shows it too, and a newer copy from the server always wins (`useNewContact`).
   * An answer, a cancelled request or an event drops `partnerKeys.all`.
   * `useRefreshOnLeave` refreshes the route when the page closes, because the router cache would show the old page after going back.
 * Use `useRequestEvents` for hub events. It validates them and calls `onConnected` after every connection, because events sent while the browser was away are lost.

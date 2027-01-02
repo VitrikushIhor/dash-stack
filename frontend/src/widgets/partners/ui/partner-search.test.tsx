@@ -387,6 +387,44 @@ describe('PartnerSearch', () => {
       expect(refresh).not.toHaveBeenCalled()
     })
 
+    it('should keep the new state when the next page was already on its way', async () => {
+      const nextPage = Promise.withResolvers<ReturnType<typeof page>>()
+      get.mockReturnValueOnce(nextPage.promise)
+      renderSearch('', page(['Emma'], 'cursor-1'))
+      await userEvent.click(await loadMore())
+      await sendTo('Emma')
+      await screen.findByText('Request sent')
+
+      await act(async () => nextPage.resolve(page(['James'])))
+
+      expect(
+        await screen.findByRole('link', { name: 'James' })
+      ).toBeInTheDocument()
+      expect(screen.getByText('Request sent')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Send a request to Emma' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('should keep the new state when a limited search goes on', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      get.mockRejectedValueOnce(
+        failure(429, 'RATE_LIMITED', { retryAfter: 30 })
+      )
+      get.mockResolvedValueOnce(page(['James']))
+      renderSearch('', page(['Emma'], 'cursor-1'))
+      await userEvent.click(await loadMore())
+      await sendTo('Emma')
+      await screen.findByText('Request sent')
+
+      await act(() => vi.advanceTimersByTimeAsync(31_000))
+
+      expect(
+        await screen.findByRole('link', { name: 'James' })
+      ).toBeInTheDocument()
+      expect(screen.getByText('Request sent')).toBeInTheDocument()
+    })
+
     it('should show the new state after going back to an old page', async () => {
       const queryClient = new QueryClient()
       const oldPage = page(['Emma'])
