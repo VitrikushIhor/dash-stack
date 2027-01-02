@@ -7,9 +7,13 @@ const linksOf = (text: string) =>
 describe('splitLinks', () => {
   it('should keep the whole text around a link', () => {
     expect(splitLinks('See https://example.com/a, please')).toEqual([
-      { text: 'See ', href: null },
-      { text: 'https://example.com/a', href: 'https://example.com/a' },
-      { text: ', please', href: null },
+      { start: 0, text: 'See ', href: null },
+      {
+        start: 4,
+        text: 'https://example.com/a',
+        href: 'https://example.com/a',
+      },
+      { start: 25, text: ', please', href: null },
     ])
   })
 
@@ -31,7 +35,7 @@ describe('splitLinks', () => {
     'https://bank.example@evil.example/login',
     'https://user:password@evil.example',
   ])('should leave %s as text', (text) => {
-    expect(splitLinks(text)).toEqual([{ text, href: null }])
+    expect(splitLinks(text)).toEqual([{ start: 0, text, href: null }])
   })
 
   it('should show the real letters of a domain that looks like another one', () => {
@@ -40,14 +44,14 @@ describe('splitLinks', () => {
 
   it('should end a link before a character that turns the direction', () => {
     expect(splitLinks('https://example.com/\u202Egpj.exe')).toEqual([
-      { text: 'https://example.com/', href: 'https://example.com/' },
-      { text: '\u202Egpj.exe', href: null },
+      { start: 0, text: 'https://example.com/', href: 'https://example.com/' },
+      { start: 20, text: '\u202Egpj.exe', href: null },
     ])
   })
 
   it('should keep a text without links as it is', () => {
     expect(splitLinks('<b>Hi</b>\n👩‍👩‍👧')).toEqual([
-      { text: '<b>Hi</b>\n👩‍👩‍👧', href: null },
+      { start: 0, text: '<b>Hi</b>\n👩‍👩‍👧', href: null },
     ])
   })
 })

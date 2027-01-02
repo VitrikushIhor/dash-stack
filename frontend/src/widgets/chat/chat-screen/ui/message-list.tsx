@@ -36,30 +36,23 @@ export function MessageList({
   onFollowingChange,
   onOpenLink,
 }: MessageListProps) {
-  const { areaRef, virtualizer, handleScroll, handleUserInput } =
-    useMessageScroll({
-      rows,
-      hasOlder,
-      canLoadOlder: hasOlder && !isLoadingOlder && !hasOlderFailed,
-      isTabVisible,
-      onLoadOlder,
-      onSeen,
-      onFollowingChange,
-    })
+  const { areaProps, virtualizer } = useMessageScroll({
+    rows,
+    hasOlder,
+    canLoadOlder: hasOlder && !isLoadingOlder && !hasOlderFailed,
+    isTabVisible,
+    onLoadOlder,
+    onSeen,
+    onFollowingChange,
+  })
 
   return (
     <div
-      ref={areaRef}
+      {...areaProps}
       role='log'
       aria-label={label}
       // Scrolling adds and removes messages, so new ones are announced outside of it.
       aria-live='off'
-      tabIndex={0}
-      onScroll={handleScroll}
-      onWheel={handleUserInput}
-      onTouchMove={handleUserInput}
-      onPointerDown={handleUserInput}
-      onKeyDown={handleUserInput}
       className='focus-visible:outline-ring min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 focus-visible:outline-2 focus-visible:-outline-offset-2'
     >
       <div

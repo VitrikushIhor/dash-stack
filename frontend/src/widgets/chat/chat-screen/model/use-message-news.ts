@@ -61,7 +61,7 @@ function describe(
   if (messages.length > MAX_READ_ALOUD) {
     return [
       {
-        id: messages[messages.length - 1].id,
+        id: messages[0].id,
         text: `${messages.length} new messages from ${name}`,
       },
     ]

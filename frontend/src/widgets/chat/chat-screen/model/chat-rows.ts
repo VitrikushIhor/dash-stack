@@ -45,10 +45,10 @@ type ChatRowsOptions = {
 const getDay = ({ createdAt }: Message) => getLocalDay(new Date(createdAt))
 
 function isSameGroup(message: Message, next: Message | undefined): boolean {
-  if (!next || next.senderId !== message.senderId) return false
-  if (next.kind !== message.kind || getDay(next) !== getDay(message)) {
+  if (next?.kind !== message.kind || next.senderId !== message.senderId) {
     return false
   }
+  if (getDay(next) !== getDay(message)) return false
 
   return (
     Date.parse(next.createdAt) - Date.parse(message.createdAt) <=

@@ -15,10 +15,10 @@ type LinkedTextProps = {
 export function LinkedText({ text, onOpenLink }: LinkedTextProps) {
   const parts = useMemo(() => splitLinks(text), [text])
 
-  return parts.map(({ text: part, href }, index) =>
+  return parts.map(({ start, text: part, href }) =>
     href ? (
       <button
-        key={index}
+        key={start}
         type='button'
         dir='ltr'
         aria-haspopup='dialog'

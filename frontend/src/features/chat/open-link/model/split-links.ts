@@ -5,7 +5,12 @@ export type MessageLink = {
   href: string
 }
 
-type TextPart = { text: string; href: string | null }
+type TextPart = {
+  /** Where the part starts in the text */
+  start: number
+  text: string
+  href: string | null
+}
 
 // Ends at invisible characters too: some of them turn the direction of the text.
 const LINK_PATTERN = /https?:\/\/[^\s<>"\p{Cc}\p{Cf}]+/giu
@@ -46,11 +51,14 @@ export function splitLinks(body: string): TextPart[] {
     const href = toHref(text)
     if (!href) continue
 
-    if (index > end) parts.push({ text: body.slice(end, index), href: null })
-    parts.push({ text, href })
+    if (index > end) {
+      parts.push({ start: end, text: body.slice(end, index), href: null })
+    }
+    parts.push({ start: index, text, href })
     end = index + text.length
   }
-  if (end < body.length) parts.push({ text: body.slice(end), href: null })
+  if (end < body.length)
+    parts.push({ start: end, text: body.slice(end), href: null })
 
   return parts
 }

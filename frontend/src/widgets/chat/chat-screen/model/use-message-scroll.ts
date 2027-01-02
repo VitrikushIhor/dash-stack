@@ -214,5 +214,16 @@ export function useMessageScroll({
     virtualizer.scrollBy(0)
   }
 
-  return { areaRef, virtualizer, handleScroll, handleUserInput }
+  const areaProps = {
+    ref: areaRef,
+    // Messages have nothing to focus, so the area itself takes the keys that scroll.
+    tabIndex: 0,
+    onScroll: handleScroll,
+    onWheel: handleUserInput,
+    onTouchMove: handleUserInput,
+    onPointerDown: handleUserInput,
+    onKeyDown: handleUserInput,
+  }
+
+  return { areaProps, virtualizer }
 }
