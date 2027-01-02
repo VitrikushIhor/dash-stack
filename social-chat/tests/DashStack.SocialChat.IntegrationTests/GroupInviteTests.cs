@@ -213,17 +213,19 @@ public sealed class GroupInviteTests(PostgresServer server, CoreApi coreApi)
         await InviteAsync("anna", group, "ben");
         await JoinAsync("ben", group);
 
-        Assert.Equal(4L, await ExecuteAsync($"SELECT joined_seq FROM conversation_members WHERE conversation_id = '{group}' AND user_id = 'ben'"));
-        Assert.Empty((await HistoryAsync("ben", group)).Ids);
-        Assert.Null((await ChatAsync("ben", group))["lastMessage"]);
-        Assert.Equal((0, 4), ((int)(await ChatAsync("ben", group))["unreadCount"]!, (int)(await ChatAsync("ben", group))["lastReadSeq"]!));
+        // Anna created the group, Ben joined, wrote, Anna wrote two, Ben left, and Anna wrote one more.
+        Assert.Equal(7L, await ExecuteAsync($"SELECT joined_seq FROM conversation_members WHERE conversation_id = '{group}' AND user_id = 'ben'"));
+        var joined = Assert.Single((await HistoryAsync("ben", group))["items"]!.AsArray())!;
+        Assert.Equal((8, "JOINED", "ben"), ((int)joined["seq"]!, (string?)joined["event"], (string?)joined["senderId"]));
+        Assert.True(JsonNode.DeepEquals(joined, (await ChatAsync("ben", group))["lastMessage"]));
+        Assert.Equal((0, 7), ((int)(await ChatAsync("ben", group))["unreadCount"]!, (int)(await ChatAsync("ben", group))["lastReadSeq"]!));
         Assert.Equal("VALIDATION_FAILED", await CodeOfRepeatAsync(whenAbove: "RATE_LIMITED"));
-        Assert.Equal(4, await CountAsync($"messages WHERE conversation_id = '{group}'"));
+        Assert.Equal(8, await CountAsync($"messages WHERE conversation_id = '{group}'"));
 
         await using var after = await OpenTabAsync("ben");
         var message = await after.WriteAsync(group, "After joining again");
-        Assert.Equal(5, (int)message["seq"]!);
-        Assert.Equal([(string)message["id"]!], (await HistoryAsync("ben", group)).Ids);
+        Assert.Equal(9, (int)message["seq"]!);
+        Assert.Equal([(string)joined["id"]!, (string)message["id"]!], (await HistoryAsync("ben", group))["items"]!.AsArray().Select(message => (string)message!["id"]!));
 
         // Where the limit is reached, the wrong ID is never looked at.
         async Task<string?> CodeOfRepeatAsync(string whenAbove)
@@ -263,13 +265,11 @@ public sealed class GroupInviteTests(PostgresServer server, CoreApi coreApi)
         Assert.Equal("NOT_FOUND", (string?)(await ben.SendAsync(group, "Still here?", ChatTab.NewId()))["error"]!["code"]);
         Assert.Equal("NOT_FOUND", (string?)(await ben.MarkAsync(group, 1))["error"]!["code"]);
         Assert.Empty((await CallAsync("ben", HttpMethod.Get, "/v1/conversations?kind=GROUP")).Ids);
-        Assert.Equal(1, (int)(await ChatAsync("anna", group))["lastMessage"]!["seq"]!);
+        Assert.Equal("REMOVED", (string?)(await ChatAsync("anna", group))["lastMessage"]!["event"]);
     }
 
     private async Task<int> OpenInvitesAsync(string userId) =>
         (int)(await CallAsync(userId, HttpMethod.Get, "/v1/me/counters")).Body!["openGroupInvites"]!;
-
-    private Task<Answer> HistoryAsync(string userId, string group) => CallAsync(userId, HttpMethod.Get, $"/v1/conversations/{group}/messages");
 
     private async Task<JsonNode> ChatAsync(string userId, string group) => (await CallAsync(userId, HttpMethod.Get, $"/v1/conversations/{group}")).Body!;
 }

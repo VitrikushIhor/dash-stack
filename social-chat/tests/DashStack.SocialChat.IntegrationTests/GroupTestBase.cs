@@ -102,6 +102,21 @@ public abstract class GroupTestBase(PostgresServer server, CoreApi coreApi) : Ch
         return [.. answer.Body!["items"]!.AsArray().Select(invite => (string)invite!["person"]!["userId"]!)];
     }
 
+    /// <summary>A text, or what a SYSTEM message says, such as "REMOVED anna ben" or "RENAMED anna Book club".</summary>
+    protected static string Describe(JsonNode? message) => (string?)message!["kind"] == "TEXT"
+        ? (string)message["body"]!
+        : string.Join(' ', new[] { message["event"], message["senderId"], message["subjectId"], message["body"] }.Select(part => (string?)part).OfType<string>());
+
+    protected async Task<JsonNode> HistoryAsync(string userId, string group, string query = "")
+    {
+        var answer = await CallAsync(userId, HttpMethod.Get, $"/v1/conversations/{group}/messages?{query}");
+        Assert.True(answer.Status == HttpStatusCode.OK, answer.ToString());
+        return answer.Body!;
+    }
+
+    protected async Task<List<string>> DescribeHistoryAsync(string userId, string group, string query = "") =>
+        [.. (await HistoryAsync(userId, group, query))["items"]!.AsArray().Select(Describe)];
+
     /// <summary>Lets time pass for every invite and everything that the limits of a day count.</summary>
     protected async Task PassInvitesAsync(TimeSpan time)
     {

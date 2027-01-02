@@ -106,10 +106,10 @@ public sealed class GroupEventTests(PostgresServer server, CoreApi coreApi)
         await anna.WriteAsync(direct, "Sorry");
         await WaitAsync(() => ben.Received.Any(message => (string?)message["body"] == "Sorry"));
 
-        Assert.Equal(["Welcome", "Sorry"], ben.Received.Select(message => (string?)message["body"]));
+        Assert.Equal(["Welcome", "Sorry"], ben.Received.Select(Describe));
         Assert.Equal(["REMOVED"], ben.Groups.Select(item => (string?)item.Data["kind"]));
-        await WaitAsync(() => carl.Groups.Count == 3);
-        Assert.Equal(["Welcome", "Only for members"], carl.Received.Select(message => (string?)message["body"]));
+        await WaitAsync(() => carl.Groups.Count == 3 && carl.Received.Count == 4);
+        Assert.Equal(["Welcome", "REMOVED anna ben", "Only for members", "RENAMED anna Book club"], carl.Received.Select(Describe));
         Assert.Equal(HubConnectionState.Connected, ben.Connection.State);
     }
 

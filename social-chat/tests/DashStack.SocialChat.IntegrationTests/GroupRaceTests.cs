@@ -155,16 +155,17 @@ public sealed class GroupRaceTests(PostgresServer server, CoreApi coreApi)
             await WaitForLockAsync();
             await held.ExecuteAsync(
                 $"""
-                UPDATE conversations SET last_seq = 3, last_message_at = now() WHERE id = '{group}';
+                UPDATE conversations SET last_seq = 4, last_message_at = now() WHERE id = '{group}';
                 INSERT INTO messages (id, conversation_id, seq, kind, sender_id, client_message_id, body, created_at)
-                VALUES (gen_random_uuid(), '{group}', 3, 'TEXT', 'anna', gen_random_uuid(), 'Before Ben', now())
+                VALUES (gen_random_uuid(), '{group}', 4, 'TEXT', 'anna', gen_random_uuid(), 'Before Ben', now())
                 """);
             await held.CommitAsync();
         }
 
         Assert.Equal(HttpStatusCode.OK, (await joining).Status);
-        Assert.Equal(3L, await ExecuteAsync($"SELECT joined_seq FROM conversation_members WHERE conversation_id = '{group}' AND user_id = 'ben'"));
-        Assert.Empty((await CallAsync("ben", HttpMethod.Get, $"/v1/conversations/{group}/messages")).Ids);
+        Assert.Equal(4L, await ExecuteAsync($"SELECT joined_seq FROM conversation_members WHERE conversation_id = '{group}' AND user_id = 'ben'"));
+        var visible = Assert.Single((await CallAsync("ben", HttpMethod.Get, $"/v1/conversations/{group}/messages")).Body!["items"]!.AsArray())!;
+        Assert.Equal((5, "JOINED"), ((int)visible["seq"]!, (string?)visible["event"]));
     }
 
     [Fact]
@@ -186,7 +187,8 @@ public sealed class GroupRaceTests(PostgresServer server, CoreApi coreApi)
 
         Assert.Equal("NOT_FOUND", (string?)(await sending)["error"]!["code"]);
         AssertFails(await leaving, HttpStatusCode.NotFound, "NOT_FOUND");
-        Assert.Equal(0, await CountAsync($"messages WHERE conversation_id = '{group}'"));
+        // Only what was there before: creating and joining.
+        Assert.Equal(2, await CountAsync($"messages WHERE conversation_id = '{group}'"));
     }
 
     [Fact]

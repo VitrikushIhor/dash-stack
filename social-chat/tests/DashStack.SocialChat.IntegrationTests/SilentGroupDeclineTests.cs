@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 
 namespace DashStack.SocialChat.IntegrationTests;
 
@@ -12,6 +13,8 @@ public sealed class SilentGroupDeclineTests(PostgresServer server, CoreApi coreA
     private const string Silent = "silent";
     private const string Declines = "declines";
 
+    private static readonly Regex MessageId = new("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+
     // Anna and two invited people fill the group, so a free place shows at once.
     private protected override Dictionary<string, string>? Settings => new(base.Settings!) { ["Limits:PeoplePerGroup"] = "3" };
 
@@ -24,7 +27,7 @@ public sealed class SilentGroupDeclineTests(PostgresServer server, CoreApi coreA
         await JoinAsync("ben", silentGroup);
         await JoinAsync("ben", declinedGroup);
         // The same moment for both, so the times can be compared too.
-        await ExecuteAsync("UPDATE group_invites SET created_at = now(), expires_at = now() + interval '336 hours'; UPDATE conversations SET created_at = now() WHERE kind = 'GROUP'");
+        await ExecuteAsync("UPDATE group_invites SET created_at = now(), expires_at = now() + interval '336 hours'; UPDATE conversations SET created_at = now(), last_message_at = now() WHERE kind = 'GROUP'; UPDATE messages SET created_at = now()");
         await using var anna = await OpenTabAsync("anna");
         var before = await ReadEverythingAsync(declinedGroup, Declines);
 
@@ -62,6 +65,7 @@ public sealed class SilentGroupDeclineTests(PostgresServer server, CoreApi coreA
         await AddAsync(() => SentAsync("anna", group));
         await AddAsync(() => MembersAsync("anna", group));
         await AddAsync(() => CallAsync("anna", HttpMethod.Get, $"/v1/conversations/{group}"));
+        await AddAsync(() => CallAsync("anna", HttpMethod.Get, $"/v1/conversations/{group}/messages"));
         await AddAsync(() => CallAsync("anna", HttpMethod.Get, "/v1/me/counters"));
         await AddAsync(() => RemoveAsync("anna", group, person));
         var invite = await InviteIdAsync(person, group);
@@ -79,7 +83,9 @@ public sealed class SilentGroupDeclineTests(PostgresServer server, CoreApi coreA
         {
             Api.Logs.Clear();
             var answer = (await call()).ToString();
-            answers.Add($"{CountQueries()} {answer.Replace(group, "group", StringComparison.Ordinal).Replace(await InviteIdAsync(person, group), "invite", StringComparison.Ordinal).Replace(person, "person", StringComparison.Ordinal)}");
+            var queries = CountQueries();
+            answer = answer.Replace(group, "group", StringComparison.Ordinal).Replace(await InviteIdAsync(person, group), "invite", StringComparison.Ordinal).Replace(person, "person", StringComparison.Ordinal);
+            answers.Add($"{queries} {MessageId.Replace(answer, "message")}");
         }
     }
 }

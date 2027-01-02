@@ -26,10 +26,12 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
         Assert.Equal("anna", (string?)theirs["partner"]!["userId"]);
 
         var message = Assert.Single(history.Body!["items"]!.AsArray())!;
-        Assert.Equal(["body", "clientMessageId", "conversationId", "createdAt", "id", "kind", "senderId", "seq"], Names(message));
+        Assert.Equal(["body", "clientMessageId", "conversationId", "createdAt", "event", "id", "kind", "senderId", "seq", "subjectId"], Names(message));
         Assert.Equal((chat, 1, "TEXT", "anna", Intro), ((string?)message["conversationId"], (int)message["seq"]!, (string?)message["kind"], (string?)message["senderId"], (string?)message["body"]));
         Assert.Null(message["clientMessageId"]);
+        Assert.True(message["event"] is null && message["subjectId"] is null);
         Assert.False((bool)history.Body["hasMore"]!);
+        Assert.Equal(("[]", "[]"), (history.Body["people"]!.ToJsonString(), history.Body["readCounts"]!.ToJsonString()));
         Assert.True(JsonNode.DeepEquals(message, mine["lastMessage"]) && JsonNode.DeepEquals(message, theirs["lastMessage"]));
         Assert.Equal((string?)message["createdAt"], (string?)mine["updatedAt"]);
     }
