@@ -8,15 +8,12 @@ type MessageBubbleProps = {
   row: MessageRow
   /** For screen readers: the side and the colour tell it to everyone else */
   authorName: string
-  /** Sent or Read, only for my own messages */
-  status: string | null
   onOpenLink: (link: MessageLink) => void
 }
 
 export function MessageBubble({
   row: { message, isMine, isLastOfGroup },
   authorName,
-  status,
   onOpenLink,
 }: MessageBubbleProps) {
   const { body, createdAt } = message
@@ -47,7 +44,6 @@ export function MessageBubble({
       {isLastOfGroup && (
         <p className='text-muted-foreground text-xs'>
           <time dateTime={createdAt}>{formatTime(createdAt)}</time>
-          {status && ` · ${status}`}
         </p>
       )}
     </div>

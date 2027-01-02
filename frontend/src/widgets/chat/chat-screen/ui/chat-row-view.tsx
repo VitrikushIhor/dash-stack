@@ -1,7 +1,7 @@
 import { MessageKind } from '@/shared/api/social-api'
 import type { Conversation } from '@/entities/conversation'
 import { type MessageLink } from '@/features/chat/open-link'
-import { CHAT_ROW, type ChatRow, type MessageRow } from '../model/chat-rows'
+import { CHAT_ROW, type ChatRow } from '../model/chat-rows'
 import { formatDayAboveMessages } from '../model/chat-time'
 import { getConversationName, getMessageText } from '../model/conversation-text'
 import { MessageBubble } from './message-bubble'
@@ -44,19 +44,8 @@ export function ChatRowView({
         <MessageBubble
           row={row}
           authorName={row.isMine ? 'You' : getConversationName(conversation)}
-          status={getStatus(row, conversation)}
           onOpenLink={(link) => onOpenLink({ ...link, isMine: row.isMine })}
         />
       )
   }
-}
-
-/** A group has no mark of one partner, so it has no status here. */
-function getStatus(
-  { message, isMine }: MessageRow,
-  { partnerLastReadSeq }: Conversation
-): string | null {
-  if (!isMine || partnerLastReadSeq === null) return null
-
-  return message.seq <= partnerLastReadSeq ? 'Read' : 'Sent'
 }

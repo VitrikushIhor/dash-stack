@@ -14,7 +14,7 @@ type OpenChatProps = {
 }
 
 export function OpenChat({ conversationId, myUserId, onWatch }: OpenChatProps) {
-  const { conversation, isMissing, hasFailed, reload } =
+  const { conversation, updatedAt, isMissing, hasFailed, reload } =
     useConversation(conversationId)
 
   if (isMissing) return <ChatNotAvailable />
@@ -33,6 +33,7 @@ export function OpenChat({ conversationId, myUserId, onWatch }: OpenChatProps) {
   return (
     <LoadedChat
       conversation={conversation}
+      updatedAt={updatedAt}
       myUserId={myUserId}
       onWatch={onWatch}
     />

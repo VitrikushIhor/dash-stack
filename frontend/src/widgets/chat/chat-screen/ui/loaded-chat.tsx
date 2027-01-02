@@ -19,6 +19,8 @@ import { MessageListSkeleton } from './message-list-skeleton'
 
 type LoadedChatProps = {
   conversation: Conversation
+  /** When the page got the chat from the service or from an event */
+  updatedAt: number
   myUserId: string
   /** Gets the ID of this chat while its end is on the screen, otherwise null */
   onWatch: (conversationId: string | null) => void
@@ -26,6 +28,7 @@ type LoadedChatProps = {
 
 export function LoadedChat({
   conversation,
+  updatedAt,
   myUserId,
   onWatch,
 }: LoadedChatProps) {
@@ -43,7 +46,7 @@ export function LoadedChat({
     loadOlder,
   } = useHistory(id)
   const news = useMessageNews({ conversation, history, myUserId, isUpToDate })
-  const markSeen = useMarkRead({ conversation, myUserId })
+  const markSeen = useMarkRead({ conversation, updatedAt, myUserId })
   const [openedLink, setOpenedLink] = useState<
     (MessageLink & { isMine: boolean }) | null
   >(null)

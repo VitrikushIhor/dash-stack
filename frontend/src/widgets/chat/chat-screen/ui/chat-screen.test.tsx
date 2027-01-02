@@ -749,16 +749,42 @@ describe('ChatScreen read state', () => {
     expect(screen.getByText('New messages')).toBeInTheDocument()
   })
 
-  it('should send a mark again after the connection returns', async () => {
+  it('should send a lost mark again after the chat is read again', async () => {
     addChat('Emma', 3, { unreadCount: 1, lastReadSeq: 2 })
-    hub.invoke.mockRejectedValueOnce(new Error('Chat is not connected'))
+    hub.invoke.mockRejectedValueOnce(new Error('The connection was lost'))
+    const { setStatus } = renderScreen('Emma')
+    await waitFor(() => expect(markReadCalls()).toHaveLength(1))
+
+    setStatus(CHAT_HUB_STATUS.DISCONNECTED)
+    service.calls = []
+    setStatus(CHAT_HUB_STATUS.CONNECTED)
+
+    await waitFor(() => expect(markReadCalls()).toHaveLength(2), {
+      timeout: 2000,
+    })
+    expect(service.calls).toContain('/v1/conversations/Emma?')
+    expect(markReadCalls()[1]).toEqual({ conversationId: 'Emma', seq: 3 })
+  })
+
+  it('should not repeat a mark that the service has', async () => {
+    const chat = addChat('Emma', 3, { unreadCount: 1, lastReadSeq: 2 })
+    hub.invoke.mockImplementationOnce(() => {
+      chat.conversation = {
+        ...chat.conversation,
+        unreadCount: 0,
+        lastReadSeq: 3,
+      }
+
+      return Promise.reject(new Error('The answer was lost'))
+    })
     const { setStatus } = renderScreen('Emma')
     await waitFor(() => expect(markReadCalls()).toHaveLength(1))
 
     setStatus(CHAT_HUB_STATUS.DISCONNECTED)
     setStatus(CHAT_HUB_STATUS.CONNECTED)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1200)))
 
-    await waitFor(() => expect(markReadCalls()).toHaveLength(2))
+    expect(markReadCalls()).toHaveLength(1)
   })
 
   it('should send at most one mark a second and the last one at the end', async () => {
@@ -788,28 +814,6 @@ describe('ChatScreen read state', () => {
     await waitFor(() =>
       expect(getChatLink('Emma')).not.toHaveTextContent('unread')
     )
-  })
-
-  it('should show when the partner has read my message', async () => {
-    addChat('Emma', 1)
-    save('Emma', { senderId: ME })
-    renderScreen('Emma')
-    expect(
-      await within(await screen.findByRole('log')).findByText(/· Sent$/)
-    ).toBeInTheDocument()
-
-    await send('ReadUpdated', {
-      conversationId: 'Emma',
-      userId: 'Emma',
-      seq: 2,
-    })
-    await send('ReadUpdated', {
-      conversationId: 'Emma',
-      userId: 'Emma',
-      seq: 1,
-    })
-
-    expect(await within(getArea()).findByText(/· Read$/)).toBeInTheDocument()
   })
 })
 

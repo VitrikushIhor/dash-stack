@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { CHAT_HUB_STATUS, chatHub } from '@/shared/api/social-chat'
 import {
   type Conversation,
   applyReadMark,
@@ -14,16 +13,22 @@ const MIN_INTERVAL_MS = 1_000
 
 type UseMarkReadOptions = {
   conversation: Conversation
+  /** When the page got the chat from the service or from an event */
+  updatedAt: number
   myUserId: string
 }
 
 /**
  * Marks messages as read when they have been on the screen: call the returned function with the
- * greatest `seq` that the person sees. It sends at most one mark a second, the last one always. A
- * mark that was not saved is sent after the next connection or with the next one.
+ * greatest `seq` that the person sees. It sends at most one mark a second, the last one always.
+ *
+ * Only an answer of the service counts as saved. A call can be lost with the connection, so every
+ * time when the chat is read again, also after every connection, its mark is compared with what the
+ * person has seen.
  */
 export function useMarkRead({
   conversation: { id, lastReadSeq },
+  updatedAt,
   myUserId,
 }: UseMarkReadOptions): (seq: number) => void {
   const queryClient = useQueryClient()
@@ -31,10 +36,6 @@ export function useMarkRead({
   const seenSeq = useRef(0)
   const sentAt = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  useEffect(() => {
-    savedSeq.current = Math.max(savedSeq.current, lastReadSeq)
-  }, [lastReadSeq])
 
   const send = useCallback(async () => {
     clearTimeout(timer.current)
@@ -53,16 +54,21 @@ export function useMarkRead({
     )
   }, [id, myUserId, queryClient])
 
-  useEffect(() => {
-    const stop = chatHub.subscribeToStatus(() => {
-      if (chatHub.getStatus() === CHAT_HUB_STATUS.CONNECTED) void send()
-    })
+  const schedule = useCallback(() => {
+    if (seenSeq.current <= savedSeq.current) return
 
-    return () => {
-      stop()
-      void send()
-    }
+    timer.current ??= setTimeout(
+      () => void send(),
+      Math.max(sentAt.current + MIN_INTERVAL_MS - Date.now(), 0)
+    )
   }, [send])
+
+  useEffect(() => {
+    savedSeq.current = Math.max(savedSeq.current, lastReadSeq)
+    schedule()
+  }, [lastReadSeq, updatedAt, schedule])
+
+  useEffect(() => () => void send(), [send])
 
   return useCallback(
     (seq) => {
@@ -74,11 +80,8 @@ export function useMarkRead({
         userId: myUserId,
         seq,
       })
-      timer.current ??= setTimeout(
-        () => void send(),
-        Math.max(sentAt.current + MIN_INTERVAL_MS - Date.now(), 0)
-      )
+      schedule()
     },
-    [id, myUserId, queryClient, send]
+    [id, myUserId, queryClient, schedule]
   )
 }

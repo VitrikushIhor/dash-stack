@@ -36,7 +36,8 @@ The product owner confirmed all rules on 2026-12-31; they are in [the backlog, Â
 | `c06`, `c15` | Message field | Comes in CH-F6. Until then the chat ends with the messages. Only a chat with a deleted account has its notice there |
 | `c06`, `c15` | Menu of the chat | Comes with Report and Block in CH-F7 |
 | `c14`, `c15` | No app header on a phone | The app header stays, as on every other page |
-| `c06` | Time and status under every message | Under the last of a group: messages of one person on one day with pauses of up to 5 minutes |
+| `c06` | Sent and Read at my own messages | Come with sending in CH-F6. Until then only the time |
+| `c06` | Time under every message | Under the last of a group: messages of one person on one day with pauses of up to 5 minutes |
 | `c06`, `c29` | Time and preview of the open chat in `text-muted-foreground` | `text-foreground`: the contrast on the tint of the open chat is below 4.5 |
 | `c22` | "The rules for groups are proposals" | The rules are confirmed |
 | `c24` | No way to end a restriction early | "End restriction" in the case, see CH-F9 |

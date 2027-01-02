@@ -37,6 +37,8 @@ export function useConversation(id: string) {
 
   return {
     conversation: query.data,
+    /** Changes with every answer of the service, also with one that brings nothing new */
+    updatedAt: query.dataUpdatedAt,
     isMissing: isMissingError(query.error),
     hasFailed: query.isError && !query.data,
     reload: query.refetch,
