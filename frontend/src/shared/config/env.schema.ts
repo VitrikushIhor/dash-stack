@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   isValidOAuthConfiguration,
   isValidProductionOrigin,
+  isValidProductionServiceOrigin,
   isValidProductionUrl,
 } from './env-validation'
 
@@ -31,7 +32,7 @@ function checkSocialChatUrls(
     value
   const isProduction = value.NODE_ENV === 'production'
   const isUrlValid = isProduction
-    ? isValidProductionOrigin(url ?? '')
+    ? isValidProductionServiceOrigin(url ?? '')
     : optionalHttpUrl.safeParse(url).success
   const isHubUrlValid = isProduction
     ? isValidProductionUrl(hubUrl ?? '')
@@ -41,7 +42,8 @@ function checkSocialChatUrls(
     context.addIssue({
       code: 'custom',
       path: ['SOCIAL_CHAT_URL'],
-      message: 'Valid origin required when chat is on (HTTPS in production)',
+      message:
+        'Valid origin required when chat is on (HTTPS or a private service name in production)',
     })
   }
   if (!isHubUrlValid) {
@@ -110,11 +112,11 @@ export const envSchema = z
         path: ['API_URL'],
         message: 'Required in production',
       })
-    } else if (!isValidProductionOrigin(value.API_URL)) {
+    } else if (!isValidProductionServiceOrigin(value.API_URL)) {
       context.addIssue({
         code: 'custom',
         path: ['API_URL'],
-        message: 'HTTPS required',
+        message: 'HTTPS or a private service name required',
       })
     }
   })

@@ -67,6 +67,10 @@ services:
       - backend
     env_file:
       - ./frontend/.env
+    environment:
+      # The Next.js server calls these from its container, where localhost is the container itself.
+      API_URL: http://backend:8000
+      SOCIAL_CHAT_URL: http://social-chat:8080
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/health']
       interval: 30s

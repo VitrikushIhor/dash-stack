@@ -107,6 +107,8 @@ cp .env.example .env
 | `SOCIAL_CHAT_URL`                 | Address of social-chat for the Next.js server. Required in production when chat is on   | `http://localhost:8100`           |
 | `NEXT_PUBLIC_SOCIAL_CHAT_HUB_URL` | Address of the SignalR hub for the browser. Required in production when chat is on      | `http://localhost:8100/hubs/chat` |
 
+`API_URL` and `SOCIAL_CHAT_URL` are for the Next.js server only. In production they need `https`, except for `localhost` and for a name without dots, such as `http://backend:8000` in Compose. Both Compose files set them for the container, so the values in `.env` are for a run on the host.
+
 The `NEXT_PUBLIC_` values become part of the build, so build again after a change. How chat connects is in [ARCHITECTURE.md](./ARCHITECTURE.md#4-connection-to-social-chat).
 
 ### 3. Development Server
