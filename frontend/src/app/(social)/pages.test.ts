@@ -32,7 +32,10 @@ async function open(page: string) {
   })
 }
 
-describe('social pages', () => {
+// The first import of a page also loads everything that it shows.
+const IMPORT_TIMEOUT_MS = 20_000
+
+describe('social pages', { timeout: IMPORT_TIMEOUT_MS }, () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })

@@ -432,15 +432,40 @@ describe('ChatScreen list', () => {
     { conversationId: 'Emma' },
     { ...messageOf('Emma', 3), seq: '3' },
     { ...messageOf('Emma', 3), body: { html: '<b>' } },
+    { conversationId: 'Emma', userId: ME, seq: '2' },
   ])('should ignore a broken event: %o', async (payload) => {
-    addChat('Emma', 2)
+    addChat('Emma', 2, { unreadCount: 1, lastReadSeq: 1 })
     renderScreen()
     await screen.findByRole('link', { name: /^Emma/ })
 
     await send('MessageCreated', payload)
     await send('ReadUpdated', payload)
+    await receive(messageOf('Emma', 3))
 
-    expect(getChatLink('Emma')).toHaveTextContent('Emma 2')
+    await waitFor(() =>
+      expect(getChatLink('Emma')).toHaveTextContent(/Emma 3.*2 unread/)
+    )
+  })
+
+  it('should add the chat of an accepted request', async () => {
+    addChat('Emma', 1)
+    renderScreen()
+    await screen.findByRole('link', { name: /^Emma/ })
+
+    const { conversation } = addChat('Marta', 1)
+    await send('RequestAccepted', {
+      id: 'request-1',
+      box: 'OUTGOING',
+      partner: conversation.partner,
+      intro: 'Hello Marta!',
+      sentAt: '2027-01-01T10:00:00Z',
+      expiresAt: '2027-01-15T10:00:00Z',
+      conversationId: 'Marta',
+    })
+
+    expect(
+      await screen.findByRole('link', { name: /^Marta/ })
+    ).toBeInTheDocument()
   })
 
   it('should offer to find a partner without chats', async () => {
@@ -585,13 +610,28 @@ describe('ChatScreen open chat', () => {
     ).toEqual(chat.messages.map(({ body }) => body))
   })
 
+  it('should read a message that got lost before the next event', async () => {
+    addChat('Emma', 2)
+    renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 2')
+
+    save('Emma')
+    await receive(save('Emma'))
+
+    expect(await within(getArea()).findByText('Emma 3')).toBeInTheDocument()
+    expect(within(getArea()).getByText('Emma 4')).toBeInTheDocument()
+  })
+
   it('should follow new messages at the end but not while I read older ones', async () => {
     addChat('Emma', 40)
     renderScreen('Emma')
     await within(await screen.findByRole('log')).findByText('Emma 40')
 
+    const atEnd = getArea().scrollTop
     await receive(save('Emma'))
     expect(await within(getArea()).findByText('Emma 41')).toBeInTheDocument()
+
+    await waitFor(() => expect(getArea().scrollTop).toBeGreaterThan(atEnd))
 
     await scrollTo(600)
     const { scrollTop } = getArea()
@@ -747,6 +787,24 @@ describe('ChatScreen read state', () => {
       expect(markReadCalls()).toEqual([{ conversationId: 'Emma', seq: 4 }])
     )
     expect(screen.getByText('New messages')).toBeInTheDocument()
+  })
+
+  it('should not move the messages of a background tab', async () => {
+    addChat('Emma', 40)
+    renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 40')
+    await waitFor(() => expect(getArea().scrollTop).toBeGreaterThan(1000))
+    const { scrollTop } = getArea()
+
+    setVisibility('hidden')
+    await receive(save('Emma'))
+    await waitFor(() =>
+      expect(getChatLink('Emma')).toHaveTextContent('1 unread')
+    )
+    expect(getArea().scrollTop).toBe(scrollTop)
+
+    setVisibility('visible')
+    await waitFor(() => expect(getArea().scrollTop).toBeGreaterThan(scrollTop))
   })
 
   it('should send a lost mark again after the chat is read again', async () => {

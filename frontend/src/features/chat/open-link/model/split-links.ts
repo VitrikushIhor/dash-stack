@@ -10,7 +10,6 @@ type TextPart = { text: string; href: string | null }
 // Ends at invisible characters too: some of them turn the direction of the text.
 const LINK_PATTERN = /https?:\/\/[^\s<>"\p{Cc}\p{Cf}]+/giu
 const CLOSING_PUNCTUATION = new Set('.,;:!?\'"’”»…*_)]}')
-const LINK_PROTOCOLS = new Set(['http:', 'https:'])
 
 const count = (text: string, character: string) =>
   text.split(character).length - 1
@@ -32,10 +31,9 @@ function trimPunctuation(candidate: string): string {
 function toHref(text: string): string | null {
   if (!URL.canParse(text)) return null
 
-  const { protocol, username, password, href } = new URL(text)
-  const isSafe = LINK_PROTOCOLS.has(protocol) && !username && !password
+  const { username, password, href } = new URL(text)
 
-  return isSafe ? href : null
+  return username || password ? null : href
 }
 
 /** Finds http and https links in plain text. Everything else stays text. */
