@@ -14,6 +14,7 @@ internal static class ConversationEndpoints
         services.AddScoped<GetConversationHandler>();
         services.AddScoped<GetMessagesHandler>();
         services.AddScoped<SendMessageHandler>();
+        services.AddScoped<MarkReadHandler>();
         services.AddSingleton<IMessageEvents, HubMessageEvents>();
     }
 

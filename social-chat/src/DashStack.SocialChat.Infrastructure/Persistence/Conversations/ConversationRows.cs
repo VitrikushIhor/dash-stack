@@ -43,6 +43,7 @@ internal sealed class ConversationMemberRow
     /// <summary>The member sees only messages after it.</summary>
     public long JoinedSeq { get; init; }
 
+    /// <summary>The member has read the messages up to it. It only grows and is never greater than the last <c>seq</c>.</summary>
     public long LastReadSeq { get; init; }
 }
 

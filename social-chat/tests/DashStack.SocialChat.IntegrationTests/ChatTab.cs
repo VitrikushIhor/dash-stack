@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace DashStack.SocialChat.IntegrationTests;
 
-/// <summary>An open page of a person: a real connection that keeps every MessageCreated.</summary>
+/// <summary>An open page of a person: a real connection that keeps every event about messages.</summary>
 internal sealed class ChatTab : IAsyncDisposable
 {
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -13,6 +13,7 @@ internal sealed class ChatTab : IAsyncDisposable
     {
         Connection = connection;
         connection.On<JsonNode>("MessageCreated", Received.Enqueue);
+        connection.On<JsonNode>("ReadUpdated", Reads.Enqueue);
         connection.Closed += _ =>
         {
             _closed.TrySetResult();
@@ -23,6 +24,8 @@ internal sealed class ChatTab : IAsyncDisposable
     public HubConnection Connection { get; }
 
     public ConcurrentQueue<JsonNode> Received { get; } = new();
+
+    public ConcurrentQueue<JsonNode> Reads { get; } = new();
 
     public Task Closed => _closed.Task;
 
@@ -47,6 +50,17 @@ internal sealed class ChatTab : IAsyncDisposable
         var reply = await SendAsync(chat, body, id ?? NewId());
         Assert.True(reply["error"] is null && reply["message"] is not null, reply.ToJsonString());
         return reply["message"]!;
+    }
+
+    public Task<JsonNode> MarkAsync(string? chat, object? seq) =>
+        Connection.InvokeAsync<JsonNode>("MarkRead", new { conversationId = chat, seq }, TestContext.Current.CancellationToken);
+
+    /// <summary>Marks a chat as read, which must work, and returns the mark.</summary>
+    public async Task<long> ReadAsync(string chat, long seq)
+    {
+        var reply = await MarkAsync(chat, seq);
+        Assert.True(reply["error"] is null && reply["lastReadSeq"] is not null, reply.ToJsonString());
+        return (long)reply["lastReadSeq"]!;
     }
 
     public static string NewId() => Guid.NewGuid().ToString();

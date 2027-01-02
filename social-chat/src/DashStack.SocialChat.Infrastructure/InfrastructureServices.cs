@@ -37,6 +37,7 @@ public static class InfrastructureServices
         services.AddScoped<IConversationReader, ConversationReader>();
         services.AddSingleton<IConversationCursors, ConversationCursors>();
         services.AddScoped<IMessageRepository, MessageRepository>();
+        services.AddScoped<IReadMarkRepository, ReadMarkRepository>();
 
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
 
