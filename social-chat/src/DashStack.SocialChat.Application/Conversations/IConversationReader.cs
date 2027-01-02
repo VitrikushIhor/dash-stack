@@ -32,7 +32,7 @@ public sealed record ConversationPosition(DateTimeOffset UpdatedAt, Guid Id);
 
 /// <summary>
 /// PartnerId is the other person of a one to one chat, also when they have no profile any more. UnreadCount is at most
-/// <see cref="IConversationReader.MaxUnreadCount"/>.
+/// <see cref="IConversationReader.MaxUnreadCount"/>. Role is mine. MemberCount is 0 for a one to one chat.
 /// </summary>
 public sealed record StoredConversation(
     Guid Id,
@@ -43,7 +43,9 @@ public sealed record StoredConversation(
     DateTimeOffset UpdatedAt,
     int UnreadCount,
     long LastReadSeq,
-    long? PartnerLastReadSeq);
+    long? PartnerLastReadSeq,
+    int MemberCount,
+    MemberRole Role);
 
 /// <summary>Messages between two places, without both of them.</summary>
 /// <param name="ConversationId">The chat.</param>

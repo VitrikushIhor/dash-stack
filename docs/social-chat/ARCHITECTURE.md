@@ -48,11 +48,18 @@ social-chat/
 - Take the lists and lengths in a constraint from the domain code, so they cannot differ. Enums are stored as text with the same `UPPER_SNAKE_CASE` codes as in the API (`EnumCode`).
 - The service opens at most 20 connections: the PostgreSQL server is shared with core-api and allows 100 by default. A request holds one only while it uses the database.
 - Migrations are a separate step before the service starts, never a side effect of starting in production.
+- Locks are always taken in this order, each one only when it is needed. So there is no deadlock, and `GroupRaceTests` runs everything at once to prove it:
+  1. the person who acts (advisory lock), for everything that a limit of a day counts: requests, groups, invites;
+  2. the pair of people (advisory lock), for their requests and their chat;
+  3. the row of the conversation (`FOR UPDATE`), for its messages, members, invites and name. At most one conversation in a transaction; who needs more takes them in the order of their IDs;
+  4. rows of members, invites and requests.
 - Code that changes the requests or the chat of two people runs inside of `IRequestRepository.LockPairAsync` and reads the state again after it. Sending uses `LockSenderAndPairAsync`: the sender first, the pair second. Never wait for a sender while you hold a pair.
+- Code that changes a group, its members or its invites, also accepting and declining, calls `IGroupRepository.LockGroupAsync` first and decides with what it returns. A stranger gets null there and makes nobody wait.
+- Count for a limit of a day in rows that nothing else deletes (`group_actions`), otherwise deleting the thing gives attempts back.
 - Code that adds a message or changes the members of a chat locks the row of the conversation first (`IMessageRepository.LockChatAsync`) and reads the members after it. Send no event and wait for nothing else while you hold it.
 - `last_read_seq` moves in one statement that compares again after a wait (`ReadMarkRepository`), without the lock of the chat. So reading never slows sending, and a parallel call never moves the mark back.
 - A count that a person sees has a maximum, and the query stops when it has found that many. Rows that do not count on the way are still read: for unread messages, my own ones after my mark. With a plain limit PostgreSQL can read everything, when it expects fewer rows than the limit; `ConversationReader` shows how to avoid that.
-- Write every index by hand, also for a foreign key: the automatic ones are off. `ConversationPlanTests` shows how to check the plan of a query that the service sends.
+- Write every index by hand, also for a foreign key: the automatic ones are off. `ConversationPlanTests` and `GroupPlanTests` show how to check the plan of a query that the service sends.
 - A migration that changes rows is tested from the migration before it, with and without rows, and in both directions.
 - Use `TimeProvider`, never `DateTime.UtcNow`.
 - Reads use `AsNoTracking` and projections. List endpoints run a constant number of queries.
@@ -87,6 +94,9 @@ core-api issues a service token (CH-B2). social-chat only checks it.
 - The same goes for profile text. An error names a field and a reason, never the value.
 - Other people get `PublicProfile`, never `MyProfile`. It has no time zone, settings or exact time of the last visit. `Partner` adds activity as a range.
 - The sender of a request never learns that it was declined. `ChatRequest.StatusFor` is the only way to tell a person its state.
+- The owner of a group never learns about a decline either. A declined invite is open for everyone but the invited person (`OpenForOwner`) and keeps its place until it expires. `SilentGroupDeclineTests` compares every answer with the one for silence; add a new path there.
+- People in a group see `GroupPerson` of each other, also of a hidden profile, and never more.
+- Never log the name of a group.
 - Log IDs, codes, counts and durations. Every line has a request ID.
 
 ## 7. Tests

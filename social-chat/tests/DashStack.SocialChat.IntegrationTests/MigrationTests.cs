@@ -165,6 +165,52 @@ public sealed class MigrationTests(PostgresServer server, CoreApi coreApi)
         await migrator.MigrateAsync("0", TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Members_get_the_time_of_joining_from_their_chat_and_group_tables_come_and_go(bool hasRows)
+    {
+        await using var api = new SocialChatApi(coreApi, server);
+        await using var scope = api.Services.CreateAsyncScope();
+        var migrator = scope.ServiceProvider.GetRequiredService<SocialChatDbContext>().GetService<IMigrator>();
+        await migrator.MigrateAsync("MarkIntroductionsAsRead", TestContext.Current.CancellationToken);
+        if (hasRows)
+        {
+            await ExecuteAsync(
+                """
+                INSERT INTO profiles SELECT id, id, NULL, NULL, NULL, true, true, now() FROM unnest(ARRAY['anna', 'ben']) AS id;
+                INSERT INTO conversations (id, kind, user_low_id, user_high_id, last_seq, created_at)
+                VALUES ('00000000-0000-7000-8000-000000000001', 'DIRECT', 'anna', 'ben', 0, '2026-12-31 10:00:00.123456Z'), ('00000000-0000-7000-8000-000000000002', 'DIRECT', 'anna', 'gone', 0, '2026-12-31 11:00:00Z');
+                INSERT INTO conversation_members (conversation_id, user_id, kind, role, joined_seq, last_read_seq)
+                SELECT id, unnest(ARRAY[user_low_id, user_high_id]), 'DIRECT', 'MEMBER', 0, 0 FROM conversations;
+                """);
+        }
+
+        const string members = "SELECT string_agg(concat_ws('|', user_id, m.kind, role, joined_at = created_at), ' ' ORDER BY c.id, user_id) FROM conversation_members m JOIN conversations c ON c.id = conversation_id";
+        object expected = hasRows ? "anna|DIRECT|MEMBER|t ben|DIRECT|MEMBER|t anna|DIRECT|MEMBER|t gone|DIRECT|MEMBER|t" : DBNull.Value;
+
+        await migrator.MigrateAsync("AddGroups", TestContext.Current.CancellationToken);
+        Assert.Equal(expected, await ExecuteAsync(members));
+        await ExecuteAsync(
+            """
+            INSERT INTO profiles VALUES ('carl', 'Carl', NULL, NULL, NULL, true, true, now());
+            INSERT INTO conversations (id, kind, title, last_seq, created_at) VALUES ('00000000-0000-7000-8000-000000000003', 'GROUP', 'Film club', 0, now());
+            INSERT INTO conversation_members (conversation_id, user_id, kind, role, joined_seq, last_read_seq) VALUES ('00000000-0000-7000-8000-000000000003', 'anna', 'GROUP', 'OWNER', 0, 0);
+            INSERT INTO group_invites (id, conversation_id, inviter_id, invitee_id, status, created_at, expires_at) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000003', 'anna', 'carl', 'PENDING', now(), now() + interval '336 hours');
+            INSERT INTO group_actions (id, user_id, action, created_at) VALUES (gen_random_uuid(), 'anna', 'CREATE', now());
+            """);
+
+        await migrator.MigrateAsync("MarkIntroductionsAsRead", TestContext.Current.CancellationToken);
+        Assert.Equal(DBNull.Value, await ExecuteAsync("SELECT coalesce(to_regclass('group_invites'), to_regclass('group_actions'))::text"));
+        Assert.Equal(hasRows ? 5L : 1L, await ExecuteAsync("SELECT count(*) FROM conversation_members"));
+
+        await migrator.MigrateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(expected, await ExecuteAsync($"{members} WHERE c.kind = 'DIRECT'"));
+        Assert.Equal("anna OWNER t", await ExecuteAsync("SELECT concat_ws(' ', user_id, role, joined_at = created_at) FROM conversation_members m JOIN conversations c ON c.id = conversation_id WHERE c.kind = 'GROUP'"));
+        // For the other tests of this class, in any order.
+        await migrator.MigrateAsync("0", TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task Model_has_no_changes_without_a_migration()
     {

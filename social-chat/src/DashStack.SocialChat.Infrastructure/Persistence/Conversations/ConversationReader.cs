@@ -73,6 +73,7 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
             Conversation = conversation,
             JoinedSeq = member.JoinedSeq,
             LastReadSeq = lastReadSeq,
+            Role = member.Role,
             // A limit that depends on the chat, and not only the number, keeps PostgreSQL on the index. With a plain number that
             // is greater than an average chat, it reads and sorts everything after the mark, also in a chat with thousands.
             UnreadCount = database.Messages
@@ -119,7 +120,11 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
                 .Where(member => member.ConversationId == chat.Conversation.Id
                     && member.UserId == (chat.Conversation.UserLowId == userId ? chat.Conversation.UserHighId : chat.Conversation.UserLowId))
                 .Select(member => (long?)member.LastReadSeq)
-                .SingleOrDefault());
+                .SingleOrDefault(),
+            chat.Conversation.Kind == ConversationKind.Group
+                ? database.ConversationMembers.Count(member => member.ConversationId == chat.Conversation.Id)
+                : 0,
+            chat.Role);
 
     private sealed class MyChat
     {
@@ -128,6 +133,8 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
         public required long JoinedSeq { get; init; }
 
         public required long LastReadSeq { get; init; }
+
+        public required MemberRole Role { get; init; }
 
         public required int UnreadCount { get; init; }
 

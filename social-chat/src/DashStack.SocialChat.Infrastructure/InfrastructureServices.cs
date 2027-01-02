@@ -1,9 +1,11 @@
 using DashStack.SocialChat.Application.Conversations;
+using DashStack.SocialChat.Application.Groups;
 using DashStack.SocialChat.Application.Partners;
 using DashStack.SocialChat.Application.Profiles;
 using DashStack.SocialChat.Application.Requests;
 using DashStack.SocialChat.Infrastructure.Persistence;
 using DashStack.SocialChat.Infrastructure.Persistence.Conversations;
+using DashStack.SocialChat.Infrastructure.Persistence.Groups;
 using DashStack.SocialChat.Infrastructure.Persistence.Partners;
 using DashStack.SocialChat.Infrastructure.Persistence.Profiles;
 using DashStack.SocialChat.Infrastructure.Persistence.Requests;
@@ -38,6 +40,9 @@ public static class InfrastructureServices
         services.AddSingleton<IConversationCursors, ConversationCursors>();
         services.AddScoped<IMessageRepository, MessageRepository>();
         services.AddScoped<IReadMarkRepository, ReadMarkRepository>();
+        services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<IGroupReader, GroupReader>();
+        services.AddSingleton<IInviteCursors, InviteCursors>();
 
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
 

@@ -3,7 +3,6 @@ using DashStack.SocialChat.Application.Requests;
 using DashStack.SocialChat.Domain;
 using DashStack.SocialChat.Domain.Requests;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace DashStack.SocialChat.Infrastructure.Persistence.Requests;
 
@@ -21,42 +20,18 @@ internal sealed class RequestRepository(SocialChatDbContext database) : IRequest
         ConversationId = row.ConversationId,
     };
 
-    // A lock with two numbers never meets a lock with one, which pairs have. So every transaction takes a sender first and a
-    // pair second, also when hashes are equal, and there is no deadlock. Two senders with the same hash only wait.
-    private const int SenderLocks = 1;
+    // A row lock is not enough: before the first request there is no row.
+    public async Task<IPairTransaction> LockPairAsync(UserPair pair, CancellationToken cancellationToken) =>
+        await database.Database.BeginLockedAsync(() => database.Database.LockPairAsync(pair, cancellationToken), cancellationToken);
 
-    public Task<IPairTransaction> LockPairAsync(UserPair pair, CancellationToken cancellationToken) =>
-        LockAsync(senderId: null, pair, cancellationToken);
-
-    public Task<IPairTransaction> LockSenderAndPairAsync(string senderId, UserPair pair, CancellationToken cancellationToken) =>
-        LockAsync(senderId, pair, cancellationToken);
-
-    private async Task<IPairTransaction> LockAsync(string? senderId, UserPair pair, CancellationToken cancellationToken)
-    {
-        var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        try
-        {
-            if (senderId is not null)
+    public async Task<IPairTransaction> LockSenderAndPairAsync(string senderId, UserPair pair, CancellationToken cancellationToken) =>
+        await database.Database.BeginLockedAsync(
+            async () =>
             {
-                await database.Database.ExecuteSqlAsync(
-                    $"SELECT pg_advisory_xact_lock({SenderLocks}, hashtext({senderId}))",
-                    cancellationToken);
-            }
-
-            // A row lock is not enough: before the first request there is no row. Two pairs with the same hash only wait for
-            // each other. The next statement sees everything that the holder before committed.
-            var key = $"{pair.LowId.Length}:{pair.LowId}:{pair.HighId}";
-            await database.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
-                cancellationToken);
-            return new PairTransaction(transaction);
-        }
-        catch
-        {
-            await transaction.DisposeAsync();
-            throw;
-        }
-    }
+                await database.Database.LockPersonAsync(senderId, cancellationToken);
+                await database.Database.LockPairAsync(pair, cancellationToken);
+            },
+            cancellationToken);
 
     public Task<ChatRequest?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         database.ChatRequests.AsNoTracking().Where(row => row.Id == id).Select(ToRequest).SingleOrDefaultAsync(cancellationToken);
@@ -144,12 +119,5 @@ internal sealed class RequestRepository(SocialChatDbContext database) : IRequest
             : alive.Where(row => row.SenderId == userId
                 && (row.Status == RequestStatus.Pending || row.Status == RequestStatus.Declined)
                 && !database.Conversations.Any(chat => chat.UserLowId == row.UserLowId && chat.UserHighId == row.UserHighId));
-    }
-
-    private sealed class PairTransaction(IDbContextTransaction transaction) : IPairTransaction
-    {
-        public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);
-
-        public ValueTask DisposeAsync() => transaction.DisposeAsync();
     }
 }

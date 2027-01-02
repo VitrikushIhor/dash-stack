@@ -3,6 +3,7 @@ using DashStack.SocialChat.Api.Authentication;
 using DashStack.SocialChat.Api.Errors;
 using DashStack.SocialChat.Application.Conversations;
 using DashStack.SocialChat.Domain.Errors;
+using DashStack.SocialChat.Domain.Groups;
 using DashStack.SocialChat.Domain.Requests;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -18,6 +19,7 @@ internal static class CallLimits
     public const string Searches = "searches";
     public const string ProfileSaves = "profile-saves";
     public const string RequestAttempts = "request-attempts";
+    public const string GroupChanges = "group-changes";
 
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
@@ -25,8 +27,13 @@ internal static class CallLimits
     {
         services.AddOptions<LimitOptions>()
             .BindConfiguration(LimitOptions.SectionName)
-            .Validate(options => options.IsValid(), $"Every value in '{LimitOptions.SectionName}' must be greater than 0.");
+            .Validate(options => options.IsValid(), $"Every value in '{LimitOptions.SectionName}' must be greater than 0, and {nameof(LimitOptions.PeoplePerGroup)} greater than 1.");
         services.AddSingleton(provider => new DailyRequestLimit(provider.GetRequiredService<IOptions<LimitOptions>>().Value.RequestsPerDay));
+        services.AddSingleton(provider =>
+        {
+            var limits = provider.GetRequiredService<IOptions<LimitOptions>>().Value;
+            return new GroupLimits(limits.PeoplePerGroup, limits.GroupsPerDay, limits.GroupInvitesPerDay);
+        });
         services.AddSingleton<IMessageLimits, MessageLimits>();
 
         services.AddRateLimiter(options => options.OnRejected = RejectAsync);
@@ -35,6 +42,7 @@ internal static class CallLimits
             Add(Searches, limits.Value.SearchesPerMinute);
             Add(ProfileSaves, limits.Value.ProfileSavesPerMinute);
             Add(RequestAttempts, limits.Value.RequestAttemptsPerMinute);
+            Add(GroupChanges, limits.Value.GroupChangesPerMinute);
 
             void Add(string name, int limit) => options.AddPolicy(name, context => RateLimitPartition.Get(
                 context.User.GetCurrentUser().Id,

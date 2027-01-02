@@ -45,6 +45,9 @@ internal sealed class ConversationMemberRow
 
     /// <summary>The member has read the messages up to it. It only grows and is never greater than the last <c>seq</c>.</summary>
     public long LastReadSeq { get; init; }
+
+    /// <summary>The member of a group with the earliest time becomes the owner when the owner leaves.</summary>
+    public required DateTimeOffset JoinedAt { get; init; }
 }
 
 internal sealed class MessageRow
@@ -67,10 +70,4 @@ internal sealed class MessageRow
     public string? Body { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }
-}
-
-internal enum MemberRole
-{
-    Owner,
-    Member,
 }

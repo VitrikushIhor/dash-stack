@@ -136,7 +136,7 @@ public sealed class ReadStateTests(PostgresServer server, CoreApi coreApi)
         await SaveAsync("anna");
         Api.Logs.Clear();
         Assert.Equal(0, await TotalAsync("anna"));
-        Assert.Equal(2, CountQueries());
+        Assert.Equal(3, CountQueries());
         foreach (var number in Enumerable.Range(1, 25))
         {
             var chat = await StoreGroupAsync($"Group {number}", ("anna", number % 3), ("ben", 0));
@@ -162,7 +162,7 @@ public sealed class ReadStateTests(PostgresServer server, CoreApi coreApi)
 
         Api.Logs.Clear();
         Assert.Equal(expected, await TotalAsync("anna"));
-        Assert.Equal(2, CountQueries());
+        Assert.Equal(3, CountQueries());
         Assert.Equal((25, expected), (counts.Count, counts.Sum()));
     }
 

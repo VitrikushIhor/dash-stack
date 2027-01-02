@@ -57,18 +57,27 @@ internal sealed class MessageRepository(SocialChatDbContext database) : IMessage
         return null;
     }
 
-    public Task<MessageView?> FindSentAsync(
+    public Task<SentMessage?> FindSentAsync(
         Guid conversationId,
         string senderId,
         Guid clientMessageId,
         CancellationToken cancellationToken) =>
-        database.Messages.AsNoTracking()
-            .Where(message => message.ConversationId == conversationId
-                && message.SenderId == senderId
-                && message.ClientMessageId == clientMessageId
-                && database.ConversationMembers.Any(member => member.ConversationId == conversationId && member.UserId == senderId))
-            .Select(ToView)
-            .SingleOrDefaultAsync(cancellationToken);
+        (from message in database.Messages.AsNoTracking()
+         join member in database.ConversationMembers
+             on new { message.ConversationId, UserId = message.SenderId! } equals new { member.ConversationId, member.UserId }
+         where message.ConversationId == conversationId && message.SenderId == senderId && message.ClientMessageId == clientMessageId
+         select new SentMessage(
+             new MessageView(
+                 message.Id,
+                 message.ConversationId,
+                 message.Seq,
+                 message.Kind,
+                 message.SenderId,
+                 message.ClientMessageId,
+                 message.Body,
+                 message.CreatedAt),
+             message.Seq > member.JoinedSeq))
+        .SingleOrDefaultAsync(cancellationToken);
 
     private sealed class ChatTransaction(
         SocialChatDbContext database,

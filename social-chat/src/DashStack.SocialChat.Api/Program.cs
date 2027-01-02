@@ -5,6 +5,7 @@ using DashStack.SocialChat.Api;
 using DashStack.SocialChat.Api.Authentication;
 using DashStack.SocialChat.Api.Conversations;
 using DashStack.SocialChat.Api.Errors;
+using DashStack.SocialChat.Api.Groups;
 using DashStack.SocialChat.Api.Health;
 using DashStack.SocialChat.Api.Hubs;
 using DashStack.SocialChat.Api.Limits;
@@ -39,6 +40,7 @@ builder.Services.AddProfiles();
 builder.Services.AddPartners();
 builder.Services.AddRequests();
 builder.Services.AddConversations();
+builder.Services.AddGroups();
 builder.Services.AddLimits();
 builder.Services.AddOpenApiContract();
 
@@ -75,6 +77,7 @@ app.MapProfileEndpoints();
 app.MapPartnerEndpoints();
 app.MapRequestEndpoints();
 app.MapConversationEndpoints();
+app.MapGroupEndpoints();
 
 await app.RunAsync();
 return 0;
