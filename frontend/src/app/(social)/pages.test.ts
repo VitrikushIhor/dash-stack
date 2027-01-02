@@ -19,7 +19,7 @@ type PageModule = {
   }) => ReactNode | Promise<ReactNode>
 }
 
-const PAGES = globSync('**/page.tsx', { cwd: import.meta.dirname })
+const PAGES = globSync('**/{page,layout}.tsx', { cwd: import.meta.dirname })
 
 async function open(page: string) {
   const { default: Page } = (await import(
@@ -32,7 +32,10 @@ async function open(page: string) {
   })
 }
 
-describe('social pages', () => {
+// The first import of a page also loads everything that it shows.
+const IMPORT_TIMEOUT_MS = 20_000
+
+describe('social pages', { timeout: IMPORT_TIMEOUT_MS }, () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })

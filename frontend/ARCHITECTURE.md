@@ -205,7 +205,19 @@ The language profile form is `/partners/profile`. After saving it always opens `
 * Use `useRequestEvents` for hub events. It validates them and calls `onConnected` after every connection, because events sent while the browser was away are lost.
 * `RATE_LIMITED` comes from the daily limit and from the limit of attempts a minute. The daily one has `nextAttemptAt` and a wait of more than a minute.
 
-The features of partner search and chat live in the group `features/chat/`: the FSD linter allows 20 ungrouped slices in a layer. Slices in a group still cannot import each other.
+**Chat** is `/chat`, an open chat is `/chat/<conversationId>`.
+
+* `app/(social)/chat/layout.tsx` shows the whole screen (`widgets/chat/chat-screen`) for both routes, and both pages are empty. So opening another chat does not wait for the server, and the list keeps its place.
+* Only the browser reads chats. It has to read them after it connects anyway, and messages must not stay in the router cache for the next person. The cache of TanStack Query is the only state of conversations and messages; everything in it starts with `conversationKeys.all` (`entities/conversation`).
+* The history of a chat is one entry: messages sorted by `seq`, without repeats and without gaps (`model/history.ts`). A message that came before its neighbours waits in `ahead`, and the gap is read with `afterSeq`. A refetch reads only what came after the last message, so `invalidateQueries` is the way to catch up: it runs after every connection of the hub and when the tab becomes visible.
+* `useConversationEvents` validates the hub events. An event changes the loaded chats at once. When it cannot be applied exactly (a chat that is not loaded, or a gap), the chat is read again with `GET /v1/conversations/{id}`.
+* `reloadQueries` invalidates an infinite query after a first or next page that is on its way. A plain invalidation would cancel that page.
+* `useMarkRead` (`features/chat/mark-read`) gets the greatest `seq` that stayed on the screen of a visible tab for 400 ms (`useSeenMessages`) and sends at most one mark a second. Only the mark that the service returns counts as saved: after every read of the chat, also after a connection, a greater `seq` from the screen is sent again. `partnerLastReadSeq` is kept up to date for the Sent and Read of CH-F6.
+* `useMessageScroll` owns the scroll position. The list is virtual (`@tanstack/react-virtual`, `anchorTo: 'end'`), so older messages come above without a jump. Do not move the area from another place. Any input of the person cancels a move that is not finished. On iOS the virtualizer cannot correct the position while the area moves, so older pages wait until the finger and the scroll stop (`useStillArea`).
+* Text of a message is always plain text. `LinkedText` (`features/chat/open-link`) makes links only from http and https addresses, and they open after a confirmation.
+* The place of the message field is marked in `loaded-chat.tsx`.
+
+The features of partner search and chat live in the group `features/chat/`: the FSD linter allows 20 ungrouped slices in a layer. Slices in a group still cannot import each other. Widgets have the same limit, so the chat screen is in `widgets/chat/`.
 
 Partner search and chat are behind `NEXT_PUBLIC_SOCIAL_CHAT_ENABLED`, off by default. Read it as `env.NEXT_PUBLIC_SOCIAL_CHAT_ENABLED` from `@/shared/config`. Every page under `app/(social)` calls `ensureSocialChatEnabled()` first, because Next.js renders a page alongside its layout and can render it without the layout. `socialServerApi` and `/api/social` also send nothing while the flag is off.
 

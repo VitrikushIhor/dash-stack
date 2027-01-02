@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 import { ensureSocialChatEnabled } from '@/shared/lib/server'
-import { ChatPage } from '@/views/chat'
 
+// The name of the person stays out of the browser history.
 export const metadata: Metadata = { title: 'Chat' }
 
-/** Placeholder: CH-F5 opens the chat with this ID. */
+/** The layout opens the chat from the address. */
 export default function ChatConversationRoute() {
   ensureSocialChatEnabled()
 
-  return <ChatPage />
+  return null
 }
