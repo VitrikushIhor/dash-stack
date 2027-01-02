@@ -210,7 +210,7 @@ All other copy is in the `source/` files.
 - Declining is silent: the sender is not told. Blocking and reporting are silent too.
 - Reading older messages is not interrupted. New ones show as a "2 new messages" button at the bottom.
 - A chat opens at the "New messages" line, or at the end when nothing is new. New messages move the screen only while the person is at the end, and never past the first new one.
-- A message is read when it has been on the screen of a visible tab. In a background tab nothing is read and nothing moves. The "New messages" line stays until the chat is opened again or the tab goes to the background.
+- A message is read when it has been on the screen of a visible tab for 400 ms. Passing a chat does not read it. In a background tab nothing is read and nothing moves. The "New messages" line stays until the chat is opened again or the tab goes to the background.
 - Days start at midnight on the device of the person.
 - Links ask for confirmation before they open. Only `http://` and `https://` addresses without a user name are links. The dialog shows the address where the link really leads, with a foreign alphabet in the host as `xn--…`.
 - Enter sends, Shift+Enter adds a line.
