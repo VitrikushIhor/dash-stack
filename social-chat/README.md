@@ -48,6 +48,10 @@ What one person can do. Every value has a default and must be greater than 0, ot
 | `Limits__SearchesPerMinute` | 60 | Partner searches; every page is one |
 | `Limits__ProfileSavesPerMinute` | 10 | Saves of the profile |
 | `Limits__MessagesPerTenSeconds` | 20 | Calls to send a message |
+| `Limits__PeoplePerGroup` | 50 | Members and open invites of a group together; at least 2. The client shows 50 too, so change both |
+| `Limits__GroupsPerDay` | 5 | New groups in any 24 hours, counted in the database |
+| `Limits__GroupInvitesPerDay` | 30 | Invites to groups in any 24 hours, counted in the database. Also the most people in one call |
+| `Limits__GroupChangesPerMinute` | 15 | Calls that create or rename a group, invite, remove or leave |
 
 The limits per minute and per 10 seconds are in memory: each instance counts for itself, and a restart starts from zero.
 

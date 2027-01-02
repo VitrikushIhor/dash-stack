@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace DashStack.SocialChat.IntegrationTests;
 
-/// <summary>An open page of a person: a real connection that keeps every event about messages.</summary>
+/// <summary>An open page of a person: a real connection that keeps every event about messages and groups.</summary>
 internal sealed class ChatTab : IAsyncDisposable
 {
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -14,6 +14,11 @@ internal sealed class ChatTab : IAsyncDisposable
         Connection = connection;
         connection.On<JsonNode>("MessageCreated", Received.Enqueue);
         connection.On<JsonNode>("ReadUpdated", Reads.Enqueue);
+        foreach (var name in new[] { "GroupInviteReceived", "GroupUpdated", "GroupMembershipChanged" })
+        {
+            connection.On<JsonNode>(name, data => Groups.Enqueue((name, data)));
+        }
+
         connection.Closed += _ =>
         {
             _closed.TrySetResult();
@@ -26,6 +31,8 @@ internal sealed class ChatTab : IAsyncDisposable
     public ConcurrentQueue<JsonNode> Received { get; } = new();
 
     public ConcurrentQueue<JsonNode> Reads { get; } = new();
+
+    public ConcurrentQueue<(string Name, JsonNode Data)> Groups { get; } = new();
 
     public Task Closed => _closed.Task;
 

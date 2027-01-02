@@ -1,4 +1,5 @@
 using DashStack.SocialChat.Infrastructure.Persistence.Conversations;
+using DashStack.SocialChat.Infrastructure.Persistence.Groups;
 using DashStack.SocialChat.Infrastructure.Persistence.Profiles;
 using DashStack.SocialChat.Infrastructure.Persistence.Requests;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -22,6 +23,10 @@ internal sealed class SocialChatDbContext(DbContextOptions<SocialChatDbContext> 
     public DbSet<ConversationMemberRow> ConversationMembers => Set<ConversationMemberRow>();
 
     public DbSet<MessageRow> Messages => Set<MessageRow>();
+
+    public DbSet<GroupInviteRow> GroupInvites => Set<GroupInviteRow>();
+
+    public DbSet<GroupActionRow> GroupActions => Set<GroupActionRow>();
 
     /// <summary>Keys that encrypt search cursors, the same for every instance of the service.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

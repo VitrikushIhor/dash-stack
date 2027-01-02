@@ -1,3 +1,4 @@
+using DashStack.SocialChat.Domain.Groups;
 using DashStack.SocialChat.Domain.Requests;
 
 namespace DashStack.SocialChat.Domain.Errors;
@@ -12,7 +13,7 @@ public sealed record Failure(ErrorCode Code, IReadOnlyList<FieldError> Fields)
     {
     }
 
-    /// <summary>The final state of the request; only for <see cref="ErrorCode.NoLongerActive"/>.</summary>
+    /// <summary>The final state of the request or the invite; only for <see cref="ErrorCode.NoLongerActive"/>.</summary>
     public RequestStatus? Status { get; init; }
 
     /// <summary>Who sent the open request; only for <see cref="ErrorCode.AlreadyPending"/>.</summary>
@@ -20,4 +21,7 @@ public sealed record Failure(ErrorCode Code, IReadOnlyList<FieldError> Fields)
 
     /// <summary>When the same call works again; only for <see cref="ErrorCode.RateLimited"/>.</summary>
     public DateTimeOffset? NextAttemptAt { get; init; }
+
+    /// <summary>Which limit of a day is reached; only for <see cref="ErrorCode.RateLimited"/> of groups and invites.</summary>
+    public GroupAction? LimitedAction { get; init; }
 }

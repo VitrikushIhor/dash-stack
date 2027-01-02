@@ -1,4 +1,5 @@
 using DashStack.SocialChat.Domain.Conversations;
+using DashStack.SocialChat.Domain.Groups;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -23,6 +24,9 @@ internal sealed class ConversationConfiguration :
                 (kind = 'DIRECT' AND title IS NULL AND user_low_id IS NOT NULL AND user_high_id IS NOT NULL)
                 OR (kind = 'GROUP' AND title IS NOT NULL AND user_low_id IS NULL AND user_high_id IS NULL)
                 """);
+            table.HasCheckConstraint(
+                "ck_conversations_title",
+                $"char_length(title) BETWEEN {GroupTitle.MinLength} AND {GroupTitle.MaxLength} AND title = btrim(title)");
             table.HasCheckConstraint("ck_conversations_pair", "user_low_id COLLATE \"C\" < user_high_id COLLATE \"C\"");
             table.HasCheckConstraint("ck_conversations_last_seq", "last_seq >= 0");
             table.HasCheckConstraint("ck_conversations_last_message_at", "(last_seq = 0) = (last_message_at IS NULL)");
@@ -57,6 +61,8 @@ internal sealed class ConversationConfiguration :
         builder.HasIndex(member => new { member.UserId, member.ConversationId });
         builder.Property(member => member.Kind).HasEnumCode();
         builder.Property(member => member.Role).HasEnumCode();
+        // The service always sets it. The default is for the version before, which can still run during the migration.
+        builder.Property(member => member.JoinedAt).HasDefaultValueSql("now()");
     }
 
     public void Configure(EntityTypeBuilder<MessageRow> builder)

@@ -14,6 +14,7 @@ internal static class ErrorResponses
     private const string StateKey = "state";
     private const string BoxKey = "box";
     private const string NextAttemptAtKey = "nextAttemptAt";
+    private const string LimitedActionKey = "limitedAction";
 
     public static void AddErrorResponses(this IServiceCollection services)
     {
@@ -38,6 +39,11 @@ internal static class ErrorResponses
         if (failure.Box is { } box)
         {
             extensions[BoxKey] = box;
+        }
+
+        if (failure.LimitedAction is { } action)
+        {
+            extensions[LimitedActionKey] = action;
         }
 
         if (failure.RoundNextAttempt() is { } nextAttemptAt)
@@ -94,7 +100,7 @@ internal static class ErrorResponses
         ErrorCode.ValidationFailed => StatusCodes.Status400BadRequest,
         ErrorCode.ProfileRequired or ErrorCode.NotFound => StatusCodes.Status404NotFound,
         ErrorCode.NotAllowed => StatusCodes.Status403Forbidden,
-        ErrorCode.AlreadyPending or ErrorCode.NoLongerActive => StatusCodes.Status409Conflict,
+        ErrorCode.AlreadyPending or ErrorCode.NoLongerActive or ErrorCode.GroupFull => StatusCodes.Status409Conflict,
         ErrorCode.RateLimited => StatusCodes.Status429TooManyRequests,
         ErrorCode.InternalError => StatusCodes.Status500InternalServerError,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "The code has no status."),

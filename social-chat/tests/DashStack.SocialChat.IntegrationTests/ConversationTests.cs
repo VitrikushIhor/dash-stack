@@ -19,8 +19,9 @@ public sealed class ConversationTests(PostgresServer server, CoreApi coreApi)
         var theirs = Assert.Single((await ChatsAsync("ben")).Body!["items"]!.AsArray())!;
         var history = await MessagesAsync("ben", chat);
 
-        Assert.Equal(["id", "kind", "lastMessage", "lastReadSeq", "partner", "partnerLastReadSeq", "title", "unreadCount", "updatedAt"], Names(mine));
+        Assert.Equal(["group", "id", "kind", "lastMessage", "lastReadSeq", "partner", "partnerLastReadSeq", "title", "unreadCount", "updatedAt"], Names(mine));
         Assert.Equal((chat, "DIRECT", null), ((string?)mine["id"], (string?)mine["kind"], (string?)mine["title"]));
+        Assert.Null(mine["group"]);
         Assert.Equal(("ben", "Name of ben"), ((string?)mine["partner"]!["userId"], (string?)mine["partner"]!["displayName"]));
         Assert.Equal("anna", (string?)theirs["partner"]!["userId"]);
 

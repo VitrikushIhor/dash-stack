@@ -56,6 +56,19 @@ public sealed class SettingsTests
     }
 
     [Theory]
+    [InlineData(true, 2, 1, 1, 1)]
+    [InlineData(false, 1, 1, 1, 1)]
+    [InlineData(false, 2, 0, 1, 1)]
+    [InlineData(false, 2, 1, 0, 1)]
+    [InlineData(false, 2, 1, 1, 0)]
+    public void Group_has_a_place_for_another_person_and_every_limit_is_greater_than_zero(bool isValid, int people, int groups, int invites, int changes)
+    {
+        var options = new LimitOptions { PeoplePerGroup = people, GroupsPerDay = groups, GroupInvitesPerDay = invites, GroupChangesPerMinute = changes };
+
+        Assert.Equal(isValid, options.IsValid());
+    }
+
+    [Theory]
     [InlineData(true, 1, 1)]
     [InlineData(false, 0, 1)]
     [InlineData(false, 2, 1)]

@@ -27,7 +27,6 @@ internal sealed class SentCommands : IObserver<DiagnosticListener>, IObserver<Ke
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var explain = command.Clone();
         explain.Connection = connection;
-        explain.Transaction = null;
         explain.CommandText = $"EXPLAIN (ANALYZE, BUFFERS) {command.CommandText}";
         var lines = new List<string>();
         await using var reader = await explain.ExecuteReaderAsync(TestContext.Current.CancellationToken);
@@ -53,7 +52,10 @@ internal sealed class SentCommands : IObserver<DiagnosticListener>, IObserver<Ke
             && value.Value is CommandEventData { Command: NpgsqlCommand command }
             && new NpgsqlConnectionStringBuilder(command.Connection!.ConnectionString).Port == _port)
         {
-            All.Add(command.Clone());
+            // A copy cannot be used any more when it keeps a transaction that has ended.
+            var copy = command.Clone();
+            copy.Transaction = null;
+            All.Add(copy);
         }
     }
 

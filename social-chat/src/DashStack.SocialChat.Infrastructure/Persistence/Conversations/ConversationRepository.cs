@@ -26,7 +26,7 @@ internal sealed class ConversationRepository(SocialChatDbContext database) : ICo
             LastSeq = message.Seq,
             LastMessageAt = message.CreatedAt,
             CreatedAt = conversation.CreatedAt,
-            Members = [Member(lowId, message.Seq), Member(highId, message.Seq)],
+            Members = [Member(lowId, conversation), Member(highId, conversation)],
             Messages =
             [
                 new MessageRow
@@ -44,6 +44,12 @@ internal sealed class ConversationRepository(SocialChatDbContext database) : ICo
     }
 
     // One person wrote the introduction, and the other one has read it to accept the request.
-    private static ConversationMemberRow Member(string userId, long introSeq) =>
-        new() { UserId = userId, Kind = ConversationKind.Direct, Role = MemberRole.Member, LastReadSeq = introSeq };
+    private static ConversationMemberRow Member(string userId, DirectConversation conversation) => new()
+    {
+        UserId = userId,
+        Kind = ConversationKind.Direct,
+        Role = MemberRole.Member,
+        LastReadSeq = conversation.FirstMessage.Seq,
+        JoinedAt = conversation.CreatedAt,
+    };
 }

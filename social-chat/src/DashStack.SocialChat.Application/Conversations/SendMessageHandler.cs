@@ -30,7 +30,7 @@ public sealed class SendMessageHandler(
         if (limits.CountMessage(user.Id) is { } nextAttemptAt)
         {
             var saved = limits.CountRepeat(user.Id) ? await FindSentAsync(message, cancellationToken) : null;
-            return saved is null ? new Failure(ErrorCode.RateLimited) { NextAttemptAt = nextAttemptAt } : saved;
+            return saved is { IsVisible: true } ? saved.Message : new Failure(ErrorCode.RateLimited) { NextAttemptAt = nextAttemptAt };
         }
 
         MessageView view;
@@ -44,7 +44,10 @@ public sealed class SendMessageHandler(
 
             if (await FindSentAsync(message, cancellationToken) is { } sent)
             {
-                return sent;
+                // The ID is taken, but the message is from before this person joined again. To send the text, take a new ID.
+                return sent.IsVisible
+                    ? sent.Message
+                    : new Failure(ErrorCode.ValidationFailed, [new FieldError(nameof(draft.ClientMessageId), FieldErrorReason.Duplicate)]);
             }
 
             // CH-B10: a block between the two people of a DIRECT chat returns NOT_ALLOWED here.
@@ -60,6 +63,6 @@ public sealed class SendMessageHandler(
         return view;
     }
 
-    private Task<MessageView?> FindSentAsync(NewMessage message, CancellationToken cancellationToken) =>
+    private Task<SentMessage?> FindSentAsync(NewMessage message, CancellationToken cancellationToken) =>
         messages.FindSentAsync(message.ConversationId, message.SenderId, message.ClientMessageId, cancellationToken);
 }

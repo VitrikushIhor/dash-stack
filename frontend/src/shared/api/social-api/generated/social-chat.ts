@@ -94,6 +94,7 @@ export type ConversationView = {
    * The partner has read the messages up to this `seq`. Null for GROUP, and when the partner is not a member.
    */
   partnerLastReadSeq: null | number
+  group?: null | GroupSummary
 }
 
 /**
@@ -108,6 +109,24 @@ export type Counters = {
    * The sum of `unreadCount` of all my chats.
    */
   unreadMessages: number
+  /**
+   * Invites to groups that wait for my answer.
+   */
+  openGroupInvites: number
+}
+
+/**
+ * A new group.
+ */
+export type CreateGroupRequest = {
+  /**
+   * Name of the group. Spaces around it are removed. The length is in Unicode characters.
+   */
+  title: string
+  /**
+   * People I have a one to one chat with. At most as many as I can invite in a day.
+   */
+  inviteeIds: Array<string>
 }
 
 /**
@@ -122,6 +141,7 @@ export const ErrorCode = {
   ALREADY_PENDING: 'ALREADY_PENDING',
   NO_LONGER_ACTIVE: 'NO_LONGER_ACTIVE',
   RATE_LIMITED: 'RATE_LIMITED',
+  GROUP_FULL: 'GROUP_FULL',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const
 
@@ -148,6 +168,7 @@ export type ErrorResponse = {
    * When the same call works again, in UTC. Only for RATE_LIMITED. The header Retry-After has the same as seconds from now.
    */
   nextAttemptAt?: null | string
+  limitedAction?: null | GroupAction
   traceId?: null | string
 }
 
@@ -182,6 +203,104 @@ export type FieldErrorResponse = {
   reason: FieldErrorReason
 }
 
+export const GroupAction = { CREATE: 'CREATE', INVITE: 'INVITE' } as const
+
+export type GroupAction = (typeof GroupAction)[keyof typeof GroupAction]
+
+/**
+ * A part of my open invites.
+ */
+export type GroupInvitePage = {
+  /**
+   * The newest first.
+   */
+  items: Array<GroupInviteView>
+  /**
+   * Send it as `cursor` to get the next page. Null on the last page.
+   */
+  nextCursor: null | string
+  /**
+   * Number of open invites on all pages.
+   */
+  totalCount: number
+}
+
+/**
+ * An invite to a group that waits for my answer.
+ */
+export type GroupInviteView = {
+  /**
+   * ID of the invite.
+   */
+  id: string
+  /**
+   * Name of the group.
+   */
+  title: string
+  inviter: null | GroupPerson
+  /**
+   * Everyone in the group now, the owner included. The one who joined first is first.
+   */
+  members: Array<GroupMemberView>
+  /**
+   * When it was sent.
+   */
+  sentAt: string
+  /**
+   * It can be accepted until this moment.
+   */
+  expiresAt: string
+}
+
+/**
+ * Everyone in a group.
+ */
+export type GroupMemberList = {
+  /**
+   * The one who joined first is first. When the owner leaves, the first of the others becomes the owner.
+   */
+  items: Array<GroupMemberView>
+}
+
+/**
+ * A member of a group.
+ */
+export type GroupMemberView = {
+  /**
+   * Who.
+   */
+  userId: string
+  /**
+   * OWNER or MEMBER. There is exactly one OWNER.
+   */
+  role: MemberRole
+  person: null | GroupPerson
+}
+
+/**
+ * What people in a group and people invited to it see of each other, also of a hidden profile.
+ */
+export type GroupPerson = {
+  userId: string
+  displayName: string
+  avatarKey: null | string
+  nativeLanguages: Array<Language>
+}
+
+/**
+ * A group as one of its members sees it in the list.
+ */
+export type GroupSummary = {
+  /**
+   * People who joined, me included. Invited people do not count.
+   */
+  memberCount: number
+  /**
+   * My own role.
+   */
+  role: MemberRole
+}
+
 /**
  * What a person likes to talk about.
  */
@@ -212,6 +331,16 @@ export const Interest = {
  * What a person likes to talk about.
  */
 export type Interest = (typeof Interest)[keyof typeof Interest]
+
+/**
+ * More people for a group.
+ */
+export type InvitePeopleRequest = {
+  /**
+   * People I have a one to one chat with. At most as many as I can invite in a day.
+   */
+  inviteeIds: Array<string>
+}
 
 /**
  * ISO 639-1 code.
@@ -406,6 +535,16 @@ export const Language = {
  * ISO 639-1 code.
  */
 export type Language = (typeof Language)[keyof typeof Language]
+
+/**
+ * OWNER renames a group, invites people and removes them. Everyone in a DIRECT chat is a MEMBER.
+ */
+export const MemberRole = { OWNER: 'OWNER', MEMBER: 'MEMBER' } as const
+
+/**
+ * OWNER renames a group, invites people and removes them. Everyone in a DIRECT chat is a MEMBER.
+ */
+export type MemberRole = (typeof MemberRole)[keyof typeof MemberRole]
 
 /**
  * TEXT is written by a member. SYSTEM says what happened in a group, such as a new member.
@@ -610,6 +749,16 @@ export type PublicProfile = {
   interests: Array<Interest>
 }
 
+/**
+ * A new name.
+ */
+export type RenameGroupRequest = {
+  /**
+   * Spaces around it are removed. The length is in Unicode characters.
+   */
+  title: string
+}
+
 export const RequestBox = {
   INCOMING: 'INCOMING',
   OUTGOING: 'OUTGOING',
@@ -687,6 +836,38 @@ export type SendChatRequest = {
    * Spaces around it are removed. The length is in Unicode characters.
    */
   intro: string
+}
+
+/**
+ * Everyone who is invited to a group and has not answered.
+ */
+export type SentInviteList = {
+  /**
+   * The oldest invite first.
+   */
+  items: Array<SentInviteView>
+}
+
+/**
+ * An open invite as the owner sees it.
+ */
+export type SentInviteView = {
+  /**
+   * ID of the invite.
+   */
+  id: string
+  /**
+   * Who is invited.
+   */
+  person: GroupPerson
+  /**
+   * When it was sent.
+   */
+  sentAt: string
+  /**
+   * It can be accepted until this moment.
+   */
+  expiresAt: string
 }
 
 export type GetMyCountersData = {
@@ -1261,3 +1442,419 @@ export type GetMessagesResponses = {
 
 export type GetMessagesResponse =
   GetMessagesResponses[keyof GetMessagesResponses]
+
+export type CreateGroupData = {
+  body: CreateGroupRequest
+  path?: never
+  query?: never
+  url: '/v1/groups'
+}
+
+export type CreateGroupErrors = {
+  /**
+   * Bad Request
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Payload Too Large
+   */
+  413: ErrorResponse
+  /**
+   * Unsupported Media Type
+   */
+  415: ErrorResponse
+  /**
+   * Too Many Requests
+   */
+  429: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type CreateGroupError = CreateGroupErrors[keyof CreateGroupErrors]
+
+export type CreateGroupResponses = {
+  /**
+   * Created
+   */
+  201: OpenedChat
+}
+
+export type CreateGroupResponse =
+  CreateGroupResponses[keyof CreateGroupResponses]
+
+export type RenameGroupData = {
+  body: RenameGroupRequest
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/groups/{id}'
+}
+
+export type RenameGroupErrors = {
+  /**
+   * Bad Request
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Payload Too Large
+   */
+  413: ErrorResponse
+  /**
+   * Unsupported Media Type
+   */
+  415: ErrorResponse
+  /**
+   * Too Many Requests
+   */
+  429: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type RenameGroupError = RenameGroupErrors[keyof RenameGroupErrors]
+
+export type RenameGroupResponses = {
+  /**
+   * No Content
+   */
+  204: void
+}
+
+export type RenameGroupResponse =
+  RenameGroupResponses[keyof RenameGroupResponses]
+
+export type GetGroupMembersData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/groups/{id}/members'
+}
+
+export type GetGroupMembersErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type GetGroupMembersError =
+  GetGroupMembersErrors[keyof GetGroupMembersErrors]
+
+export type GetGroupMembersResponses = {
+  /**
+   * OK
+   */
+  200: GroupMemberList
+}
+
+export type GetGroupMembersResponse =
+  GetGroupMembersResponses[keyof GetGroupMembersResponses]
+
+export type RemoveGroupMemberData = {
+  body?: never
+  path: {
+    id: string
+    userId: string
+  }
+  query?: never
+  url: '/v1/groups/{id}/members/{userId}'
+}
+
+export type RemoveGroupMemberErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Too Many Requests
+   */
+  429: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type RemoveGroupMemberError =
+  RemoveGroupMemberErrors[keyof RemoveGroupMemberErrors]
+
+export type RemoveGroupMemberResponses = {
+  /**
+   * No Content
+   */
+  204: void
+}
+
+export type RemoveGroupMemberResponse =
+  RemoveGroupMemberResponses[keyof RemoveGroupMemberResponses]
+
+export type GetGroupInvitesData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/groups/{id}/invites'
+}
+
+export type GetGroupInvitesErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type GetGroupInvitesError =
+  GetGroupInvitesErrors[keyof GetGroupInvitesErrors]
+
+export type GetGroupInvitesResponses = {
+  /**
+   * OK
+   */
+  200: SentInviteList
+}
+
+export type GetGroupInvitesResponse =
+  GetGroupInvitesResponses[keyof GetGroupInvitesResponses]
+
+export type InviteToGroupData = {
+  body: InvitePeopleRequest
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/groups/{id}/invites'
+}
+
+export type InviteToGroupErrors = {
+  /**
+   * Bad Request
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Conflict
+   */
+  409: ErrorResponse
+  /**
+   * Payload Too Large
+   */
+  413: ErrorResponse
+  /**
+   * Unsupported Media Type
+   */
+  415: ErrorResponse
+  /**
+   * Too Many Requests
+   */
+  429: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type InviteToGroupError = InviteToGroupErrors[keyof InviteToGroupErrors]
+
+export type InviteToGroupResponses = {
+  /**
+   * OK
+   */
+  200: SentInviteList
+}
+
+export type InviteToGroupResponse =
+  InviteToGroupResponses[keyof InviteToGroupResponses]
+
+export type GetMyGroupInvitesData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * nextCursor of the page before. It works only for the same person.
+     */
+    cursor?: string
+  }
+  url: '/v1/group-invites'
+}
+
+export type GetMyGroupInvitesErrors = {
+  /**
+   * Bad Request
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type GetMyGroupInvitesError =
+  GetMyGroupInvitesErrors[keyof GetMyGroupInvitesErrors]
+
+export type GetMyGroupInvitesResponses = {
+  /**
+   * OK
+   */
+  200: GroupInvitePage
+}
+
+export type GetMyGroupInvitesResponse =
+  GetMyGroupInvitesResponses[keyof GetMyGroupInvitesResponses]
+
+export type AcceptGroupInviteData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/group-invites/{id}/accept'
+}
+
+export type AcceptGroupInviteErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Conflict
+   */
+  409: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type AcceptGroupInviteError =
+  AcceptGroupInviteErrors[keyof AcceptGroupInviteErrors]
+
+export type AcceptGroupInviteResponses = {
+  /**
+   * OK
+   */
+  200: OpenedChat
+}
+
+export type AcceptGroupInviteResponse =
+  AcceptGroupInviteResponses[keyof AcceptGroupInviteResponses]
+
+export type DeclineGroupInviteData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/v1/group-invites/{id}/decline'
+}
+
+export type DeclineGroupInviteErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Not Found
+   */
+  404: ErrorResponse
+  /**
+   * Conflict
+   */
+  409: ErrorResponse
+  /**
+   * Internal Server Error
+   */
+  500: ErrorResponse
+}
+
+export type DeclineGroupInviteError =
+  DeclineGroupInviteErrors[keyof DeclineGroupInviteErrors]
+
+export type DeclineGroupInviteResponses = {
+  /**
+   * No Content
+   */
+  204: void
+}
+
+export type DeclineGroupInviteResponse =
+  DeclineGroupInviteResponses[keyof DeclineGroupInviteResponses]
