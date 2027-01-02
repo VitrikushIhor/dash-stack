@@ -31,6 +31,13 @@ The product owner confirmed all rules on 2026-12-31; they are in [the backlog, �
 | `c01`, `c13` | A plain select for the language | A list with a search, as in the profile |
 | `c01`, `c04`, `c13` | Text of B1 and B2 in `text-primary` | `text-foreground` on the same tint: the contrast of `text-primary` there is below 4.5 in three of six themes. Other levels match `LearningLevelPill`. The same fix in the shared `LevelPill`, for the Learning screens, belongs to its own card |
 | `c20` | In the dialog before cancelling: "You can write to James again in 30 days" | The date, `sentAt` of the request plus 30 days: the wait counts from sending, not from cancelling. After cancelling, `nextRequestAt` of the partner has the same date |
+| `c06`, `c14` | Tabs All, Direct and Groups, "New group" | Come with groups in CH-F10 and CH-F11: until then every chat is one to one |
+| `c06`, `c15` | Online, typing…, number in the header | Come in CH-F8. Until then only the name stands in the header of a chat |
+| `c06`, `c15` | Message field | Comes in CH-F6. Until then the chat ends with the messages. Only a chat with a deleted account has its notice there |
+| `c06`, `c15` | Menu of the chat | Comes with Report and Block in CH-F7 |
+| `c14`, `c15` | No app header on a phone | The app header stays, as on every other page |
+| `c06` | Time and status under every message | Under the last of a group: messages of one person on one day with pauses of up to 5 minutes |
+| `c06`, `c29` | Time and preview of the open chat in `text-muted-foreground` | `text-foreground`: the contrast on the tint of the open chat is below 4.5 |
 | `c22` | "The rules for groups are proposals" | The rules are confirmed |
 | `c24` | No way to end a restriction early | "End restriction" in the case, see CH-F9 |
 
@@ -179,6 +186,21 @@ Copy of chat requests (CH-F4) that is not drawn:
 
 After a decline the request stays in the sender’s list, because the service still returns it as open. The page never tells the sender about it.
 
+Copy of the chat screen (CH-F5) that is not drawn:
+
+| Where | Copy |
+| --- | --- |
+| No chat is open, desktop | Choose a chat to read its messages. |
+| Unknown chat or a chat of other people | This chat is not available · The link is wrong, or you are not in this chat. + Back to chats |
+| List | Couldn’t load your chats · Check your connection and try again. + Try again · Load more chats · Couldn’t load more chats. Check your connection and try again. |
+| Preview in the list | You: … · This message was deleted. · No messages yet |
+| Number of unread messages from 100 | 99+ |
+| Older messages failed | Couldn’t load older messages. + Try again |
+| First message of a chat, which was the introduction | Emma accepted your request. This was the first message. · You accepted Emma’s request. This was the first message. |
+| Link to my own message, in the dialog | It leads outside Dash Stack. |
+| Group without a name | Group |
+| Only for screen readers | Open chat · Messages with Emma · Messages with a deleted account · 3 unread · Loading chats · Loading messages · Emma: … · 5 new messages from Emma |
+
 All other copy is in the `source/` files.
 
 ## Interaction rules
@@ -186,7 +208,10 @@ All other copy is in the `source/` files.
 - A message is never lost. It appears at once as Sending, then Sent, Read or Not sent with Retry. The text stays on screen until the server saves it.
 - Declining is silent: the sender is not told. Blocking and reporting are silent too.
 - Reading older messages is not interrupted. New ones show as a "2 new messages" button at the bottom.
-- Links ask for confirmation before they open.
+- A chat opens at the "New messages" line, or at the end when nothing is new. New messages move the screen only while the person is at the end, and never past the first new one.
+- A message is read when it has been on the screen of a visible tab. In a background tab nothing is read and nothing moves. The "New messages" line stays until the chat is opened again or the tab goes to the background.
+- Days start at midnight on the device of the person.
+- Links ask for confirmation before they open. Only `http://` and `https://` addresses without a user name are links. The dialog shows the address where the link really leads, with a foreign alphabet in the host as `xn--…`.
 - Enter sends, Shift+Enter adds a line.
 - Destructive actions (block, remove, leave, turn off chat) open a confirmation. Cancel comes first and takes initial focus.
 - A moderator sees only the messages attached to the report. The screen says that the view is recorded in the audit log.
@@ -195,7 +220,7 @@ All other copy is in the `source/` files.
 
 - On desktop the list and the chat stand side by side. On a phone they are separate screens with a back button, and Group info is its own screen.
 - Status is never colour-only: Online, typing…, Sending and Not sent are words.
-- New messages are announced through `aria-live="polite"`, and focus does not move. Errors use `role="alert"`.
+- New messages are announced through `aria-live="polite"`, and focus does not move. More than three at once are only counted. The list of messages itself is not live, or older messages would be read out. Errors use `role="alert"`.
 - Focus is visible on every control: 2px `ring` outline.
 - Fields keep visible labels, and errors appear under the field.
 
