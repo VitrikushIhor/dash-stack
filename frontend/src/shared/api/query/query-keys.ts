@@ -8,4 +8,5 @@ export const QUERY_KEYS = {
   VOCAB: 'vocab',
   PARTNERS: 'partners',
   CHAT_REQUESTS: 'chat-requests',
+  CONVERSATIONS: 'conversations',
 } as const
