@@ -1,8 +1,21 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import {
+  type FocusEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react'
+import {
+  type Range,
+  defaultRangeExtractor,
+  elementScroll,
+  useVirtualizer,
+} from '@tanstack/react-virtual'
 import { CHAT_ROW, type ChatRow, findFirstRowAfter } from './chat-rows'
+import { useSeenMessages } from './use-seen-messages'
+import { isIos, useStillArea } from './use-still-area'
 
 const OVERSCAN_COUNT = 8
 /** So far from the end the person still counts as reading the newest messages. */
@@ -40,32 +53,14 @@ const getNewestSeq = (rows: readonly ChatRow[]): number => {
   return last?.kind === CHAT_ROW.MESSAGE ? last.message.seq : 0
 }
 
-/** The greatest `seq` whose end, or whose only visible part, is inside of the scroll area. */
-function findSeenSeq(area: HTMLElement): number {
-  const { top, bottom } = area.getBoundingClientRect()
-
-  return Math.max(
-    0,
-    ...[...area.querySelectorAll<HTMLElement>('[data-seq]')]
-      .filter((element) => {
-        const rect = element.getBoundingClientRect()
-        const isEndVisible =
-          rect.bottom > top && rect.bottom <= bottom + SEEN_TOLERANCE_PX
-        const fillsArea = rect.top <= top && rect.bottom > bottom
-
-        return isEndVisible || fillsArea
-      })
-      .map(({ dataset }) => Number(dataset.seq))
-  )
-}
-
 type UseMessageScrollOptions = {
   rows: readonly ChatRow[]
   hasOlder: boolean
   canLoadOlder: boolean
   isTabVisible: boolean
-  onLoadOlder: () => void
-  /** Called with the greatest `seq` that the person sees in a visible tab */
+  /** The page must not be added before the function resolves */
+  onLoadOlder: (waitUntilStill: () => Promise<void>) => void
+  /** Called with the greatest `seq` that the person has seen in a visible tab */
   onSeen: (seq: number) => void
   /** Tells whether the end of the chat is on the screen */
   onFollowingChange: (isFollowing: boolean) => void
@@ -86,14 +81,52 @@ export function useMessageScroll({
 }: UseMessageScrollOptions) {
   const areaRef = useRef<HTMLDivElement>(null)
   const isFollowing = useRef(false)
-  const lastScroll = useRef({ top: 0, height: 0 })
+  const lastTop = useRef(0)
   /** The newest message that was there when the area was last put in its place; 0 before that */
   const placedSeq = useRef(0)
   /** Where the area was put. The person has not moved it since then. */
   const place = useRef<string | typeof END | null>(null)
 
+  const isLettingGo = useRef(false)
+  const focusedKey = useRef<string | undefined>(undefined)
+  const { isMoving, waitUntilStill } = useStillArea(areaRef)
+  const checkSeen = useSeenMessages({
+    areaRef,
+    isTabVisible,
+    tolerancePx: SEEN_TOLERANCE_PX,
+    onSeen,
+  })
+
   const getScrollElement = useCallback(() => areaRef.current, [])
   const getItemKey = useCallback((index: number) => rows[index].key, [rows])
+
+  /** The row with the focus stays on the page, or the keys would stop to scroll. */
+  const extractRange = (range: Range): number[] => {
+    const indexes = defaultRangeExtractor(range)
+    const focused = focusedKey.current
+      ? rows.findIndex(({ key }) => key === focusedKey.current)
+      : -1
+    if (focused === -1 || indexes.includes(focused)) return indexes
+
+    return [...indexes, focused].sort((one, other) => one - other)
+  }
+
+  /**
+   * A screen reader and the search of the browser scroll without any input. At the end it is the
+   * browser that moved the area, because the content became shorter.
+   */
+  const noteMove = () => {
+    const area = areaRef.current
+    if (!area) return
+
+    const { scrollTop, scrollHeight, clientHeight } = area
+    const isAtBottom = scrollHeight - clientHeight - scrollTop <= 1
+    if (scrollTop < lastTop.current && !isAtBottom) place.current = null
+  }
+
+  const rememberTop = () => {
+    lastTop.current = areaRef.current?.scrollTop ?? 0
+  }
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
@@ -102,6 +135,14 @@ export function useMessageScroll({
     getItemKey,
     estimateSize: (index) => estimateRowHeight(rows[index]),
     overscan: OVERSCAN_COUNT,
+    rangeExtractor: extractRange,
+    scrollToFn: (offset, options, instance) => {
+      if (isLettingGo.current) return
+
+      noteMove()
+      elementScroll(offset, options, instance)
+      rememberTop()
+    },
     paddingStart: hasOlder ? OLDER_STATE_HEIGHT_PX : PADDING_PX,
     paddingEnd: PADDING_PX,
     scrollPaddingStart: PADDING_PX,
@@ -109,6 +150,19 @@ export function useMessageScroll({
     anchorTo: 'end',
     scrollEndThreshold: END_DISTANCE_PX,
   })
+
+  // Without this rule the virtualizer saves the corrections of heights and applies all of them when
+  // the scroll ends.
+  useLayoutEffect(() => {
+    if (!isIos()) return
+
+    virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (
+      { start },
+      _delta,
+      { scrollOffset }
+    ) => !isMoving() && start < (scrollOffset ?? 0)
+  }, [virtualizer, isMoving])
+
   const newestSeq = getNewestSeq(rows)
   const oldestKey = rows.find(({ kind }) => kind === CHAT_ROW.MESSAGE)?.key
   const areaHeight = virtualizer.scrollRect?.height ?? 0
@@ -137,13 +191,15 @@ export function useMessageScroll({
     )
   }
 
-  const report = () => {
-    const area = areaRef.current
-    if (!area || !isTabVisible || placedSeq.current === 0) return
+  const loadOlder = () => onLoadOlder(waitUntilStill)
 
-    const seenSeq = findSeenSeq(area)
-    if (seenSeq > 0) onSeen(seenSeq)
-    if (canLoadOlder && area.scrollTop < LOAD_OLDER_DISTANCE_PX) onLoadOlder()
+  const handleMove = () => {
+    const area = areaRef.current
+    if (!area || placedSeq.current === 0) return
+
+    checkSeen()
+    if (!isTabVisible || !canLoadOlder) return
+    if (area.scrollTop < LOAD_OLDER_DISTANCE_PX) loadOlder()
   }
 
   // Nothing moves in a background tab: the person finds the chat as they left it, then the place
@@ -163,8 +219,8 @@ export function useMessageScroll({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newestSeq, isTabVisible])
 
-  // The virtualizer needs some frames to reach a row, and it remembers only the index. Older messages
-  // that come in the meantime change that index.
+  // With a few unread messages the first page is shorter than the screen, so the older one comes at
+  // once, while the virtualizer is still on its way. It remembers only the index of the row.
   useLayoutEffect(() => {
     if (place.current) goTo(isFollowing.current ? END : place.current)
     // Only older messages above the first one matter here.
@@ -187,7 +243,7 @@ export function useMessageScroll({
   }, [isTabVisible, onFollowingChange])
 
   // After every render: the rows, their heights or the visibility can have changed.
-  useEffect(report)
+  useEffect(handleMove)
 
   const handleScroll = () => {
     const area = areaRef.current
@@ -195,23 +251,31 @@ export function useMessageScroll({
 
     const { scrollTop, scrollHeight, clientHeight } = area
     const isAtEnd = scrollHeight - clientHeight - scrollTop <= END_DISTANCE_PX
-    // Without input of the person and with another height, it is the content that moved, such as the
-    // "New messages" line.
-    const isMovedUp =
-      scrollTop < lastScroll.current.top &&
-      scrollHeight === lastScroll.current.height
+    noteMove()
     if (isAtEnd) setFollowing(true)
-    else if (isMovedUp || place.current === null) setFollowing(false)
-    lastScroll.current = { top: scrollTop, height: scrollHeight }
-    report()
+    else if (place.current === null) setFollowing(false)
+    rememberTop()
+    handleMove()
   }
 
   const handleUserInput = () => {
     if (place.current === null) return
 
     place.current = null
-    // The virtualizer can still be on its way to a row. It must not pull the area from the person.
+    // The virtualizer can still be on its way to a row, and a new target is the only way to stop it.
+    // The area itself must not move: the browser has often scrolled already.
+    isLettingGo.current = true
     virtualizer.scrollBy(0)
+    isLettingGo.current = false
+  }
+
+  const handleFocus = ({ target }: FocusEvent<HTMLElement>) => {
+    const row = target.closest<HTMLElement>('[data-index]')
+    focusedKey.current = row ? rows[Number(row.dataset.index)]?.key : undefined
+  }
+
+  const handleBlur = () => {
+    focusedKey.current = undefined
   }
 
   const areaProps = {
@@ -223,7 +287,9 @@ export function useMessageScroll({
     onTouchMove: handleUserInput,
     onPointerDown: handleUserInput,
     onKeyDown: handleUserInput,
+    onFocus: handleFocus,
+    onBlur: handleBlur,
   }
 
-  return { areaProps, virtualizer }
+  return { areaProps, virtualizer, loadOlder }
 }

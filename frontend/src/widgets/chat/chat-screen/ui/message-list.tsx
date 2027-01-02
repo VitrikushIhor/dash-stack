@@ -16,7 +16,7 @@ type MessageListProps = {
   isLoadingOlder: boolean
   hasOlderFailed: boolean
   isTabVisible: boolean
-  onLoadOlder: () => void
+  onLoadOlder: (waitUntilStill: () => Promise<void>) => void
   onSeen: (seq: number) => void
   onFollowingChange: (isFollowing: boolean) => void
   onOpenLink: (link: MessageLink & { isMine: boolean }) => void
@@ -36,7 +36,7 @@ export function MessageList({
   onFollowingChange,
   onOpenLink,
 }: MessageListProps) {
-  const { areaProps, virtualizer } = useMessageScroll({
+  const { areaProps, virtualizer, loadOlder } = useMessageScroll({
     rows,
     hasOlder,
     canLoadOlder: hasOlder && !isLoadingOlder && !hasOlderFailed,
@@ -67,7 +67,7 @@ export function MessageList({
                 <p role='alert' className='text-destructive'>
                   Couldn’t load older messages.
                 </p>
-                <Button variant='outline' size='sm' onClick={onLoadOlder}>
+                <Button variant='outline' size='sm' onClick={loadOlder}>
                   Try again
                 </Button>
               </>

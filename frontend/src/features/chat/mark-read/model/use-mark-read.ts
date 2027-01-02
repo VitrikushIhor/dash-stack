@@ -68,7 +68,18 @@ export function useMarkRead({
     schedule()
   }, [lastReadSeq, updatedAt, schedule])
 
-  useEffect(() => () => void send(), [send])
+  useEffect(
+    () => () => {
+      void send()
+      // A message that came just before the person left was not counted, and it was not read.
+      applySeenMessages(queryClient, {
+        conversationId: id,
+        userId: myUserId,
+        seq: Math.max(seenSeq.current, savedSeq.current),
+      })
+    },
+    [id, myUserId, queryClient, send]
+  )
 
   return useCallback(
     (seq) => {

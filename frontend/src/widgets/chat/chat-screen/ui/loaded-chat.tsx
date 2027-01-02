@@ -35,7 +35,6 @@ export function LoadedChat({
   const { id, partner } = conversation
   const today = useToday()
   const isTabVisible = useIsTabVisible()
-  const lineAfterSeq = useUnreadLine(conversation, isTabVisible)
   const {
     history,
     hasFailed,
@@ -46,7 +45,9 @@ export function LoadedChat({
     loadOlder,
   } = useHistory(id)
   const news = useMessageNews({ conversation, history, myUserId, isUpToDate })
-  const markSeen = useMarkRead({ conversation, updatedAt, myUserId })
+  const markRead = useMarkRead({ conversation, updatedAt, myUserId })
+  const [seenSeq, setSeenSeq] = useState(0)
+  const lineAfterSeq = useUnreadLine({ conversation, seenSeq, isTabVisible })
   const [openedLink, setOpenedLink] = useState<
     (MessageLink & { isMine: boolean }) | null
   >(null)
@@ -59,6 +60,13 @@ export function LoadedChat({
     [conversation, history, myUserId, lineAfterSeq]
   )
 
+  const handleSeen = useCallback(
+    (seq: number) => {
+      setSeenSeq((known) => Math.max(known, seq))
+      markRead(seq)
+    },
+    [markRead]
+  )
   const handleFollowingChange = useCallback(
     (isFollowing: boolean) => onWatch(isFollowing ? id : null),
     [id, onWatch]
@@ -85,7 +93,7 @@ export function LoadedChat({
           hasOlderFailed={hasOlderFailed}
           isTabVisible={isTabVisible}
           onLoadOlder={loadOlder}
-          onSeen={markSeen}
+          onSeen={handleSeen}
           onFollowingChange={handleFollowingChange}
           onOpenLink={setOpenedLink}
         />

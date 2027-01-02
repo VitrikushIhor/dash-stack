@@ -14,10 +14,12 @@ import type { Conversation, Message } from '@/entities/conversation'
 import { ChatScreen } from './chat-screen'
 
 const AREA_HEIGHT = 600
+const layout = { areaHeight: AREA_HEIGHT, rowHeight: 0 }
 const ROW_HEIGHT = 60
 const PAGE_SIZE = 50
 const LIST_PAGE_SIZE = 20
 const ME = 'olena'
+const SEEN_AFTER_MS = 400
 
 const hub = vi.hoisted(() => {
   const handlers = new Map<string, Set<(payload: unknown) => void>>()
@@ -205,24 +207,58 @@ const send = (event: string, payload: unknown) =>
     await Promise.resolve()
   })
 
+const pause = (ms: number) =>
+  act(() => new Promise((resolve) => setTimeout(resolve, ms)))
+
 const receive = (message: Message) => send('MessageCreated', message)
 
 const getTranslateY = (element: HTMLElement) =>
   Number(/translateY\((.+)px\)/.exec(element.style.transform)?.[1] ?? 0)
 
+const resizeCallbacks = new Set<() => void>()
+
+class FakeResizeObserver implements ResizeObserver {
+  private readonly notify: () => void
+
+  constructor(callback: ResizeObserverCallback) {
+    this.notify = () => callback([], this)
+  }
+
+  observe() {
+    resizeCallbacks.add(this.notify)
+  }
+
+  unobserve() {
+    // Elements leave the page together with the observer.
+  }
+
+  disconnect() {
+    resizeCallbacks.delete(this.notify)
+  }
+}
+
+function resizeArea(height: number) {
+  layout.areaHeight = height
+  resizeCallbacks.forEach((notify) => notify())
+}
+
 /** jsdom has no layout: the scroll area is 600 px high and every row is 60 px. */
 function mockLayout() {
+  layout.areaHeight = AREA_HEIGHT
+  layout.rowHeight = ROW_HEIGHT
+  resizeCallbacks.clear()
+  vi.stubGlobal('ResizeObserver', FakeResizeObserver)
   const isArea = (element: HTMLElement) =>
     element.getAttribute('role') === 'log'
 
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
     function (this: HTMLElement) {
-      return isArea(this) ? AREA_HEIGHT : ROW_HEIGHT
+      return isArea(this) ? layout.areaHeight : layout.rowHeight
     }
   )
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400)
-  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(
-    AREA_HEIGHT
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(
+    () => layout.areaHeight
   )
   vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(
     function (this: Element) {
@@ -232,21 +268,21 @@ function mockLayout() {
           ? Number.parseFloat(content.style.height)
           : 0
 
-      return Math.max(height || 0, AREA_HEIGHT)
+      return Math.max(height || 0, layout.areaHeight)
     }
   )
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: Element) {
       const area = this.closest('[role="log"]')
       if (!(this instanceof HTMLElement) || !area || this === area) {
-        return new DOMRect(0, 0, 400, AREA_HEIGHT)
+        return new DOMRect(0, 0, 400, layout.areaHeight)
       }
 
       return new DOMRect(
         0,
         getTranslateY(this) - area.scrollTop,
         400,
-        ROW_HEIGHT
+        layout.rowHeight
       )
     }
   )
@@ -255,12 +291,24 @@ function mockLayout() {
     options?: ScrollToOptions | number
   ) {
     const top = typeof options === 'object' ? (options.top ?? 0) : 0
-    this.scrollTop = Math.max(0, Math.min(top, this.scrollHeight - AREA_HEIGHT))
-    this.dispatchEvent(new Event('scroll'))
+    this.scrollTop = Math.max(
+      0,
+      Math.min(top, this.scrollHeight - layout.areaHeight)
+    )
+    // Browsers also send the event after the call.
+    queueMicrotask(() => this.dispatchEvent(new Event('scroll')))
   }
 }
 
 const getArea = () => screen.getByRole('log')
+
+function touch(type: string, touches: number) {
+  const event = new Event(type, { bubbles: true })
+  Object.assign(event, { touches: Array.from({ length: touches }) })
+  act(() => {
+    getArea().dispatchEvent(event)
+  })
+}
 
 async function scrollTo(top: number) {
   await act(async () => {
@@ -344,14 +392,18 @@ beforeEach(() => {
     return Promise.resolve({ lastReadSeq: seq, error: null })
   })
   vi.spyOn(socialApi, 'get').mockImplementation(async (path, options) => {
+    const result = answer(path, options)
     await service.delay
 
-    return answer(path, options)
+    return result
   })
   mockLayout()
 })
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 describe('ChatScreen list', () => {
   it('should show the preview, the author and the number of unread messages', async () => {
@@ -591,6 +643,60 @@ describe('ChatScreen open chat', () => {
     expect(getTop('New messages')).toBeLessThan(ROW_HEIGHT)
   })
 
+  it.each([1, 5])(
+    'should stay at the new messages when %i unread need an older page to fill the screen',
+    async (unreadCount) => {
+      layout.rowHeight = 30
+      addChat('Emma', 200, { unreadCount, lastReadSeq: 200 - unreadCount })
+      renderScreen('Emma')
+      await screen.findByText('New messages')
+      await waitFor(() => expect(service.calls.join()).toContain('beforeSeq'))
+      await pause(300)
+
+      expect(getTop('New messages')).toBeGreaterThanOrEqual(0)
+      expect(getTop('Emma 200')).toBeLessThan(AREA_HEIGHT)
+
+      await receive(save('Emma'))
+      expect(await within(getArea()).findByText('Emma 201')).toBeVisible()
+      await waitFor(() => expect(getTop('Emma 201')).toBeLessThan(AREA_HEIGHT))
+    }
+  )
+
+  it('should stay at the line when rows are lower than expected and older messages come', async () => {
+    layout.rowHeight = 30
+    addChat('Emma', 200, { unreadCount: 100, lastReadSeq: 100 })
+    const { promise, resolve } = Promise.withResolvers<void>()
+    renderScreen('Emma')
+    await screen.findByText('New messages')
+    service.delay = promise
+    await pause(200)
+    const before = getTop('New messages')
+    resolve()
+    await waitFor(() => expect(getArea().scrollTop).toBeGreaterThan(1000))
+    await pause(200)
+
+    expect(before).toBeLessThan(30)
+    expect(getTop('New messages')).toBe(before)
+  })
+
+  it('should not go back to the line when a screen reader scrolls and older messages come', async () => {
+    addChat('Emma', 200, { unreadCount: 100, lastReadSeq: 80 })
+    renderScreen('Emma')
+    await screen.findByText('New messages')
+    await pause(200)
+
+    const { promise, resolve } = Promise.withResolvers<void>()
+    service.delay = promise
+    act(() => getArea().scrollTo({ top: 300 }))
+    await pause(100)
+    const before = getTop('Emma 78')
+    resolve()
+    await waitFor(() => expect(getArea().scrollTop).toBeGreaterThan(2000))
+    await pause(200)
+
+    expect(getTop('Emma 78')).toBe(before)
+  })
+
   it('should show events once and in the order of the service', async () => {
     const chat = addChat('Emma', 2)
     renderScreen('Emma')
@@ -620,6 +726,146 @@ describe('ChatScreen open chat', () => {
 
     expect(await within(getArea()).findByText('Emma 3')).toBeInTheDocument()
     expect(within(getArea()).getByText('Emma 4')).toBeInTheDocument()
+  })
+
+  it('should show a message that comes while the first page is on its way', async () => {
+    addChat('Emma', 20)
+    addChat('Marta', 20)
+    const { openChat } = renderScreen('Marta')
+    await within(await screen.findByRole('log')).findByText('Marta 20')
+
+    const { promise, resolve } = Promise.withResolvers<void>()
+    service.delay = promise
+    openChat('Emma')
+    await receive(save('Emma'))
+    service.delay = Promise.resolve()
+    resolve()
+
+    expect(
+      await within(await screen.findByRole('log')).findByText('Emma 21')
+    ).toBeInTheDocument()
+  })
+
+  it('should show the line in a chat whose events were lost while another one was open', async () => {
+    addChat('Emma', 3)
+    addChat('Marta', 3)
+    const { openChat, setStatus } = renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 3')
+    openChat('Marta')
+    await within(await screen.findByRole('log')).findByText('Marta 3')
+
+    setStatus(CHAT_HUB_STATUS.DISCONNECTED)
+    save('Emma')
+    setStatus(CHAT_HUB_STATUS.CONNECTED)
+    await waitFor(() =>
+      expect(getChatLink('Emma')).toHaveTextContent('1 unread')
+    )
+    openChat('Emma')
+
+    expect(await screen.findByText('New messages')).toBeInTheDocument()
+  })
+
+  it('should not take back the first scroll after opening', async () => {
+    addChat('Emma', 50)
+    renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 50')
+    const area = getArea()
+    const moved = area.scrollTop - 100
+
+    // The browser can scroll before the page hears about the wheel.
+    area.scrollTop = moved
+    act(() => {
+      area.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+      area.dispatchEvent(new Event('scroll'))
+    })
+    await pause(100)
+
+    expect(area.scrollTop).toBe(moved)
+  })
+
+  it('should not take back a scroll right after a new message', async () => {
+    addChat('Emma', 50)
+    renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 50')
+    await pause(200)
+
+    await receive(save('Emma'))
+    const moved = getArea().scrollTop - 100
+    await scrollTo(moved)
+    await pause(200)
+
+    expect(getArea().scrollTop).toBe(moved)
+  })
+
+  it('should keep a focused link on the page while I scroll away', async () => {
+    addChat('Emma', 50)
+    save('Emma', { body: 'https://example.com/a' })
+    renderScreen('Emma')
+    const link = await screen.findByRole('button', {
+      name: 'https://example.com/a',
+    })
+    act(() => link.focus())
+
+    await scrollTo(500)
+
+    expect(within(getArea()).queryByText('Emma 50')).not.toBeInTheDocument()
+    expect(link).toHaveFocus()
+  })
+
+  it('should stay at the end when the area gets smaller', async () => {
+    addChat('Emma', 50)
+    renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 50')
+    const isAtEnd = () => {
+      const { scrollHeight, clientHeight, scrollTop } = getArea()
+
+      return scrollHeight - clientHeight - scrollTop === 0
+    }
+    await pause(200)
+    expect(isAtEnd()).toBe(true)
+
+    act(() => resizeArea(300))
+
+    await waitFor(() => expect(isAtEnd()).toBe(true))
+  })
+
+  it('should hold older messages on an iPhone until the finger and the scroll stop', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone')
+    addChat('Emma', 120)
+    renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 120')
+    service.calls = []
+
+    touch('touchstart', 1)
+    await scrollTo(0)
+    await pause(400)
+    expect(service.calls.join()).toContain('beforeSeq=71')
+    expect(getArea().scrollHeight).toBeLessThan(4000)
+    expect(screen.getByText('Loading older messages…')).toBeInTheDocument()
+
+    touch('touchend', 0)
+    await waitFor(() => expect(getArea().scrollHeight).toBeGreaterThan(4000))
+    await pause(400)
+    expect(
+      service.calls.filter((call) => call.includes('beforeSeq'))
+    ).toHaveLength(1)
+  })
+
+  it('should not move the area under the finger on an iPhone', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone')
+    addChat('Emma', 50)
+    renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 50')
+
+    await pause(200)
+    touch('touchstart', 1)
+    await scrollTo(500)
+    await pause(100)
+    expect(getArea().scrollTop).toBe(500)
+
+    touch('touchend', 0)
+    await pause(400)
+    expect(getArea().scrollTop).toBe(500)
   })
 
   it('should follow new messages at the end but not while I read older ones', async () => {
@@ -763,11 +1009,14 @@ describe('ChatScreen read state', () => {
     renderScreen('Emma')
 
     await waitFor(() => expect(markReadCalls()).not.toHaveLength(0))
-    const [{ seq }] = markReadCalls() as [{ seq: number }]
-    expect(seq).toBeGreaterThan(20)
-    expect(seq).toBeLessThan(35)
-    await waitFor(() =>
-      expect(getChatLink('Emma')).toHaveTextContent(`${60 - seq} unread`)
+    await waitFor(
+      () => {
+        const { seq } = markReadCalls().at(-1) as { seq: number }
+        expect(seq).toBeGreaterThan(20)
+        expect(seq).toBeLessThan(35)
+        expect(getChatLink('Emma')).toHaveTextContent(`${60 - seq} unread`)
+      },
+      { timeout: 2000 }
     )
   })
 
@@ -853,6 +1102,7 @@ describe('ChatScreen read state', () => {
     await receive(save('Emma'))
     await receive(save('Emma'))
     await within(getArea()).findByText('Emma 5')
+    await pause(SEEN_AFTER_MS + 100)
     expect(markReadCalls()).toHaveLength(1)
 
     openChat()
@@ -860,6 +1110,78 @@ describe('ChatScreen read state', () => {
       { conversationId: 'Emma', seq: 3 },
       { conversationId: 'Emma', seq: 5 },
     ])
+  })
+
+  it('should not mark a chat that I only passed', async () => {
+    addChat('Emma', 3, { unreadCount: 1, lastReadSeq: 2 })
+    addChat('Marta', 3, { unreadCount: 1, lastReadSeq: 2 })
+    const { openChat } = renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 3')
+    await pause(100)
+
+    openChat('Marta')
+    await waitFor(() => expect(markReadCalls()).toHaveLength(1))
+    await pause(SEEN_AFTER_MS)
+
+    expect(markReadCalls()).toEqual([{ conversationId: 'Marta', seq: 3 }])
+    expect(getChatLink('Emma')).toHaveTextContent('1 unread')
+  })
+
+  it('should not mark a message when I leave the tab at once', async () => {
+    addChat('Emma', 3, { unreadCount: 1, lastReadSeq: 2 })
+    renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 3')
+
+    setVisibility('hidden')
+    await pause(SEEN_AFTER_MS + 100)
+
+    expect(markReadCalls()).toHaveLength(0)
+  })
+
+  it('should count a message that came just before I left', async () => {
+    addChat('Emma', 3)
+    const { openChat } = renderScreen('Emma')
+    await within(await screen.findByRole('log')).findByText('Emma 3')
+    await receive(save('Emma'))
+    await within(getArea()).findByText('Emma 4')
+
+    openChat()
+
+    await waitFor(() =>
+      expect(getChatLink('Emma')).toHaveTextContent('1 unread')
+    )
+    expect(markReadCalls()).toHaveLength(0)
+  })
+
+  it('should put the line after the messages that I saw before I left the tab', async () => {
+    addChat('Emma', 3, { unreadCount: 1, lastReadSeq: 2 })
+    hub.invoke.mockReturnValue(new Promise(() => undefined))
+    renderScreen('Emma')
+    await waitFor(() => expect(markReadCalls()).toHaveLength(1))
+
+    setVisibility('hidden')
+    await waitFor(() =>
+      expect(screen.queryByText('New messages')).not.toBeInTheDocument()
+    )
+    await receive(save('Emma'))
+
+    const line = await screen.findByText('New messages')
+    expect(
+      line.compareDocumentPosition(within(getArea()).getByText('Emma 3'))
+    ).toBe(Node.DOCUMENT_POSITION_PRECEDING)
+  })
+
+  it('should read the chat only once after a mark', async () => {
+    addChat('Emma', 200, { unreadCount: 100, lastReadSeq: 20 })
+    renderScreen()
+    await screen.findByRole('link', { name: /99\+ unread$/ })
+    service.calls = []
+
+    const mark = { conversationId: 'Emma', userId: ME, seq: 30 }
+    await send('ReadUpdated', mark)
+    await send('ReadUpdated', mark)
+
+    expect(service.calls).toEqual(['/v1/conversations/Emma?'])
   })
 
   it('should clear the number when I read the chat in another tab', async () => {
