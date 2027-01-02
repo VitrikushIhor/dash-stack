@@ -18,9 +18,9 @@ public sealed class GroupTests(PostgresServer server, CoreApi coreApi)
         var group = created.Text("conversationId")!;
         var row = (await CallAsync("anna", HttpMethod.Get, "/v1/conversations?kind=GROUP")).Body!["items"]!.AsArray().Single()!;
         Assert.Equal((group, "GROUP", "Film club"), ((string?)row["id"], (string?)row["kind"], (string?)row["title"]));
-        Assert.Equal("""{"memberCount":1,"role":"OWNER"}""", row["group"]!.ToJsonString());
+        Assert.Equal((1, "OWNER"), ((int)row["group"]!["memberCount"]!, (string?)row["group"]!["role"]));
         Assert.Null(row["partner"]);
-        Assert.Null(row["lastMessage"]);
+        Assert.Equal((1, "CREATED", "anna", 0), ((int)row["lastMessage"]!["seq"]!, (string?)row["lastMessage"]!["event"], (string?)row["lastMessage"]!["senderId"], (int)row["unreadCount"]!));
         Assert.True(JsonNode.DeepEquals(row, (await CallAsync("anna", HttpMethod.Get, $"/v1/conversations/{group}")).Body));
         Assert.Equal("anna OWNER", await DescribeMembersAsync("anna", group));
         Assert.Equal(["ben", "carl"], (await InvitedAsync("anna", group)).Order(StringComparer.Ordinal));
@@ -281,9 +281,8 @@ public sealed class GroupTests(PostgresServer server, CoreApi coreApi)
         var list = await CallAsync("ben", HttpMethod.Get, "/v1/conversations?kind=GROUP");
         var queries = CountQueries();
 
-        var groups = list.Body!["items"]!.AsArray().ToDictionary(row => (string)row!["id"]!, row => row!["group"]!.ToJsonString());
-        Assert.Equal("""{"memberCount":2,"role":"MEMBER"}""", groups[small]);
-        Assert.Equal("""{"memberCount":3,"role":"MEMBER"}""", groups[large]);
+        var groups = list.Body!["items"]!.AsArray().ToDictionary(row => (string)row!["id"]!, row => $"{row!["group"]!["memberCount"]} {row["group"]!["role"]}");
+        Assert.Equal(("2 MEMBER", "3 MEMBER"), (groups[small], groups[large]));
         await CreateWithAsync("anna", "ben");
         Api.Logs.Clear();
         Assert.Equal(3, (await CallAsync("ben", HttpMethod.Get, "/v1/conversations?kind=GROUP")).Ids.Count);
@@ -343,6 +342,8 @@ public sealed class GroupTests(PostgresServer server, CoreApi coreApi)
         await MembersAsync("ben", group);
         await SentAsync("anna", group);
         await CallAsync("ben", HttpMethod.Get, "/v1/conversations");
+        Assert.Contains($"RENAMED anna {secret}-2", await DescribeHistoryAsync("ben", group));
+        await ben.ReadAsync(group, 1000);
         await LeaveAsync("anna", group);
         await WaitAsync(() => ben.Groups.Count >= 4);
 

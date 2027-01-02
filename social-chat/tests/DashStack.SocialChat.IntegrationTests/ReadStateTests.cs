@@ -145,7 +145,8 @@ public sealed class ReadStateTests(PostgresServer server, CoreApi coreApi)
             await ExecuteAsync($"UPDATE conversation_members SET last_read_seq = {number % 7} WHERE conversation_id = '{chat}' AND user_id = 'anna'");
         }
 
-        // The first cursor of an instance also reads the encryption keys.
+        // The first cursor of an instance also reads the encryption keys. Then each page needs the chats, the partners and the
+        // people whom the last messages name.
         await CallAsync("anna", HttpMethod.Get, "/v1/conversations");
         var expected = Enumerable.Range(1, 25).Sum(number => Math.Min(100, (number * 5) - Math.Min(number * 5, Math.Max(number % 3, number % 7))));
         var counts = new List<int>();
@@ -154,7 +155,7 @@ public sealed class ReadStateTests(PostgresServer server, CoreApi coreApi)
         {
             Api.Logs.Clear();
             var page = await CallAsync("anna", HttpMethod.Get, $"/v1/conversations?cursor={cursor}");
-            Assert.InRange(CountQueries(), 1, 2);
+            Assert.Equal(3, CountQueries());
             counts.AddRange(page.Body!["items"]!.AsArray().Select(item => (int)item!["unreadCount"]!));
             cursor = page.Text("nextCursor");
         }

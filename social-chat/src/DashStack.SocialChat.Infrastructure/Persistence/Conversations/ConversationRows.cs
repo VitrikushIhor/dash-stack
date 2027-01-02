@@ -60,14 +60,23 @@ internal sealed class MessageRow
 
     public required MessageKind Kind { get; init; }
 
-    /// <summary>Always there for TEXT. It stays after the account is deleted.</summary>
+    /// <summary>Always there, except in a SYSTEM message without an event. It stays after the account is deleted.</summary>
     public string? SenderId { get; init; }
 
     /// <summary>From the app of the sender, so sending twice makes one message. Null for the introduction of a request.</summary>
     public Guid? ClientMessageId { get; init; }
 
-    /// <summary>Null for TEXT means that it was erased with the account of the sender.</summary>
+    /// <summary>
+    /// Null for TEXT means that it was erased with the account of the sender. For RENAMED the new name of the group: the sender
+    /// wrote it too, so it is erased by the same rule.
+    /// </summary>
     public string? Body { get; init; }
+
+    /// <summary>What a SYSTEM message says. <see cref="SenderId"/> did it.</summary>
+    public SystemEvent? Event { get; init; }
+
+    /// <summary>The other person of the event. It stays after the account is deleted, like <see cref="SenderId"/>.</summary>
+    public string? SubjectId { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }
 }

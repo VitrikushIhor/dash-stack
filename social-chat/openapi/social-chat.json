@@ -1934,7 +1934,8 @@
           "updatedAt",
           "unreadCount",
           "lastReadSeq",
-          "partnerLastReadSeq"
+          "partnerLastReadSeq",
+          "group"
         ],
         "type": "object",
         "properties": {
@@ -2357,7 +2358,8 @@
       "GroupSummary": {
         "required": [
           "memberCount",
-          "role"
+          "role",
+          "lastMessagePeople"
         ],
         "type": "object",
         "properties": {
@@ -2369,6 +2371,13 @@
           "role": {
             "description": "My own role.",
             "$ref": "#/components/schemas/MemberRole"
+          },
+          "lastMessagePeople": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessagePerson"
+            },
+            "description": "Everyone whom `lastMessage` names, also people who left the group. Empty without a message."
           }
         },
         "description": "A group as one of its members sees it in the list."
@@ -2624,7 +2633,9 @@
       "MessagePage": {
         "required": [
           "items",
-          "hasMore"
+          "hasMore",
+          "people",
+          "readCounts"
         ],
         "type": "object",
         "properties": {
@@ -2638,9 +2649,48 @@
           "hasMore": {
             "type": "boolean",
             "description": "There are more messages in the direction of reading: newer ones with `afterSeq`, older ones otherwise."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessagePerson"
+            },
+            "description": "Everyone whom the messages of a GROUP name, each one once. Empty for DIRECT, where the chat has the partner."
+          },
+          "readCounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadCount"
+            },
+            "description": "For each of my own texts in this part of a GROUP. Empty for DIRECT, where the chat has the mark of the partner."
           }
         },
         "description": "A part of the history."
+      },
+      "MessagePerson": {
+        "required": [
+          "userId",
+          "person"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "The same as in `senderId` or `subjectId`."
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Null means that the account was deleted.",
+                "$ref": "#/components/schemas/GroupPerson"
+              }
+            ]
+          }
+        },
+        "description": "A person that a message of a group names, also one who left the group."
       },
       "MessageView": {
         "required": [
@@ -2651,7 +2701,9 @@
           "senderId",
           "clientMessageId",
           "body",
-          "createdAt"
+          "createdAt",
+          "event",
+          "subjectId"
         ],
         "type": "object",
         "properties": {
@@ -2679,7 +2731,7 @@
               "null",
               "string"
             ],
-            "description": "Who wrote it. Always there for TEXT, also when the account was deleted."
+            "description": "Who wrote it, or who did what a SYSTEM message says; for OWNER_CHANGED the old owner, who left. It stays when the account is deleted."
           },
           "clientMessageId": {
             "type": [
@@ -2694,12 +2746,30 @@
               "null",
               "string"
             ],
-            "description": "Plain text. Null for TEXT means that it was erased with the account of the sender."
+            "description": "Plain text. Null for TEXT means that it was erased with the account of the sender. For RENAMED the new name of the group, which\ncan be erased in the same way. Null for every other SYSTEM message."
           },
           "createdAt": {
             "type": "string",
             "description": "When it was saved.",
             "format": "date-time"
+          },
+          "event": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What a SYSTEM message says. Null for TEXT.",
+                "$ref": "#/components/schemas/SystemEvent"
+              }
+            ]
+          },
+          "subjectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The other person of the event: who was REMOVED, or the new owner for OWNER_CHANGED. Otherwise null."
           }
         },
         "description": "A message as the members see it."
@@ -3017,6 +3087,26 @@
         },
         "description": "A profile as other people see it."
       },
+      "ReadCount": {
+        "required": [
+          "seq",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "description": "The message.",
+            "format": "int64"
+          },
+          "count": {
+            "type": "integer",
+            "description": "Members who are in the group now, joined before the message and have read it, without me.",
+            "format": "int32"
+          }
+        },
+        "description": "How many people have read one of my messages in a group."
+      },
       "RenameGroupRequest": {
         "required": [
           "title"
@@ -3186,6 +3276,17 @@
           }
         },
         "description": "An open invite as the owner sees it."
+      },
+      "SystemEvent": {
+        "enum": [
+          "CREATED",
+          "JOINED",
+          "LEFT",
+          "REMOVED",
+          "RENAMED",
+          "OWNER_CHANGED"
+        ],
+        "type": "string"
       }
     }
   },

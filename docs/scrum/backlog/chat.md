@@ -86,7 +86,7 @@ Checked on `dev` at `48ac6deb`. There is no chat, friends, .NET, Redis or Kafka 
 | `conversation_members` | `conversation_id`, `user_id`, `kind`, `role` (OWNER, MEMBER), `joined_seq`, `joined_at`, `last_read_seq` | PK `conversation_id, user_id`; at most one OWNER per conversation, only MEMBER in DIRECT. `kind` is a copy from the conversation for this check. The code makes sure that a group has an owner and that DIRECT has exactly its two people |
 | `group_invites` | `id`, `conversation_id`, `inviter_id`, `invitee_id`, `status` (as in `chat_requests`), `created_at`, `expires_at` | One PENDING per person and group; `expires_at` is 14 days after `created_at`; deleted with the group and with the profile of the invited person |
 | `group_actions` | `id`, `user_id`, `action` (CREATE, INVITE), `created_at` | What the daily limits of groups count |
-| `messages` | `id`, `conversation_id`, `seq`, `kind` (TEXT, SYSTEM), `sender_id`, `client_message_id`, `body`, `created_at` | Unique `conversation_id, seq` and `conversation_id, sender_id, client_message_id`; `seq` from 1; `body` 1 to 2000 characters; `sender_id` always for TEXT, `client_message_id` (a UUID) never for SYSTEM |
+| `messages` | `id`, `conversation_id`, `seq`, `kind` (TEXT, SYSTEM), `sender_id`, `client_message_id`, `body`, `event` (CREATED, JOINED, LEFT, REMOVED, RENAMED, OWNER_CHANGED), `subject_id`, `created_at` | Unique `conversation_id, seq` and `conversation_id, sender_id, client_message_id`; `seq` from 1; `body` 1 to 2000 characters; `sender_id` always for TEXT, `client_message_id` (a UUID) never for SYSTEM. `event` only for SYSTEM, then with `sender_id`, and with a `body` only for RENAMED; `subject_id` exactly for REMOVED and OWNER_CHANGED, never equal to `sender_id` |
 | `blocks` | `blocker_id`, `blocked_id`, `created_at` | PK `blocker_id, blocked_id` |
 | `report_cases` | `id`, `target_user_id`, `status` (NEW, IN_REVIEW, CLOSED), `decision`, `decision_reason`, `closed_by`, `closed_at`, `decision_key`, `version` | One case that is not CLOSED per `target_user_id` |
 | `reports` | `id`, `case_id`, `reporter_id`, `reason`, `source` (PROFILE, REQUEST, CHAT, GROUP_MESSAGE), `details`, `evidence` | `evidence` is a copy of the messages at the time of the report |
@@ -109,11 +109,15 @@ Interests: ANIMALS, ART, BOOKS, COOKING, CULTURE, FAMILY, FASHION, FILMS, GAMES,
 - `last_read_seq` is the last message that a member has read. It only grows and never passes `last_seq`. A new DIRECT chat starts with 1 for both: one person wrote the introduction, and the other read it to accept. Sending does not move the mark of the sender, because a message that arrived just before can still be unseen.
 - Unread are the TEXT messages of other people after both `last_read_seq` and `joined_seq`. My own and SYSTEM messages never count, also between unread ones. A message with an erased text counts like any other.
 - `created_at` of a message is never before the one in front of it: when the clock of an instance is behind, the message gets the time of the last one. So `last_message_at` never goes back.
-- `body` is null when the text was erased with the account of the sender (CH-B12); `sender_id` stays. What a SYSTEM message says is decided in CH-B15.
+- `body` is null when the text was erased with the account of the sender (CH-B12); `sender_id` stays.
 - `joined_seq` is `last_seq` at the moment of joining, and `joined_at` grows with every new member of a group, also when the clock of an instance is behind. Both are set while the row of the conversation is locked. The member with the earliest `joined_at` has been in the group longest, so there are never two. Who leaves and joins again is the last in line.
 - A group invite is over at `expires_at`, like a request: the row becomes EXPIRED when the person is invited again. A DECLINED row keeps its place in the group until then. CANCELLED is not used yet: withdrawing an invite has no path in §0.6.
 - `group_actions` has one row for a new group and one for every invite, also for those sent with a new group. It does not name the group, so deleting a group, a decline or anything else gives no attempt back. Rows older than 24 hours are deleted when the same person creates or invites again.
-- System messages about a group need no change of what is here. CH-B15 can add nullable columns to `messages`, such as `event` (JOINED, LEFT, REMOVED, RENAMED, OWNER_CHANGED) and `subject_id`, with `sender_id` as the person who acted. Save IDs and no names in them, because an account can be deleted (CH-B12).
+- A SYSTEM message says what happened in a group: `event`, `sender_id` (who did it) and `subject_id` (the other person: who was REMOVED, or the new owner for OWNER_CHANGED, where `sender_id` is the old owner who left). It has IDs and never names of people, because an account can be deleted.
+- RENAMED keeps the new name of the group in `body`, because the design shows it and a later name must not change an old message. A person wrote it, so it follows the rules of a text: never in logs, and erased with the texts of its `sender_id` (CH-B12).
+- A SYSTEM message is saved in the same transaction as the change, while the row of the conversation is locked, and moves `last_seq` and `last_message_at` like a text. A change that did not happen has none: the same name again, a repeat, an error. An invite and a decline have none either, because members do not learn about them.
+- CREATED is the first message of a new group. Groups that are older than CH-B15 do not have it. JOINED comes after joining, so the new member sees it as their first message: its `seq` is `joined_seq` + 1. When the owner leaves, LEFT comes first and OWNER_CHANGED after it. When the last member leaves, the group is deleted and nothing is said.
+- A SYSTEM message without `event` can exist only when the migration of CH-B15 was taken back and applied again. The places stay, so `seq` has no gaps, but nobody knows what the messages said.
 
 ### 0.6 API contract
 
@@ -156,6 +160,7 @@ Hub `/hubs/chat`:
 | Client → server | `SetTyping` | `conversationId`, `isTyping` |
 | Server → client | `MessageCreated` | Message with `seq` |
 | Server → client | `ReadUpdated` | `conversationId`, `userId`, `seq` |
+| Server → client | `ReadCountsUpdated` | `conversationId`, `readCounts`; only to the author of the messages, see "Read state" below |
 | Server → client | `RequestReceived`, `RequestAccepted` | Request; an accepted one also has `conversationId` |
 | Server → client | `GroupInviteReceived` | Invite, the same as in `GET /v1/group-invites` |
 | Server → client | `GroupUpdated`, `GroupMembershipChanged` | The new name, or who came or went, see "Groups" below |
@@ -203,12 +208,12 @@ Requests:
 
 Conversations:
 
-- A chat is `{ id, kind, title, partner, group, lastMessage, updatedAt, unreadCount, lastReadSeq, partnerLastReadSeq }`. `partner` is the public profile of the other person of a DIRECT chat, also a hidden one; null means "Deleted account". A GROUP has `title`, no `partner`, and `group` with `{ memberCount, role }`, where `role` is mine; `group` is null for DIRECT. The last three fields are in "Read state" below.
-- A message is `{ id, conversationId, seq, kind, senderId, clientMessageId, body, createdAt }`, the same in the list, in the history and in `MessageCreated`. `lastMessage` has the whole text, the client shortens it. It is null in a chat without messages. `clientMessageId` lets the sender find a message that was saved although the answer got lost; it is null for the introduction. `body` is null for a deleted text.
+- A chat is `{ id, kind, title, partner, group, lastMessage, updatedAt, unreadCount, lastReadSeq, partnerLastReadSeq }`. `partner` is the public profile of the other person of a DIRECT chat, also a hidden one; null means "Deleted account". A GROUP has `title`, no `partner`, and `group` with `{ memberCount, role, lastMessagePeople }`, where `role` is mine and `lastMessagePeople` are the people in `lastMessage`, as `people` in the history; `group` is null for DIRECT. The last three fields are in "Read state" below.
+- A message is `{ id, conversationId, seq, kind, senderId, clientMessageId, body, createdAt, event, subjectId }`, the same in the list, in the history and in `MessageCreated`. `event` and `subjectId` are null for a TEXT, see "Messages in a group" below. `lastMessage` has the whole text, the client shortens it. It is null in a chat without messages. `clientMessageId` lets the sender find a message that was saved although the answer got lost; it is null for the introduction. `body` is null for a deleted text.
 - The list has pages of 20: `{ items, nextCursor }`. Order: `updatedAt`, the later first, then the greater ID. `updatedAt` is the time of the last message, or of the creation without one. The cursor works only for the same person and the same `kind`.
 - A chat that gets a message while I read the pages moves to the first page. So it is never in two pages, no other chat gets lost, and the client finds it by the event or by reading the first page again.
 - `GET /v1/conversations/{id}` is for a direct link and for an event about a chat that is not loaded yet.
-- History is `{ items, hasMore }` in pages of 50, always the oldest message first. `beforeSeq` gives the messages just before it, `afterSeq` the ones just after it, and without both I get the newest ones. `hasMore` is about the direction of reading: newer messages with `afterSeq`, older ones otherwise.
+- History is `{ items, hasMore, people, readCounts }` in pages of 50, always the oldest message first. `beforeSeq` gives the messages just before it, `afterSeq` the ones just after it, and without both I get the newest ones. `hasMore` is about the direction of reading: newer messages with `afterSeq`, older ones otherwise. `people` and `readCounts` are for a GROUP and empty for DIRECT.
 - To catch up, send the greatest `seq` that I have as `afterSeq` and repeat with the last one of the page while `hasMore` is true. `afterSeq=0` starts at the first message. An empty page is not an error.
 - Both parameters together are `NOT_SUPPORTED` for both fields, and so is a value that is not a whole number from 0. An empty parameter counts as missing. Wrong parameters are reported before `NOT_FOUND`.
 - A person who is not a member, an unknown ID and a malformed ID get the same `NOT_FOUND`. A member never gets messages up to their `joined_seq`, also not as `lastMessage`.
@@ -231,7 +236,7 @@ Sending messages:
 Read state:
 
 - `lastReadSeq` is my mark. The "New messages" line stands before the first TEXT message of another person after it. Keep the value from the moment when the chat was opened, because marking moves it.
-- `partnerLastReadSeq` is the mark of the other person in a DIRECT chat: my message is Read when its `seq` is not greater, otherwise Sent. It is null for a GROUP, where CH-B15 decides what members see, and in a DIRECT chat whose partner is not a member.
+- `partnerLastReadSeq` is the mark of the other person in a DIRECT chat: my message is Read when its `seq` is not greater, otherwise Sent. It is null for a GROUP, which has `readCounts` instead, and in a DIRECT chat whose partner is not a member.
 - `unreadCount` stops at 100, so nobody reads a whole chat. 100 means 100 or more, and the client shows "99+" from 100.
 - `unreadMessages` in the counters is the sum of `unreadCount` of all my chats, also those on other pages of the list. The header shows it, also as "99+" from 100. The client does not calculate it. It reads the counters when the page loads, after every connect, when the tab becomes visible, and after a `MessageCreated` of another person or its own `ReadUpdated`, at most once a second.
 - `MarkRead` marks everything up to `seq` as read. A `seq` after the last message counts as the last one, and a mark that is already further stays. `lastReadSeq` in the answer is the mark after the call, so it can differ from `seq`.
@@ -239,7 +244,11 @@ Read state:
 - The client sends the greatest `seq` that was on the screen while the tab was visible, only when it is greater than `lastReadSeq`, and at most once a second for a chat, with the last value at the end.
 - A call can get lost with the connection, and there may be no next one when the last message is already on the screen. So the client never treats its own value as saved. After every connect it reads the chat, and when the greatest `seq` on the screen is greater than the returned `lastReadSeq`, it sends `MarkRead` again.
 - `MarkRead` has no limit. Only a call that moves the mark writes and sends an event, so a person never causes more of them than the chat has messages, and `SendMessage` has a limit. Any other call is two short reads.
-- `ReadUpdated` is `{ conversationId, userId, seq }`. It goes out after the mark is saved and only when it moved: to all my tabs, also the one that called, and in a DIRECT chat to all tabs of the partner. In a GROUP it goes only to my tabs. With my own `userId` the client reads the chat and the counters again; with the other one it moves `partnerLastReadSeq`.
+- `ReadUpdated` is `{ conversationId, userId, seq }`. It goes out after the mark is saved and only when it moved: to all my tabs, also the one that called, and in a DIRECT chat to all tabs of the partner. In a GROUP it goes only to my tabs, and the authors get `ReadCountsUpdated`. With my own `userId` the client reads the chat and the counters again; with the other one it moves `partnerLastReadSeq`.
+- `readCounts` in the history of a GROUP is `{ seq, count }` for each of my own texts on the page, also with 0. `count` is the number of people who are in the group now, joined before the message and have read it, without me. So it can go down when a person leaves. It never says who has read.
+- `ReadCountsUpdated` is `{ conversationId, readCounts }` and goes only to all tabs of the author, when another member reads their texts. The numbers are the new ones and not a difference, so the client takes the greater of two when events come in another order. When a person leaves, the smaller number comes with the next history, and after every connect the client reads the newest page again.
+- When the service cannot count the readers after it saved a mark, `MarkRead` still succeeds and the authors get no event. They see the right numbers with the next history.
+- One step of a mark tells authors about texts among the last 50 messages before the mark. Older ones have the right number in the history. So a text costs at most one `ReadCountsUpdated` for each reader: when 49 people read one text of a group of 50, the author gets 49 events. Telling all members would take 2,450.
 - Events can come in another order, so the client keeps the greatest `seq`. A lost event corrects itself: after every connect the client reads the list, the open chat and the counters again.
 
 Groups:
@@ -259,8 +268,17 @@ Groups:
 - When the owner leaves, the longest-standing member becomes the owner. Open invites stay with their place and their `inviter`, and the new owner sees them. When the last member leaves, the group is deleted with its messages and invites. Nobody is told about that: the invite is not in the list any more, and accepting it is `NOT_FOUND`.
 - `GroupUpdated` is `{ conversationId, title }` and goes to the members. The same name again changes nothing and sends nothing.
 - `GroupMembershipChanged` is `{ conversationId, userId, kind, ownerId, memberCount }`, with `kind` `JOINED`, `LEFT` or `REMOVED`, and the owner and the number after the change. It goes to all members, also the new one. A person who left or was removed gets it too, as their last event about the group: then the client closes the group. A message that was sent before the removal can still arrive a moment later.
-- Creating a group and sending invites send nothing to the other tabs of the owner. Neither does a decline to anyone.
-- Messages have only `senderId`, and the members are who is in the group now. CH-B15 decides how the client gets the name of a person who left.
+- Events about groups have no version and can come in another order than the changes, also `JOINED` after the `REMOVED` of the same person. So they are only a signal: the client reads the chat (`GET /v1/conversations/{id}`) and the members again, and does not calculate from `title`, `ownerId` and `memberCount` of the event. It does the same after every connect, because an event can get lost.
+- Creating a group sends only `MessageCreated` with CREATED, to the tabs of the owner. Sending invites sends nothing to them, and a decline sends nothing to anyone.
+
+Messages in a group:
+
+- `SendMessage`, `MarkRead`, `seq`, `clientMessageId` and the history are the same as in a DIRECT chat. Groups have no method of their own.
+- A SYSTEM message has `event` and no `clientMessageId`. `senderId` is who did it. `subjectId` is the other person: who was REMOVED, or the new owner for OWNER_CHANGED. `body` is the new name for RENAMED, or null when it was erased, and null for every other event.
+- The client writes the sentence, such as "Marta left the group" or "You are the owner now". It skips a SYSTEM message with an unknown `event` or with null, but counts its `seq`.
+- SYSTEM messages go out as `MessageCreated` after the commit, to the members after the change. So the new member gets their own JOINED, and who left or was removed gets only `GroupMembershipChanged`. They never count as unread and have no number of readers.
+- `people` in the history has everyone whom the messages of this page name in `senderId` or `subjectId`, each one once: `{ userId, person }`, with the same `person` as in the list of members. It has people who left too. `person` is null for a deleted account. Only a member gets it, and only for messages they can see.
+- `MessageCreated` has no names, because it is the same for everyone. When it names a person whom the client does not know, the client reads the history with `afterSeq` = `seq` - 1: this page has the message and the people.
 
 Partner search:
 

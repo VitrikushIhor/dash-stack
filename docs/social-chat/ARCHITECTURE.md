@@ -57,8 +57,10 @@ social-chat/
 - Code that changes a group, its members or its invites, also accepting and declining, calls `IGroupRepository.LockGroupAsync` first and decides with what it returns. A stranger gets null there and makes nobody wait.
 - Count for a limit of a day in rows that nothing else deletes (`group_actions`), otherwise deleting the thing gives attempts back.
 - Code that adds a message or changes the members of a chat locks the row of the conversation first (`IMessageRepository.LockChatAsync`) and reads the members after it. Send no event and wait for nothing else while you hold it.
+- What a group says about a change (`SystemMessage`) is made by the method of `Group` that makes the change, and `IGroupRepository.SaveAsync` saves both together. After the commit, `IMessageEvents.GroupChanged` sends it. A new kind of change adds a `SystemEvent`; a client skips one that it does not know.
 - `last_read_seq` moves in one statement that compares again after a wait (`ReadMarkRepository`), without the lock of the chat. So reading never slows sending, and a parallel call never moves the mark back.
 - A count that a person sees has a maximum, and the query stops when it has found that many. Rows that do not count on the way are still read: for unread messages, my own ones after my mark. With a plain limit PostgreSQL can read everything, when it expects fewer rows than the limit; `ConversationReader` shows how to avoid that.
+- Never tell a whole group that one member has read something: with 50 members that is 50 times 50 events. Only the authors get a number (`ReadCountsUpdated`), counted after the mark is saved, so the last of parallel readers counts all of them.
 - Write every index by hand, also for a foreign key: the automatic ones are off. `ConversationPlanTests` and `GroupPlanTests` show how to check the plan of a query that the service sends.
 - A migration that changes rows is tested from the migration before it, with and without rows, and in both directions.
 - Use `TimeProvider`, never `DateTime.UtcNow`.
@@ -96,7 +98,9 @@ core-api issues a service token (CH-B2). social-chat only checks it.
 - The sender of a request never learns that it was declined. `ChatRequest.StatusFor` is the only way to tell a person its state.
 - The owner of a group never learns about a decline either. A declined invite is open for everyone but the invited person (`OpenForOwner`) and keeps its place until it expires. `SilentGroupDeclineTests` compares every answer with the one for silence; add a new path there.
 - People in a group see `GroupPerson` of each other, also of a hidden profile, and never more.
-- Never log the name of a group.
+- Never log the name of a group, also not the new name that a RENAMED message has in `body`.
+- A SYSTEM message has IDs and never names of people. Names come with the answer (`MessagePerson`), so a deleted account has none.
+- A member learns how many people have read their message, never who.
 - Log IDs, codes, counts and durations. Every line has a request ID.
 
 ## 7. Tests

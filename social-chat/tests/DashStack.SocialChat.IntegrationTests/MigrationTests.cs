@@ -211,6 +211,50 @@ public sealed class MigrationTests(PostgresServer server, CoreApi coreApi)
         await migrator.MigrateAsync("0", TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task System_messages_keep_their_places_when_what_they_say_goes_away(bool hasRows)
+    {
+        const string messages = "SELECT string_agg(concat_ws('|', seq, kind, sender_id, body), ' ' ORDER BY seq) FROM messages";
+        await using var api = new SocialChatApi(coreApi, server);
+        await using var scope = api.Services.CreateAsyncScope();
+        var migrator = scope.ServiceProvider.GetRequiredService<SocialChatDbContext>().GetService<IMigrator>();
+        await migrator.MigrateAsync("AddGroups", TestContext.Current.CancellationToken);
+        if (hasRows)
+        {
+            await ExecuteAsync(
+                """
+                INSERT INTO conversations (id, kind, title, last_seq, last_message_at, created_at) VALUES ('00000000-0000-7000-8000-000000000004', 'GROUP', 'Film club', 1, now(), now());
+                INSERT INTO messages (id, conversation_id, seq, kind, sender_id, client_message_id, body, created_at)
+                VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000004', 1, 'TEXT', 'anna', gen_random_uuid(), 'Hello', now());
+                """);
+        }
+
+        await migrator.MigrateAsync("AddSystemMessages", TestContext.Current.CancellationToken);
+        Assert.Equal(hasRows ? "1|TEXT|anna|Hello" : DBNull.Value, await ExecuteAsync(messages));
+        Assert.Equal(0L, await ExecuteAsync("SELECT count(*) FROM messages WHERE event IS NOT NULL OR subject_id IS NOT NULL"));
+        if (hasRows)
+        {
+            await ExecuteAsync(
+                """
+                INSERT INTO messages (id, conversation_id, seq, kind, sender_id, body, created_at, event, subject_id)
+                SELECT gen_random_uuid(), id, seq, 'SYSTEM', 'anna', body, now(), event, subject_id
+                FROM conversations, (VALUES (2, 'RENAMED', 'Book club', NULL), (3, 'REMOVED', NULL, 'ben')) AS said (seq, event, body, subject_id)
+                """);
+        }
+
+        object expected = hasRows ? "1|TEXT|anna|Hello 2|SYSTEM|anna|Book club 3|SYSTEM|anna" : DBNull.Value;
+        await migrator.MigrateAsync("AddGroups", TestContext.Current.CancellationToken);
+        Assert.Equal(0L, await ExecuteAsync("SELECT count(*) FROM information_schema.columns WHERE table_name = 'messages' AND column_name IN ('event', 'subject_id')"));
+        Assert.Equal(expected, await ExecuteAsync(messages));
+
+        await migrator.MigrateAsync("AddSystemMessages", TestContext.Current.CancellationToken);
+        Assert.Equal(expected, await ExecuteAsync(messages));
+        // For the other tests of this class, in any order.
+        await migrator.MigrateAsync("0", TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task Model_has_no_changes_without_a_migration()
     {

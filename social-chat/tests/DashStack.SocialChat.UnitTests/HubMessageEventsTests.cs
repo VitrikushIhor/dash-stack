@@ -9,7 +9,7 @@ public sealed class HubMessageEventsTests
     private const string Secret = "do-not-log-me";
 
     private static readonly MessageView Message = new(
-        Guid.NewGuid(), Guid.NewGuid(), 2, MessageKind.Text, "anna", Guid.NewGuid(), Secret, DateTimeOffset.UnixEpoch);
+        Guid.NewGuid(), Guid.NewGuid(), 2, MessageKind.Text, "anna", Guid.NewGuid(), Secret, DateTimeOffset.UnixEpoch, Event: null, SubjectId: null);
 
     private readonly ListLogger<HubMessageEvents> _logs = new();
 
@@ -36,6 +36,32 @@ public sealed class HubMessageEventsTests
         var log = Assert.Single(_logs.Lines);
         Assert.Contains(Message.Id.ToString(), log, StringComparison.Ordinal);
         Assert.DoesNotContain(Secret, log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Failed_number_of_readers_is_a_warning_with_the_chat()
+    {
+        var update = new ReadCountsUpdate(Guid.NewGuid(), [new ReadCount(7, 2)]);
+        var hub = new FakeHub(() => throw new InvalidOperationException(Secret));
+
+        new HubMessageEvents(hub, _logs).ReadCountsUpdated("anna", update);
+
+        var log = Assert.Single(_logs.Lines);
+        Assert.Contains($"chat {update.ConversationId}", log, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, log, StringComparison.Ordinal);
+        Assert.Equal(["anna"], hub.SentTo);
+    }
+
+    [Fact]
+    public void Number_of_readers_that_is_not_known_is_a_warning_and_no_event()
+    {
+        var hub = new FakeHub(() => Task.CompletedTask);
+
+        new HubMessageEvents(hub, _logs).ReadCountsFailed(Message.ConversationId, "TimeoutException");
+
+        var log = Assert.Single(_logs.Lines);
+        Assert.Contains($"chat {Message.ConversationId} was not sent: TimeoutException", log, StringComparison.Ordinal);
+        Assert.Empty(hub.SentTo);
     }
 
     [Fact]

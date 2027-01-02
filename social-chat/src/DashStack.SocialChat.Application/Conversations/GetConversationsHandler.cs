@@ -1,3 +1,4 @@
+using DashStack.SocialChat.Application.Groups;
 using DashStack.SocialChat.Application.Identity;
 using DashStack.SocialChat.Application.Partners;
 using DashStack.SocialChat.Domain;
@@ -13,6 +14,7 @@ public sealed record GetConversationsQuery(IReadOnlyList<string?> Kind, IReadOnl
 public sealed class GetConversationsHandler(
     IConversationReader conversations,
     IPartnerRepository partners,
+    IGroupReader groups,
     IConversationCursors cursors)
 {
     public const int PageSize = 20;
@@ -40,11 +42,12 @@ public sealed class GetConversationsHandler(
         // One more than a page shows whether there is a next one.
         var found = await conversations.ListAsync(new ConversationSearch(user.Id, kind, cursor?.Position, PageSize + 1), cancellationToken);
         var page = found.Take(PageSize).ToList();
-        var people = (await partners.FindManyAsync([.. page.Select(chat => chat.PartnerId).OfType<string>()], cancellationToken))
+        var profiles = (await partners.FindManyAsync([.. page.Select(chat => chat.PartnerId).OfType<string>()], cancellationToken))
             .ToDictionary(partner => partner.Profile.UserId, partner => partner.Profile);
+        var people = await groups.FindPeopleOfAsync(page.LastGroupMessages(), cancellationToken);
 
         return new ConversationPage(
-            [.. page.Select(chat => ConversationView.Create(chat, chat.PartnerId is null ? null : people.GetValueOrDefault(chat.PartnerId)))],
+            [.. page.Select(chat => ConversationView.Create(chat, chat.PartnerId is null ? null : profiles.GetValueOrDefault(chat.PartnerId), people))],
             found.Count > PageSize
                 ? cursors.Write(user.Id, new ConversationCursor(kind, new ConversationPosition(page[^1].UpdatedAt, page[^1].Id)))
                 : null);

@@ -36,10 +36,10 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
             .Where(chat => chat.Conversation.LastSeq > chat.LastReadSeq)
             .SumAsync(chat => chat.UnreadCount, cancellationToken);
 
-    public Task<long?> FindJoinedSeqAsync(string userId, Guid conversationId, CancellationToken cancellationToken) =>
+    public Task<Membership?> FindMembershipAsync(string userId, Guid conversationId, CancellationToken cancellationToken) =>
         database.ConversationMembers
             .Where(member => member.ConversationId == conversationId && member.UserId == userId)
-            .Select(member => (long?)member.JoinedSeq)
+            .Select(member => new Membership(member.Kind, member.JoinedSeq))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<MessageView>> ListMessagesAsync(MessageSearch search, CancellationToken cancellationToken)
@@ -112,7 +112,9 @@ internal sealed class ConversationReader(SocialChatDbContext database) : IConver
                     message.SenderId,
                     message.ClientMessageId,
                     message.Body,
-                    message.CreatedAt),
+                    message.CreatedAt,
+                    message.Event,
+                    message.SubjectId),
             chat.UpdatedAt,
             chat.UnreadCount,
             chat.LastReadSeq,

@@ -1,3 +1,4 @@
+using DashStack.SocialChat.Domain;
 using DashStack.SocialChat.Domain.Conversations;
 using DashStack.SocialChat.Domain.Groups;
 using Microsoft.EntityFrameworkCore;
@@ -76,10 +77,21 @@ internal sealed class ConversationConfiguration :
             table.HasCheckConstraint(
                 "ck_messages_body",
                 $"char_length(body) BETWEEN 1 AND {TextMessage.MaxLength} AND body = btrim(body)");
+            // A SYSTEM message without an event is only there when the version before ran in between and the columns are new again.
+            table.HasCheckConstraint(
+                "ck_messages_event",
+                $"""
+                event IS NULL
+                OR (kind = 'SYSTEM' AND sender_id IS NOT NULL AND event IN ({string.Join(", ", EnumCode.All<SystemEvent>().Select(code => $"'{code}'"))}) AND (event = 'RENAMED' OR body IS NULL))
+                """);
+            table.HasCheckConstraint(
+                "ck_messages_subject_id",
+                "(subject_id IS NOT NULL) = (event IS NOT NULL AND event IN ('REMOVED', 'OWNER_CHANGED')) AND (subject_id IS NULL OR subject_id <> sender_id)");
         });
         builder.HasKey(message => message.Id);
         builder.Property(message => message.Id).ValueGeneratedNever();
         builder.Property(message => message.Kind).HasEnumCode();
+        builder.Property(message => message.Event).HasEnumCode();
         // Also finds the history and the last message of a chat.
         builder.HasIndex(message => new { message.ConversationId, message.Seq }).IsUnique();
         builder.HasIndex(message => new { message.ConversationId, message.SenderId, message.ClientMessageId }).IsUnique();

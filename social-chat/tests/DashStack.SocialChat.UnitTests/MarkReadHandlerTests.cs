@@ -16,7 +16,7 @@ public sealed class MarkReadHandlerTests
     [InlineData(null, "event anna 4")]
     public async Task Event_has_the_saved_mark_and_goes_to_me_and_the_partner(string? partnerId, string expected)
     {
-        _marks.Mark = new ReadMark(4, HasMoved: true, partnerId);
+        _marks.Mark = new ReadMark(4, new ReadMove(PreviousSeq: 2, IsGroup: false, partnerId));
 
         var result = await MarkAsync(Chat.ToString(), 9);
 
@@ -25,9 +25,48 @@ public sealed class MarkReadHandlerTests
     }
 
     [Fact]
+    public async Task Each_author_in_a_group_learns_only_the_numbers_of_their_own_messages()
+    {
+        _marks.Mark = new ReadMark(6, new ReadMove(PreviousSeq: 2, IsGroup: true, PartnerId: null));
+        _marks.Counts = [("ben", new ReadCount(3, 1)), ("carl", new ReadCount(4, 7)), ("ben", new ReadCount(6, 2))];
+
+        await MarkAsync(Chat.ToString(), 6);
+
+        Assert.Equal([$"move {Chat} anna 6", "event anna 6", $"count {Chat} anna 2 6", "counts ben 3:1,6:2", "counts carl 4:7"], _marks.Steps);
+    }
+
+    [Theory]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(TaskCanceledException))]
+    public async Task Mark_is_a_success_when_the_readers_cannot_be_counted(Type error)
+    {
+        _marks.Mark = new ReadMark(6, new ReadMove(PreviousSeq: 2, IsGroup: true, PartnerId: null));
+        _marks.CountError = (Exception)Activator.CreateInstance(error, "do-not-log-me")!;
+
+        var result = await MarkAsync(Chat.ToString(), 6);
+
+        Assert.Equal(6, result.Value?.Seq);
+        Assert.Equal([$"move {Chat} anna 6", "event anna 6", $"count {Chat} anna 2 6", $"failed {Chat} {error.Name}"], _marks.Steps);
+    }
+
+    [Fact]
+    public async Task Cancelled_call_stays_cancelled_while_the_readers_are_counted()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        _marks.Mark = new ReadMark(6, new ReadMove(PreviousSeq: 2, IsGroup: true, PartnerId: null));
+        _marks.CountError = new OperationCanceledException(cancelled.Token);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            new MarkReadHandler(_marks, _marks).HandleAsync(Anna, new MarkReadCommand(Chat.ToString(), 6), cancelled.Token));
+
+        Assert.DoesNotContain(_marks.Steps, step => step.StartsWith("failed", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Mark_that_does_not_move_is_a_success_without_an_event()
     {
-        _marks.Mark = new ReadMark(7, HasMoved: false, PartnerId: null);
+        _marks.Mark = new ReadMark(7, Move: null);
 
         Assert.Equal(7, (await MarkAsync(Chat.ToString(), 0)).Value?.Seq);
         Assert.Equal([$"move {Chat} anna 0"], _marks.Steps);
@@ -60,6 +99,10 @@ public sealed class MarkReadHandlerTests
     {
         public ReadMark? Mark { get; set; }
 
+        public List<(string AuthorId, ReadCount Count)> Counts { get; set; } = [];
+
+        public Exception? CountError { get; set; }
+
         public List<string> Steps { get; } = [];
 
         public Task<ReadMark?> MoveAsync(Guid conversationId, string userId, long seq, CancellationToken cancellationToken)
@@ -67,6 +110,30 @@ public sealed class MarkReadHandlerTests
             Steps.Add($"move {conversationId} {userId} {seq}");
             return Task.FromResult(Mark);
         }
+
+        public Task<ILookup<string, ReadCount>> CountReadersAfterMoveAsync(
+            Guid conversationId,
+            string readerId,
+            long previousSeq,
+            long seq,
+            CancellationToken cancellationToken)
+        {
+            Steps.Add($"count {conversationId} {readerId} {previousSeq} {seq}");
+            return CountError is null
+                ? Task.FromResult(Counts.ToLookup(item => item.AuthorId, item => item.Count))
+                : Task.FromException<ILookup<string, ReadCount>>(CountError);
+        }
+
+        public Task<IReadOnlyList<ReadCount>> CountReadersAsync(
+            Guid conversationId,
+            string authorId,
+            IReadOnlyCollection<long> seqs,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public void ReadCountsUpdated(string authorId, ReadCountsUpdate update) =>
+            Steps.Add($"counts {authorId} {string.Join(',', update.ReadCounts.Select(count => $"{count.Seq}:{count.Count}"))}");
+
+        public void ReadCountsFailed(Guid conversationId, string errorType) => Steps.Add($"failed {conversationId} {errorType}");
 
         public void ReadUpdated(IReadOnlyList<string> userIds, ReadUpdate update) => Steps.Add($"event {string.Join(',', userIds)} {update.Seq}");
 

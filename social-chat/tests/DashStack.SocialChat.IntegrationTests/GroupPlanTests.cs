@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace DashStack.SocialChat.IntegrationTests;
 
@@ -8,7 +10,7 @@ public sealed class GroupPlanTests(PostgresServer server, CoreApi coreApi, ITest
 {
     private const string Group = "0198b0a0-0000-7000-8000-000000000001";
 
-    // 60,000 people, 80,000 groups of 5. A quarter of them has 5 messages and 5 invites each. Person 1 owns 50 groups, one of them with 30 members, has a chat
+    // 60,000 people, 80,000 groups of 5. A quarter of them has 5 messages and 5 invites each. Person 1 owns 50 groups, one of them with 30 members and 20,000 messages, has a chat
     // with 50 people and 60 open invites. Each statement has its own time limit.
     private static readonly string[] Seed =
     [
@@ -28,6 +30,11 @@ public sealed class GroupPlanTests(PostgresServer server, CoreApi coreApi, ITest
         INSERT INTO messages (id, conversation_id, seq, kind, sender_id, client_message_id, body, created_at)
         SELECT gen_random_uuid(), id, seq, 'TEXT', 'p-' || seq, gen_random_uuid(), 'Hello', now() FROM conversations, generate_series(1, 5) AS seq WHERE created_at > now() - interval '20000 minutes'
         """,
+        $"""
+        INSERT INTO messages (id, conversation_id, seq, kind, sender_id, client_message_id, body, created_at)
+        SELECT gen_random_uuid(), '{Group}', seq, 'TEXT', 'p-' || CASE WHEN seq % 3 = 0 THEN 1 ELSE 107 + seq % 3 * 13 END, gen_random_uuid(), 'Hello', now() FROM generate_series(6, 20000) AS seq
+        """,
+        $"UPDATE conversations SET last_seq = 20000 WHERE id = '{Group}'",
         """
         INSERT INTO conversations (id, kind, user_low_id, user_high_id, last_seq, created_at)
         SELECT gen_random_uuid(), 'DIRECT', least(low COLLATE "C", high), greatest(low COLLATE "C", high), 0, now()
@@ -43,6 +50,12 @@ public sealed class GroupPlanTests(PostgresServer server, CoreApi coreApi, ITest
         INSERT INTO group_invites (id, conversation_id, inviter_id, invitee_id, status, created_at, expires_at)
         SELECT gen_random_uuid(), id, 'p-0', 'p-' || CASE WHEN n BETWEEN 101 AND 160 AND place = 0 THEN 1 ELSE 1 + (n * 11 + place * 17) % 19000 END, CASE WHEN n % 4 = 0 THEN 'DECLINED' WHEN n % 4 = 1 AND place > 0 THEN 'ACCEPTED' ELSE 'PENDING' END, created_at, created_at + interval '336 hours'
         FROM (SELECT id, now() - n * interval '1 minute' AS created_at, n FROM (SELECT id, substr(title, 7)::int AS n FROM conversations WHERE kind = 'GROUP') AS numbered WHERE n <= 20000) AS chats, generate_series(0, 4) AS place
+        """,
+        // Person 1 also got 5,000 invites in the two years before.
+        """
+        INSERT INTO group_invites (id, conversation_id, inviter_id, invitee_id, status, created_at, expires_at)
+        SELECT gen_random_uuid(), id, 'p-0', 'p-1', 'PENDING', sent_at, sent_at + interval '336 hours'
+        FROM (SELECT id, now() - interval '400 hours' - row_number() OVER () * interval '3 hours' AS sent_at FROM conversations WHERE kind = 'GROUP' AND created_at < now() - interval '20001 minutes' LIMIT 5000) AS chats
         """,
         "INSERT INTO group_actions (id, user_id, action, created_at) SELECT gen_random_uuid(), 'p-' || n % 5000, CASE WHEN n % 6 = 0 THEN 'CREATE' ELSE 'INVITE' END, now() - n * interval '1 second' FROM generate_series(1, 50000) AS n",
         """
@@ -68,11 +81,24 @@ public sealed class GroupPlanTests(PostgresServer server, CoreApi coreApi, ITest
         var second = (string)invites["items"]![1]!["id"]!;
         var friend = (string)(await ExecuteAsync("SELECT user_high_id FROM conversations WHERE user_low_id = 'p-1' AND NOT EXISTS (SELECT FROM group_invites WHERE invitee_id = user_high_id) LIMIT 1"))!;
 
+        // The owner opens the group with 20,000 unread messages.
+        await using var tab = await OpenTabAsync("p-1");
+        var mark = await ExplainAsync(() => tab.ReadAsync(Group, 20000));
+        Assert.Equal(2, mark.Count);
+        foreach (var (command, plan) in mark)
+        {
+            output.WriteLine($"MarkRead\n{command}\n\n{plan}\n");
+            Assert.DoesNotContain("Seq Scan", plan, StringComparison.Ordinal);
+            Assert.All(Regex.Matches(plan, @" rows=(?<rows>\d+) loops=").Select(node => Read(node.Groups["rows"].Value)), rows => Assert.InRange(rows, 0, 50));
+        }
+
         var wrong = new List<string>();
+        var readInvites = 0;
         foreach (var (method, address, body) in new (HttpMethod, string, JsonNode?)[]
         {
             (HttpMethod.Get, "/v1/conversations?kind=GROUP", null),
             (HttpMethod.Get, $"/v1/conversations/{Group}", null),
+            (HttpMethod.Get, $"/v1/conversations/{Group}/messages", null),
             (HttpMethod.Get, "/v1/me/counters", null),
             (HttpMethod.Get, MyInvites, null),
             (HttpMethod.Get, $"{MyInvites}?cursor={invites["nextCursor"]}", null),
@@ -86,26 +112,45 @@ public sealed class GroupPlanTests(PostgresServer server, CoreApi coreApi, ITest
             (HttpMethod.Delete, $"{Groups}/{Group}/members/p-1", null),
         })
         {
-            foreach (var (command, plan) in await ExplainAsync(method, address, body))
+            foreach (var (command, plan) in await ExplainCallAsync(method, address, body))
             {
                 output.WriteLine($"{method} {address}\n{command}\n\n{plan}\n");
                 if (plan.Contains("Seq Scan", StringComparison.Ordinal))
                 {
                     wrong.Add($"{method} {address}\n{command}\n\n{plan}");
                 }
+
+                if (method == HttpMethod.Get && !address.StartsWith(Groups + "/", StringComparison.Ordinal) && command.Contains("group_invites", StringComparison.Ordinal))
+                {
+                    Assert.InRange(CountInvitesRead(plan), 1, 150);
+                    readInvites++;
+                }
             }
         }
 
+        // The counter, and the list and its number for two pages.
+        Assert.Equal(5, readInvites);
         Assert.True(wrong is [], string.Join("\n\n", wrong));
     }
 
-    private async Task<List<(string Command, string Plan)>> ExplainAsync(HttpMethod method, string address, JsonNode? body)
+    private static long CountInvitesRead(string plan) => Regex
+        .Matches(plan, @" on group_invites .*actual time=\S+ rows=(?<rows>\d+) loops=1\)(\n(?! *->)[^\n]*)*")
+        .Sum(node => Read(node.Groups["rows"].Value) + Read(Regex.Match(node.Value, @"Rows Removed by Filter: (\d+)").Groups[1].Value));
+
+    private static long Read(string number) => number is "" ? 0 : long.Parse(number, CultureInfo.InvariantCulture);
+
+    private Task<List<(string Command, string Plan)>> ExplainCallAsync(HttpMethod method, string address, JsonNode? body) => ExplainAsync(async () =>
+    {
+        var answer = await CallAsync("p-1", method, address, body);
+        Assert.True((int)answer.Status < 300, $"{method} {address} {answer}");
+    });
+
+    private async Task<List<(string Command, string Plan)>> ExplainAsync(Func<Task> call)
     {
         using var commands = new SentCommands();
         using (commands.Listen(Server.ServiceConnectionString))
         {
-            var answer = await CallAsync("p-1", method, address, body);
-            Assert.True((int)answer.Status < 300, $"{method} {address} {answer}");
+            await call();
         }
 
         var plans = new List<(string, string)>();

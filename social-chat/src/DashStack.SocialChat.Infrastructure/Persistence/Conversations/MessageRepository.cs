@@ -16,7 +16,9 @@ internal sealed class MessageRepository(SocialChatDbContext database) : IMessage
         message.SenderId,
         message.ClientMessageId,
         message.Body,
-        message.CreatedAt);
+        message.CreatedAt,
+        message.Event,
+        message.SubjectId);
 
     public async Task<IChatTransaction?> LockChatAsync(Guid conversationId, string memberId, CancellationToken cancellationToken)
     {
@@ -75,7 +77,9 @@ internal sealed class MessageRepository(SocialChatDbContext database) : IMessage
                  message.SenderId,
                  message.ClientMessageId,
                  message.Body,
-                 message.CreatedAt),
+                 message.CreatedAt,
+                 message.Event,
+                 message.SubjectId),
              message.Seq > member.JoinedSeq))
         .SingleOrDefaultAsync(cancellationToken);
 

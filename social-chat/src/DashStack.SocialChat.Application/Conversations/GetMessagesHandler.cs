@@ -1,5 +1,7 @@
 using System.Globalization;
+using DashStack.SocialChat.Application.Groups;
 using DashStack.SocialChat.Application.Identity;
+using DashStack.SocialChat.Domain.Conversations;
 using DashStack.SocialChat.Domain.Errors;
 
 namespace DashStack.SocialChat.Application.Conversations;
@@ -11,7 +13,7 @@ public sealed record GetMessagesQuery(IReadOnlyList<string?> BeforeSeq, IReadOnl
 /// Reads a page of the history: the newest messages, the ones just before a place, or the ones just after it. There are no
 /// gaps and no message twice, because <c>seq</c> never changes and the pages are next to each other.
 /// </summary>
-public sealed class GetMessagesHandler(IConversationReader conversations)
+public sealed class GetMessagesHandler(IConversationReader conversations, IReadMarkRepository marks, IGroupReader groups)
 {
     public const int PageSize = 50;
 
@@ -38,7 +40,7 @@ public sealed class GetMessagesHandler(IConversationReader conversations)
             return new Failure(ErrorCode.ValidationFailed, errors);
         }
 
-        if (await conversations.FindJoinedSeqAsync(user.Id, conversationId, cancellationToken) is not { } joinedSeq)
+        if (await conversations.FindMembershipAsync(user.Id, conversationId, cancellationToken) is not (var kind, var joinedSeq))
         {
             return new Failure(ErrorCode.NotFound);
         }
@@ -48,9 +50,17 @@ public sealed class GetMessagesHandler(IConversationReader conversations)
         var found = await conversations.ListMessagesAsync(
             new MessageSearch(conversationId, Math.Max(joinedSeq, afterSeq ?? 0), beforeSeq, side, PageSize + 1),
             cancellationToken);
-        var page = side == RangeSide.Oldest ? found.Take(PageSize) : found.TakeLast(PageSize);
+        MessageView[] page = [.. side == RangeSide.Oldest ? found.Take(PageSize) : found.TakeLast(PageSize)];
+        if (kind == ConversationKind.Direct)
+        {
+            return new MessagePage(page, found.Count > PageSize, [], []);
+        }
 
-        return new MessagePage([.. page], found.Count > PageSize);
+        // CH-B10: messages of people I blocked are marked here, so the client can collapse them.
+        var people = await groups.FindPeopleOfAsync(page, cancellationToken);
+        long[] mySeqs = [.. page.Where(message => message.Kind == MessageKind.Text && message.SenderId == user.Id).Select(message => message.Seq)];
+        var readCounts = mySeqs is [] ? [] : await marks.CountReadersAsync(conversationId, user.Id, mySeqs, cancellationToken);
+        return new MessagePage(page, found.Count > PageSize, people.NamedIn(page), readCounts);
     }
 
     private static long? ReadSeq(IReadOnlyList<string?> values, out FieldErrorReason? error)

@@ -161,6 +161,10 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Event")
+                        .HasColumnType("text")
+                        .HasColumnName("event");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text")
@@ -173,6 +177,10 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                     b.Property<long>("Seq")
                         .HasColumnType("bigint")
                         .HasColumnName("seq");
+
+                    b.Property<string>("SubjectId")
+                        .HasColumnType("text")
+                        .HasColumnName("subject_id");
 
                     b.HasKey("Id")
                         .HasName("pk_messages");
@@ -189,9 +197,13 @@ namespace DashStack.SocialChat.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_messages_body", "char_length(body) BETWEEN 1 AND 2000 AND body = btrim(body)");
 
+                            t.HasCheckConstraint("ck_messages_event", "event IS NULL\nOR (kind = 'SYSTEM' AND sender_id IS NOT NULL AND event IN ('CREATED', 'JOINED', 'LEFT', 'REMOVED', 'RENAMED', 'OWNER_CHANGED') AND (event = 'RENAMED' OR body IS NULL))");
+
                             t.HasCheckConstraint("ck_messages_kind", "(kind = 'TEXT' AND sender_id IS NOT NULL) OR (kind = 'SYSTEM' AND client_message_id IS NULL)");
 
                             t.HasCheckConstraint("ck_messages_seq", "seq >= 1");
+
+                            t.HasCheckConstraint("ck_messages_subject_id", "(subject_id IS NOT NULL) = (event IS NOT NULL AND event IN ('REMOVED', 'OWNER_CHANGED')) AND (subject_id IS NULL OR subject_id <> sender_id)");
                         });
                 });
 

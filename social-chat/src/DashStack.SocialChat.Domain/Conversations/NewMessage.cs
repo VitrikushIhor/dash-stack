@@ -42,14 +42,8 @@ public sealed record NewMessage(Guid ConversationId, string SenderId, Guid Clien
     /// <param name="lastSeq">The place of the last message, or 0.</param>
     /// <param name="lastMessageAt">When the last message was saved.</param>
     /// <param name="now">The current time.</param>
-    public TextMessage PlaceAfter(long lastSeq, DateTimeOffset? lastMessageAt, DateTimeOffset now)
-    {
-        // The clock of another instance can be ahead. The times of a chat never go back.
-        var createdAt = lastMessageAt > now ? lastMessageAt.Value : now;
-        // PostgreSQL keeps microseconds. The answer and the event have the same time as the history.
-        createdAt = createdAt.AddTicks(-(createdAt.Ticks % TimeSpan.TicksPerMicrosecond));
-        return new TextMessage(Guid.CreateVersion7(now), lastSeq + 1, SenderId, Body, createdAt) { ClientMessageId = ClientMessageId };
-    }
+    public TextMessage PlaceAfter(long lastSeq, DateTimeOffset? lastMessageAt, DateTimeOffset now) =>
+        new(Guid.CreateVersion7(now), lastSeq + 1, SenderId, Body, SavedTime.NotBefore(lastMessageAt, now)) { ClientMessageId = ClientMessageId };
 
     private static FieldErrorReason? CheckBody(string body) =>
         UserText.IsVisible(body) ? UserText.CheckText(body, TextMessage.MaxLength) : FieldErrorReason.Required;
